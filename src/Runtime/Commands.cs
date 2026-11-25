@@ -153,6 +153,7 @@ namespace UnderRailWorks
                 walk(root, "");
                 return found.Count + ": " + string.Join(" | ", found.ToArray());
             });
+            Add("UnderRailWorks", "works.tooltip", "works.tooltip: (tests) the tooltip showing now", a => Widgets.TipState());
             // Tests: where a character is on screen (pixels), to click it like a player.
             Add("UnderRailWorks", "works.screenof", "works.screenof <name>: (tests) the character's place on screen in pixels (its middle)", a =>
             {

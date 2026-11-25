@@ -1963,7 +1963,7 @@ A trap a character has just spotted (the player sees "Trap detected!").
 - `static UiPanel Panel(int width, int height)` — A panel in the game's style: dark, with a border in the interface colour. Holds other elements.
 - `static UiElement Custom(int width, int height, Action<UiCanvas> draw)` — An element the mod draws itself: draw is called every frame it is visible, with a canvas at its place on screen.
 - `static void Add(UiElement parent, UiElement element, int x, int y)`
-- `static void Remove(UiElement element)`
+- `static void Remove(UiElement element)` — The game's removal (euz.g) leaves the child's Parent set: cleared here, or a removed element still counted as shown (IsShown, IsHot: a closed window's button kept its tooltip up).
 - `static void Move(UiElement element, int x, int y)`
 - `static void ToFront(UiElement element)` — Drawn over its siblings and first to get clicks (the game's euz.d: "always on top" popups and tooltips stay above).
 - `static string Place(UiElement element)` — --- Places that survive resolution and interface-scale changes ------------------------------------------------ A position saved as pixels is wrong (or off-screen) once the HUD changes size. Place(element) writes where it is relative to the nearest edge or the centre of its parent, on each axis ("R24,B110": 24 from the right edge, 110 from the bottom); Restore puts it back at the same distance from the same edge on any size, kept on screen.

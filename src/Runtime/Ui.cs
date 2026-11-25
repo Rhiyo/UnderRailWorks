@@ -164,7 +164,10 @@ public static partial class Ui
         ModScope.Own(element);     // the running mod's: removed if its code is reloaded
         if (parent.Control is ci3 && !(element is UiWindow && ((UiWindow)element).OverScreen)) Hud.Track(element);     // on the HUD: hidden with the game's HUD
     }
-    public static void Remove(UiElement element) { if (element != null && element.Control.Parent != null) UnderrailDropdownScroll.Remove(element.Control.Parent, element.Control); }
+    // The game's removal (euz.g) leaves the child's Parent set: cleared here, or a removed element still counted as shown
+    // (IsShown, IsHot: a closed window's button kept its tooltip up).
+    public static void Remove(UiElement element) { if (element != null && element.Control.Parent != null) { UnderrailDropdownScroll.Remove(element.Control.Parent, element.Control); ParentSetter.Invoke(element.Control, new object[] { null }); } }
+    static readonly System.Reflection.MethodInfo ParentSetter = typeof(euz).GetProperty("Parent").GetSetMethod(true);
     public static void Move(UiElement element, int x, int y) { UnderrailDropdownScroll.Move(element.Control, x, y); RelayoutWorldViews(element.Control); }
 
     // A world view (a7m: the game's world, and the map window's map) works out where it is on screen only when it's

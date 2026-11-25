@@ -305,5 +305,17 @@ namespace UnderRailWorks.Internal
         }
 
         static void Hide() { if (tipPanel != null) Ui.Remove(tipPanel); tipPanel = null; }
+        // Tests: the tooltip showing now.
+        internal static string TipState()
+        {
+            Tip t; var text = tipFor != null && Tips.TryGetValue(tipFor, out t) ? t.Text : null;
+            return (tipPanel == null ? "none shown" : "shown") + "; for " + (tipFor == null ? "nothing" : "\"" + (text ?? "").Replace("\n", " ") + "\" (shown " + Ui.IsShown(tipFor) + ", hot " + Ui.IsHot(tipFor) + ")") + (tipPanel != null ? "; panel shown " + Ui.IsShown(tipPanel) : "") + "; chain " + Chain(tipFor) + "; windows " + string.Join(", ", UiWindows.Open.Select(w => (w.Id ?? "?") + (w.IsOpen ? "" : "(closed)") + (tipFor != null && tipFor.Control.Parent == w.Control ? "*" : "")).ToArray());
+        }
+        static string Chain(UiElement e)
+        {
+            var parts = new List<string>();
+            for (euz c = e == null ? null : e.Control; c != null; c = c.Parent) parts.Add(c.GetType().Name + (c.Visible ? "" : "(hidden)") + (c.Parent == null ? (Ui.IsScreen(c) ? "[screen]" : "[detached]") : ""));
+            return string.Join(" < ", parts.ToArray());
+        }
     }
 }
