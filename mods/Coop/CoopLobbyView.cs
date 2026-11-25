@@ -37,6 +37,7 @@ public sealed partial class Coop
     // The in-game Co-op window, one layout for the host and the joiners (BuildHosting, BuildJoiner "play"): a status
     // line, the players table (player, character, health), a grey note, Give... on the left, the leave/stop button on
     // the right. Nothing else (the game's own windows do the rest).
+    const string ComeBackNote = "A player who leaves can come back to their character: Co-op, Join a Game, with the same name.";
     void BuildInGameWindow(int rows, string note, List<UiElement> left, UiElement right)
     {
         int pad = LobbyPad, w = LobbyWidth, inner = LobbyInner, line = Ui.LineHeight, gap = Ui.S(6), section = Ui.S(14);

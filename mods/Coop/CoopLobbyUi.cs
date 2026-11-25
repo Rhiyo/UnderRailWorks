@@ -171,7 +171,7 @@ public sealed partial class Coop
         var left = new List<UiElement>();
         if (World.Player != null) { var g = Ui.Button("Give...", OpenGive); Ui.Tooltip(g, "Give an item or charons to another player"); left.Add(g); }
         var stop = Ui.Button("Stop hosting", () => StopHosting()); Ui.Tooltip(stop, "End the co-op game: everyone else is sent back to their main menu");
-        BuildInGameWindow(Math.Max(2, Math.Min(6, seats.Count + orphans.Count + 1)), "A player who leaves can come back to their character: Co-op, Join a Game, with the same name.", left, stop);
+        BuildInGameWindow(Math.Max(2, Math.Min(6, seats.Count + orphans.Count + 1)), ComeBackNote, left, stop);
     }
 
     void RefreshHosting(List<string> items, List<Color> colours)

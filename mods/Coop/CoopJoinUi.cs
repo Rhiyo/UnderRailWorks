@@ -29,7 +29,7 @@ public sealed partial class Coop
             // In game: the host's window, with Leave where the host has Stop hosting.
             var give = Ui.Button("Give...", OpenGive); Ui.Tooltip(give, "Give an item or charons to another player");
             var leave = Ui.Button("Leave", Leave); Ui.Tooltip(leave, "Leave the game (your character stays, passing its turns, until you come back)");
-            BuildInGameWindow(Math.Max(2, Math.Min(6, colorOrder.Count)), null, new List<UiElement> { give }, leave);
+            BuildInGameWindow(Math.Max(2, Math.Min(6, colorOrder.Count)), ComeBackNote, new List<UiElement> { give }, leave);
             return;
         }
         int pad = Ui.S(12), w = Ui.S(600), line = Ui.LineHeight, gap = Ui.S(6), section = Ui.S(14), inner = w - 2 * pad;
@@ -136,6 +136,7 @@ public sealed partial class Coop
                     rowsNow.Add(new PlayerRow { Player = e.Key, Character = e.Value, Tag = (hp ?? "") + (rowsNow.Count == 0 ? "  Host" : me ? "  You" : ""), Me = me, Host = rowsNow.Count == 0, Color = PlayerColor(e.Key) });
                 }
                 playerRows = rowsNow;
+                if (playersHeading != null) Ui.SetText(playersHeading, "Players  (" + rowsNow.Count + ")");     // as the host's
                 break;
             }
         }
