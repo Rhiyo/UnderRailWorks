@@ -400,6 +400,10 @@ namespace UnderRailWorks.Internal
 
         static bool Combat() { return !Simulation.Frozen; }
 
+        // A copy doesn't save (the game's "can save now", d6f.arh: the Escape menu's Save Game greyed, quicksave does
+        // nothing): its world is another game's, which that game saves; a save of it would be a single-player copy of it.
+        static void CanSave(ref bool __result) { if (__result && Simulation.IsMirror) __result = false; }
+
         // ix.a with the world frozen: only walking runs (the walk orders em1 and their steps qy / bpr / dnf / bsz), so a
         // character told to walk (MoveTo) walks with the game's own animation and speed; everything else (AI, attacks,
         // triggers, every entity's aspects) waits. The rest is ix.a's own loop.
@@ -432,6 +436,7 @@ namespace UnderRailWorks.Internal
             harmony.Patch(typeof(tf).GetMethod("lj", Any, null, new[] { typeof(bad) }, null), prefix: m("Order"));
             harmony.Patch(typeof(ix).GetMethod("a", Any, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null), prefix: m("Tick"));
             harmony.Patch(typeof(crp).GetMethod("aho", Any, null, new[] { typeof(e6d) }, null), prefix: m("Combat"));
+            harmony.Patch(typeof(cnk).Assembly.GetType("d6f").GetMethod("arh", Any, null, Type.EmptyTypes, null), postfix: m("CanSave"));     // d6f: internal
             Log.Write("remote: hooks in place");
         }
     }
