@@ -20,7 +20,7 @@ GAME="${GAME:-$HOME/.local/share/Steam/steamapps/common/Underrail}"
 WORK="${WORK:-$HOME/.cache/underrail-test/drawing}"; SAVE="${SAVE:-dgg}"; SIZE="${SIZE:-1920 1080}"
 export TEST_GAME="$WORK/game" RUN=drawing
 [ -d "$DIST" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
-. "$HERE/gamecopy.sh"
+MODSET=all; . "$HERE/gamecopy.sh"
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 gamecopy "$TEST_GAME" || exit 1
 for f in Lantern Hologram; do rm -rf "$TEST_GAME/Mods/$f"; cp -r "$MODS/$f" "$TEST_GAME/Mods/"; done

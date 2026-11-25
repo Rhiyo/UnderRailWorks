@@ -17,7 +17,7 @@ export TEST_GAME="$WORK/game" RUN=smoke
 [ -d "$DIST" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
 
 # The game copy (gamecopy.sh).
-. "$HERE/gamecopy.sh"
+MODSET=all; . "$HERE/gamecopy.sh"
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 gamecopy "$TEST_GAME" || exit 1
 LOG="$TEST_GAME/UnderRailWorks.log"; AUTO="$TEST_GAME/Mods/WorksTest/autorun.txt"

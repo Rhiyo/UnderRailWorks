@@ -18,7 +18,7 @@ WORK="${WORK:-$HOME/.cache/underrail-test/coop}"; SAVE="${SAVE:-dgg}"
 PORT=27659     # not Co-op's default (27650): a real co-op game on this machine is never joined by a test
 HOST="$WORK/host" JOIN="$WORK/join" ODD="$WORK/odd"
 [ -d "$DIST/../mods/Coop" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
-. "$HERE/gamecopy.sh"
+EXTRA_MODS="Grudges FairTrade"; . "$HERE/gamecopy.sh"     # the mod-mismatch checks below
 h() { TEST_GAME="$HOST" RUN=cooph "$@"; }
 j() { TEST_GAME="$JOIN" RUN=coopj "$@"; }
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
