@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 15;
+    const int Protocol = 16;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -71,7 +71,7 @@ public sealed partial class Coop : WorksMod
     string WriteSheet(string name, string base64) { var path = SheetPath(name); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllBytes(path, Convert.FromBase64String(base64)); return path; }
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public int SheetVersion; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
+    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public int SheetVersion, LootFrom = -1; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
     Listener listener;
     static float Dist(Character a, Character b) { return Vector2.Distance(new Vector2(a.Position.X, a.Position.Y), new Vector2(b.Position.X, b.Position.Y)); }
     static bool Sees(Character who, Character other) { return who.CanSee(other) && Dist(who, other) <= who.SightRange; }
@@ -200,11 +200,13 @@ public sealed partial class Coop : WorksMod
             return;
         }
         if (seat.Character == null || seat.Character.IsDead || seat.Character.Area == null) { p.Send("SAID", seat.Character != null && seat.Character.IsDead ? "your character is dead" : "pick a character first"); return; }
-        if (downed.Contains(seat.Character) && w[0] != "STATUS" && w[0] != "DLGSUGGEST") { p.Send("SAID", "you're down"); return; }
+        // A take or put refused here already happened on the joiner's screen (the game's loot window): put back.
+        bool loot = w[0] == "TAKE" || w[0] == "PUT";
+        if (downed.Contains(seat.Character) && w[0] != "STATUS" && w[0] != "DLGSUGGEST") { if (loot) LootRefused(seat, w); p.Send("SAID", "you're down"); return; }
         // A conversation is going: the game is paused for it (as in single player), so nobody moves or acts meanwhile
         // (a step or an attack could start a fight in the middle of it).
-        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "TAKEALL" }, w[0]) >= 0)
-        { p.Send("SAID", "wait: a conversation is going"); return; }
+        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT" }, w[0]) >= 0)
+        { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
         var said = Act(seat.Character, w);
         if (!string.IsNullOrEmpty(said)) p.Send("SAID", said);
     }
@@ -421,6 +423,7 @@ public sealed partial class Coop : WorksMod
                 if (World.Player != null) Notify.OverPlayer("Your turn", new Color(255, 210, 90), true);     // big, over your character
                 return;
             case "DIED": playing = false; state = null; LeftWorld(); Changed(); return;
+            case "GAMEOVER": Log.Info("everyone is down: the game is over"); Simulation.Apply(() => World.EndGame()); return;     // the game's death screen, as the host's
             case "PARTY": party = w.Skip(1).ToArray(); Changed(false); return;
             case "SAID": Tell(w.Length > 1 ? w[1] : ""); return;
             case "COMBAT": CombatArrived(w); return;
@@ -515,8 +518,7 @@ public sealed partial class Coop : WorksMod
                 if (ok) { Notify.Log("Co-op: " + c.Name + " is heading for the exit: everyone goes along", Say); foreach (var s in seats.Values.Concat(orphans)) Remember(s); }
                 return ok ? "heading for the exit" : "can't take that exit now";
             }
-            case "TAKE": return w.Length > 2 ? Take(c, w[1], w[2]) : "";
-            case "TAKEALL": return w.Length > 1 ? Take(c, w[1], null) : "";
+            case "TAKE": case "PUT": return w.Length > 3 ? Loot(c, w[0] == "TAKE", w[1], w[2], w[3]) : "";
             case "DEAL": if (w.Length > 4) { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) Deal(seat, w[1], w[2], w[3], w[4]); } return "";
             case "SHOPCLOSED": { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) { shopSeen.Remove(seat); Log.Info(seat.Peer.Name + " closed the shop"); } return ""; }
             case "MYSHEET":
@@ -634,7 +636,7 @@ public sealed partial class Coop : WorksMod
         // mod setup (its items and stats might not exist here).
         GameEvents.Update.Add(this, dt => World.CreationImport = listener == null && host == null);
         // Tests: open a window by name (layouts are checked by Works: "ui: window ... fits" in the log).
-        Commands.Add(this, "coop.ui", "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|loot|talk|close>: open a Co-op window (tests)", a2 =>
+        Commands.Add(this, "coop.ui", "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|talk|close>: open a Co-op window (tests)", a2 =>
         {
             switch (a2.Length == 0 ? "" : a2[0])
             {
@@ -647,13 +649,12 @@ public sealed partial class Coop : WorksMod
                 case "hostnew": HostFromMenu("new", null); return "hosting";
                 case "editrules": EditRules(); return "rules";
                 case "give": OpenGive(); return "opened";
-                case "loot": if (lootName == null) lootName = "Test crate"; ShowLoot(); return "opened";
                 case "talk": ShowTalk(); return "opened";
                 case "close":
-                    foreach (var w2 in new[] { window, joinWindow, saveWindow, giveWindow, lootWindow, talkWindow }) if (w2 != null && w2.IsOpen) w2.Close();
+                    foreach (var w2 in new[] { window, joinWindow, saveWindow, giveWindow, talkWindow }) if (w2 != null && w2.IsOpen) w2.Close();
                     return "closed";
             }
-            return "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|loot|talk|close>";
+            return "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|talk|close>";
         });
         Commands.Add(this, "coop.suggest", "coop.suggest <answer number>: in the host's conversation, suggest that answer (again: take it back)", a =>
         {

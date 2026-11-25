@@ -33,6 +33,11 @@ namespace UnderRailWorks
             // The game calls this when the player has died, which ends any fight. A mod's game over can come with the
             // player alive (co-op: downed at 1 health): the world stops behind the death screen, or the enemies' fight
             // starts and ends again and again (measured: 9 times in a second). Until the next game or load.
+            // The death screen comes 2 s after this once no one is in the middle of an action (dka's update: combat
+            // phase not bh3.c); frozen, an attack under way never finished and the screen never came (measured: a co-op
+            // player downed by a burst). So the fight is ended here, as the game does it then (crp.ahr).
+            var m = Combat.Manager;
+            try { if (m != null && m.ahg()) m.ahr(); } catch (Exception ex) { Log.Write("game over: ending the fight: " + ex.Message); }
             Simulation.Frozen = true; DeathHooks.FrozeForEnd = true;
             DeathHooks.End.Invoke(screen, null);
             return true;

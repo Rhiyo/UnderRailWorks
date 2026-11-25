@@ -46,6 +46,36 @@ public sealed class Container
         if (taker != null) try { ((csy)Game).kl(Items_, item.Game, taker); } catch (Exception ex) { Log.Write("containers: taking for " + who.Name + ": " + ex.Message); }
         return true;
     }
+    // Puts an item in (as dragging it in from a bag: the container's own handler runs; take it out of the bag first).
+    [Preview("multiplayer: built for Co-op so far")] public bool Put(Item item)
+    {
+        if (Simulation.Refuses("Container.Put") || item == null || Items_ == null) return false;
+        Items_.z3(item.Game, true);
+        return true;
+    }
+    // Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open
+    // loot window on it is shown again with them.
+    [Preview("multiplayer: built for Co-op so far")] public bool SetItems(IEnumerable<Item> items)
+    {
+        if (Simulation.Refuses("Container.SetItems") || items == null || Items_ == null) return false;
+        foreach (var i in Items_.z2().ToList()) Items_.z5(i);
+        foreach (var i in items) Items_.z3(i.Game, false);
+        if (Shown == this) { ContainerWindow.Toggle(Game); ContainerWindow.Toggle(Game); }
+        return true;
+    }
+    // The game's loot window on it, for the player, as opening it shows it: the same window, its Take all, dragging
+    // items in and out (ItemTaking, ItemTaken, ItemPut). Nothing else of opening happens: no walk, no use, its lock and
+    // owners aren't asked, Searched stays as it was. False: no player or HUD.
+    [Preview("multiplayer: built for Co-op so far")] public bool ShowWindow()
+    {
+        var p = World.Player;
+        if (p == null || !Hud.Exists) return false;
+        if (Shown == this) return true;
+        return ContainerWindow.Toggle(Game, (c5x)p.Entity);
+    }
+    // The container the game's loot window shows now (null: none), and closing it.
+    [Preview("multiplayer: built for Co-op so far")] public static Container Shown { get { var c = ContainerWindow.Current(); return c == null ? null : new Container(c); } }
+    [Preview("multiplayer: built for Co-op so far")] public static void CloseWindow() { if (Shown != null) { var screen = bpo.GetService<ps>(); if (screen != null) screen.am9(); } }
     public Microsoft.Xna.Framework.Vector3 Position { get { return Entities.MapPosition(Game.a8()); } }
     // Its shown name (the hover label, e.g. "Locker").
     public string Name { get { return Entities.Name(Game.a8()); } }
@@ -142,6 +172,8 @@ public static partial class GameEvents
 {
     public static readonly Hook<Action<Container, Character, bool>> ContainerOpened = new Hook<Action<Container, Character, bool>>("ContainerOpened");     // container, opener, first time
     public static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("ItemTaken");
+    // An item was put into a container (dragged in from a bag in its loot window): container, item, who.
+    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("ItemPut");
     public static readonly Hook<Action<LootTarget>> LootGenerated = new Hook<Action<LootTarget>>("LootGenerated");
     public static readonly Hook<Action<LockAttempt>> LockAttempted = new Hook<Action<LockAttempt>>("LockAttempted");
 }
@@ -186,6 +218,25 @@ static class Ownership
     }
 }
 
+// The game's loot window (dka.a(opener, container): opens it, or closes it when it already shows that container; its
+// controller aiq, a() the container it shows).
+static class ContainerWindow
+{
+    const BindingFlags Inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    static readonly MethodInfo Open = typeof(dka).GetMethod("a", Inst, null, new[] { typeof(c5x), typeof(c7j) }, null);
+    static readonly FieldInfo Controller = typeof(dka).GetFields(Inst).FirstOrDefault(f => f.FieldType == typeof(aiq));
+    static aiq Of() { var d = bpo.GetService<ps>() as dka; return d == null || Controller == null ? null : (aiq)Controller.GetValue(d); }
+    internal static c7j Current() { var a = Of(); return a == null || !a.j() ? null : a.a() as c7j; }
+    internal static bool Toggle(c7j box, c5x opener = null)
+    {
+        var d = bpo.GetService<ps>() as dka;
+        if (d == null || Open == null) return false;
+        if (opener == null) { var p = World.Player; if (p == null) return false; opener = (c5x)p.Entity; }
+        try { Open.Invoke(d, new object[] { opener, box }); return true; }
+        catch (Exception ex) { Log.Write("containers: the loot window: " + (ex.InnerException ?? ex).Message); return false; }
+    }
+}
+
 static class ContainerHooks
 {
     internal static void Install(HarmonyLib.Harmony harmony)
@@ -194,6 +245,7 @@ static class ContainerHooks
         Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(ContainerHooks).GetMethod(n, any));
         harmony.Patch(typeof(c7j).GetMethod("mz", any, null, new[] { typeof(c5x), typeof(string) }, null), prefix: m("OpenBefore"), postfix: m("Opened"));
         harmony.Patch(typeof(c7j).GetMethod("kl", any, null, new[] { typeof(dbi), typeof(coh), typeof(object) }, null), postfix: m("Taken"));
+        harmony.Patch(typeof(c7j).GetMethod("kk", any, null, new[] { typeof(dbi), typeof(coh), typeof(object) }, null), postfix: m("Put"));
         harmony.Patch(typeof(ery).GetMethod("mx", any, null, Type.EmptyTypes, null), prefix: m("RollBefore"), postfix: m("Rolled"));
         harmony.Patch(typeof(d2b).GetMethod("a", any, null, new[] { typeof(amc), typeof(LockType), typeof(int) }, null), prefix: m("LockBefore"), postfix: m("LockAfter"));
     }
@@ -215,6 +267,18 @@ static class ContainerHooks
             var taker = __2 is amc ? Character.Of(((amc)__2).a8()) : World.Player;
             var c = new Container(__instance); var item = new Item(__1);
             GameEvents.ItemTaken.Run(h => h(c, item, taker));
+        }
+        catch (Exception ex) { Log.Write("containers: " + ex.Message); }
+    }
+
+    static void Put(c7j __instance, coh __1, object __2)
+    {
+        if (!GameEvents.ItemPut.Any || __1 == null) return;
+        try
+        {
+            var who = __2 is amc ? Character.Of(((amc)__2).a8()) : World.Player;
+            var c = new Container(__instance); var item = new Item(__1);
+            GameEvents.ItemPut.Run(h => h(c, item, who));
         }
         catch (Exception ex) { Log.Write("containers: " + ex.Message); }
     }

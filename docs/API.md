@@ -279,6 +279,7 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `bool Active`
 - `List<CombatFighter> Fighters = new List<CombatFighter>();     // in turn order`
 - `int Current = -1;                                             // index in Fighters of whose turn it is`
+- `int Round;                                                    // Combat.Round`
 
 ## Commands  _(class, Commands.cs)_
 
@@ -314,6 +315,11 @@ A condition on game state, for options, branches and lines.
 - `bool Add(string path, int stacks = 1)` — Adds a stock item by path (it is saved with the container: stock items only).
 - `bool Remove(Item item)`
 - `bool TakeAs(Character who, Item item)` **(preview)** — Takes an item out for who, as the game's loot window does for the player: the container's own "taken" handler runs with who as the taker (an owned container's theft check: witnesses, the owner's reaction). Then Put it into who's bag. False: it isn't in the container.
+- `bool Put(Item item)` **(preview)** — Puts an item in (as dragging it in from a bag: the container's own handler runs; take it out of the bag first).
+- `bool SetItems(IEnumerable<Item> items)` **(preview)** — Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open loot window on it is shown again with them.
+- `bool ShowWindow()` **(preview)** — The game's loot window on it, for the player, as opening it shows it: the same window, its Take all, dragging items in and out (ItemTaking, ItemTaken, ItemPut). Nothing else of opening happens: no walk, no use, its lock and owners aren't asked, Searched stays as it was. False: no player or HUD.
+- `static Container Shown` **(preview)** — The container the game's loot window shows now (null: none), and closing it.
+- `static void CloseWindow()` **(preview)**
 - `Microsoft.Xna.Framework.Vector3 Position`
 - `string Name` — Its shown name (the hover label, e.g. "Locker").
 - `Area Area` — The area it's in (null if not placed).
@@ -614,6 +620,7 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<CraftAttempt>> Crafting = new Hook<Action<CraftAttempt>>("Crafting")`
 - `static readonly Hook<Action<Container, Character, bool>> ContainerOpened = new Hook<Action<Container, Character, bool>>("ContainerOpened");     // container, opener, first time`
 - `static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("ItemTaken")`
+- `static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("ItemPut")` **(preview)** — An item was put into a container (dragged in from a bag in its loot window): container, item, who.
 - `static readonly Hook<Action<LootTarget>> LootGenerated = new Hook<Action<LootTarget>>("LootGenerated")`
 - `static readonly Hook<Action<LockAttempt>> LockAttempted = new Hook<Action<LockAttempt>>("LockAttempted")`
 - `static readonly Hook<Action<DeathAttempt>> Dying = new Hook<Action<DeathAttempt>>("Dying")` **(preview)** — A character is about to die (any cause). Cancel: it doesn't; it's left at 1 health.

@@ -264,7 +264,7 @@ public sealed partial class Coop
                 int v; if (w[1] == myKey && w.Length > 3 && int.TryParse(w[3], out v)) mySheetVersion = v;
                 // Our own, while our shop window is open: kept until it closes (a new body under an open barter window
                 // leaves the window holding the old one). The version counts now.
-                if (w[1] == myKey) OwnSheetDuringShop();
+                if (w[1] == myKey) { lootPending = 0; OwnSheetDuringShop(); }
                 Character old;
                 if (!inWorld || !spawned.TryGetValue(w[1], out old) || old.Area == null) return;
                 // A new sheet (XP, items...): swapped in place (the same body), else a new body where the old one stands.

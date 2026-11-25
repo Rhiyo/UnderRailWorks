@@ -1,12 +1,16 @@
-// Co-op looting. A joined character opening a container on the host (its use, sent by the joiner's click): the host's
-// game doesn't open its loot window (Works' ContainerOpening, cancelled) and sends the contents instead; the joiner's
-// Loot window takes items one by one or all, into the character's own bag on the host (its sheet then goes to the
-// joiner again, so their inventory shows them).
-// Messages, host to joiner: LOOT <id> <name>, LOOTITEM <index> <text>..., LOOTSHOW. Joiner to host: TAKE <id> <index>, TAKEALL <id>.
+// Co-op looting, in the game's own loot window on every screen. A joined character opening a container on the host
+// (its use, sent by the joiner's click): the host's game doesn't open its window (Works' ContainerOpening, cancelled)
+// and sends the container's items instead (packed with the game's serializer: every detail kept). The joiner's game
+// puts them in its copy of the container and opens the game's loot window on it (Container.ShowWindow), so taking,
+// Take all and dragging items in work as in the real game. Each take or put there already happened on the joiner's
+// screen; it goes to the host, which does it for real on its copy (the container's theft check with the joiner's
+// character as the taker), then answers with the sheet's new version only (the joiner has that bag already) and the
+// container's items again. Refused (gone, too far, the host's copy changed meanwhile): the joiner's character and the
+// container come back as the host has them.
+// Messages, host to joiner: LOOT <id> <items> <1: open the window>. Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Xna.Framework;
 using UnderRailWorks;
 
 public sealed partial class Coop
@@ -20,70 +24,96 @@ public sealed partial class Coop
             var seat = seats.Values.FirstOrDefault(s => s.Character == e.Character);
             if (seat == null) return;
             e.Cancel = true;
-            SendLoot(seat, e.Container);
+            SendLoot(seat, e.Container, true);
         }, HookOrder.First);
+        // The joiner's side: what this player did in the game's loot window on the host's container.
+        GameEvents.ItemTaken.Add(this, (box, item, who) => LootDone("TAKE", box, item, who));
+        GameEvents.ItemPut.Add(this, (box, item, who) => LootDone("PUT", box, item, who));
     }
 
-    void SendLoot(Seat seat, Container box)
+    // open: the joiner's character just opened it (their loot window opens); else its items again (a window showing
+    // it follows them).
+    void SendLoot(Seat seat, Container box, bool open = false)
     {
-        seat.Peer.Send("LOOT", box.EntityId, box.Name ?? "Container");
-        var items = box.Items;
-        for (int i = 0; i < items.Count; i++) seat.Peer.Send("LOOTITEM", i, items[i].ToString());
-        seat.Peer.Send("LOOTSHOW");
+        seat.Peer.Send("LOOT", box.EntityId, Convert.ToBase64String(Item.Pack(box.Items)), open ? 1 : 0);
     }
 
-    string Take(Character c, string id, string index)
+    static string LootKey(Item i) { return i.Code + "|" + i.Value + "|" + i.Stacks; }
+
+    // A joiner's take (or put) from the game's loot window on their screen, done here for real.
+    string Loot(Character c, bool take, string id, string what, string version)
     {
         var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat == null) return "";
         var box = World.Containers.FirstOrDefault(x => x.EntityId == id);
-        if (seat == null || box == null) return "that's gone";
-        var at = box.Position;
-        if (Math.Abs(at.X - c.Position.X) + Math.Abs(at.Y - c.Position.Y) > 3.5f) return "you're too far from it";
-        var items = box.Items;
-        var take = index == null ? items : items.Where((x, i) => i.ToString() == index).ToList();
-        // As the game's loot window does for the player: the container's theft check, with this character as the taker.
-        foreach (var item in take) if (box.TakeAs(c, item)) c.Inventory.Put(item);
-        Log.Info(c.Name + " took " + string.Join(", ", take.Select(x => x.ToString()).ToArray()) + " from " + box.Name);
-        SendLoot(seat, box);
-        return take.Count == 0 ? "" : "took " + string.Join(", ", take.Select(x => x.ToString()).ToArray());
+        // Take all sends every item before the first answer: they all say the version the batch started from.
+        int v; bool batch = int.TryParse(version, out v) && v == seat.LootFrom;
+        bool stale = batch ? seat.Character != null && seat.LastSign != null && SignOf(seat.Character) != seat.LastSign : Stale(seat, version);
+        string refused = null;
+        if (box == null) refused = "that's gone";
+        else
+        {
+            var at = box.Position;
+            if (Math.Abs(at.X - c.Position.X) + Math.Abs(at.Y - c.Position.Y) > 3.5f) refused = "you're too far from it";
+        }
+        Item item = null;
+        if (refused == null)
+        {
+            item = (take ? box.Items : c.Inventory.Items).FirstOrDefault(x => LootKey(x) == what);
+            if (item == null) refused = take ? "someone took that first" : "you don't have that any more";
+        }
+        if (refused == null)
+        {
+            // As the game's loot window does for the player: the container's theft check, with this character as the taker.
+            if (take) { box.TakeAs(c, item); c.Inventory.Put(item); }
+            else { c.Inventory.Remove(item); box.Put(item); }
+            Log.Info(c.Name + (take ? " took " : " put ") + item + (take ? " from " : " in ") + box.Name);
+        }
+        // The joiner's screen already shows this: only the new version, unless it went otherwise here or their copy
+        // of the character is behind the host's (then the whole character, as the host has it).
+        if (refused == null && !stale) { var sheet = SheetOf(c); if (sheet != null) { seat.LastSign = SignOf(c); SendSheet(seat, sheet, seat); seat.LootFrom = batch ? v : int.Parse(version); } }
+        else PushSheet(seat);
+        if (box != null) SendLoot(seat, box);
+        return refused ?? "";
+    }
+
+    // A take or put not even tried (the joiner is down, a conversation is going): their character and the container
+    // back as the host has them.
+    void LootRefused(Seat seat, string[] w)
+    {
+        PushSheet(seat);
+        var box = w.Length > 1 ? World.Containers.FirstOrDefault(x => x.EntityId == w[1]) : null;
+        if (box != null) SendLoot(seat, box);
     }
 
     // --- Joiner -------------------------------------------------------------------------------------------------
-    UiWindow lootWindow;
-    UiList lootList;
-    string lootId, lootName;
-    readonly List<string> lootItems = new List<string>();
+    string lootId;     // the host's container our loot window shows
+    int lootPending;   // takes and puts the host hasn't answered yet
 
     bool LootMessage(string[] w)
     {
-        switch (w[0])
-        {
-            case "LOOT": lootId = w.Length > 1 ? w[1] : null; lootName = w.Length > 2 ? w[2] : "Container"; lootItems.Clear(); return true;
-            case "LOOTITEM": if (w.Length > 2) lootItems.Add(w[2]); return true;
-            case "LOOTSHOW": ShowLoot(); return true;
-        }
-        return false;
+        if (w[0] != "LOOT") return false;
+        if (w.Length > 2) ShowLoot(w[1], w[2], w.Length > 3 && w[3] == "1");
+        return true;
     }
 
-    void ShowLoot()
+    void ShowLoot(string id, string items, bool open)
     {
-        if (lootWindow == null || !lootWindow.IsOpen)
+        Simulation.Apply(() =>
         {
-            int w = Ui.S(420), h = Ui.S(340), pad = Ui.S(10);
-            lootWindow = Ui.Window(this, "loot", "Loot", w, h);
-            if (lootWindow == null) return;
-            lootWindow.Closed += () => { lootWindow = null; };
-            w = lootWindow.Width; h = lootWindow.Height;
-            var all = Ui.Button("Take all", () => { if (host != null && lootId != null) host.Send("TAKEALL", lootId); });
-            var close = Ui.Button("Close", () => { if (lootWindow != null) lootWindow.Close(); });
-            int top = lootWindow.Top + Ui.S(4);
-            int by = Ui.AddButtons(lootWindow, new[] { all, close });
-            lootList = Ui.List(w - 2 * pad, by - Ui.S(8) - top);
-            lootList.Selected += row => { if (row >= 0 && row < lootItems.Count && host != null && lootId != null) host.Send("TAKE", lootId, row); };
-            Ui.Add(lootWindow, lootList.View, pad, top);
-        }
-        lootList.Items = lootItems.Count == 0 ? new List<string> { lootName + " is empty." } : lootItems.ToList();
-        lootList.ItemColors = lootList.Items.Select(_ => lootItems.Count == 0 ? Grey : Normal).ToList();
-        lootList.Selection = -1;
+            var box = World.Containers.FirstOrDefault(x => x.EntityId == id);
+            if (box == null) { Log.Warn("loot: the host's container " + id + " isn't in this game"); return; }
+            try { box.SetItems(Item.Unpack(Convert.FromBase64String(items))); } catch (Exception ex) { Log.Error("loot: " + ex.Message); return; }
+            if (open) { lootId = id; if (Container.Shown != box) box.ShowWindow(); }
+        });
+    }
+
+    void LootDone(string kind, Container box, Item item, Character who)
+    {
+        if (host == null || lootId == null || box.EntityId != lootId || who == null || who != World.Player) return;
+        // Our own change, the host's to make: not one for MYSHEET (the host answers with the version; until then the bag
+        // may still be moving: the game puts an item in before taking it out of the bag).
+        lootPending++;
+        host.Send(kind, lootId, LootKey(item), mySheetVersion);
     }
 }

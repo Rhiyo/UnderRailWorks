@@ -66,6 +66,7 @@ namespace UnderRailWorks
             if (m == null || !m.ahg() || !IsTakingTurn) return false;
             var e = m.ahe();
             if (e == null) return false;
+            if (CombatHooks.StartingTurn) { CombatHooks.EndAfterStart = e; return true; }     // the game would undo it now
             e.f();
             return true;
         }

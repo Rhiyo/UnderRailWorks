@@ -131,7 +131,7 @@ namespace UnderRailWorks
                 return sb.ToString();
             });
             // Tests: the controls on screen whose text contains this (their type chain from the screen).
-            Add("UnderRailWorks", "works.findtext", "works.findtext <text>: (tests) controls showing that text, with their parents' types", a =>
+            Add("UnderRailWorks", "works.findtext", "works.findtext <text>: (tests) controls showing that text, with their parents' types and their middle on screen (pixels)", a =>
             {
                 var want = string.Join(" ", a);
                 var root = UiPopups.Screen();
@@ -143,7 +143,11 @@ namespace UnderRailWorks
                     var here = path + "/" + c.GetType().Name;
                     var p = c.GetType().GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
                     var t = p == null || p.PropertyType != typeof(string) ? null : p.GetValue(c, null) as string;
-                    if (t != null && t.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0) found.Add(here + " \"" + t + "\"");
+                    if (t != null && t.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        var at = c.at(); var px = UiScaleFix.ToScreen(new Microsoft.Xna.Framework.Point(at.X + UnderrailDropdownScroll.W(c.Size) / 2, at.Y + UnderrailDropdownScroll.H(c.Size) / 2));
+                        found.Add(here + " \"" + t + "\"" + (c.Visible ? " at " + px.X + " " + px.Y : " (hidden)"));
+                    }
                     foreach (var ch in c.Controls.Cast<euz>().ToList()) walk(ch, here);
                 };
                 walk(root, "");

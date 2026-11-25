@@ -86,6 +86,7 @@ public sealed partial class Coop
     void SendSheet(Seat seat, string sheet, Seat except)
     {
         seat.SheetVersion++;
+        seat.LootFrom = -1;
         seat.Record.Sheet = sheet;
         foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null))
             if (s == except) s.Peer.Send("SHEETVER", seat.SheetVersion); else s.Peer.Send("SHEET", "c:" + seat.Record.Name, sheet, seat.SheetVersion);
@@ -109,7 +110,13 @@ public sealed partial class Coop
                 }
                 return true;
             case "SHOP": case "TRADE": if (w.Length > 1) ShopArrived(w[1]); return true;
-            case "SHEETVER": { int v; if (w.Length > 1 && int.TryParse(w[1], out v)) mySheetVersion = v; return true; }
+            case "SHEETVER":
+            {
+                int v; if (w.Length > 1 && int.TryParse(w[1], out v)) mySheetVersion = v;
+                // Our loot window's takes and puts done on the host: our character as it is now is the host's.
+                if (lootPending > 0) { lootPending = 0; var me = World.Player; if (me != null && me == followed) lastSign = SignOf(me); }
+                return true;
+            }
             case "SHOPEND": if (shopOpen != null && World.IsTrading) Trade.Close(); shopOpen = null; return true;
         }
         return false;
@@ -130,7 +137,7 @@ public sealed partial class Coop
         if ((signTimer -= dt) > 0) return;
         signTimer = 3;
         var me = World.Player;
-        if (me == null || followed == null || me != followed || lastSign == null) return;
+        if (me == null || followed == null || me != followed || lastSign == null || lootPending > 0) return;
         if (SignOf(me) != lastSign) SendMySheet();
     }
 

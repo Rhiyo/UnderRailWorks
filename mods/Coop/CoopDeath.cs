@@ -121,6 +121,7 @@ public sealed partial class Coop
         if (AnyoneStanding() && !(hostOut && !othersPlaying)) return;
         ending = true;
         Notify.Log("Co-op: everyone is down", Bad);
+        foreach (var s in seats.Values.Where(x => x.Peer != null)) s.Peer.Send("GAMEOVER");
         World.EndGame();
     }
 }

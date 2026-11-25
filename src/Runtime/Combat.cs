@@ -210,6 +210,8 @@ static class CombatHooks
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(CombatHooks).GetMethod(n, any));
         harmony.Patch(typeof(crp).GetMethod("f", any, null, Type.EmptyTypes, null), postfix: m("TurnStart"));
+        harmony.Patch(typeof(crp).GetMethod("d", any, null, Type.EmptyTypes, null), postfix: m("TurnStartDone"));     // the next turn
+        harmony.Patch(typeof(crp).GetMethod("g", any, null, Type.EmptyTypes, null), postfix: m("TurnStartDone"));     // the first
         harmony.Patch(typeof(crp).GetMethod("ahq", any), prefix: m("TurnEnd"));
         harmony.Patch(typeof(crp).GetMethod("c", any, null, Type.EmptyTypes, null), postfix: m("RoundEnd"));
         harmony.Patch(typeof(crp).GetMethod("ahn", any), prefix: m("CombatStarting"), postfix: m("CombatStart"));
@@ -227,7 +229,18 @@ static class CombatHooks
     // wasn't going starts the round count.
     static void CombatStarting(crp __instance, out bool __state) { __state = false; try { __state = __instance.ahg(); } catch { } }
     static void CombatStart(bool __state) { if (!__state) Combat.Round = 1; }
-    static void TurnStart(crp __instance) { try { Run("turn start", () => { if (Combat.TurnStarted.Any) { var c = Combat.Current; if (c != null) Combat.TurnStarted.Run(h => h(c)); } }); } catch (Exception ex_) { PatchGuard.Failed("Combat.TurnStart", ex_); }
+    static void TurnStart(crp __instance) { try { Run("turn start", () => { if (Combat.TurnStarted.Any) { var c = Combat.Current; if (c != null) { StartingTurn = true; try { Combat.TurnStarted.Run(h => h(c)); } finally { StartingTurn = false; } } } }); } catch (Exception ex_) { PatchGuard.Failed("Combat.TurnStart", ex_); }
+    }
+    // A turn ended from TurnStarted: the game starts a turn (f) and only then clears its "turn ended" flag (crp.d sets
+    // i = false after f), which undid an end made in between (measured: a downed co-op player's turn never passed).
+    // Such an end is made once the turn start is over.
+    [ThreadStatic] internal static bool StartingTurn;
+    [ThreadStatic] internal static d4n EndAfterStart;
+    static void TurnStartDone(crp __instance)
+    {
+        var e = EndAfterStart; EndAfterStart = null;
+        if (e == null) return;
+        try { if (__instance.ahg() && __instance.ahe() == e) e.f(); } catch (Exception ex) { Log.Write("combat: ending a turn after its start: " + ex.Message); }
     }
     static readonly FieldInfo Ending = typeof(crp).GetField("i", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(crp).GetField("m_i", BindingFlags.Instance | BindingFlags.NonPublic);
     // Only when the game will end the turn (ahq returns at once for a fighter who isn't current, or while a turn is ending).
