@@ -316,7 +316,7 @@ A condition on game state, for options, branches and lines.
 - `bool Remove(Item item)`
 - `bool TakeAs(Character who, Item item)` **(preview)** — Takes an item out for who, as the game's loot window does for the player: the container's own "taken" handler runs with who as the taker (an owned container's theft check: witnesses, the owner's reaction). Then Put it into who's bag. False: it isn't in the container.
 - `bool Put(Item item)` **(preview)** — Puts an item in (as dragging it in from a bag: the container's own handler runs; take it out of the bag first).
-- `bool SetItems(IEnumerable<Item> items)` **(preview)** — Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open loot window on it is shown again with them.
+- `bool SetItems(IEnumerable<Item> items)` **(preview)** — Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open loot window on it follows (its item grid listens to the container's adds and removes).
 - `bool ShowWindow()` **(preview)** — The game's loot window on it, for the player, as opening it shows it: the same window, its Take all, dragging items in and out (ItemTaking, ItemTaken, ItemPut). Nothing else of opening happens: no walk, no use, its lock and owners aren't asked, Searched stays as it was. False: no player or HUD.
 - `static Container Shown` **(preview)** — The container the game's loot window shows now (null: none), and closing it.
 - `static void CloseWindow()` **(preview)**

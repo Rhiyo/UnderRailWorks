@@ -54,13 +54,12 @@ public sealed class Container
         return true;
     }
     // Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open
-    // loot window on it is shown again with them.
+    // loot window on it follows (its item grid listens to the container's adds and removes).
     [Preview("multiplayer: built for Co-op so far")] public bool SetItems(IEnumerable<Item> items)
     {
         if (Simulation.Refuses("Container.SetItems") || items == null || Items_ == null) return false;
         foreach (var i in Items_.z2().ToList()) Items_.z5(i);
         foreach (var i in items) Items_.z3(i.Game, false);
-        if (Shown == this) { ContainerWindow.Toggle(Game); ContainerWindow.Toggle(Game); }
         return true;
     }
     // The game's loot window on it, for the player, as opening it shows it: the same window, its Take all, dragging
