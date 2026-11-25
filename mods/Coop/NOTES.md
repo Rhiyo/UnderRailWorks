@@ -60,4 +60,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over. `coop.ui <window>` opens any Co-op window (tests).
