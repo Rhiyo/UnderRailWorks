@@ -47,11 +47,16 @@ public sealed partial class Coop
         });
         // The game's game over (a death in the player's faction): only when nobody's left playing.
         GameEvents.GameOver.Add(this, g => { if (listener != null && !ending && AnyoneStanding()) g.Cancel = true; }, HookOrder.First);
-        GameEvents.CombatEnded.Add(this, () => { if (listener != null && deathRule == 0) foreach (var c in downed.ToList()) Revive(c, null); });
+        GameEvents.CombatEnded.Add(this, () => { if (listener != null && deathRule == 0 && !ending) foreach (var c in downed.ToList()) Revive(c, null); });
+        // Any damage wakes an incapacitated character (the game's rule: a hit clears incapacitation): a downed player
+        // hit again (the rest of a burst, a bleed) lies down again at once.
+        var knocked = new HashSet<Character>();
+        GameEvents.StatusRemoved.Add(this, s => { if (listener != null && s.Code == "incapacitated" && s.Character != null && downed.Contains(s.Character)) knocked.Add(s.Character); });
         double outOfFight = 0;
         GameEvents.Update.Add(this, dt =>
         {
-            if (listener == null || downed.Count == 0 || deathRule != 0 || Combat.InCombat) { outOfFight = 0; return; }
+            if (knocked.Count > 0) { foreach (var c in knocked.ToList()) if (downed.Contains(c)) StatusEffects.Apply(c, "incapacitated", 0, true); knocked.Clear(); }
+            if (listener == null || downed.Count == 0 || deathRule != 0 || Combat.InCombat || ending) { outOfFight = 0; return; }
             if ((outOfFight += dt) < 3) return;     // downed outside a fight (a trap, a fall): up again after a moment
             outOfFight = 0;
             foreach (var c in downed.ToList()) Revive(c, null);

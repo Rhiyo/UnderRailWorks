@@ -107,7 +107,7 @@ public sealed partial class WorksTest : WorksMod
         DrawProbe();
         GameEvents.StatusApplying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel = true; });
         GameEvents.StatusApplied.Add(this, c => Log.Info("status applied " + c.Code + " (" + c.Name + ")"));
-        GameEvents.StatusRemoved.Add(this, c => Log.Info("status removed " + c.Code));
+        GameEvents.StatusRemoved.Add(this, c => Log.Info("status removed " + c.Code + (c.Code == "incapacitated" && Variables.Global.Get<bool>("wt_trace") ? " at " + Environment.StackTrace.Replace("\n", " / ") : "")));
         GameEvents.LeveledUp.Add(this, l => Log.Info("levelled up to " + l));
         Items.EditDefinition(this, "consumables\\medicine\\bandage", d => { d.Name = "Field Bandage"; d.Value = 99; });
         stimPath = Items.Add(this, "stim", "consumables\\medicine\\bandage", d => { d.Name = "Works Stim"; d.Description = "A test item defined by a mod."; d.Value = 1234; d.Weight = 0.1; });

@@ -45,6 +45,15 @@ add a rule when the player gives one, fix a line when it stops being true.
   window's close event came after the next one opened (the joiner's window closed and never came back).
 - **Conversation text goes as the dialog has it** (`TalkLine.RawText`, its `\r\n` kept): the game's narration layout
   needs the `\r` (with `\n` alone a line repeated).
+- **Looting is the game's loot window on the joiner's copy of the container** (`CoopLoot.cs`): contents from the
+  host, every take/put done on the joiner's screen first, then for real on the host; anything the host refuses puts
+  both sides back. Opening an owned container in its owner's sight provokes them: that's the game's own rule (c7j's
+  protection mode), for the player too.
+- **Any hit wakes an incapacitated character** (the game clears incapacitation on damage): a downed player gets the
+  status again after each hit (`CoopDeath.cs`).
+- **An end-turn from TurnStarted is undone by the game** (it clears "turn ended" after starting the turn); Works makes it
+  once the start is over. And the death screen only comes once no action is under way, so `World.EndGame` ends the
+  fight first.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
