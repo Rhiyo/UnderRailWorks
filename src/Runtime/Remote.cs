@@ -41,13 +41,26 @@ namespace UnderRailWorks
             get
             {
                 var c = Entity as c5x;
-                var walker = c == null ? null : c.GetAspect<ny>(); var order = walker == null ? null : walker.a() as djk;
+                var walker = c == null ? null : c.GetAspect<ny>(); object now = walker == null ? null : walker.a();
+                // Walking to something to use it (a container, a door: the click's walk-and-use, a sequence of steps):
+                // the step under way.
+                if (now is qy && !(now is em1)) now = ((qy)now).aa();
+                var order = now as djk;
                 var tile = order == null ? null : order.fm() as ak1;
-                return tile == null ? (Point?)null : tile.Location;
+                if (tile != null) return tile.Location;
+                // A walk to an object: where its last step goes (the tile beside it the game chose). Once its path is
+                // found, the walk is a sequence of moves (em1.m_l: bpr, each to a point in tiles).
+                var walk = now as em1;
+                var steps = walk == null || WalkSteps == null ? null : WalkSteps.GetValue(walk) as qy;
+                var last = steps == null ? null : steps.ad().OfType<bpr>().LastOrDefault();
+                if (last == null) return null;
+                var end = last.f();
+                return new Point((int)Math.Floor(end.X), (int)Math.Floor(end.Y));
             }
         }
+        static readonly System.Reflection.FieldInfo WalkSteps = typeof(em1).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(qy));
         // It has a walk order (going somewhere or following someone).
-        [Preview("multiplayer: built for Co-op so far")] public bool IsWalking { get { var c = Entity as c5x; var w = c == null ? null : c.GetAspect<ny>(); return w != null && w.a() is em1; } }
+        [Preview("multiplayer: built for Co-op so far")] public bool IsWalking { get { var c = Entity as c5x; var w = c == null ? null : c.GetAspect<ny>(); object now = w == null ? null : w.a(); if (now is qy && !(now is em1)) now = ((qy)now).aa(); return now is em1; } }
 
         // Walks to the object with that EntityId (a door, lever, container, computer...) and uses it, as the player's click
         // does. False: no such object here, or it can't be used.
