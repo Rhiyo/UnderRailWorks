@@ -2,7 +2,7 @@
 # Co-op looting: the joiner (Mira, in the host's save) opens a container nobody owns (as a click on it). The joiner gets
 # the game's own loot window with the host's contents; Take all there moves the items into Mira's bag on the host and
 # on the joiner (no rebuild of the joiner's character); a click on the floor closes the window, as walking away does
-# in the game; opening it again shows it empty.
+# in the game; opening it again shows it empty. An item the host takes meanwhile goes from the joiner's window too.
 #   tools/smoketest/coop-loot.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -38,8 +38,12 @@ shot() { [ -z "$OUT" ] && return; h "$SKILL/shot.sh" "$OUT/$1-host.png" 50 >/dev
 # findtext on the joiner: how many controls show that text ($1), and the first one's middle on screen ($2: "x y").
 found() { printf 'works.findtext Take all\n' > "$JA"; sleep 2; grep "works.findtext Take all ->" "$JL" | tail -1; }
 printf 'works.var wt_god true\nwt.goto 19 3\n' > "$HA"; sleep 4; printf 'wt.put Mira 13 3\n' > "$HA"; sleep 6
+printf 'wt.addto 0101e9bb currency\\StygianCoin\n' > "$HA"; sleep 2     # two items in the footlocker
 printf 'coop.lootnear free\n' > "$JA"; waitfor "$HL" "Mira: use" 20; sleep 8
 j "$SKILL/inp.sh" focus move 640 300 >/dev/null 2>&1; shot 1-open
+OPEN=$(found)
+# The host takes one while the joiner has it open: the joiner's copy follows.
+printf 'wt.boxcount 0101e9bb\n' > "$JA"; sleep 2; printf 'wt.takefrom 0101e9bb\n' > "$HA"; sleep 3; printf 'wt.boxcount 0101e9bb\n' > "$JA"; sleep 2
 OPEN=$(found)
 xy=$(echo "$OPEN" | grep -o ' at [0-9]* [0-9]*' | head -1 | sed 's/ at //')
 [ -n "$xy" ] && j "$SKILL/inp.sh" focus click $xy >/dev/null 2>&1
@@ -57,6 +61,8 @@ check "the joiner got the world"                 "$HL" "Coop: tester is in the w
 check "the host's Mira opens the container"     "$HL" "Coop: Mira: use .*: going"
 never "the host's game opens no window of its own" "$HL" "container opened by asd"
 is    "the joiner has the game's loot window"     "$OPEN" "-> [1-9].*/c15/"
+check "the host's take reaches the joiner (2 items, then 1)" "$JL" "wt.boxcount 0101e9bb -> items 2"
+c=$(grep "wt.boxcount 0101e9bb ->" "$JL" | tail -1); if echo "$c" | grep -q "items 1"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: after the host's take the joiner's footlocker has 1 item (got: $c)"; fi
 check "Take all: done on the host"              "$HL" "Coop: Mira took .* from Footlocker"
 check "the host's Mira has it"                   "$HL" "bagof Mira: .*"
 check "the joiner's Mira has it"                 "$JL" "console: wt.bag -> .+"

@@ -228,6 +228,17 @@ public sealed partial class WorksTest : WorksMod
             var c = World.Characters.FirstOrDefault(x => x.Name == args[0]);
             return "talk: " + (c == null ? "none" : c.Name + " " + Dialogs.Start(c, args[1]));
         });
+        Commands.Add(this, "wt.takefrom", "wt.takefrom <id start>: the player takes the first item from that container (as its loot window would)", args =>
+        {
+            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            if (box == null || box.Items.Count == 0) return "nothing there";
+            var item = box.Items[0];
+            if (!box.TakeAs(World.Player, item)) return "not taken";
+            World.Player.Inventory.Put(item);
+            return "took " + item + "; left " + box.Items.Count;
+        });
+        Commands.Add(this, "wt.addto", "wt.addto <id start> <item path>: a stock item into that container", args => { var box = args.Length < 2 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : box.Add(args[1]) ? "added; items " + box.Items.Count : "not added"; });
+        Commands.Add(this, "wt.boxcount", "wt.boxcount <id start>: how many items that container has here", args => { var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : "items " + box.Items.Count; });
         Commands.Add(this, "wt.containers", "wt.containers: the zone's containers, name and place", args =>
         {
             Log.Info("containers: " + string.Join("; ", World.Containers.Select(c => c.EntityId.Substring(0, 8) + " " + c.Name + " (" + c.Items.Count + ")" + (c.Owned ? " owned" : "") + " @" + c.Position.X + "," + c.Position.Y + " " + (c.Area == null ? "?" : c.Area.Name))));

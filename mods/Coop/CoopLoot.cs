@@ -24,12 +24,28 @@ public sealed partial class Coop
             var seat = seats.Values.FirstOrDefault(s => s.Character == e.Character);
             if (seat == null) return;
             e.Cancel = true;
+            seat.LootBox = e.Container.EntityId;
             SendLoot(seat, e.Container, true);
         }, HookOrder.First);
-        // The joiner's side: what this player did in the game's loot window on the host's container.
-        GameEvents.ItemTaken.Add(this, (box, item, who) => LootDone("TAKE", box, item, who));
-        GameEvents.ItemPut.Add(this, (box, item, who) => LootDone("PUT", box, item, who));
+        // Host: a container changed (the host's own loot window, a joiner's take done here): every joiner who opened it
+        // gets its items again, once per update (Take all changes it item by item). Joiner: what this player did in the
+        // game's loot window on the host's container.
+        GameEvents.ItemTaken.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("TAKE", box, item, who); });
+        GameEvents.ItemPut.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("PUT", box, item, who); });
+        GameEvents.Update.Add(this, dt =>
+        {
+            if (lootChanged.Count == 0) return;
+            var ids = lootChanged.ToList(); lootChanged.Clear();
+            if (listener == null) return;
+            foreach (var id in ids)
+            {
+                var box = World.Containers.FirstOrDefault(x => x.EntityId == id);
+                if (box == null) continue;
+                foreach (var s in seats.Values.Where(x => x.Peer != null && x.InWorld && x.LootBox == id)) SendLoot(s, box);
+            }
+        });
     }
+    readonly HashSet<string> lootChanged = new HashSet<string>();     // host: containers whose items changed this update
 
     // open: the joiner's character just opened it (their loot window opens); else its items again (a window showing
     // it follows them).
@@ -73,7 +89,7 @@ public sealed partial class Coop
         // of the character is behind the host's (then the whole character, as the host has it).
         if (refused == null && !stale) { var sheet = SheetOf(c); if (sheet != null) { seat.LastSign = SignOf(c); SendSheet(seat, sheet, seat); seat.LootFrom = batch ? v : int.Parse(version); } }
         else PushSheet(seat);
-        if (box != null) SendLoot(seat, box);
+        if (box != null) { SendLoot(seat, box); lootChanged.Add(box.EntityId); }     // and to anyone else looting it
         return refused ?? "";
     }
 
