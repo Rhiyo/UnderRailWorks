@@ -475,6 +475,34 @@ public sealed partial class WorksTest : WorksMod
             bool ok = c.TakeFeat(name); c.Refresh();
             return (ok ? "took " : "couldn't take ") + name + "; feats " + string.Join(", ", c.Feats.ToArray()) + "; left " + c.FeatPoints + "; available " + c.FeatsAvailable.Count;
         });
+        Commands.Add(this, "wt.reloadof", "wt.reloadof <name>: that character reloads the weapon in hand from its bag (Character.Reload)", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            return c == null ? "none" : "reload " + c.Name + ": " + c.Reload();
+        });
+        // A change inside an item (as a shot fired or wear would be): a value kept on the character's primary weapon, else
+        // its bag's first item.
+        Commands.Add(this, "wt.itemmark", "wt.itemmark <name> <value>: a value kept on that character's primary weapon (else its first bag item)", args =>
+        {
+            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var item = c == null ? null : c.Equipment[EquipSlot.PrimaryWeapon] ?? c.Inventory.Items.FirstOrDefault();
+            if (item == null) return "none";
+            item.SetValue("wt_mark", args[1]);
+            return "marked " + item.Name + " " + args[1];
+        });
+        Commands.Add(this, "wt.itemmarkof", "wt.itemmarkof [name]: the value wt.itemmark kept (any item of the character's)", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            if (c == null) return "none";
+            var item = c.Inventory.Items.Concat(c.Equipment.All.Values).FirstOrDefault(i => i.GetValue("wt_mark") != null);
+            return "mark " + (item == null ? "(none)" : item.Name + " " + item.GetValue("wt_mark"));
+        });
+        Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            if (c == null) return "none";
+            return "rounds " + c.Name + ": " + string.Join(", ", c.Equipment.All.Where(kv => kv.Value.LoadedRounds >= 0).Select(kv => kv.Key + " " + kv.Value.LoadedRounds).ToArray());
+        });
         Commands.Add(this, "wt.where", "wt.where", args => { Log.Info("player at " + World.Player.Position); return "where"; });
         Commands.Add(this, "wt.doors", "wt.doors: the doors near the player", args => { var p = World.Player.Position; Log.Info("doors: " + string.Join("; ", World.Doors.Where(d => Math.Abs(d.Position.X - p.X) + Math.Abs(d.Position.Y - p.Y) < 25).Select(d => d.EntityId.Substring(0, 8) + " at " + d.Position + (d.IsOpen ? " open" : " closed") + (d.IsLocked ? " locked" : "")).ToArray())); return "doors"; });
         Commands.Add(this, "wt.exits", "wt.exits: zone exit tiles in this area", args => { Log.Info("exits: " + string.Join(" ", World.ExitTiles.Select(t => t.X + "," + t.Y).ToArray())); return "exits"; });

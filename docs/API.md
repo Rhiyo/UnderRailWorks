@@ -846,6 +846,7 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 - `static bool operator ==(Item a, Item b)`
 - `static bool operator !=(Item a, Item b)`
 - `string Code`
+- `int LoadedRounds` **(preview)** — Rounds loaded in a firearm (cd1.LoadedAmmo); -1 for anything else.
 - `Item Split(int stacks)` **(preview)** — Splits stacks off into a new item (the game's own copy, coh.fy(): same condition and details, a new id); this one keeps the rest. Null if stacks isn't less than this item's stacks (take the whole item instead).
 - `bool IsQuestItem` **(preview)** — A quest ("plot") item: its definition's category is the one the game's own scripts keep safe (bk3.bi() == a0.c: never stolen from the player's house, moved off corpses to safety, never deleted), or its code starts "plot.".
 - `string Name`

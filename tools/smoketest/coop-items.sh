@@ -2,7 +2,7 @@
 # Co-op items: a joiner (Mira) equips gear by dragging it onto her body, uses a health hypo from the inventory (the
 # inventory stays open), drops a pistol on the ground (the host drops it where Mira stands; the bag reaches the joiner
 # with the same id and its items), opens the bag and takes the pistol back; the host drops a knife: the joiner gets
-# that bag with the knife in it.
+# that bag with the knife in it. A change inside one of Mira's items on the host survives her next change of her own.
 #   tools/smoketest/coop-items.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -61,6 +61,11 @@ h "$SKILL/inp.sh" focus move 640 300 key 0x49 >/dev/null 2>&1; sleep 3; drag h 8
 printf 'wt.containers\n' > "$HA"; sleep 3
 HB=$(grep 'WorksTest: containers:' "$HL" | tail -1 | tr ';' '\n' | grep 'Stuff (1) @19,3' | awk '{print $1}')
 printf 'wt.boxcount %s\n' "${HB:-none}" > "$JA"; sleep 3
+# A change inside one of Mira's items on the host (as a shot fired or wear): her next change of her own (the jacket off)
+# must not bring the old item back. The host's copy goes to her first (her sheet made from it keeps the change).
+printf 'wt.itemmark Mira 42\n' > "$HA"; sleep 9; printf 'wt.itemmarkof\n' > "$JA"; sleep 2
+j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 3; drag j 778 306 1100 450; sleep 9
+printf 'wt.itemmarkof Mira\nwt.bagof Mira\n' > "$HA"; printf 'wt.itemmarkof\n' > "$JA"; sleep 3
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -83,6 +88,9 @@ check "the joiner takes it back from the bag"       "$HL" "Coop: Mira took Biere
 is    "... Mira has it on the host"                 "$(grep 'bagof Mira:' "$HL" | tail -1)" "beretta99"
 is    "... and on the joiner"                       "$(grep 'wt.bag ->' "$JL" | tail -1)" "beretta99"
 is    "the host's drop reaches the joiner with the knife" "$(grep 'wt.boxcount .* ->' "$JL" | tail -1)" "items 1"
+is    "a change inside an item on the host reaches the joiner" "$(grep 'wt.itemmarkof ->' "$JL" | sed -n 1p)" "mark .* 42"
+is    "... the joiner's next change (jacket off) is taken" "$(grep 'bagof Mira:' "$HL" | tail -1)" "jkkTacticalVest"
+is    "... and keeps the host's change (nothing comes back)" "$(grep 'wt.itemmarkof Mira ->' "$HL" | tail -1)" "mark .* 42"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done

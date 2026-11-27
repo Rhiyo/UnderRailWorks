@@ -109,6 +109,8 @@ public sealed partial class Item
     public static bool operator !=(Item a, Item b) { return !(a == b); }
     internal Item(coh item) { Game = item; }
     public string Code { get { return Game.Definition == null ? "" : Game.Definition.a5(); } }
+    // Rounds loaded in a firearm (cd1.LoadedAmmo); -1 for anything else.
+    [Preview("multiplayer: built for Co-op so far")] public int LoadedRounds { get { var w = Game as cd1; return w == null || w.LoadedAmmo == null ? -1 : w.LoadedAmmo.Count; } }
     // Splits stacks off into a new item (the game's own copy, coh.fy(): same condition and details, a new id); this one
     // keeps the rest. Null if stacks isn't less than this item's stacks (take the whole item instead).
     [Preview("multiplayer: built for Co-op so far")] public Item Split(int stacks)

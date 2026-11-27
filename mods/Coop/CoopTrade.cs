@@ -11,12 +11,21 @@ using UnderRailWorks;
 
 public sealed partial class Coop
 {
-    // What a change worth a new sheet looks like (the sheet's bytes change all the time: its fog of war, clocks).
+    // What a change worth a new sheet looks like (the sheet's bytes change all the time: its fog of war, clocks). The
+    // items whole (packed with the game's serializer: rounds loaded, condition, charges, values kept on them), not just
+    // their names: a change inside an item on the host (a shot fired) once went unseen, and a joiner's sheet taken
+    // after it brought the rounds back.
     static string SignOf(Character c)
     {
         if (c == null) return "";
         return c.Level + "|" + c.Experience + "|" + string.Join(",", c.Inventory.Items.Select(i => i.Name + "x" + i.Stacks).OrderBy(x => x).ToArray())
-            + "|" + string.Join(",", c.Equipment.All.Select(kv => kv.Key + "=" + kv.Value.Name).OrderBy(x => x).ToArray());
+            + "|" + string.Join(",", c.Equipment.All.Select(kv => kv.Key + "=" + kv.Value.Name).OrderBy(x => x).ToArray())
+            + "|" + ItemsPrint(c);
+    }
+    static string ItemsPrint(Character c)
+    {
+        var items = c.Inventory.Items.Concat(c.Equipment.All.OrderBy(kv => kv.Key.ToString()).Select(kv => kv.Value)).ToList();
+        using (var sha = System.Security.Cryptography.SHA1.Create()) return Convert.ToBase64String(sha.ComputeHash(Item.Pack(items)));
     }
 
     // --- Host ---------------------------------------------------------------------------------------------------
