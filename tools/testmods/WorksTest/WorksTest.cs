@@ -520,6 +520,20 @@ public sealed partial class WorksTest : WorksMod
             c.SetBaseSkill(args[1], int.Parse(args[2]));
             return "skill " + c.Name + " " + args[1] + " " + c.Skill(args[1]);
         });
+        GameEvents.ItemMoving.Add(this, m => Log.Info("moving " + m.Item.Name + ": " + m.From + " -> " + m.To));
+        Commands.Add(this, "wt.places", "wt.places [name]: the places in that character's inventory window (ItemMoves.Places)", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            if (c == null) return "none";
+            return "places " + c.Name + ": " + string.Join("; ", ItemMoves.Places(c).Select(kv => kv.Key + (kv.Value == null ? "" : " = " + kv.Value.Name)).ToArray());
+        });
+        Commands.Add(this, "wt.moveas", "wt.moveas <name> <from> <to>: that character moves an item as the player's drag would (ItemMoves.MoveAs)", args =>
+        {
+            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            if (c == null) return "none";
+            var why = ItemMoves.MoveAs(c, args[1], args[2]);
+            return "moveas " + c.Name + " " + args[1] + " -> " + args[2] + ": " + (why ?? "done");
+        });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;

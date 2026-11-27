@@ -10,7 +10,8 @@
 // Dropping on the ground: a joiner's drop goes to the host (DROP), which drops it where their character stands; bags on
 // the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then looted as any container.
 // Messages, host to joiner: LOOT <id> <items> <1: open the window>; BAG <id> <x> <y> <items>; BAGGONE <id>.
-// Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>; DROP <code|value|stacks>.
+// Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>; DROP <code|value|stacks>; MOVE <from> <to>
+// (places in their inventory window, as Works' ItemMoves names them).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,6 +36,14 @@ public sealed partial class Coop
         // game's loot window on the host's container.
         GameEvents.ItemTaken.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("TAKE", box, item, who); });
         GameEvents.ItemPut.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("PUT", box, item, who); });
+        // Joiner: a move between our own bag, gear and quick slots is the host's to make (with the game's rules and our
+        // AP there): it doesn't happen here; our character comes back from the host as it made it.
+        GameEvents.ItemMoving.Add(this, e =>
+        {
+            if (host == null || !inWorld || e.Character == null || e.Character != World.Player) return;
+            e.Cancel = true;
+            host.Send("MOVE", e.From, e.To);
+        });
         // Joiner: an item dragged onto the ground is the host's to drop (where our character stands there): it stays in our
         // bag until the host's answer (our character without it, and the bag on the ground).
         GameEvents.ItemDropping.Add(this, e =>
@@ -102,6 +111,19 @@ public sealed partial class Coop
         else PushSheet(seat);
         if (box != null) { SendLoot(seat, box); lootChanged.Add(box.EntityId); }     // and to anyone else looting it
         return refused ?? "";
+    }
+
+    // A joiner's move in their inventory window, made here as the game makes the player's (ItemMoves.MoveAs: its
+    // checks, its AP cost in a fight). In a fight only on their turn (in the game the player's window can't be used
+    // otherwise). Their character goes back to them either way (as it is now here).
+    string Move(Character c, string from, string to)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat == null) return "";
+        string why = Combat.InCombat && c.IsInCombat && Combat.Current != c ? "wait for your turn" : ItemMoves.MoveAs(c, from, to);
+        Log.Info(c.Name + ": move " + from + " -> " + to + ": " + (why ?? "done") + Points(c));
+        PushSheet(seat);
+        return why == null ? "" : "can't move that: " + why;
     }
 
     // A joiner's drop on the ground, done here where their character stands (their copy kept the item until now).

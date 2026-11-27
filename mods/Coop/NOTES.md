@@ -62,10 +62,21 @@ add a rule when the player gives one, fix a line when it stops being true.
   both sides (not drawn). The display name ("Stuff") isn't the template ("DroppedItem").
 - **Using an item from the inventory** goes to the host (ABILITY); the host's answer is the joiner's whole sheet, which
   rebuilds their character and the HUD: the game windows that were open are opened again.
+- **The host makes a joiner's changes** (Nov 28 2026, in progress): a joiner's game doesn't change their own character;
+  it sends what the player did and the host does it with the game's own code, acting as that character. Done: moves in
+  the inventory window (MOVE: Works' ItemMoves; the host builds the game's inventory window for the joined character
+  off screen, makes it the game state's player for the call and runs the game's drop, c69.a: its checks, AP in a fight).
+  Measured before: a joiner's copy isn't in the fight, so their equips there were free (the host paid 50 AP for a knife),
+  and their whole sheet sent back (MYSHEET) undid the host's own changes (rounds, wear). Still on MYSHEET: splitting
+  stacks, reloading by drag, level-ups, crafting; the next steps move them to requests too, then MYSHEET goes.
+- **An off-screen game window must be detached** (euz.am()/bn(): each control's i0/i1): the bag view subscribes to the
+  bag's events, and a character whose bag holds a window's handlers can't be saved or exported.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
 
+- `tools/smoketest/coop-fightgear.sh`: weapon changes in a fight (refused off turn, the game's AP cost on it, full AP
+  and MP the next turn, attacks still spend AP).
 - `tools/smoketest/coop-items.sh`: equip by dragging, a hypo from the inventory (it stays open), a joiner's drop
   and taking it back, the host's drop reaching the joiner.
 

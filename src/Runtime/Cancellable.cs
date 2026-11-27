@@ -182,6 +182,7 @@ namespace UnderRailWorks.Internal
         // refused, nothing moves. Once per move (the item coming back in a swap isn't asked).
         static bool Move(ebk __0, ebk __1, coh __2, ref bool __result)
         {
+            if (!ItemMoveHooks.Allow(__0, __1, __2)) { __result = false; return false; }
             if (!GameEvents.Equipping.Any || __1 == null || __2 == null || World.Player == null) return true;
             var t = __1.GetType();
             if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(TimelapseVertigo.UI.Controls.PlayerGearItemSlotControl<>)) return true;

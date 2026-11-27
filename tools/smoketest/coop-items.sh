@@ -92,6 +92,7 @@ is    "a change inside an item on the host reaches the joiner" "$(grep 'wt.itemm
 is    "... the joiner's next change (jacket off) is taken" "$(grep 'bagof Mira:' "$HL" | tail -1)" "jkkTacticalVest"
 is    "... and keeps the host's change (nothing comes back)" "$(grep 'wt.itemmarkof Mira ->' "$HL" | tail -1)" "mark .* 42"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"
+never "the joined character can always be exported (no window left holding it)" "$HL" "can.t export"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op items test: $pass passed, $fail failed (logs: $HL, $JL)"
