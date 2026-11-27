@@ -450,6 +450,9 @@ namespace UnderRailWorks
             sheet.Uid = old.Uid;     // the same character to the game (who did what)
             sheet.a((b0b)body);
             World.SheetProvider.SetValue(aspect, new StandAloneProvider<efk>(sheet));
+            // Its stats worked out on this body (efk.bl(), as the game does after any change): a sheet read from a file
+            // isn't, and a fight's turn takes its AP and MP from them (measured: AP 10, MP 0 the turn after a swap).
+            sheet.bl();
             Health = Math.Min(health, MaxHealth);
             FightKeepsUp(old, sheet);
             return true;
