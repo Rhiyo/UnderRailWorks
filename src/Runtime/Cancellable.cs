@@ -14,6 +14,9 @@ namespace UnderRailWorks
     public class Cancellable { internal Cancellable() { } public bool Cancel { get; set; } }
     public sealed class TradeStart : Cancellable { internal TradeStart() { } public Character Merchant { get; internal set; } }
     public sealed class ContainerOpen : Cancellable { internal ContainerOpen() { } public Container Container { get; internal set; } public Character Character { get; internal set; } }
+    // The player dropping an item on the ground (dragged out of a window onto the world). Cancel: it goes back where
+    // it came from.
+    [Preview("multiplayer: built for Co-op so far")] public sealed class ItemDrop : Cancellable { internal ItemDrop() { } public Item Item { get; internal set; } public Character Character { get; internal set; } }
     public sealed class ItemTake : Cancellable { internal ItemTake() { } public Container Container { get; internal set; } public Item Item { get; internal set; } public Character Character { get; internal set; } }
     public sealed class DialogStart : Cancellable { internal DialogStart() { } public string Name { get; set; } public Character With { get; internal set; } }
     // The player putting an item into a gear or quick slot (Cancel: it stays where it was). The game's own scripted
@@ -46,6 +49,7 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<NewCharacter>> CharacterCreated = new Hook<Action<NewCharacter>>("CharacterCreated");
         public static readonly Hook<Action<ContainerOpen>> ContainerOpening = new Hook<Action<ContainerOpen>>("ContainerOpening");
         // An item about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too).
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemDrop>> ItemDropping = new Hook<Action<ItemDrop>>("ItemDropping");
         public static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("ItemTaking");
         // A conversation about to open (Cancel, or change Name to open another). Not combat barks.
         public static readonly Hook<Action<DialogStart>> DialogStarting = new Hook<Action<DialogStart>>("DialogStarting");
@@ -120,6 +124,19 @@ namespace UnderRailWorks.Internal
         } catch (Exception ex_) { PatchGuard.Failed("Cancellable.Open", ex_); return true; }
     }
 
+        // The ground's drop target (b3g.yb: the loot bag on the player's tile). Cancelled: the item itself comes back,
+        // and the game's drop (c69.a) puts it back into the window it came from.
+        static bool Drop(coh __0, ref coh __result)
+        { try {
+            if (!GameEvents.ItemDropping.Any || __0 == null) return true;
+            var e = new ItemDrop { Item = new Item(__0), Character = World.Player };
+            GameEvents.ItemDropping.Run(h => h(e));
+            if (!e.Cancel) return true;
+            __result = __0;
+            return false;
+        } catch (Exception ex_) { PatchGuard.Failed("Cancellable.Drop", ex_); return true; }
+    }
+
         static bool Take(c7j __instance, coh __1, object __2, ref bool __result)
         { try {
             if (!GameEvents.ItemTaking.Any || __1 == null) return true;
@@ -186,6 +203,7 @@ namespace UnderRailWorks.Internal
             harmony.Patch(typeof(dka).GetMethods(any).First(x => x.Name == "amw" && x.GetParameters().Length == 2), prefix: m("Trade"));
             harmony.Patch(typeof(c7j).GetMethod("mz", any, null, new[] { typeof(c5x), typeof(string) }, null), prefix: m("Open"));
             harmony.Patch(typeof(c7j).GetMethod("kj", any, null, new[] { typeof(dbi), typeof(coh), typeof(object) }, null), prefix: m("Take"));
+            harmony.Patch(typeof(b3g).GetMethod("yb", any, null, new[] { typeof(coh), typeof(bool) }, null), prefix: m("Drop"));
             harmony.Patch(typeof(c69).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(ebk), typeof(ebk), typeof(coh), typeof(bool) }, null), prefix: m("Move"));
             harmony.Patch(typeof(a0l).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(c5x), typeof(c2w), typeof(int), typeof(Microsoft.Xna.Framework.Point?) }, null), prefix: m("Leave"));
             harmony.Patch(typeof(eed).GetMethod("b", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null), postfix: m("Refreshed"));

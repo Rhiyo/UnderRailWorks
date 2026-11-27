@@ -54,9 +54,20 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **An end-turn from TurnStarted is undone by the game** (it clears "turn ended" after starting the turn); Works makes it
   once the start is over. And the death screen only comes once no action is under way, so `World.EndGame` ends the
   fight first.
+- **Dropping on the ground** (`CoopLoot.cs`, `Mirror.cs`): the game drops into a loot bag on the dropper's tile
+  (b3g.yb -> et5.a; one bag per tile, reused; a flotsam crate on water). A joiner's drop is cancelled there
+  (Works' ItemDropping: the item goes back to the bag) and done by the host (DROP -> Containers.DropOnGround); every
+  loot bag on the host's ground goes to joiners as BAG with the same id and its items, again when they change. Before
+  this, a joiner's drop made a bag on their copy only and the item was gone for good. Empty bags stay as entities on
+  both sides (not drawn). The display name ("Stuff") isn't the template ("DroppedItem").
+- **Using an item from the inventory** goes to the host (ABILITY); the host's answer is the joiner's whole sheet, which
+  rebuilds their character and the HUD: the game windows that were open are opened again.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
+
+- `tools/smoketest/coop-items.sh`: equip by dragging, a hypo from the inventory (it stays open), a joiner's drop
+  and taking it back, the host's drop reaching the joiner.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;

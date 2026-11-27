@@ -7,7 +7,10 @@
 // character as the taker), then answers with the sheet's new version only (the joiner has that bag already) and the
 // container's items again. Refused (gone, too far, the host's copy changed meanwhile): the joiner's character and the
 // container come back as the host has them.
-// Messages, host to joiner: LOOT <id> <items> <1: open the window>. Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>.
+// Dropping on the ground: a joiner's drop goes to the host (DROP), which drops it where their character stands; bags on
+// the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then looted as any container.
+// Messages, host to joiner: LOOT <id> <items> <1: open the window>; BAG <id> <x> <y> <items>; BAGGONE <id>.
+// Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>; DROP <code|value|stacks>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +35,14 @@ public sealed partial class Coop
         // game's loot window on the host's container.
         GameEvents.ItemTaken.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("TAKE", box, item, who); });
         GameEvents.ItemPut.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("PUT", box, item, who); });
+        // Joiner: an item dragged onto the ground is the host's to drop (where our character stands there): it stays in our
+        // bag until the host's answer (our character without it, and the bag on the ground).
+        GameEvents.ItemDropping.Add(this, e =>
+        {
+            if (host == null || !inWorld || e.Item == null) return;
+            e.Cancel = true;
+            host.Send("DROP", LootKey(e.Item));
+        });
         GameEvents.Update.Add(this, dt =>
         {
             if (lootChanged.Count == 0) return;
@@ -91,6 +102,21 @@ public sealed partial class Coop
         else PushSheet(seat);
         if (box != null) { SendLoot(seat, box); lootChanged.Add(box.EntityId); }     // and to anyone else looting it
         return refused ?? "";
+    }
+
+    // A joiner's drop on the ground, done here where their character stands (their copy kept the item until now).
+    string Drop(Character c, string what)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat == null) return "";
+        var item = c.Inventory.Items.FirstOrDefault(x => LootKey(x) == what);
+        if (item == null) { PushSheet(seat); return "you don't have that any more"; }
+        if (!c.Inventory.Remove(item)) return "you can't drop that";
+        var bag = Containers.DropOnGround(c, item);
+        if (bag == null) { c.Inventory.Put(item); return "there's no room to drop it"; }
+        Log.Info(c.Name + " dropped " + item + " (" + bag.EntityId.Substring(0, 8) + ")");
+        PushSheet(seat);     // their character without it
+        return "";
     }
 
     // A take or put not even tried (the joiner is down, a conversation is going): their character and the container

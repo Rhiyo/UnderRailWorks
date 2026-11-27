@@ -29,6 +29,8 @@ public sealed class Container
     // The game's id for its object (kept in saves; World.ByEntityId's kind of id).
     public string EntityId { get { return Game.a8().qe().ToString(); } }
     public MapObject Entity { get { return new MapObject(Game.a8()); } }
+    // A bag of items on the ground (a drop, a creature's remains): what the game made with et5 (its "IsLootbag" property).
+    [Preview("multiplayer: built for Co-op so far")] public bool IsLootBag { get { var a = Game.a8().GetAspect<a3f>(); return a != null && a.a().GetPrimitivePropertyValue<bool>("IsLootbag", false).Value; } }
     // Opened before (the game's Inspected flag).
     public bool Searched { get { return Game.Inspected; } }
     public IList<Item> Items { get { return Items_ == null ? new List<Item>() : Items_.z2().Select(i => new Item(i)).ToList(); } }
@@ -183,6 +185,40 @@ public static partial class GameEvents
 
 public static class Containers
 {
+    // Drops an item on the ground where who stands, as dragging it out of the inventory does (b3g.yb -> et5.a): into
+    // the tile's loot bag, made if there's none ("DroppedItem"; a flotsam crate on water, without its waves). Take it
+    // out of the bag first. Null: no place for it (who isn't in an area).
+    [Preview("multiplayer: built for Co-op so far")] public static Container DropOnGround(Character who, Item item)
+    {
+        if (Simulation.Refuses("Containers.DropOnGround") || who == null || item == null) return null;
+        var tile = TileOf(who);
+        if (tile == null) return null;
+        var bag = et5.a(tile, aw1.d(tile) ? "FlotsomLootCrateBase" : "DroppedItem", new List<coh> { item.Game }, false, false, false);
+        var c = bag == null ? null : bag.GetAspect<bim>() as c7j;
+        return c == null ? null : new Container(c);
+    }
+    // A loot bag on a tile of the player's area with that id: a copy of another game's (Simulation.Apply). One already
+    // there is given that id. It looks as a drop there does (a bag; a flotsam crate on water), whatever made the original.
+    [Preview("multiplayer: built for Co-op so far")] public static Container LootBagAt(int x, int y, string entityId)
+    {
+        Guid id;
+        if (Simulation.Refuses("Containers.LootBagAt") || !Guid.TryParse(entityId ?? "", out id)) return null;
+        var p = World.Player; var body = p == null ? null : p.Entity;
+        var tile = body == null || body.Area == null ? null : body.Area.b(x, y);
+        if (tile == null) return null;
+        var bag = et5.a(tile, aw1.d(tile) ? "FlotsomLootCrateBase" : "DroppedItem", new List<coh>(), false, true, true);
+        if (bag == null) return null;
+        bag.i(id);
+        var c = bag.GetAspect<bim>() as c7j;
+        return c == null ? null : new Container(c);
+    }
+    static ak1 TileOf(Character who)
+    {
+        var body = who.Entity; if (body == null || body.Area == null) return null;
+        var at = body.aj();
+        return body.Area.b((int)at.X, (int)at.Y);
+    }
+
     internal static bool AddTo(dbi bag, string path, int stacks)
     {
         if (bag == null || stacks <= 0) return false;

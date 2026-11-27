@@ -246,7 +246,7 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `int SkillPoints`
 - `int FeatPoints`
 - `IList<string> AbilityNames`
-- `IList<string> SkillNames`
+- `IList<string> SkillNames` — The skills its page shows (an expansion's only while that expansion is on in this game).
 - `int BaseAbility(string name)`
 - `int BaseSkill(string name)`
 - `IList<string> Feats`
@@ -332,6 +332,7 @@ A condition on game state, for options, branches and lines.
 - `static bool operator !=(Container a, Container b)`
 - `string EntityId` — The game's id for its object (kept in saves; World.ByEntityId's kind of id).
 - `MapObject Entity`
+- `bool IsLootBag` **(preview)** — A bag of items on the ground (a drop, a creature's remains): what the game made with et5 (its "IsLootbag" property).
 - `bool Searched` — Opened before (the game's Inspected flag).
 - `IList<Item> Items`
 - `bool Add(string path, int stacks = 1)` — Adds a stock item by path (it is saved with the container: stock items only).
@@ -358,6 +359,8 @@ A condition on game state, for options, branches and lines.
 
 ## Containers  _(class, Containers.cs)_
 
+- `static Container DropOnGround(Character who, Item item)` **(preview)** — Drops an item on the ground where who stands, as dragging it out of the inventory does (b3g.yb -> et5.a): into the tile's loot bag, made if there's none ("DroppedItem"; a flotsam crate on water, without its waves). Take it out of the bag first. Null: no place for it (who isn't in an area).
+- `static Container LootBagAt(int x, int y, string entityId)` **(preview)** — A loot bag on a tile of the player's area with that id: a copy of another game's (Simulation.Apply). One already there is given that id. It looks as a drop there does (a bag; a flotsam crate on water), whatever made the original.
 
 ## ContentIndex  _(class, Progress.cs)_
 
@@ -633,7 +636,8 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<TradeStart>> TradeOpening = new Hook<Action<TradeStart>>("TradeOpening")`
 - `static readonly Hook<Action<NewCharacter>> CharacterCreated = new Hook<Action<NewCharacter>>("CharacterCreated")` **(preview)** — A new game's character creation was just accepted (see NewCharacter).
 - `static readonly Hook<Action<ContainerOpen>> ContainerOpening = new Hook<Action<ContainerOpen>>("ContainerOpening")`
-- `static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("ItemTaking")` — An item about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too).
+- `static readonly Hook<Action<ItemDrop>> ItemDropping = new Hook<Action<ItemDrop>>("ItemDropping")` **(preview)** — An item about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too).
+- `static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("ItemTaking")`
 - `static readonly Hook<Action<DialogStart>> DialogStarting = new Hook<Action<DialogStart>>("DialogStarting")` — A conversation about to open (Cancel, or change Name to open another). Not combat barks.
 - `static readonly Hook<Action<EquipAttempt>> Equipping = new Hook<Action<EquipAttempt>>("Equipping")`
 - `static readonly Hook<Action<ZoneLeave>> ZoneLeaving = new Hook<Action<ZoneLeave>>("ZoneLeaving")`
@@ -892,6 +896,11 @@ An item's definition: what every item of its kind shares (a library definition),
 - `IDictionary<string, Resistance> Resistances` — Armour: threshold and resistance (percent) per damage type, and the armour penalty (percent).
 - `void SetResistance(string type, int threshold, int percent)`
 - `double ArmorPenalty`
+
+## ItemDrop  _(class, Cancellable.cs)_  **Preview** (multiplayer: built for Co-op so far): may change in any Works release
+
+The player dropping an item on the ground (dragged out of a window onto the world). Cancel: it goes back where it came from.
+
 
 ## ItemKind  _(enum, ItemDefinitions.cs)_
 

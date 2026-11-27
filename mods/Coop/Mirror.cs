@@ -120,6 +120,11 @@ public sealed partial class Coop
         var walks = new Dictionary<string, string>();
         foreach (var c in everyone) { var key = KeyOf(c); var t = c.WalkTarget; if (key != null) walks[key] = t == null ? "" : t.Value.X + " " + t.Value.Y; }
         var doors = World.Doors.ToDictionary(d => d.EntityId, d => d.IsOpen ? "1" : "0");
+        // Bags of items on the ground (drops): a joiner's copy has those its save had; new ones go as BAG with their items
+        // (made there with the same id, where the host's is; an empty bag isn't drawn), again when the items change, gone
+        // ones as BAGGONE.
+        var bagList = World.Containers.Where(b => b.IsLootBag).ToList();
+        var bags = bagList.ToDictionary(b => b.EntityId, b => (int)b.Position.X + " " + (int)b.Position.Y + " " + string.Join(",", b.Items.Select(LootKey).ToArray()));
         var statuses = new Dictionary<string, string>();
         foreach (var c in everyone) { var key = KeyOf(c); if (key == null || key.StartsWith("c:") || c.IsPlayer) continue; statuses[key] = string.Join(",", c.StatusEffects.Select(e => e.Code).Distinct().OrderBy(x => x).ToArray()); }
         foreach (var s in watching)
@@ -145,6 +150,16 @@ public sealed partial class Coop
                 s.Doors[kv.Key] = kv.Value;
                 s.Peer.Send("DOOR", kv.Key, kv.Value);
             }
+            foreach (var kv in bags)
+            {
+                string old;
+                if (s.Bags.TryGetValue(kv.Key, out old) && old == kv.Value) continue;
+                s.Bags[kv.Key] = kv.Value;
+                var xy = kv.Value.Split(' ');
+                var bag = bagList.First(b => b.EntityId == kv.Key);
+                s.Peer.Send("BAG", kv.Key, xy[0], xy[1], Convert.ToBase64String(Item.Pack(bag.Items)));
+            }
+            foreach (var id in s.Bags.Keys.Where(k => !bags.ContainsKey(k)).ToList()) { s.Bags.Remove(id); s.Peer.Send("BAGGONE", id); }
         }
         // Characters no longer listed: dead (World's lists skip the dead), or gone from the area.
         foreach (var s in watching)
@@ -175,7 +190,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -253,6 +268,27 @@ public sealed partial class Coop
                 if (c == null) return;
                 if (w[0] == "DEAD") { if (!c.IsDead) c.Kill(); }
                 else if (ours) { World.Despawn(c); spawned.Remove(w[1]); }
+                return;
+            }
+            case "BAG":
+            {
+                // A bag of items on the host's ground: the same here (same id, same tile).
+                if (!inWorld || w.Length < 5) return;
+                int x, y;
+                if (!int.TryParse(w[2], out x) || !int.TryParse(w[3], out y)) return;
+                Simulation.Apply(() =>
+                {
+                    var bag = World.Containers.FirstOrDefault(b => b.EntityId == w[1]) ?? Containers.LootBagAt(x, y, w[1]);
+                    if (bag == null) { Log.Warn("mirror: no bag at " + x + "," + y); return; }
+                    try { bag.SetItems(Item.Unpack(Convert.FromBase64String(w[4]))); } catch (Exception ex) { Log.Error("bag: " + ex.Message); }
+                });
+                return;
+            }
+            case "BAGGONE":
+            {
+                if (!inWorld || w.Length < 2) return;
+                var bag = World.Containers.FirstOrDefault(b => b.EntityId == w[1]);
+                if (bag != null) Simulation.Apply(() => bag.SetItems(new Item[0]));
                 return;
             }
             case "YOU": myKey = w.Length > 1 ? w[1] : null; FollowMe(); return;

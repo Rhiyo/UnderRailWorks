@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 16;
+    const int Protocol = 17;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -71,7 +71,7 @@ public sealed partial class Coop : WorksMod
     string WriteSheet(string name, string base64) { var path = SheetPath(name); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllBytes(path, Convert.FromBase64String(base64)); return path; }
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public int SheetVersion, LootFrom = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
+    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public int SheetVersion, LootFrom = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
     Listener listener;
     static float Dist(Character a, Character b) { return Vector2.Distance(new Vector2(a.Position.X, a.Position.Y), new Vector2(b.Position.X, b.Position.Y)); }
     static bool Sees(Character who, Character other) { return who.CanSee(other) && Dist(who, other) <= who.SightRange; }
@@ -201,11 +201,11 @@ public sealed partial class Coop : WorksMod
         }
         if (seat.Character == null || seat.Character.IsDead || seat.Character.Area == null) { p.Send("SAID", seat.Character != null && seat.Character.IsDead ? "your character is dead" : "pick a character first"); return; }
         // A take or put refused here already happened on the joiner's screen (the game's loot window): put back.
-        bool loot = w[0] == "TAKE" || w[0] == "PUT";
+        bool loot = w[0] == "TAKE" || w[0] == "PUT";     // (a refused DROP needs nothing back: the item stayed in their bag)
         if (downed.Contains(seat.Character) && w[0] != "STATUS" && w[0] != "DLGSUGGEST") { if (loot) LootRefused(seat, w); p.Send("SAID", "you're down"); return; }
         // A conversation is going: the game is paused for it (as in single player), so nobody moves or acts meanwhile
         // (a step or an attack could start a fight in the middle of it).
-        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT" }, w[0]) >= 0)
+        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP" }, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
         var said = Act(seat.Character, w);
         if (!string.IsNullOrEmpty(said)) p.Send("SAID", said);
@@ -519,6 +519,7 @@ public sealed partial class Coop : WorksMod
                 return ok ? "heading for the exit" : "can't take that exit now";
             }
             case "TAKE": case "PUT": return w.Length > 3 ? Loot(c, w[0] == "TAKE", w[1], w[2], w[3]) : "";
+            case "DROP": return w.Length > 1 ? Drop(c, w[1]) : "";
             case "DEAL": if (w.Length > 4) { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) Deal(seat, w[1], w[2], w[3], w[4]); } return "";
             case "SHOPCLOSED": { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) { shopSeen.Remove(seat); Log.Info(seat.Peer.Name + " closed the shop"); } return ""; }
             case "MYSHEET":
@@ -803,7 +804,7 @@ public sealed partial class Coop : WorksMod
             if (savedOptions != null) RestoreOptions(savedOptions);
             reloaded = true; downed.Clear(); ending = false;
             if (talking != null) talking = null;
-            foreach (var s in seats.Values) { s.Character = null; s.InWorld = false; s.Sent.Clear(); s.Walks.Clear(); s.Doors.Clear(); s.LastSign = null; s.Peer.Send("SAID", (World.Player == null ? "the host" : World.Player.Name) + " loaded a game: you'll be back in a moment"); }
+            foreach (var s in seats.Values) { s.Character = null; s.InWorld = false; s.Sent.Clear(); s.Walks.Clear(); s.Doors.Clear(); s.Bags.Clear(); s.LastSign = null; s.Peer.Send("SAID", (World.Player == null ? "the host" : World.Player.Name) + " loaded a game: you'll be back in a moment"); }
             orphans.Clear();
             Log.Info("a game was loaded while hosting: players placed when its zone is there");
         });
