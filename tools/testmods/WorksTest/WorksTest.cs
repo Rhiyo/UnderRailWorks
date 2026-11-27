@@ -101,6 +101,7 @@ public sealed partial class WorksTest : WorksMod
     bool logOutlines, hoverWatch;
     string lastHover;
     internal static WorksTest Me;
+    string trackName; double trackLeft;
     public override void Load()
     {
         Me = this;
@@ -451,6 +452,20 @@ public sealed partial class WorksTest : WorksMod
             var ok = p.TeleportTo(startX, startY + 4); Log.Info("teleport " + ok + ": " + at + " -> " + p.Position); return "tp";
         });
         Commands.Add(this, "wt.walk", "wt.walk: walk the player back", args => { var ok = World.Player.MoveTo(startX, startY); Log.Info("walk " + ok + " from " + World.Player.Position); return "walk"; });
+        Commands.Add(this, "wt.track", "wt.track <name> <seconds>: that character's position, walking and frame time every frame, into the log", args =>
+        {
+            trackName = args.Length > 0 ? args[0] : null; trackLeft = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5;
+            return "tracking " + trackName;
+        });
+        GameEvents.Update.Add(this, dt =>
+        {
+            if (trackName == null) return;
+            if ((trackLeft -= dt) < 0) { trackName = null; Log.Info("track: done"); return; }
+            var c = World.Characters.FirstOrDefault(x => x.Name == trackName);
+            if (c == null) return;
+            var at = c.Position;
+            Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture, "track: {0:0.000} {1:0.000} {2} dt {3:0.0000}", at.X, at.Y, c.IsWalking ? "walk" : "-", dt));
+        });
         Commands.Add(this, "wt.where", "wt.where", args => { Log.Info("player at " + World.Player.Position); return "where"; });
         Commands.Add(this, "wt.doors", "wt.doors: the doors near the player", args => { var p = World.Player.Position; Log.Info("doors: " + string.Join("; ", World.Doors.Where(d => Math.Abs(d.Position.X - p.X) + Math.Abs(d.Position.Y - p.Y) < 25).Select(d => d.EntityId.Substring(0, 8) + " at " + d.Position + (d.IsOpen ? " open" : " closed") + (d.IsLocked ? " locked" : "")).ToArray())); return "doors"; });
         Commands.Add(this, "wt.exits", "wt.exits: zone exit tiles in this area", args => { Log.Info("exits: " + string.Join(" ", World.ExitTiles.Select(t => t.X + "," + t.Y).ToArray())); return "exits"; });
