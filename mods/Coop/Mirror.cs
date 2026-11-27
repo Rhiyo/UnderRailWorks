@@ -277,7 +277,14 @@ public sealed partial class Coop
                 var c = SpawnSheet(w[1], (int)Math.Round(at.X), (int)Math.Round(at.Y));
                 if (c == null) return;
                 c.PlaceAt(at, old.Facing);
-                if (w[1] == myKey) { World.MakePlayer(c); followed = c; lastSign = SignOf(c); RebuildIfOpen(); }
+                if (w[1] == myKey)
+                {
+                    // Making it the player builds the HUD again, closing the game's windows: the ones that were open
+                    // (inventory after using an item from it...) open again, as the player left them.
+                    var open = Windows.OpenWindows.Select(x => x.Kind).Where(k => k != Window.Container && k != Window.Barter && k != Window.GameMenu).Distinct().ToList();
+                    World.MakePlayer(c); followed = c; lastSign = SignOf(c); RebuildIfOpen();
+                    foreach (var k in open) if (!Windows.OpenWindows.Any(x => x.Kind == k)) Windows.Open(k);
+                }
                 World.Despawn(old);
                 return;
             }
