@@ -237,6 +237,14 @@ public sealed partial class WorksTest : WorksMod
             World.Player.Inventory.Put(item);
             return "took " + item + "; left " + box.Items.Count;
         });
+        Commands.Add(this, "wt.putin", "wt.putin <id start>: the player puts the first item of their bag into that container (as dragging it in would)", args =>
+        {
+            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            var item = box == null ? null : World.Player.Inventory.Items.FirstOrDefault();
+            if (item == null) return "nothing to put";
+            if (!World.Player.Inventory.Remove(item) || !box.Put(item, World.Player)) return "not put";
+            return "put " + item + "; items " + box.Items.Count;
+        });
         Commands.Add(this, "wt.addto", "wt.addto <id start> <item path>: a stock item into that container", args => { var box = args.Length < 2 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : box.Add(args[1]) ? "added; items " + box.Items.Count : "not added"; });
         Commands.Add(this, "wt.boxcount", "wt.boxcount <id start>: how many items that container has here", args => { var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : "items " + box.Items.Count; });
         Commands.Add(this, "wt.containers", "wt.containers: the zone's containers, name and place", args =>

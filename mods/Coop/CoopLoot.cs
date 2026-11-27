@@ -82,7 +82,7 @@ public sealed partial class Coop
         {
             // As the game's loot window does for the player: the container's theft check, with this character as the taker.
             if (take) { box.TakeAs(c, item); c.Inventory.Put(item); }
-            else { c.Inventory.Remove(item); box.Put(item); }
+            else { c.Inventory.Remove(item); box.Put(item, c); }
             Log.Info(c.Name + (take ? " took " : " put ") + item + (take ? " from " : " in ") + box.Name);
         }
         // The joiner's screen already shows this: only the new version, unless it went otherwise here or their copy

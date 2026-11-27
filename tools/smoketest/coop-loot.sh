@@ -2,7 +2,8 @@
 # Co-op looting: the joiner (Mira, in the host's save) opens a container nobody owns (as a click on it). The joiner gets
 # the game's own loot window with the host's contents; Take all there moves the items into Mira's bag on the host and
 # on the joiner (no rebuild of the joiner's character); a click on the floor closes the window, as walking away does
-# in the game; opening it again shows it empty. An item the host takes meanwhile goes from the joiner's window too.
+# in the game; opening it again shows it empty. An item the host takes meanwhile goes from the joiner's window too,
+# one the host puts in shows up there, and the joiner dragging an item from their bag into it is done on the host.
 #   tools/smoketest/coop-loot.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -50,6 +51,13 @@ xy=$(echo "$OPEN" | grep -o ' at [0-9]* [0-9]*' | head -1 | sed 's/ at //')
 waitfor "$HL" "Mira took " 20; sleep 4; shot 2-took
 printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
 printf 'coop.lootnear free\n' > "$JA"; sleep 10; AGAIN=$(found); shot 3-again
+# The host puts something in while the joiner has it open: their window shows it. Then the joiner drags the coin from
+# their bag (the inventory window) into it: done on the host.
+printf 'wt.putin 0101e9bb\n' > "$HA"; sleep 3; printf 'wt.boxcount 0101e9bb\n' > "$JA"; sleep 2
+j "$SKILL/inp.sh" focus key 0x49 sleep 2000 ldown 890 255 move 895 258 move 880 262 move 850 280 move 750 300 move 600 330 move 400 370 move 200 400 move 165 405 move 160 400 sleep 300 lup 160 400 >/dev/null 2>&1
+waitfor "$HL" "Mira put " 20; sleep 3; shot 3b-put
+printf 'wt.bagof Mira\nwt.boxcount 0101e9bb\n' > "$HA"; printf 'wt.bag\nwt.boxcount 0101e9bb\n' > "$JA"; sleep 3
+j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 2
 j "$SKILL/inp.sh" focus click 760 260 >/dev/null 2>&1; sleep 4; WALKED=$(found); shot 4-walked
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
@@ -62,13 +70,21 @@ check "the host's Mira opens the container"     "$HL" "Coop: Mira: use .*: going
 never "the host's game opens no window of its own" "$HL" "container opened by asd"
 is    "the joiner has the game's loot window"     "$OPEN" "-> [1-9].*/c15/"
 check "the host's take reaches the joiner (2 items, then 1)" "$JL" "wt.boxcount 0101e9bb -> items 2"
-c=$(grep "wt.boxcount 0101e9bb ->" "$JL" | tail -1); if echo "$c" | grep -q "items 1"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: after the host's take the joiner's footlocker has 1 item (got: $c)"; fi
+c=$(grep "wt.boxcount 0101e9bb ->" "$JL" | sed -n 2p); if echo "$c" | grep -q "items 1"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: after the host's take the joiner's footlocker has 1 item (got: $c)"; fi
 check "Take all: done on the host"              "$HL" "Coop: Mira took .* from Footlocker"
 check "the host's Mira has it"                   "$HL" "bagof Mira: .*"
 check "the joiner's Mira has it"                 "$JL" "console: wt.bag -> .+"
 afterward() { if awk -v m="$2" -v p="$3" 'f && $0 ~ p { bad=1 } $0 ~ m { f=1 } END { exit !bad }' "$4"; then fail=$((fail+1)); echo "FAIL: $1 ($3 after $2)"; else pass=$((pass+1)); fi; }
-afterward "no rebuild of the joiner's character after the take" "Mira took" "Mira placed [(]own sheet[)]" "$JL"
+# From the joiner's first look in the footlocker on (its log has no line of its own for a take or put).
+afterward "no rebuild of the joiner's character while looting (takes, puts)" "wt.boxcount 0101e9bb -> items 2" "Mira placed [(]own sheet[)]" "$JL"
+grep -q "wt.boxcount 0101e9bb -> items 2" "$JL" || { fail=$((fail+1)); echo "FAIL: the joiner never saw 2 items (the check above needs it)"; }
 is    "opening it again shows the window"         "$AGAIN" "-> [1-9].*/c15/"
+check "the host puts one in"                     "$HL" "wt.putin 0101e9bb -> put .*; items 1"
+check "the joiner's window gets the host's put"  "$JL" "wt.boxcount 0101e9bb -> items 1"
+check "the joiner's drag in: done on the host"   "$HL" "Coop: Mira put .* in Footlocker"
+c=$(grep "wt.boxcount 0101e9bb ->" "$HL" | tail -1); is "the host's footlocker has both" "$c" "items 2"
+c=$(grep "wt.boxcount 0101e9bb ->" "$JL" | tail -1); is "the joiner's footlocker has both" "$c" "items 2"
+c=$(grep "wt.bagof Mira ->" "$HL" | tail -1); is "the host's Mira gave it away" "$c" "-> 0 items"
 is    "walking away closes it"                    "$WALKED" "-> 0:"
 check "nothing failed"                           "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done

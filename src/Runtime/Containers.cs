@@ -46,11 +46,15 @@ public sealed class Container
         if (taker != null) try { ((csy)Game).kl(Items_, item.Game, taker); } catch (Exception ex) { Log.Write("containers: taking for " + who.Name + ": " + ex.Message); }
         return true;
     }
-    // Puts an item in (as dragging it in from a bag: the container's own handler runs; take it out of the bag first).
-    [Preview("multiplayer: built for Co-op so far")] public bool Put(Item item)
+    // Puts an item in, as dragging it in from who's bag does (take it out of the bag first): with who, the container's
+    // own "put" handler runs with them as the one putting (an owned container's reaction; ItemPut).
+    [Preview("multiplayer: built for Co-op so far")] public bool Put(Item item, Character who = null)
     {
         if (Simulation.Refuses("Container.Put") || item == null || Items_ == null) return false;
         Items_.z3(item.Game, true);
+        var body = who == null ? null : who.Entity as c5x;
+        var putter = body == null ? null : body.GetAspect<amc>();
+        if (putter != null) try { ((csy)Game).kk(Items_, item.Game, putter); } catch (Exception ex) { Log.Write("containers: putting for " + who.Name + ": " + ex.Message); }
         return true;
     }
     // Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open
