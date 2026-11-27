@@ -466,6 +466,15 @@ public sealed partial class WorksTest : WorksMod
             var at = c.Position;
             Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture, "track: {0:0.000} {1:0.000} {2} dt {3:0.0000}", at.X, at.Y, c.IsWalking ? "walk" : "-", dt));
         });
+        Commands.Add(this, "wt.creationfeat", "wt.creationfeat <name>: on the creation screen, take that feat (CharacterCreation.TakeFeat)", args =>
+        {
+            var c = CharacterCreation.Current;
+            if (c == null) return "not in character creation";
+            var name = string.Join(" ", args);
+            if (c.FeatPoints == 0) { var f = c.Feats.FirstOrDefault(); if (f != null) return "no feat points (has " + string.Join(", ", c.Feats.ToArray()) + ")"; }
+            bool ok = c.TakeFeat(name); c.Refresh();
+            return (ok ? "took " : "couldn't take ") + name + "; feats " + string.Join(", ", c.Feats.ToArray()) + "; left " + c.FeatPoints + "; available " + c.FeatsAvailable.Count;
+        });
         Commands.Add(this, "wt.where", "wt.where", args => { Log.Info("player at " + World.Player.Position); return "where"; });
         Commands.Add(this, "wt.doors", "wt.doors: the doors near the player", args => { var p = World.Player.Position; Log.Info("doors: " + string.Join("; ", World.Doors.Where(d => Math.Abs(d.Position.X - p.X) + Math.Abs(d.Position.Y - p.Y) < 25).Select(d => d.EntityId.Substring(0, 8) + " at " + d.Position + (d.IsOpen ? " open" : " closed") + (d.IsLocked ? " locked" : "")).ToArray())); return "doors"; });
         Commands.Add(this, "wt.exits", "wt.exits: zone exit tiles in this area", args => { Log.Info("exits: " + string.Join(" ", World.ExitTiles.Select(t => t.X + "," + t.Y).ToArray())); return "exits"; });

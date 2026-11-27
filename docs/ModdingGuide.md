@@ -163,5 +163,9 @@ Cookbook: "Settings that depend on others".
 - `works.dialog <name>` writes an outline of any game conversation (to patch it with `Dialogs.Patch`);
   `works.content` lists item paths, blueprints, stores and dialogs; `works.spawn`, `works.give`, `works.var` help set
   up a scene.
+- Launch options: read them with plain .NET (`Environment.GetCommandLineArgs()`); on Steam they go after `%command%`
+  in the game's launch options. Name yours after your mod (`-yourmod-thing`) so two mods never answer the same one,
+  and list them in your mod's description. The Dev Tools mod's `-devtools-quickchar [accept]` fills in (and accepts)
+  every new character's creation with a random valid build, so a test gets past creation in one step.
 - The log is `UnderRailWorks.log` in the game folder (`Log=1` in UnderRailWorks.ini for everything).
 - Before sharing: load a save with your mod, play, save; then remove the mod and load that save in the plain game.

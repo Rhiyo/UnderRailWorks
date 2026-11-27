@@ -237,6 +237,28 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `static bool IsControlled(Character c)`
 - `static IList<Character> All` — The controlled characters in the current zone.
 
+## CharacterCreation  _(class, CharacterCreation.cs)_
+
+- `static CharacterCreation Current` — The creation screen making a new character now, or null.
+- `string Name`
+- `int Level`
+- `int AbilityPoints`
+- `int SkillPoints`
+- `int FeatPoints`
+- `IList<string> AbilityNames`
+- `IList<string> SkillNames`
+- `int BaseAbility(string name)`
+- `int BaseSkill(string name)`
+- `IList<string> Feats`
+- `bool RaiseAbility(string name)` — One point, as the row's + / - would (false: the screen wouldn't allow it).
+- `bool LowerAbility(string name)`
+- `bool RaiseSkill(string name)`
+- `int SkillCap` — The highest base a skill can have at this level.
+- `IList<string> FeatsAvailable` — Feats the list would let it take now (display names), and taking one.
+- `bool TakeFeat(string name)`
+- `void Refresh()` — Shows the changes (every tab made again from the character). Changes made in CharacterCreationOpened are shown without it.
+- `void Accept()` — Its Accept button (its checks: a name, every point spent; if they fail the game's own message shows).
+
 ## CharacterRules  _(class, CharacterRules.cs)_
 
 - `static int AbilityPointsAtCreation` — A new character's unspent points (the game: 5 ability points over abilities starting at 5, 120 skill points, 2 feats).
@@ -315,7 +337,7 @@ A condition on game state, for options, branches and lines.
 - `bool Add(string path, int stacks = 1)` — Adds a stock item by path (it is saved with the container: stock items only).
 - `bool Remove(Item item)`
 - `bool TakeAs(Character who, Item item)` **(preview)** — Takes an item out for who, as the game's loot window does for the player: the container's own "taken" handler runs with who as the taker (an owned container's theft check: witnesses, the owner's reaction). Then Put it into who's bag. False: it isn't in the container.
-- `bool Put(Item item)` **(preview)** — Puts an item in (as dragging it in from a bag: the container's own handler runs; take it out of the bag first).
+- `bool Put(Item item, Character who = null)` **(preview)** — Puts an item in, as dragging it in from who's bag does (take it out of the bag first): with who, the container's own "put" handler runs with them as the one putting (an owned container's reaction; ItemPut).
 - `bool SetItems(IEnumerable<Item> items)` **(preview)** — Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open loot window on it follows (its item grid listens to the container's adds and removes).
 - `bool ShowWindow()` **(preview)** — The game's loot window on it, for the player, as opening it shows it: the same window, its Take all, dragging items in and out (ItemTaking, ItemTaken, ItemPut). Nothing else of opening happens: no walk, no use, its lock and owners aren't asked, Searched stays as it was. False: no player or HUD.
 - `static Container Shown` **(preview)** — The container the game's loot window shows now (null: none), and closing it.
@@ -618,6 +640,7 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<ZoneLeave>> CharacterLeavingZone = new Hook<Action<ZoneLeave>>("CharacterLeavingZone")` — A character other than the player is about to take a zone exit (which changes the zone for the whole game, as the player's would): Who, From, To, Entry. Cancel: nothing happens.
 - `static readonly Hook<Action<WeaponSwitch>> WeaponSwitching = new Hook<Action<WeaponSwitch>>("WeaponSwitching")`
 - `static readonly Hook<Action<CraftAttempt>> Crafting = new Hook<Action<CraftAttempt>>("Crafting")`
+- `static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened")` **(preview)** — The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
 - `static readonly Hook<Action<Container, Character, bool>> ContainerOpened = new Hook<Action<Container, Character, bool>>("ContainerOpened");     // container, opener, first time`
 - `static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("ItemTaken")`
 - `static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("ItemPut")` **(preview)** — An item was put into a container (dragged in from a bag in its loot window): container, item, who.
@@ -1185,7 +1208,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `string Key` — The key the game (and a save) knows it by, for Character.HasFeat. Letters, digits and '_' only: it is also a type name ('.' in a mod id made the game see only the part after it).
 - `FeatRequirements Requires`
 - `StatBonus[] Bonuses`
-- `event Action<Character> OnGain, OnLose`
+- `event Action<Character> OnGain, OnLose` — A character in the world gained or lost it. Taken on the creation screen: OnGain runs once that character is the player in the new game (unticked there: never).
 - `Action<Character> OnGain`
 
 ## ModInfo  _(class, ModLoader.cs)_

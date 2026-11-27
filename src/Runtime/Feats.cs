@@ -38,6 +38,8 @@ namespace UnderRailWorks
         public string Key { get { return new string(("mod_" + Mod + "_" + Id).ToLowerInvariant().Select(ch => ch < 128 && char.IsLetterOrDigit(ch) ? ch : '_').ToArray()); } }
         public FeatRequirements Requires { get; internal set; }
         public StatBonus[] Bonuses { get; internal set; }
+        // A character in the world gained or lost it. Taken on the creation screen: OnGain runs once that character is
+        // the player in the new game (unticked there: never).
         public event Action<Character> OnGain, OnLose;
         internal void Gained(Character c) { var a = OnGain; if (a != null) try { a(c); } catch (Exception ex) { ModErrors.Report(Mod, "feat " + Id, ex); } }
         internal void Lost(Character c) { var a = OnLose; if (a != null) try { a(c); } catch (Exception ex) { ModErrors.Report(Mod, "feat " + Id, ex); } }
@@ -123,8 +125,28 @@ namespace UnderRailWorks.Internal
             if (d != null) foreach (var b in d.Bonuses) { try { list.Add(b.Make()); } catch (Exception ex) { Log.Write("feats: " + d.Key + ": " + ex.Message); } }
             return list;
         }
-        public override void ar(efk A_0) { var d = Def; if (d != null) d.Gained(Combat.OfData(A_0)); }
-        public override void @as(efk A_0) { var d = Def; if (d != null) d.Lost(Combat.OfData(A_0)); }
+        // Gained / lost by a character in the world: OnGain / OnLose now. On the creation screen (a character not in any
+        // world yet): OnGain waits until it is (the new game's player), and unticking it there drops it.
+        public override void ar(efk A_0) { var d = Def; if (d == null) return; var c = Combat.OfData(A_0); if (c != null) d.Gained(c); else FeatsWaiting.Add(d, A_0); }
+        public override void @as(efk A_0) { var d = Def; if (d == null) return; var c = Combat.OfData(A_0); if (c != null) d.Lost(c); else FeatsWaiting.Remove(d, A_0); }
+    }
+
+    // Mod feats taken on the creation screen: their OnGain once that character is the player in a world.
+    static class FeatsWaiting
+    {
+        static readonly List<KeyValuePair<ModFeat, efk>> waiting = new List<KeyValuePair<ModFeat, efk>>();
+        internal static void Add(ModFeat f, efk who) { lock (waiting) waiting.Add(new KeyValuePair<ModFeat, efk>(f, who)); }
+        internal static void Remove(ModFeat f, efk who) { lock (waiting) waiting.RemoveAll(kv => kv.Key == f && ReferenceEquals(kv.Value, who)); }
+        internal static void Tick()
+        {
+            if (waiting.Count == 0) return;
+            var p = World.Player;
+            if (p == null) return;
+            var data = p.GameData;
+            List<ModFeat> now;
+            lock (waiting) { now = waiting.Where(kv => ReferenceEquals(kv.Value, data)).Select(kv => kv.Key).ToList(); waiting.Clear(); }     // others: a creation that never became this game's player
+            foreach (var f in now) f.Gained(p);
+        }
     }
 
     static class FeatRegistry

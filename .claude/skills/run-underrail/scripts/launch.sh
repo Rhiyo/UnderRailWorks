@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# launch.sh [--config] [--saves | --save NAME]... [W H]   default 1280 720
+# launch.sh [--config] [--saves | --save NAME]... [W H] [-- GAME ARGS...]   default 1280 720
+# GAME ARGS go to underrail.exe as launch options would (e.g. -- -devtools-quickchar accept).
 # Runs the test copy in gamescope's headless backend: no window, so it never takes the desktop's focus and needs none
 # (input goes to gamescope's own X server). The game's screen is exactly W x H, so its native resolution, mouse
 # coordinates and screenshot pixels are all the same. VISIBLE=1 launch.sh shows it in a window instead (for the user
@@ -15,7 +16,8 @@
 # Returns when the game's process exists; the game keeps running in the background (log: $RUN_DIR/game.log).
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
-config=0 saves=() all_saves=0
+config=0 saves=() all_saves=0 game_args=()
+for ((k=1; k<=$#; k++)); do if [ "${!k}" = "--" ]; then game_args=("${@:k+1}"); set -- "${@:1:k-1}"; break; fi; done
 while [ $# -gt 0 ]; do
     case "$1" in
         --config) config=1; shift;;
@@ -47,7 +49,7 @@ cd "$TEST_GAME"
 if [ "${WITH_STEAM:-0}" = 1 ]; then cp "$STEAM_GAME/steam_appid.txt" "$TEST_GAME/" 2>/dev/null || true; else rm -f "$TEST_GAME/steam_appid.txt"; fi
 backend=(--backend headless); [ "${VISIBLE:-0}" = 1 ] && backend=(-W "$W" -H "$H")
 # Its own process group (setsid): stop.sh ends exactly this gamescope, its reaper and Proton, nothing else.
-setsid nohup gamescope "${backend[@]}" -w "$W" -h "$H" -- python3 "$PROTON" waitforexitandrun "$TEST_GAME/underrail.exe" >"$RUN_DIR/game.log" 2>&1 &
+setsid nohup gamescope "${backend[@]}" -w "$W" -h "$H" -- python3 "$PROTON" waitforexitandrun "$TEST_GAME/underrail.exe" ${game_args[@]+"${game_args[@]}"} >"$RUN_DIR/game.log" 2>&1 &
 echo $! > "$RUN_DIR/pgid"
 if [ "${WITH_SOUND:-0}" != 1 ]; then setsid nohup "$(dirname "$0")/mute.sh" "$TEST_PFX/pfx" >/dev/null 2>&1 & echo $! > "$RUN_DIR/muter"; fi
 for i in $(seq 90); do

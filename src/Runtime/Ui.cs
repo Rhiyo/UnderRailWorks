@@ -630,6 +630,7 @@ static class UiHooks
         Group("progression", () => ProgressionHooks.Install(harmony));
         Group("dialog patches", () => Dialogs.InstallPatches(harmony));
         Group("containers, loot and locks", () => ContainerHooks.Install(harmony));
+        Group("character creation", () => CreationHooks.Install(harmony));
         Group("stealth", () => StealthHooks.Install(harmony));
         Group("lights", () => LightsHooks.Install(harmony));
         Group("mod windows", () => UiWindows.Install(harmony));
@@ -697,6 +698,7 @@ static class UiHooks
         Input.Tick();
         Keybinds.Tick();
         UiWindows.Tick();
+        try { FeatsWaiting.Tick(); } catch (Exception ex) { Log.Write("feats: " + ex.Message); }
         try { ModManager.Tick(); } catch (Exception ex) { Log.Write("mods screen: " + ex.Message); }
         try { ModOptions.Tick(); } catch (Exception ex) { Log.Write("options: " + ex.Message); }
         AssetStore.Apply();
