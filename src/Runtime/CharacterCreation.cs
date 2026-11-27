@@ -3,7 +3,8 @@
 // itself (abilities e3q.g()/b(n), skills h()/d(n), feats j()/f(n)); the screen's tabs change it directly:
 // - an ability row (c3p) raises while points are left and the base is below aiy.x at level 1 (a mutant can't raise
 //   av8), lowers down to aiy.y (CharacterRules' range when a mod changed it);
-// - a skill row (b0a) raises while points are left and the base is below csn.a(level);
+// - a skill row (b0a) raises while points are left and the base is below csn.a(level); the page (bda) lists a skill
+//   only when its DLC is null or on (dk2.b);
 // - the feat list (eis) offers a feat that is enabled, visible, purchasable, not veteran below aiy.bk, its DLC owned,
 //   not barred for mutants, and whose requirements the character meets (ai8.d); taking one: an2.d(type), one feat less.
 // After changes the screen is rebuilt (iw.f(): every tab made again from the character).
@@ -36,7 +37,8 @@ namespace UnderRailWorks
         public int FeatPoints { get { return Sheet.j(); } }
 
         public IList<string> AbilityNames { get { return Sheet.BaseAbilities.Select(a => a.Name).ToList(); } }
-        public IList<string> SkillNames { get { return Sheet.Skills.Select(s => s.Name).ToList(); } }
+        // The skills its page shows (an expansion's only while that expansion is on in this game).
+        public IList<string> SkillNames { get { return Sheet.Skills.Where(Shown).Select(s => s.Name).ToList(); } }
         public int BaseAbility(string name) { var a = Ability(name); return a == null ? 0 : a.f(); }
         public int BaseSkill(string name) { var s = Skill(name); return s == null ? 0 : s.f(); }
         public IList<string> Feats { get { return Sheet.Feats.Select(f => f.Name).ToList(); } }
@@ -85,7 +87,8 @@ namespace UnderRailWorks
         public void Accept() { try { if (AcceptClick != null) AcceptClick.Invoke(Screen, new object[] { null, null }); } catch (Exception ex) { Log.Write("creation: accept: " + (ex.InnerException ?? ex).Message); } }
 
         to Ability(string name) { return Sheet.BaseAbilities.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)); }
-        csn Skill(string name) { return Sheet.Skills.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)); }
+        csn Skill(string name) { return Sheet.Skills.FirstOrDefault(s => Shown(s) && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)); }
+        static bool Shown(csn s) { return s.DLC == null || dk2.b(s.DLC); }     // as the skills page (bda) lists them
         IEnumerable<ai8> Takeable()
         {
             var c = Sheet;
