@@ -502,6 +502,24 @@ public sealed partial class WorksTest : WorksMod
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             return c == null ? "none" : "ap " + c.Name + " " + Combat.ActionPoints(c);
         });
+        // As Co-op's ABILITY does for a joiner's item used on an object: the item's ability, the object by its id.
+        Commands.Add(this, "wt.useon", "wt.useon <name> <item code> <entity id start>: that character uses the item's ability on that object (a door...)", args =>
+        {
+            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var item = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code == args[1]);
+            if (item == null) return "no such item";
+            var id = World.Doors.Select(d => d.EntityId).Concat(World.Containers.Select(b => b.EntityId)).FirstOrDefault(x => x.StartsWith(args[2]));
+            var target = id == null ? null : World.ByEntityId(id);
+            if (target == null) return "no such object";
+            return "useon " + item.Name + " (" + item.AbilityId + ") on " + id.Substring(0, 8) + ": " + c.UseAbility(item.AbilityId, item.Id, target);
+        });
+        Commands.Add(this, "wt.skillof", "wt.skillof <name> <skill> <n>: that character's base points in a game skill", args =>
+        {
+            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            if (c == null) return "none";
+            c.SetBaseSkill(args[1], int.Parse(args[2]));
+            return "skill " + c.Name + " " + args[1] + " " + c.Skill(args[1]);
+        });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;

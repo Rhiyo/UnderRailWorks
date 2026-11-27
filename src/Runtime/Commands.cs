@@ -166,6 +166,24 @@ namespace UnderRailWorks
                 var p = UiScaleFix.ToScreen(new Microsoft.Xna.Framework.Point(b.X + b.Width / 2, b.Y + b.Height / 2));
                 return "screen " + name + " " + p.X + " " + p.Y;
             });
+            // Tests: the same for any object by its id (doors, containers, characters), to click it like a player. The first
+            // call starts tracking where things are drawn: ask again a frame later.
+            Add("UnderRailWorks", "works.screenofid", "works.screenofid <id start>: (tests) a door's, container's or character's place on screen in pixels", a =>
+            {
+                var id = a.Length > 0 ? a[0] : "";
+                if (id.Length == 0) return "which id?";
+                b0b e = World.Doors.Where(d => d.EntityId.StartsWith(id)).Select(d => (b0b)d.Entity).FirstOrDefault()
+                    ?? World.Containers.Where(c => c.EntityId.StartsWith(id)).Select(c => (b0b)c.Game.a8()).FirstOrDefault()
+                    ?? World.Characters.Where(c => c.Entity != null && c.Entity.qe().ToString().StartsWith(id)).Select(c => c.Entity).FirstOrDefault();
+                if (e == null) return "no " + id;
+                // Characters are tracked as drawn; other objects: their tile (its middle is on the object's foot).
+                var sb = World.ScreenBoundsOf(e);
+                if (sb == null) { var at = e.aj(); sb = World.TileBounds(new Microsoft.Xna.Framework.Point((int)at.X, (int)at.Y)); }
+                if (sb == null) return "not on screen";
+                var b = sb.Value;
+                var p = UiScaleFix.ToScreen(new Microsoft.Xna.Framework.Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+                return "screen " + id + " " + p.X + " " + p.Y;
+            });
             Add("UnderRailWorks", "works.newgame", "works.newgame: (tests) on the main menu, character creation for a new game (default rules); works.accept <name> starts it", a =>
                 World.OpenCharacterCreation(null) ? "character creation" : "not on the main menu");
             Add("UnderRailWorks", "works.accept", "works.accept <name>: (tests) in character creation, name the character and accept it as it is", a =>
