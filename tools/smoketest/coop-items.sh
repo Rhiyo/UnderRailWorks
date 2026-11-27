@@ -41,7 +41,7 @@ printf 'works.var wt_god true\nwt.goto 19 3\n' > "$HA"; sleep 4; printf 'wt.put 
 printf 'wt.giveto Mira armor\\jkktacticalvest 1\n' > "$HA"; sleep 2; printf 'wt.giveto Mira consumables\\medicine\\healthhypo 2\n' > "$HA"; sleep 2; printf 'wt.giveto Mira weapons\\beretta99 1\n' > "$HA"; sleep 4
 j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 3; shot 1-inv
 # The bag's first row (1280x720): jacket 890, hypos 932, pistol 975 at y 255; the body slot 778,306, a weapon slot 720,410.
-drag j 890 255 778 306; sleep 3; drag j 975 255 720 410; sleep 5
+R0=$(grep -c 'placed (own sheet)' "$JL"); drag j 890 255 778 306; sleep 3; drag j 975 255 720 410; sleep 5; R1=$(grep -c 'placed (own sheet)' "$JL")
 printf 'wt.bagof Mira\n' > "$HA"; sleep 2
 j "$SKILL/inp.sh" focus move 932 255 sleep 300 rclick 932 255 >/dev/null 2>&1; sleep 6; INV=$(found Sort); shot 2-hypo
 printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
@@ -76,6 +76,8 @@ isnt() { if [ -n "$2" ] && ! echo "$2" | grep -qE -- "$3"; then pass=$((pass+1))
 nth() { grep "$2" "$1" | sed -n "${3}p"; }
 check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
 is    "equipping: the host's Mira wears the jacket and holds the pistol" "$(nth "$HL" 'bagof Mira:' 1)" "Armor=jkkTacticalVest.*PrimaryWeapon=wep.beretta99"
+if [ "$R0" = "$R1" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: equipping didn't rebuild the joiner's character (its items set in place): $R0 -> $R1 rebuilds"; fi
+check "... the host made both moves"               "$HL" "Coop: Mira: move bag:wep.beretta99[^ ]* -> slot:[0-9]+: done"
 check "the hypo is used on the host"                "$HL" "used Health Hypo by Mira on Mira"
 is    "... one hypo left there"                     "$(nth "$HL" 'bagof Mira:' 2)" "healthHypo x1([^0-9]|$)"
 is    "... and on the joiner"                       "$(nth "$JL" 'wt.bag ->' 1)" "healthHypo x1([^0-9]|$)"

@@ -69,8 +69,14 @@ add a rule when the player gives one, fix a line when it stops being true.
   Measured before: a joiner's copy isn't in the fight, so their equips there were free (the host paid 50 AP for a knife),
   and their whole sheet sent back (MYSHEET) undid the host's own changes (rounds, wear). Still on MYSHEET: splitting
   stacks, reloading by drag, level-ups, crafting; the next steps move them to requests too, then MYSHEET goes.
-- **An off-screen game window must be detached** (euz.am()/bn(): each control's i0/i1): the bag view subscribes to the
-  bag's events, and a character whose bag holds a window's handlers can't be saved or exported.
+- **After a joiner's move the host answers with ITEMS**, not their whole character: their copy sets the bag and slots in
+  place (Works' ItemMoves.SetPlaces: the bag keeps its order, a new item takes the cell of one that went, as the game
+  does with a swap), so their windows stay open and nothing is rebuilt. Everyone else still gets the SHEET.
+- **An off-screen game window disturbs the character's data:** making one subscribes its controls to the bag's and the
+  slots' events, which hold one handler/listener each (the bag's m_d), not a list. Measured: the player's open
+  inventory went deaf after an off-screen window was made for them; one left subscribed kept the character from being
+  saved or exported. Works notes every field of the sheet, bag, gear and slots before making the window and puts them
+  back before anything changes (once: a second time would undo the change).
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing

@@ -9,7 +9,7 @@
 // container come back as the host has them.
 // Dropping on the ground: a joiner's drop goes to the host (DROP), which drops it where their character stands; bags on
 // the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then looted as any container.
-// Messages, host to joiner: LOOT <id> <items> <1: open the window>; BAG <id> <x> <y> <items>; BAGGONE <id>.
+// Messages, host to joiner: LOOT <id> <items> <1: open the window>; ITEMS <bag> <slots> (after their MOVE); BAG <id> <x> <y> <items>; BAGGONE <id>.
 // Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>; DROP <code|value|stacks>; MOVE <from> <to>
 // (places in their inventory window, as Works' ItemMoves names them).
 using System;
@@ -122,8 +122,49 @@ public sealed partial class Coop
         if (seat == null) return "";
         string why = Combat.InCombat && c.IsInCombat && Combat.Current != c ? "wait for your turn" : ItemMoves.MoveAs(c, from, to);
         Log.Info(c.Name + ": move " + from + " -> " + to + ": " + (why ?? "done") + Points(c));
-        PushSheet(seat);
-        return why == null ? "" : "can't move that: " + why;
+        if (why != null) return "can't move that: " + why;     // nothing changed (their copy didn't move it either)
+        // Done: everyone else gets the character, its player the new version and its items, set in place (no rebuild:
+        // their windows stay as they are).
+        var sheet = SheetOf(c);
+        if (sheet == null) { PushSheet(seat); return ""; }
+        seat.LastSign = SignOf(c);
+        SendSheet(seat, sheet, seat);
+        SendItems(seat, c);
+        return "";
+    }
+
+    // ITEMS <bag> <slots>: the joined character's bag (packed) and its gear and quick slots ("n:<packed item>" for each
+    // filled one, as Works' ItemMoves.Places numbers them), for its player's copy to set in place.
+    void SendItems(Seat seat, Character c)
+    {
+        var bag = new List<Item>(); var slots = new List<string>();
+        foreach (var kv in ItemMoves.Places(c))
+        {
+            if (kv.Key.StartsWith("bag:")) { if (kv.Value != null) bag.Add(kv.Value); continue; }
+            int n; var num = kv.Key.Substring(5).Split(' ')[0];
+            if (kv.Value != null && int.TryParse(num, out n)) slots.Add(n + ":" + Convert.ToBase64String(Item.Pack(new[] { kv.Value })));
+        }
+        seat.Peer.Send("ITEMS", Convert.ToBase64String(Item.Pack(bag)), string.Join(",", slots.ToArray()));
+    }
+
+    void SetItems(string bagPacked, string slotsPacked)
+    {
+        var me = World.Player;
+        if (me == null || me != followed) return;
+        try
+        {
+            var bag = Item.Unpack(Convert.FromBase64String(bagPacked));
+            var slots = new Dictionary<int, Item>();
+            foreach (var part in slotsPacked.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var i = part.IndexOf(':'); int n;
+                if (i > 0 && int.TryParse(part.Substring(0, i), out n)) slots[n] = Item.Unpack(Convert.FromBase64String(part.Substring(i + 1))).FirstOrDefault();
+            }
+            bool ok = false;
+            Simulation.Apply(() => ok = ItemMoves.SetPlaces(me, bag, slots));
+            if (ok) lastSign = SignOf(me); else Log.Warn("items: not set");
+        }
+        catch (Exception ex) { Log.Error("items: " + ex.Message); }
     }
 
     // A joiner's drop on the ground, done here where their character stands (their copy kept the item until now).
@@ -156,6 +197,7 @@ public sealed partial class Coop
 
     bool LootMessage(string[] w)
     {
+        if (w[0] == "ITEMS") { if (w.Length > 2) SetItems(w[1], w[2]); return true; }
         if (w[0] != "LOOT") return false;
         if (w.Length > 2) ShowLoot(w[1], w[2], w.Length > 3 && w[3] == "1");
         return true;

@@ -53,6 +53,7 @@ namespace UnderRailWorks
             var sheet = aspect == null ? null : aspect.aa() as au2;
             var state = bpo.GetService<cnk>() == null ? null : bpo.GetService<cnk>().aqu();
             if (sheet == null || state == null) return "no such character";
+            var handlers = new Handlers(sheet);
             var window = new evh(sheet);
             var player = state.v();
             try
@@ -62,6 +63,7 @@ namespace UnderRailWorks
                 if (!Source(cells, from, out src, out item)) return "that isn't there any more";
                 var dst = Target(window, cells, to);
                 if (dst == null) return "no such place";
+                handlers.Restore();     // before the move: windows showing the character see it
                 state.a(sheet);     // the game's rules read "the player"
                 var target = dst as cqy;
                 if (target != null && !(bool)Anq.Invoke(target, new object[] { item })) return "it doesn't go there";
@@ -70,13 +72,44 @@ namespace UnderRailWorks
                 return c69.a((ebk)src, (ebk)dst, item, false) ? null : "not now";
             }
             catch (Exception ex) { Log.Write("moves: " + (ex.InnerException ?? ex).Message); return "failed"; }
-            finally { state.a(player); Detach(window); }
+            finally { state.a(player); handlers.Restore(); }
         }
 
-        // The window's controls let go of the character's data (euz.bn(): each control's i1). Kept attached, its bag view
-        // stays subscribed to the bag's events and the character can't be saved or exported (measured: "Failed to
-        // retrieve method element name ... b3w").
-        static void Detach(euz window) { try { window.am(); window.bn(); } catch (Exception ex) { Log.Write("moves: detaching: " + ex.Message); } }
+        // A game window made for a character subscribes to its data's events (the bag view to the bag's, slots to
+        // theirs), and those hold one handler or listener, not a list (measured: an off-screen window made for the player left their
+        // open inventory deaf to the bag; one left subscribed kept a character from being saved or exported). So the
+        // fields of the character's data (sheet, bag, gear, slots) are noted before the window is made and put back
+        // before anything changes: whatever it did
+        // to them is undone, and windows already showing the character keep theirs.
+        sealed class Handlers
+        {
+            readonly List<KeyValuePair<KeyValuePair<object, FieldInfo>, object>> kept = new List<KeyValuePair<KeyValuePair<object, FieldInfo>, object>>();
+            readonly HashSet<object> seen = new HashSet<object>(ReferenceComparer.Instance);
+            internal Handlers(au2 sheet) { Note(sheet, 3); }
+            void Note(object o, int depth)
+            {
+                if (o == null || depth < 0 || !seen.Add(o)) return;
+                for (var t = o.GetType(); t != null && t != typeof(object); t = t.BaseType)
+                    foreach (var f in t.GetFields(Inst | BindingFlags.DeclaredOnly))
+                    {
+                        // Every field as it was (handlers, listener objects such as the bag's m_d): put back before
+                        // anything changes, so only what making the window did is undone.
+                        kept.Add(new KeyValuePair<KeyValuePair<object, FieldInfo>, object>(new KeyValuePair<object, FieldInfo>(o, f), f.GetValue(o)));
+                        if (typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;
+                        if (depth == 0 || f.FieldType.IsValueType || f.FieldType == typeof(string)) continue;
+                        // The bag, the gear and its slots (and what they hold their slots in), not the whole game.
+                        var name = f.FieldType.FullName ?? "";
+                        if (!(typeof(dbi).IsAssignableFrom(f.FieldType) || f.FieldType == typeof(acd) || name.Contains("ItemSlot") || f.FieldType.IsArray || f.FieldType.IsGenericType)) continue;
+                        var v = f.GetValue(o);
+                        if (v is System.Collections.IEnumerable && !(v is dbi)) { foreach (var x in (System.Collections.IEnumerable)v) { if (x == null) continue; var xv = x.GetType().IsGenericType && x.GetType().GetGenericTypeDefinition() == typeof(KeyValuePair<,>) ? x.GetType().GetProperty("Value").GetValue(x, null) : x; if (xv != null && !(xv is coh)) Note(xv, depth - 1); } }
+                        else Note(v, depth - 1);
+                    }
+            }
+            bool restored;
+            // Once only, and before any change (a second time would undo the change itself).
+            internal void Restore() { if (restored) return; restored = true; foreach (var k in kept) try { k.Key.Value.SetValue(k.Key.Key, k.Value); } catch { } }
+        }
+        sealed class ReferenceComparer : IEqualityComparer<object> { internal static readonly ReferenceComparer Instance = new ReferenceComparer(); public new bool Equals(object a, object b) { return ReferenceEquals(a, b); } public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); } }
 
         // Every place of who's inventory window with what's there now (null: empty): the gear and quick slots as
         // "slot:<n>" (with the game's name for the slot, e.g. "slot:3 weaponSlot"), the bag's items as "bag:<key>".
@@ -87,6 +120,7 @@ namespace UnderRailWorks
             var body = who == null ? null : who.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
             var sheet = aspect == null ? null : aspect.aa() as au2;
             if (sheet == null) return list;
+            var handlers = new Handlers(sheet);
             var window = new evh(sheet);
             try
             {
@@ -95,8 +129,73 @@ namespace UnderRailWorks
                 for (int n = 0; n < slots.Count; n++) list.Add(new KeyValuePair<string, Item>("slot:" + n + " " + slots[n].Name, slots[n].x6() == null ? null : new Item(slots[n].x6())));
                 foreach (var d in cells.OfType<dkk>().Where(c => c.x6() != null)) list.Add(new KeyValuePair<string, Item>("bag:" + KeyOf(new Item(d.x6())), new Item(d.x6())));
             }
-            finally { Detach(window); }
+            finally { handlers.Restore(); }
             return list;
+        }
+
+        // Puts these items in who's places as they are (an item already there with the same key stays, the bag keeps its
+        // order), without the game's rules (a copy of another game's character:
+        // Simulation.Apply): the bag's items, and per slot ("slot:<n>" as Places numbers them) its item or nothing. The
+        // windows showing them follow (the game's own bag and slot events): no rebuild of the character or the HUD.
+        [Preview("multiplayer: built for Co-op so far")]
+        public static bool SetPlaces(Character who, IList<Item> bag, IDictionary<int, Item> slots)
+        {
+            if (Simulation.Refuses("ItemMoves.SetPlaces")) return false;
+            var body = who == null ? null : who.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
+            var sheet = aspect == null ? null : aspect.aa() as au2;
+            if (sheet == null) return false;
+            var handlers = new Handlers(sheet);
+            var window = new evh(sheet);
+            List<cqy> list;
+            try { list = Slots(Cells(window)); }
+            finally { handlers.Restore(); }     // before the changes: the windows showing the character see them
+            try
+            {
+                for (int n = 0; n < list.Count; n++)
+                {
+                    Item now; slots.TryGetValue(n, out now);
+                    var holder = SlotOf(list[n]);
+                    if (holder == null) continue;
+                    var prop = holder.GetType().GetProperty("Item");
+                    var had = prop.GetValue(holder, null) as coh;
+                    if (had == null && now == null) continue;
+                    if (had != null && now != null && KeyOf(new Item(had)) == KeyOf(now)) continue;     // the same item: left as it is
+                    prop.SetValue(holder, now == null ? null : now.Game, null);
+                }
+                // The bag keeps its order: items still there stay where they are; a new one takes the place of one that
+                // went (as the game puts an item swapped out of a slot where the other one was); the rest come last.
+                var items = sheet.Bag;
+                var incoming = bag.ToList();
+                var old = items.z2().ToList();
+                var keep = new bool[old.Count];
+                for (int i = 0; i < old.Count; i++)
+                {
+                    var key = KeyOf(new Item(old[i]));
+                    var same = incoming.FirstOrDefault(x => KeyOf(x) == key);
+                    if (same != null) { incoming.Remove(same); keep[i] = true; }
+                }
+                int at = 0, next = 0;
+                for (int i = 0; i < old.Count; i++)
+                {
+                    if (keep[i]) { at++; continue; }
+                    items.z5(old[i]);
+                    if (next < incoming.Count) { items.z4(at, incoming[next++].Game); at++; }
+                }
+                for (; next < incoming.Count; next++) items.z3(incoming[next].Game, false);
+                sheet.bl();
+                return true;
+            }
+            catch (Exception ex) { Log.Write("moves: setting places: " + (ex.InnerException ?? ex).Message); return false; }
+        }
+        static object SlotOf(cqy cell)
+        {
+            for (var t = cell.GetType(); t != null; t = t.BaseType)
+            {
+                if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(TimelapseVertigo.UI.Controls.FreeItemSlotControl<>)) continue;
+                var f = t.GetFields(Inst | BindingFlags.DeclaredOnly).FirstOrDefault(x => x.FieldType.IsGenericType && x.FieldType.GetGenericTypeDefinition() == typeof(TimelapseVertigo.Rules.Items.ItemSlot<>));
+                return f == null ? null : f.GetValue(cell);
+            }
+            return null;
         }
 
         // ------------------------------------------------------------------------------------------------------------
