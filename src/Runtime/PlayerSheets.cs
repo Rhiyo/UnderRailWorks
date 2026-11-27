@@ -451,7 +451,20 @@ namespace UnderRailWorks
             sheet.a((b0b)body);
             World.SheetProvider.SetValue(aspect, new StandAloneProvider<efk>(sheet));
             Health = Math.Min(health, MaxHealth);
+            FightKeepsUp(old, sheet);
             return true;
+        }
+
+        // In a fight the game finds each fighter's entry (turn, AP, MP) by its character data (crp's Dictionary<efk, d4n>,
+        // filled and emptied through amc.aa()): a new sheet must take over the old one's entry, or the fighter loses its
+        // AP and turn (measured: AP 0 after a co-op joiner equipped a knife on their turn).
+        static readonly System.Reflection.FieldInfo Fighters = typeof(crp).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(Dictionary<efk, d4n>));
+        static void FightKeepsUp(efk old, efk now)
+        {
+            var m = Combat.Manager; var fighters = m == null || Fighters == null ? null : Fighters.GetValue(m) as Dictionary<efk, d4n>;
+            d4n entry;
+            if (fighters == null || !fighters.TryGetValue(old, out entry)) return;
+            fighters.Remove(old); fighters[now] = entry;
         }
 
         // It has a whole player sheet (the player, or a character from SpawnFromCharacterFile).

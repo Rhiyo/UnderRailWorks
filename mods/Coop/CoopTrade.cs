@@ -43,7 +43,29 @@ public sealed partial class Coop
         // In place (Works' ReplaceSheet: the same body), else a new body from it.
         int before = old.Level;
         bool swapped = false;
+        // In a fight, what the game charges the player: an item from the bag into a weapon or quick slot costs AP
+        // (Combat.GearSwapCost each), only on their turn with the AP for it. Their copy isn't in the fight and charged
+        // nothing (measured: the host paid 50 AP for a knife, the joiner 0).
+        bool fighting = Combat.InCombat && old.IsInCombat;
+        var gearBefore = fighting ? GearIds(old) : null;
+        string mineBefore = fighting ? SheetOf(old) : null;
+        int apBefore = fighting ? Combat.ActionPoints(old) : 0;
         try { swapped = old.ReplaceSheet(WriteSheet(seat.Record.Name, sheet)); } catch (Exception ex) { Log.Warn("sheet in place: " + ex.Message); }
+        if (swapped && fighting)
+        {
+            int filled = SlotIds(old).Count(id => id != null && !gearBefore.Contains(id));
+            int cost = filled * Combat.GearSwapCost(old);
+            string why = cost == 0 ? null : Combat.Current != old ? "wait for your turn" : apBefore < cost ? "not enough AP (" + cost + " needed)" : null;
+            if (why != null && mineBefore != null)
+            {
+                try { old.ReplaceSheet(WriteSheet(seat.Record.Name, mineBefore)); } catch (Exception ex) { Log.Warn("sheet back: " + ex.Message); }
+                Log.Info(seat.Record.Name + ": gear change refused: " + why);
+                seat.Peer.Send("SAID", "can't change weapons now: " + why);
+                PushSheet(seat);
+                return;
+            }
+            if (cost > 0) { Combat.SetActionPoints(old, apBefore - cost); Log.Info(seat.Record.Name + ": " + filled + " weapon/quick slot(s) from the bag: " + cost + " AP"); }
+        }
         if (swapped)
         {
             seat.LastSign = SignOf(old);
@@ -57,7 +79,6 @@ public sealed partial class Coop
         catch (Exception ex) { Log.Error("can't build " + seat.Record.Name + ": " + ex.Message); }
         if (c == null) return;
         float health = old.Health; int levelBefore = old.Level;
-        bool fighting = old.IsInCombat;
         c.Name = seat.Record.Name;
         c.PlaceAt(old.Position, old.Facing);
         c.Health = Math.Min(health, c.MaxHealth);
@@ -70,6 +91,18 @@ public sealed partial class Coop
         Log.Info(seat.Record.Name + ": sheet from " + seat.Peer.Name);
         if (c.Level > levelBefore) Party.LeveledUp(c, c.Level);     // levelled up on their machine: mods here hear it
         SendSheet(seat, sheet, seat);
+    }
+
+    // Item ids in the weapon and quick slots, and in any gear slot (moving between gear slots is free in a fight).
+    static List<string> SlotIds(Character c)
+    {
+        var e = c.Equipment;
+        return new[] { e[EquipSlot.PrimaryWeapon], e[EquipSlot.SecondaryWeapon] }.Concat(e.QuickSlots).Select(i => i == null ? null : i.Id).ToList();
+    }
+    static HashSet<string> GearIds(Character c)
+    {
+        var e = c.Equipment;
+        return new HashSet<string>(e.All.Values.Concat(e.QuickSlots).Where(i => i != null).Select(i => i.Id));
     }
 
     // --- Joiner -------------------------------------------------------------------------------------------------

@@ -284,7 +284,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `static bool Join(Character c)` **(preview)** — Puts c in the fight (starting one if there's none), as the game does for an attacker (crp.ahn(amc): a new fight with it, or it joins the running one and gets its place in the turn order). For characters whose AI doesn't notice enemies itself (a co-op partner a mod drives). False: not a character, dead, or no combat manager.
 - `static Character Current` — Whose turn it is (null outside combat).
 - `static int Round`
-- `static int ActionPoints(Character c)` — A fighter's AP and MP (as the combat panel shows them); 0 outside combat.
+- `static int GearSwapCost(Character c)` **(preview)** — A fighter's AP and MP (as the combat panel shows them); 0 outside combat. What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl: euf.h, less with a feat); moving between those slots is free. 0 outside a fight.
+- `static int ActionPoints(Character c)`
 - `static void SetActionPoints(Character c, int ap)`
 - `static int MovementPoints(Character c)`
 - `static void Log(string text, Color? colour = null, Character actor = null)` — A line in the chat/combat log, and floating text over a character (the game's own). A line in the combat feed (the log during fights; Notify.Log writes to the chat feed, which a fight hides), as the game's own combat lines (vr, shown through bey.a when the player's side is involved). {0} in the text is the actor's name (default: the player).

@@ -132,6 +132,9 @@ public static partial class Combat
     public static int Round { get; internal set; }
 
     // A fighter's AP and MP (as the combat panel shows them); 0 outside combat.
+    // What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl:
+    // euf.h, less with a feat); moving between those slots is free. 0 outside a fight.
+    [Preview("multiplayer: built for Co-op so far")] public static int GearSwapCost(Character c) { var a = c == null || !(c.Entity is c5x) ? null : ((c5x)c.Entity).GetAspect<amc>(); return a == null || a.aa() == null || !InCombat ? 0 : euf.h(a.aa()); }
     public static int ActionPoints(Character c) { var e = Entry(c); return e == null ? 0 : (int)Ap(e); }
     public static void SetActionPoints(Character c, int ap) { var e = Entry(c); if (e != null) SetAp(e, ap); }
     public static int MovementPoints(Character c) { var e = Entry(c); return e == null ? 0 : (int)Mp(e); }

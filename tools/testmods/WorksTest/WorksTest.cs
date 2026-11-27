@@ -497,6 +497,11 @@ public sealed partial class WorksTest : WorksMod
             var item = c.Inventory.Items.Concat(c.Equipment.All.Values).FirstOrDefault(i => i.GetValue("wt_mark") != null);
             return "mark " + (item == null ? "(none)" : item.Name + " " + item.GetValue("wt_mark"));
         });
+        Commands.Add(this, "wt.ap", "wt.ap <name>: that fighter's AP (as the combat panel shows it)", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            return c == null ? "none" : "ap " + c.Name + " " + Combat.ActionPoints(c);
+        });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
