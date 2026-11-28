@@ -41,7 +41,7 @@ public sealed partial class Coop
             var skills = string.Join(";", me.SkillNames.Where(n => me.BaseSkill(n) > 0).Select(n => n + "=" + me.BaseSkill(n)).ToArray());
             var feats = string.Join(";", me.Feats.ToArray());
             lastSign = SignOf(me);
-            host.Send("LEVELUP", abilities, skills, feats);
+            host.Send("LEVELUP", abilities, skills, feats, me.Level);
         });
         GameEvents.Update.Add(this, dt => { if (host != null && inWorld) Simulation.Apply(() => JoinerTick(dt)); });
     }
@@ -119,10 +119,16 @@ public sealed partial class Coop
     // A joiner's level-up choices (LEVELUP <Name=total;...> <skills> <feats>), spent here a point at a time with the
     // character screen's rules (Works' RaiseAbility / RaiseSkill / TakeFeat). Anything refused: their character goes
     // back as it is here.
-    string LevelUp(Character c, string abilities, string skills, string feats)
+    string LevelUp(Character c, string abilities, string skills, string feats, int level)
     {
         var seat = seats.Values.FirstOrDefault(s => s.Character == c);
         if (seat == null) return "";
+        // The level itself: the joiner's game took it when their level-up screen opened (e3q.k); here, where their
+        // character isn't the player, nothing did. Taken now, once (the XP is spent with it).
+        // Up to the level their screen was for (their sheet may have brought it already; more XP may allow more).
+        int levelBefore = c.Level;
+        while (c.Level < level && c.CanLevelUp) { c.GainLevel(); Log.Info(c.Name + ": level " + c.Level + " taken for " + seat.Peer.Name + "'s level-up"); }
+        if (c.Level > levelBefore) Party.LeveledUp(c, c.Level);     // mods here hear it, as for a level their sheet brought
         string why = null;
         Func<string, Func<string, int>, Func<string, bool>, string> reach = (list, now, raise) =>
         {
@@ -223,7 +229,10 @@ public sealed partial class Coop
         var me = World.Player;
         if (me == null || followed == null || me != followed || lastSign == null || lootPending > 0) return;
         if (Windows.OpenWindows.Any(w => w.Kind == Window.Crafting)) return;     // its slots hold items out of the bag
-        if (SignOf(me) != lastSign) SendMySheet();
+        if (SignOf(me) == lastSign) return;
+        // Tests: a file "coop-nomysheet" in the game folder holds MYSHEET back, to find what still depends on it.
+        if (System.IO.File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "coop-nomysheet"))) { lastSign = SignOf(me); Log.Info("MYSHEET held back (test)"); return; }
+        SendMySheet();
     }
 
     void SendMySheet()

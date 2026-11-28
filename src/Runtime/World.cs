@@ -155,6 +155,17 @@ public sealed partial class Character
     public int AbilityPoints { get { var p = Data as e3q; return p == null ? 0 : p.g(); } set { var p = Data as e3q; if (p != null) p.b(Math.Max(0, value)); } }
     public int FeatPoints { get { var p = Data as e3q; return p == null ? 0 : p.j(); } set { var p = Data as e3q; if (p != null) p.f(Math.Max(0, value)); } }
     public IList<string> Feats { get { return Need.Feats.Select(f => f.Name).ToList(); } }
+    // Has the XP for its next level (the game's own check, c2h.a: as the level-up button lights up). Player sheets only.
+    [Preview("multiplayer: built for Co-op so far")] public bool CanLevelUp { get { var p = Data as e3q; return p != null && c2h.a(p); } }
+    // Takes the next level as the game's level-up screen does when it opens (e3q.k: the level, its ability/skill/feat
+    // points, the XP it costs); the points are then spent with RaiseAbility, RaiseSkill, TakeFeat. False: not enough XP.
+    [Preview("multiplayer: built for Co-op so far")] public bool GainLevel()
+    {
+        var p = Data as e3q;
+        if (p == null || !c2h.a(p) || Simulation.Refuses("GainLevel")) return false;
+        p.k();
+        return true;
+    }
     // Spending its unspent points as the character screen's buttons would (its rules: points left, the skill cap for
     // its level, the feats the list offers). Characters with a player sheet only. False: the screen wouldn't allow it.
     [Preview("multiplayer: built for Co-op so far")] public bool RaiseAbility(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseAbility") && PointRules.RaiseAbility(p, name); }

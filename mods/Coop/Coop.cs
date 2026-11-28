@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 26;
+    const int Protocol = 27;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -525,7 +525,7 @@ public sealed partial class Coop : WorksMod
             case "MOVE": return w.Length > 2 ? Move(c, w[1], w[2]) : "";
             case "SPLIT": return w.Length > 2 ? Split(c, w[1], w[2]) : "";
             case "CRAFT": return w.Length > 2 ? Craft(c, w[1], w[2]) : "";
-            case "LEVELUP": return w.Length > 3 ? LevelUp(c, w[1], w[2], w[3]) : "";
+            case "LEVELUP": { int lv; return w.Length > 4 && int.TryParse(w[4], out lv) ? LevelUp(c, w[1], w[2], w[3], lv) : ""; }
             case "DEAL": if (w.Length > 4) { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) Deal(seat, w[1], w[2], w[3], w[4]); } return "";
             case "SHOPCLOSED": { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) { shopSeen.Remove(seat); Log.Info(seat.Peer.Name + " closed the shop"); } return ""; }
             case "MYSHEET":

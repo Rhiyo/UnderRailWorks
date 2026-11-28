@@ -18,6 +18,8 @@ j() { TEST_GAME="$JOIN" RUN=coopVj "$@"; }
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1
+# NOMYSHEET=1: the joiner never sends its whole character back (the host must take the level itself).
+[ -n "${NOMYSHEET:-}" ] && touch "$JOIN/coop-nomysheet"
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log"
 HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
 coophost coopVh     # the host at its menu, hosting the save with Mira (gamecopy.sh)

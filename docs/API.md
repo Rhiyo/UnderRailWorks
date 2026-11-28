@@ -210,6 +210,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `int AbilityPoints`
 - `int FeatPoints`
 - `IList<string> Feats`
+- `bool CanLevelUp` **(preview)** — Has the XP for its next level (the game's own check, c2h.a: as the level-up button lights up). Player sheets only.
+- `bool GainLevel()` **(preview)** — Takes the next level as the game's level-up screen does when it opens (e3q.k: the level, its ability/skill/feat points, the XP it costs); the points are then spent with RaiseAbility, RaiseSkill, TakeFeat. False: not enough XP.
 - `bool RaiseAbility(string name)` **(preview)** — Spending its unspent points as the character screen's buttons would (its rules: points left, the skill cap for its level, the feats the list offers). Characters with a player sheet only. False: the screen wouldn't allow it.
 - `bool RaiseSkill(string name)` **(preview)**
 - `bool TakeFeat(string name)` **(preview)**
