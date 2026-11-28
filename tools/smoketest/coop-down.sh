@@ -20,15 +20,7 @@ h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/d
 gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log"
 HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
-printf 'wait 8\nwt.load %s\n' "$SAVE" > "$HOST/Mods/WorksTest/menurun.txt"
-printf 'wait 3\nwt.clone\nwait 2\nwt.unclone\n' > "$HA"
-h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1; waitfor "$HL" "unclone" 90; sleep 3
-h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-SAVES="$HOME/.cache/underrail-test/runs/coopDh/prefix/pfx/drive_c/users/steamuser/Documents/My Games/Underrail/Saves"
-printf 'wait 8\n' > "$HOST/Mods/WorksTest/menurun.txt"
-h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1; sleep 20
-python3 "$HERE/coopsave.py" "$SAVES/$SAVE" Mira "$HOST/Mods/WorksTest/clone.char" >/dev/null
-printf 'coop.hostsave %s %s\n' "$SAVE" "$PORT" > "$HOST/Mods/WorksTest/menurun.txt"; sleep 5
+coophost coopDh     # the host at its menu, hosting the save with Mira (gamecopy.sh)
 printf 'wait 8\ncoop.join 127.0.0.1:%s tester\nwait 15\ncoop.pick 1\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
 j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "tester will play Mira" 90; sleep 2
 printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "tester is in the world" 120; sleep 5

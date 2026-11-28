@@ -41,7 +41,7 @@ or their running game) in **headless gamescope**:
 | `shot.sh OUT.png [SCALE%]` | screenshot of the game's screen (`gamescopectl screenshot`; no mouse cursor in it) |
 | `inp.sh CMD...` | input to the game, in game pixels |
 | `compare.sh [launch options] DRIVER...` | the same scene on several FNA3D drivers at once (e.g. `--saves D3D11 OpenGL Vulkan`): full-size shots, a stacked image, a pixel diff against D3D11; stops its runs (see "Checking a rendering bug") |
-| `stop.sh` | ends **this run only**: its game, the gamescope process group launch.sh started, the Wine processes in its prefix, its sink; then deletes its folder (`KEEP_PREFIX=1` keeps it, to inspect what the game wrote) |
+| `stop.sh` | ends **this run only**: its game, the gamescope process group launch.sh started, the Wine processes in its prefix, its sink, killed at once (a test copy has nothing to keep; `GRACEFUL=1` asks first, ~26 s); then deletes its folder (`KEEP_PREFIX=1` keeps it, to inspect what the game wrote) |
 
 ### Runs: track and close only your own
 

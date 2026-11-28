@@ -81,6 +81,10 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 ## Testing
 
+- Co-op tests start the host with `coophost <run>` (tools/smoketest/gamecopy.sh): Mira's export is cached in
+  `~/.cache/underrail-test/prepared` (keyed by the player's save and WorksTest), and `stop.sh` kills a test game at once:
+  a co-op test went from ~200 s to ~80 s. Wait for log lines (`waitfor`), not fixed sleeps.
+
 - `tools/smoketest/coop-fightgear.sh`: weapon changes in a fight (refused off turn, the game's AP cost on it, full AP
   and MP the next turn, attacks still spend AP).
 - `tools/smoketest/coop-items.sh`: equip by dragging, a hypo from the inventory (it stays open), a joiner's drop

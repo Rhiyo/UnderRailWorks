@@ -18,30 +18,18 @@ HOST="$WORK/host" JOIN="$WORK/join"
 h() { TEST_GAME="$HOST" RUN=cooph "$@"; }
 j() { TEST_GAME="$JOIN" RUN=coopj "$@"; }
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log"
 HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
 
 # Host, first run: load the save and export the player as a .char for the joiner.
-printf 'wait 8\nwt.load %s\n' "$SAVE" > "$HOST/Mods/WorksTest/menurun.txt"
-printf 'wait 3\nwt.clone\nwait 2\nwt.unclone\n' > "$HA"
-h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1
-sleep 50
-h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-# Host, second run: the run's copy of the save made a co-op save with Mira (coopsave.py), and its lobby.
-SAVES="${CACHE:-$HOME/.cache/underrail-test}/runs/cooph/prefix/pfx/drive_c/users/steamuser/Documents/My Games/Underrail/Saves"     # the host run's copies
-printf 'wait 8\n' > "$HOST/Mods/WorksTest/menurun.txt"
+coophost cooph     # the host at its menu, hosting the save with Mira (gamecopy.sh)
 printf 'wait 3\nworks.var wt_god true\n' > "$HA"
-h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1
-sleep 20
-python3 "$HERE/coopsave.py" "$SAVES/$SAVE" Mira "$HOST/Mods/WorksTest/clone.char" >/dev/null
-printf 'coop.hostsave %s %s\n' "$SAVE" "$PORT" > "$HOST/Mods/WorksTest/menurun.txt"; sleep 5
 # Joiner: from the main menu, join, then take Mira's place; the host starts.
 printf 'wait 8\ncoop.join 127.0.0.1:%s tester\nwait 15\ncoop.pick 1\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
-j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
-sleep 45
-printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"
-sleep 60
+j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "tester will play Mira" 90; sleep 2
+printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "tester is in the world" 120; sleep 5
 # The fight, with Mira in the game.
 printf 'wt.goto 19 3\nwait 2\nwt.anger Waylon\n' > "$HA"; sleep 15
 for i in 1 2; do printf 'coop.end\n' > "$JA"; h timeout 20 "$SKILL/inp.sh" focus key 0x20 >/dev/null 2>&1; sleep 7; done
