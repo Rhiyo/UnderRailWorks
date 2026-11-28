@@ -97,7 +97,11 @@ public sealed partial class Coop
             if (!wasTalking && convoFocus != null && convoFocus.Area != null) { Camera.CenterOn(convoFocus); Log.Info("conversation: the view on " + convoFocus.Name + ", who started it"); }
             convoFocus = null; wasTalking = true;
             lastLine.Clear();
-            lastLine.Add(new object[] { "DLGW", talker, line.Speaker, Lines(line.RawText ?? line.Text), line.SpeakerCharacter == null ? "" : KeyOf(line.SpeakerCharacter) });
+            // A line without text of its own (a computer's menu after its screen of text): the game's window shows the
+            // text it built up (zq.nx: the lines since the last answer), so do the joiners'.
+            var said = string.IsNullOrEmpty(Narration(line.RawText)) && !string.IsNullOrEmpty(line.Text) ? line.Text : (line.RawText ?? line.Text);
+            var by = line.Speaker;
+            lastLine.Add(new object[] { "DLGW", talker, by, Lines(said), line.SpeakerCharacter == null ? "" : KeyOf(line.SpeakerCharacter) });
             foreach (var o in line.Choices) lastLine.Add(new object[] { "DLGOPT", o.Index, o.Enabled ? 1 : 0, Lines(o.Text) });
             lastLine.Add(new object[] { "DLGSHOW" });
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) foreach (var l in lastLine) s.Peer.Send(l);
@@ -144,9 +148,14 @@ public sealed partial class Coop
         switch (w[0])
         {
             case "DLGW":
-                talkWatching = w.Length > 1 ? w[1] : "?"; talkSpeaker = w.Length > 2 ? w[2] : ""; talkText = w.Length > 3 ? Unlines(w[3]) : ""; talkSpeakerKey = w.Length > 4 ? w[4] : "";
+            {
+                // A line without text (a computer's menu after its screen of text): the game keeps showing the last text.
+                var text = w.Length > 3 ? Unlines(w[3]) : "";
+                talkWatching = w.Length > 1 ? w[1] : "?";
+                if (Narration(text).Length > 0 || !talkActive) { talkSpeaker = w.Length > 2 ? w[2] : ""; talkText = text; talkSpeakerKey = w.Length > 4 ? w[4] : ""; }
                 talkChoices.Clear(); talkEnabled.Clear(); talkSuggested.Clear(); mySuggestion = -1;
                 return true;
+            }
             case "DLGOPT":
             {
                 int i; if (w.Length < 4 || !int.TryParse(w[1], out i)) return true;
@@ -221,14 +230,20 @@ public sealed partial class Coop
     }
 
     // A line as the game shows it: narration between "::" marks (the game shows it in another colour) as plain text.
-    static string Narration(string text) { return System.Text.RegularExpressions.Regex.Replace((text ?? "").Replace("::", " "), @"\s{2,}", " ").Trim(); }
+    // Line breaks stay (a computer's screens are laid out in lines; Ui.Wrap keeps them), at most one empty line in a row.
+    static string Narration(string text)
+    {
+        var lines = (text ?? "").Replace("\r", "").Replace("::", " ").Split('\n').Select(l => System.Text.RegularExpressions.Regex.Replace(l, @"[ \t]{2,}", " ").Trim());
+        return System.Text.RegularExpressions.Regex.Replace(string.Join("\n", lines.ToArray()), @"\n{3,}", "\n\n").Trim();
+    }
 
     // An answer as the game shows it: its markup off (meta answers like ::Continue: show as Continue).
     static string Plain(string text)
     {
         var t = (text ?? "").Trim();
         if (t.StartsWith("::")) t = t.Substring(2);
-        if (t.EndsWith(":") && t.Length > 1 && !t.EndsWith("::")) t = t.Substring(0, t.Length - 1);
+        if (t.EndsWith("::")) t = t.Substring(0, t.Length - 2).TrimEnd();     // a computer's answer: all between "::" marks
+        else if (t.EndsWith(":") && t.Length > 1) t = t.Substring(0, t.Length - 1);
         return t.Trim();
     }
 

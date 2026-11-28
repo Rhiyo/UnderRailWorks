@@ -39,6 +39,11 @@ MON=$(grep 'usables:' "$HL" | tail -1 | tr ';' '\n' | grep '6acd573d' | grep -oE
 # A switch, and an object gone (the power box at 16,3).
 printf 'wt.switch 83e3abe6\n' > "$HA"; sleep 2; printf 'wt.objremove 8b4e1ffb\n' > "$HA"; sleep 3
 printf 'wt.objs\n' > "$HA"; printf 'wt.objs\n' > "$JA"; sleep 3
+# A computer's dialog (the medical computer's; no speaker, its text built up over lines without their own, answers
+# between "::" marks): on the joiner's screen, the host navigating.
+printf 'wt.talk Mira interfacing\\sgs_medicalcomputer\n' > "$HA"; waitfor "$JL" "conversation: .*Welcome to South Gate" 15; sleep 1
+h "$SKILL/inp.sh" focus key 0x31 >/dev/null 2>&1; waitfor "$JL" "conversation: .*Patient records" 15
+h "$SKILL/inp.sh" focus key 0x33 >/dev/null 2>&1; sleep 2; h "$SKILL/inp.sh" focus key 0x33 >/dev/null 2>&1; waitfor "$HL" "dialog ended sgs_medicalComputer" 10     # back, exit
 # The host's own character changes gear: a joiner's copy of it follows (HOSTSHEET).
 printf 'wt.giveto asd armor\\jkktacticalvest 1\n' > "$HA"; sleep 2; printf 'wt.moveas asd bag:jkkTacticalVest|6000|1 slot:8\n' > "$HA"; sleep 9
 printf 'wt.bagof asd\n' > "$JA"; sleep 3
@@ -60,6 +65,9 @@ isnt  "... and on the joiner"                       "$jN" "8b4e1ffb"
 check "the joiner's character watches the monitor on the host" "$HL" "Coop: Mira watches Surveillance Monitor: shown to tester"
 check "... and the joiner's screen shows its camera view" "$JL" "Coop: view: Surveillance Monitor True"
 is    "the host's character's new gear shows on the joiner's copy" "$(grep 'bagof asd:' "$JL" | tail -1)" "Armor=jkkTacticalVest"
+check "a computer's text reaches the joiner"       "$JL" "Coop: conversation: : ::Welcome to South Gate Station Medical Database"
+check "... and follows the host's answer"          "$JL" "Coop: conversation: : ::Patient records:: \(3 answers\)"
+check "... and ends with it"                       "$HL" "dialog ended sgs_medicalComputer"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op objects test: $pass passed, $fail failed (logs: $HL, $JL)"
