@@ -565,6 +565,23 @@ public sealed partial class WorksTest : WorksMod
             return "locks";
         });
         GameEvents.FeedLineAdded.Add(this, l => { if (l.Text != null && l.Text.StartsWith("Item ")) Log.Info("feed line: " + l.Text); });
+        Commands.Add(this, "wt.objs", "wt.objs: objects with a switch or a lock: id, name, switch, locked (World.Objects)", args =>
+        {
+            Log.Info("objs: " + string.Join("; ", World.Objects.Select(o => o.EntityId.Substring(0, 8) + " " + o.Name + (o.HasSwitch ? (o.SwitchOn ? " on" : " off") : "") + (o.Lock != null ? (o.Lock.Locked ? " locked" : " open") : "")).ToArray()));
+            return "objs";
+        });
+        Commands.Add(this, "wt.objremove", "wt.objremove <id start>: take an object off the map (as destroyed)", args =>
+        {
+            var id = World.ObjectIds.FirstOrDefault(x => args.Length > 0 && x.StartsWith(args[0]));
+            var o = id == null ? null : World.ObjectById(id);
+            return o == null ? "none" : "removed " + o.Name + ": " + o.Remove();
+        });
+        Commands.Add(this, "wt.switch", "wt.switch <id start>: flip that object's switch (WorldObject.SetSwitch: the game's own toggle)", args =>
+        {
+            var o = World.Objects.FirstOrDefault(x => args.Length > 0 && x.EntityId.StartsWith(args[0]) && x.HasSwitch);
+            return o == null ? "none" : "switch " + o.Name + ": " + o.SetSwitch(!o.SwitchOn) + ", now " + (o.SwitchOn ? "on" : "off");
+        });
+        Commands.Add(this, "wt.objcount", "wt.objcount: how many non-character objects the zone has", args => "objects " + World.ObjectIds.Count);
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {

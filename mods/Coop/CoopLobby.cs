@@ -151,7 +151,7 @@ public sealed partial class Coop
     {
         orphans.Remove(seat);
         seat.Peer = p; seat.InWorld = false; seat.WorldPending = false;
-        seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Statuses.Clear();
+        seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.Statuses.Clear();
         seats[p] = seat;
         var c = seat.Character;
         Log.Info(p.Name + " is back, playing " + c.Name);

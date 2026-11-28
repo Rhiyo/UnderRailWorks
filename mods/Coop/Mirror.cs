@@ -90,6 +90,40 @@ public sealed partial class Coop
             SendSheet(seat, sheet, null);
         }
     }
+    // Objects' state a player can change, as the host has it, twice a second: switches (a light switch and what it
+    // lights follow) and locks (OBJ <id> <switch 1/0/-> <locked 1/0/->), and objects gone (OBJGONE <id>: destroyed, set
+    // off). A joiner's copy has them as the save had them; each change goes once. Doors' open/closed: DOOR.
+    double objectTimer;
+    void HostObjects(double dt)
+    {
+        if ((objectTimer -= dt) > 0) return;
+        objectTimer = 0.5;
+        var watching = seats.Values.Where(s => s.InWorld && s.Peer != null && !s.Peer.Closed).ToList();
+        if (watching.Count == 0) return;
+        var states = new Dictionary<string, string>();
+        foreach (var o in World.Objects)
+        {
+            var l = o.Lock;
+            states[o.EntityId] = (o.HasSwitch ? (o.SwitchOn ? "1" : "0") : "-") + " " + (l == null ? "-" : l.Locked ? "1" : "0");
+        }
+        var ids = World.ObjectIds;
+        foreach (var s in watching)
+        {
+            bool first = s.ObjectIds == null;
+            foreach (var kv in states)
+            {
+                string had;
+                if (s.Objects.TryGetValue(kv.Key, out had) && had == kv.Value) continue;
+                s.Objects[kv.Key] = kv.Value;
+                if (first) continue;     // what the joiner's copy loaded: the same
+                var p = kv.Value.Split(' ');
+                s.Peer.Send("OBJ", kv.Key, p[0], p[1]);
+            }
+            if (!first) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Peer.Send("OBJGONE", id); }
+            s.ObjectIds = new HashSet<string>(ids);
+        }
+    }
+
     readonly Dictionary<string, Character> known = new Dictionary<string, Character>();     // what each key was, to tell dead from gone
     void HostMirror(double dt)
     {
@@ -192,7 +226,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -284,6 +318,25 @@ public sealed partial class Coop
                     if (bag == null) { Log.Warn("mirror: no bag at " + x + "," + y); return; }
                     try { bag.SetItems(Item.Unpack(Convert.FromBase64String(w[4]))); } catch (Exception ex) { Log.Error("bag: " + ex.Message); }
                 });
+                return;
+            }
+            case "OBJ":
+            {
+                if (!inWorld || w.Length < 4) return;
+                Simulation.Apply(() =>
+                {
+                    var o = World.ObjectById(w[1]);
+                    if (o == null) return;
+                    if (w[2] != "-") o.SetSwitch(w[2] == "1");
+                    var l = o.Lock;
+                    if (w[3] != "-" && l != null && l.Locked != (w[3] == "1")) l.SetLocked(w[3] == "1");
+                });
+                return;
+            }
+            case "OBJGONE":
+            {
+                if (!inWorld || w.Length < 2) return;
+                Simulation.Apply(() => { var o = World.ObjectById(w[1]); if (o != null) o.Remove(); });
                 return;
             }
             case "BAGGONE":
@@ -514,7 +567,7 @@ public sealed partial class Coop
             e.Cancel = true;
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, dt => { if (listener != null) { HostMirror(dt); HostSheets(dt); } else if (centreOn != null) AfterPlayerChange(); });
+        GameEvents.Update.Add(this, dt => { if (listener != null) { HostMirror(dt); HostSheets(dt); HostObjects(dt); } else if (centreOn != null) AfterPlayerChange(); });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, zone => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the game

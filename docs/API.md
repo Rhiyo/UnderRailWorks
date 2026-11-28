@@ -1089,6 +1089,7 @@ A light source as its light lands on the tiles (the game keeps no other position
 - `static bool operator ==(Lock a, Lock b)`
 - `static bool operator !=(Lock a, Lock b)`
 - `bool Locked`
+- `bool SetLocked(bool locked)` **(preview)** — Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
 - `LockKind Kind`
 - `int Difficulty` — The skill it needs (lockpicking or hacking).
 - `bool Pickable` — False: only a key opens it.
@@ -2276,6 +2277,17 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 
 - `static void Mark(WorksMod mod, string key, string zoneId, Color colour)`
 - `static void Unmark(WorksMod mod, string key)`
+
+## WorldObject  _(class, WorldObjects.cs)_
+
+- `string EntityId`
+- `string Name`
+- `Vector3 Position`
+- `bool HasSwitch` — A switch (light switches, power switches...): on or off, and powered (on and its grid powered).
+- `bool SwitchOn`
+- `bool SetSwitch(bool on)` — Turns it on or off as the game's own toggle does (what it switches follows). False: no switch.
+- `Lock Lock` — Its lock (doors and containers), null if none.
+- `bool Remove()` — Takes it off the map (a copy following its original: destroyed or set off there).
 
 ## WorldPicture  _(class, PostProcess.cs)_
 

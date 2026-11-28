@@ -129,6 +129,8 @@ public sealed class Lock
     public static bool operator !=(Lock a, Lock b) { return !(a == b); }
     internal Lock(d2b l) { Game = l; }
     public bool Locked { get { return Game.n(); } }
+    // Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
+    [Preview("multiplayer: built for Co-op so far")] public bool SetLocked(bool locked) { if (Simulation.Refuses("Lock.SetLocked")) return false; Game.e(locked); return true; }
     public LockKind Kind { get { return Game.j() == LockType.Mechanical ? LockKind.Mechanical : LockKind.Electronic; } }
     // The skill it needs (lockpicking or hacking).
     public int Difficulty { get { return Game.p(); } }
