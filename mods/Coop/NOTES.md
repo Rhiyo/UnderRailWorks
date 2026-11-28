@@ -90,9 +90,7 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Lockpicking:** lockpicks open mechanical locks only (the dgg zone's doors are electronic: hacking, Haxxor); in game
   you right-click the lockpick, then click the door. Works' UseAbility(lockpick, container) works for the player and
   for a joined character on the host. A guarded lock's owners turn hostile.
-- **Still open:** placed objects (mines, traps) aren't copied (entity serialization: risky); terminals/computers
-  (ai9, cc4, yf) open a dialog through ps.amv, untested (no terminal in the test zone); a joiner's real lockpick UI
-  path not driven end to end.
+- **Still open:** see TODO.md.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
