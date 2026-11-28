@@ -617,6 +617,7 @@ public sealed partial class WorksTest : WorksMod
             var i = c == null ? null : c.Inventory.Items.FirstOrDefault(x => x.Code == args[1]);
             return i == null ? "none" : "toquick " + i.Code + ": " + c.Equipment.ToQuickSlot(i);
         });
+        Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Length < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {

@@ -38,6 +38,11 @@ removing them, with the commit that did it.
   conversations) were tested only by opening the dialog directly (`wt.talk Mira interfacing\sgs_medicalcomputer`).
   Using an actual computer object as a joiner hasn't been tested: the test zone has none.
 - **Hacking (Haxxor) by a joiner:** not tested at all.
+- **Test content for the three items above (Nov 28 2026):** the dgg test zone has no mechanical lock and no computer
+  object. `wt.travelto lu-southgatestation elevatorEntrance` takes a co-op test game to South Gate Station (both
+  games followed). Its entrance area has only a key-only door, unlocked lockers and monitors. Its north exit
+  (`wt.exit 16 0`) didn't load the next zone in a test. Easiest: a save of the player's that already stands near a
+  computer and a mechanical lock (ask for one).
 - **MYSHEET is still there.** Moves, splits, level-ups and crafting are requests the host enacts. MYSHEET (the
   joiner's whole sheet sent back) is left for anything not moved yet. List what still depends on it, move those, then
   remove MYSHEET.
