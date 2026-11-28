@@ -634,6 +634,7 @@ public sealed partial class Coop : WorksMod
         Commands.Add(this, "coop.go", "coop.go x y: your character walks to tile x, y", a => Mine(new[] { "GO" }.Concat(a).ToArray()));
         Commands.Add(this, "coop.attack", "coop.attack <name>: your character attacks the nearest one of that name", a => Mine(new[] { "ATTACK" }.Concat(a).ToArray()));
         Commands.Add(this, "coop.end", "coop.end: ends your character's combat turn", a => Mine("END"));
+        Commands.Add(this, "coop.use", "coop.use <entity id>: your character uses that object, as a click on it would (works.usables lists them)", a => a.Length == 0 ? "use what?" : Mine("USE", a[0]));
         Commands.Add(this, "coop.door", "coop.door <id start>: your character uses that door (wt.doors lists them)", a => { var d = a.Length == 0 ? null : World.Doors.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return d == null ? "no such door" : Mine("USE", d.EntityId); });
         // No importing in co-op (host or joiner): characters come from creation only, never from another game or another
         // mod setup (its items and stats might not exist here).

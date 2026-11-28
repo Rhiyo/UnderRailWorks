@@ -175,6 +175,7 @@ namespace UnderRailWorks
                 b0b e = World.Doors.Where(d => d.EntityId.StartsWith(id)).Select(d => (b0b)d.Entity).FirstOrDefault()
                     ?? World.Containers.Where(c => c.EntityId.StartsWith(id)).Select(c => (b0b)c.Game.a8()).FirstOrDefault()
                     ?? World.Characters.Where(c => c.Entity != null && c.Entity.qe().ToString().StartsWith(id)).Select(c => c.Entity).FirstOrDefault();
+                if (e == null) { var zone = Areas.CurrentZone(); if (zone != null && zone.Areas != null) e = zone.Areas.Where(x => x != null && x.Entities != null).SelectMany(x => x.Entities).OfType<b0b>().FirstOrDefault(x => x.qe().ToString().StartsWith(id)); }
                 if (e == null) return "no " + id;
                 // Characters are tracked as drawn; other objects: their tile (its middle is on the object's foot).
                 var sb = World.ScreenBoundsOf(e);
@@ -183,6 +184,25 @@ namespace UnderRailWorks
                 var b = sb.Value;
                 var p = UiScaleFix.ToScreen(new Microsoft.Xna.Framework.Point(b.X + b.Width / 2, b.Y + b.Height / 2));
                 return "screen " + id + " " + p.X + " " + p.Y;
+            });
+            // Tests: what can be used near the player (beds, terminals, levers, doors...: the "use" aspect bim), with ids.
+            Add("UnderRailWorks", "works.usables", "works.usables [radius]: (tests) usable objects near the player: id, name, kind, tile", a =>
+            {
+                int r; if (a.Length == 0 || !int.TryParse(a[0], out r)) r = 12;
+                var p = World.Player; var zone = Areas.CurrentZone();
+                if (p == null || zone == null || zone.Areas == null) return "no game";
+                var at = p.Position; var found = new List<string>();
+                foreach (var area in zone.Areas)
+                    if (area != null && area.Entities != null) foreach (var e in area.Entities)
+                    {
+                        var c = e as c5x; var use = c == null ? null : c.GetAspect<bim>();
+                        if (use == null || c.GetAspect<amc>() != null) continue;
+                        var m = c.aj();
+                        if (Math.Abs(m.X - at.X) + Math.Abs(m.Y - at.Y) > r) continue;
+                        found.Add(c.qe().ToString() + " " + c.y8() + " (" + use.GetType().Name + ") @" + (int)m.X + "," + (int)m.Y);
+                    }
+                Log.Write("usables: " + string.Join("; ", found.ToArray()));
+                return found.Count + " usables";
             });
             Add("UnderRailWorks", "works.newgame", "works.newgame: (tests) on the main menu, character creation for a new game (default rules); works.accept <name> starts it", a =>
                 World.OpenCharacterCreation(null) ? "character creation" : "not on the main menu");
