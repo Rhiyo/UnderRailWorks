@@ -67,8 +67,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   the inventory window (MOVE: Works' ItemMoves; the host builds the game's inventory window for the joined character
   off screen, makes it the game state's player for the call and runs the game's drop, c69.a: its checks, AP in a fight).
   Measured before: a joiner's copy isn't in the fight, so their equips there were free (the host paid 50 AP for a knife),
-  and their whole sheet sent back (MYSHEET) undid the host's own changes (rounds, wear). Still on MYSHEET: splitting
-  stacks, reloading by drag, level-ups, crafting; the next steps move them to requests too, then MYSHEET goes.
+  and their whole sheet sent back (MYSHEET) undid the host's own changes (rounds, wear). Since moved too: see below.
 - **After a joiner's move the host answers with ITEMS**, not their whole character: their copy sets the bag and slots in
   place (Works' ItemMoves.SetPlaces: the bag keeps its order, a new item takes the cell of one that went, as the game
   does with a swap), so their windows stay open and nothing is rebuilt. Everyone else still gets the SHEET.
@@ -77,20 +76,23 @@ add a rule when the player gives one, fix a line when it stops being true.
   inventory went deaf after an off-screen window was made for them; one left subscribed kept the character from being
   saved or exported. Works notes every field of the sheet, bag, gear and slots before making the window and puts them
   back before anything changes (once: a second time would undo the change).
-- **Open questions (Nov 28 2026), measured but not done:**
-  - Lockpicking/hacking by a joiner: Works' UseAbility on a door queues the game's object action (cp.b -> e4y, its
-    steps built with the Lockpicking activity source ccu), but the activity (cut: the lock check with the tool's bonus,
-    XP) never runs, for the player too. The player's real UI path wasn't reproduced in a test yet; how players pick
-    locks in game is the next thing to find out.
-  - Objects whose use shows something to the user (surveillance monitors: akr.mz raises a view for the user; unpowered
-    ones say "It's blank." only to the player) give a joiner nothing, or show it on the host's screen.
-  - Object state isn't mirrored: light switches (bsl via axh run "jobs": lights, sprite frames, other objects),
-    generators, placed mines, destroyed objects; a joiner's copy shows them as the save had them until the next zone.
-    Options: replay such uses on the copies (jobs run there: side effects?) or send each object's state.
-  - Crafting and splitting stacks still go as MYSHEET (the joiner's copy does them with the same rules; versions keep
-    them from undoing host changes). Crafting could move to the host like moves (ahu(efk) is made for a character,
-    ahu.i() crafts as "the player").
-  - The joiner's log can show the host's "Item acquired" lines (not from FEED: source not found yet).
+- **Also done the same way (Nov 28 2026):** stack splits (SPLIT: Works' ItemMoves.SplitAs), level-ups (LEVELUP: the
+  character screen's rules, Works' PointRules), crafting (CRAFT: the joiner's crafting window picks; Works'
+  Crafting.CraftAs runs the blueprint's own result, cwp.a, from their bag; CRAFTED empties their window's slots; no
+  MYSHEET while that window is open, its slots hold items out of the bag). Reloading by drag is a MOVE.
+- **Object state (Nov 28 2026):** the host sends each object's state every 0.5 s (OBJ: switch on/off with the game's own
+  toggle, so lights follow; lock locked/open) and objects gone (OBJGONE), per zone (the zone id goes with them: a
+  host that moved on doesn't empty the zone a joiner is still in; that bug took the intro's elevator and triggers).
+- **Monitors (Nov 28 2026):** the game shows a monitor's camera view only to the player (bx4.cr). A joined character's
+  use goes to its player (VIEW; Works' GameEvents.MonitorViewing, Monitors.Show/Close), like conversations go to all.
+- **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game
+  window open and no conversation: exporting the player closes the game's windows; it broke a deal in the shop test).
+- **Lockpicking:** lockpicks open mechanical locks only (the dgg zone's doors are electronic: hacking, Haxxor); in game
+  you right-click the lockpick, then click the door. Works' UseAbility(lockpick, container) works for the player and
+  for a joined character on the host. A guarded lock's owners turn hostile.
+- **Still open:** placed objects (mines, traps) aren't copied (entity serialization: risky); terminals/computers
+  (ai9, cc4, yf) open a dialog through ps.amv, untested (no terminal in the test zone); a joiner's real lockpick UI
+  path not driven end to end.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
