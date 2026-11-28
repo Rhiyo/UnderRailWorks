@@ -599,6 +599,24 @@ public sealed partial class WorksTest : WorksMod
             var id = args.Length > 1 ? World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[1])) : null;
             return c == null || id == null ? "none" : "use " + c.Name + " " + id.Substring(0, 8) + ": " + c.UseObject(id);
         });
+        Commands.Add(this, "wt.settrap", "wt.settrap <name> <x> <y>: that character sets its first trap or mine on a tile (UseAbility)", args =>
+        {
+            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var t = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code.ToLowerInvariant().Contains("trap") || i.Code.ToLowerInvariant().Contains("mine"));
+            if (t == null) return "no trap";
+            return "settrap " + c.Name + " " + t.Code + " (" + t.AbilityId + "): " + c.UseAbility(t.AbilityId, t.Id, new Microsoft.Xna.Framework.Point(int.Parse(args[1]), int.Parse(args[2])));
+        });
+        Commands.Add(this, "wt.objnear", "wt.objnear <x> <y> [r]: objects within r tiles (default 1) with ids", args =>
+        {
+            float x = float.Parse(args[0]), y = float.Parse(args[1]), r = args.Length > 2 ? float.Parse(args[2]) : 1f;
+            return string.Join("; ", World.ObjectIds.Select(World.ObjectById).Where(o => o != null && Math.Abs(o.Position.X - x) <= r && Math.Abs(o.Position.Y - y) <= r).Select(o => o.Name + " " + o.EntityId.Substring(0, 8) + " @" + o.Position.X + "," + o.Position.Y).ToArray());
+        });
+        Commands.Add(this, "wt.toquick", "wt.toquick <name> <item code>: that item onto the character's quick bar", args =>
+        {
+            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var i = c == null ? null : c.Inventory.Items.FirstOrDefault(x => x.Code == args[1]);
+            return i == null ? "none" : "toquick " + i.Code + ": " + c.Equipment.ToQuickSlot(i);
+        });
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
