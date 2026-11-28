@@ -664,6 +664,7 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<EquipChange>> Equipped = new Hook<Action<EquipChange>>("Equipped")` — An item went into one of a character's slots (gear or quick slot), or came out of one.
 - `static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Unequipped")`
 - `static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("FeedLineAdded")` **(preview)** — A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
+- `static readonly Hook<Action<ItemSplit>> ItemSplitting = new Hook<Action<ItemSplit>>("ItemSplitting")` **(preview)**
 - `static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving")` **(preview)**
 - `static readonly Hook<Action<StatusChange>> StatusApplying = new Hook<Action<StatusChange>>("StatusApplying")` — A status effect is about to be applied (set Cancel to refuse it), was applied, or was removed (also on expiry).
 - `static readonly Hook<Action<StatusChange>> StatusApplied = new Hook<Action<StatusChange>>("StatusApplied")`
@@ -946,6 +947,13 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static IList<string> All(ItemKind? kind = null)` — Every item path in the game's data (and the mods' defined ones), optionally of one kind.
 - `static IList<string> Added` — Every new item's path the mods defined.
 - `static Item Hovered` — The item under the mouse in any of the game's windows (an item cell: the game's `ta` controls), or null.
+
+## ItemSplit  _(class, ItemMoves.cs)_
+
+- `Character Character`
+- `Item Item`
+- `string From`
+- `int Stacks`
 
 ## ItemTake  _(class, Cancellable.cs)_
 

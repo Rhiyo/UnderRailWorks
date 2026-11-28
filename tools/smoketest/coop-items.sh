@@ -60,6 +60,12 @@ j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 3; drag j 778 306 1100 4
 printf 'wt.itemmarkof Mira\nwt.bagof Mira\n' > "$HA"; printf 'wt.itemmarkof\n' > "$JA"; sleep 3
 # "Item acquired" lines: each player's own as the game's, the others' with who got them.
 printf 'wt.giveto Mira consumables\\medicine\\bandage 1\n' > "$HA"; sleep 3; printf 'wt.giveto asd consumables\\medicine\\healthhypo 1\n' > "$HA"; sleep 4
+# A stack split (Shift-click, the amount popup, Enter): made by the host, both bags the same after.
+printf 'wt.giveto Mira consumables\\medicine\\healthhypo 4\n' > "$HA"; sleep 6; printf 'wt.bag\n' > "$JA"; sleep 2
+P=$(grep 'wt.bag ->' "$JL" | tail -1 | sed 's/.*-> //' | tr ',' '\n' | grep -n healthHypo | head -1 | cut -d: -f1); SX=$(( 890 + 42 * (${P:-1} - 1) ))
+printf 'works.findtext Sort\n' > "$JA"; sleep 2; grep 'works.findtext Sort ->' "$JL" | tail -1 | grep -q -- '-> [1-9]' || { j "$SKILL/inp.sh" focus move 640 300 key 0x49 >/dev/null 2>&1; sleep 3; }
+j "$SKILL/inp.sh" focus move $SX 255 sleep 300 down 0xA0 sleep 200 click $SX 255 sleep 300 up 0xA0 sleep 800 key 0x0D >/dev/null 2>&1; sleep 6
+printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
 # Players' status effects reach the joiner too (their own and the host's).
 printf 'wt.fx Mira dazed\n' > "$HA"; sleep 2; printf 'wt.fx asd crippled\n' > "$HA"; sleep 5
 printf 'wt.fx Mira\n' > "$JA"; sleep 2; printf 'wt.fx asd\n' > "$JA"; sleep 2
@@ -94,6 +100,9 @@ check "the host sees Mira's item, with her name"   "$HL" "Coop: feed line: Item 
 check "the joiner sees their own item as theirs"   "$JL" "Coop: feed line: Item acquired: Field Bandage"
 check "... and the host's with the host's name"   "$JL" "Coop: feed line: Item acquired by asd: Health Hypo"
 never "gear changes aren't shown as items acquired" "$HL" "feed line: Item acquired by Mira: Shirt"
+check "a joiner's split is made by the host"       "$HL" "Coop: Mira: split bag:med.healthHypo[^ ]* \\([0-9]+\\): done"
+hs=$(grep 'bagof Mira:' "$HL" | tail -1 | grep -o 'med.healthHypo x[0-9]*' | sort | tr '\n' ' '); js=$(grep 'wt.bag ->' "$JL" | tail -1 | grep -o 'med.healthHypo x[0-9]*' | sort | tr '\n' ' ')
+if [ -n "$hs" ] && [ "$hs" = "$js" ] && [ "$(echo $hs | wc -w)" -ge 2 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: ... both bags have the two stacks (host: $hs | joiner: $js)"; fi
 is    "the joiner sees their own status effect"       "$(grep 'fx Mira:' "$JL" | tail -1)" "dazed"
 is    "... and the host's"                            "$(grep 'fx asd:' "$JL" | tail -1)" "crippled"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"

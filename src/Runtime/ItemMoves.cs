@@ -33,8 +33,21 @@ namespace UnderRailWorks
         public string To { get; internal set; }
     }
 
+    // The player splitting a stack in their inventory window (Shift-click, the amount chosen): Stacks go into a new
+    // stack. Cancel: nothing splits.
+    [Preview("multiplayer: built for Co-op so far")]
+    public sealed class ItemSplit : Cancellable
+    {
+        internal ItemSplit() { }
+        public Character Character { get; internal set; }
+        public Item Item { get; internal set; }
+        public string From { get; internal set; }
+        public int Stacks { get; internal set; }
+    }
+
     public static partial class GameEvents
     {
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemSplit>> ItemSplitting = new Hook<Action<ItemSplit>>("ItemSplitting");
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving");
     }
 
@@ -110,6 +123,26 @@ namespace UnderRailWorks
             internal void Restore() { if (restored) return; restored = true; foreach (var k in kept) try { k.Key.Value.SetValue(k.Key.Key, k.Value); } catch { } }
         }
         sealed class ReferenceComparer : IEqualityComparer<object> { internal static readonly ReferenceComparer Instance = new ReferenceComparer(); public new bool Equals(object a, object b) { return ReferenceEquals(a, b); } public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); } }
+
+        // Splits stacks off a bag item of who's into a new stack in the bag, as the player's Shift-click does (dkk: a copy,
+        // fy(), with the stacks split off; the bag takes it as its own stack). Null: done; else why not.
+        [Preview("multiplayer: built for Co-op so far")]
+        public static string SplitAs(Character who, string from, int stacks)
+        {
+            if (Simulation.Refuses("ItemMoves.SplitAs")) return "not in a copy";
+            var body = who == null ? null : who.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
+            var sheet = aspect == null ? null : aspect.aa();
+            if (sheet == null || from == null || !from.StartsWith("bag:")) return "no such place";
+            var item = sheet.Bag.z2().FirstOrDefault(i => KeyOf(new Item(i)) == from.Substring(4));
+            if (item == null) return "that isn't there any more";
+            if (stacks <= 0 || stacks >= item.Stacks) return "can't split that many";
+            var part = item.fy();
+            part.Stacks = stacks;
+            item.Stacks -= stacks;
+            part.Stealable = true; part.Lootable = true;
+            sheet.Bag.z3(part, false);
+            return null;
+        }
 
         // Every place of who's inventory window with what's there now (null: empty): the gear and quick slots as
         // "slot:<n>" (with the game's name for the slot, e.g. "slot:3 weaponSlot"), the bag's items as "bag:<key>".
@@ -270,6 +303,29 @@ namespace UnderRailWorks.Internal
 {
     static class ItemMoveHooks
     {
+        // The split popup's OK on a bag cell (dkk's handler (object tg, EventArgs)): asked first.
+        internal static void Install(HarmonyLib.Harmony h)
+        {
+            var m = typeof(dkk).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(object), typeof(EventArgs) }, null);
+            if (m != null) h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(ItemMoveHooks).GetMethod("Split", BindingFlags.Static | BindingFlags.NonPublic)));
+            else Log.Write("moves: no split handler found");
+        }
+        static bool Split(dkk __instance, object __0)
+        {
+            try
+            {
+                var popup = __0 as tg; var item = __instance.x6();
+                if (popup == null || item == null || !GameEvents.ItemSplitting.Any || World.Player == null) return true;
+                var place = ItemMoves.PlaceOf(Bag(__instance));
+                if (place == null) return true;
+                var e = new ItemSplit { Character = World.Player, Item = new Item(item), From = "bag:" + ItemMoves.KeyOf(new Item(item)), Stacks = popup.f() };
+                GameEvents.ItemSplitting.Run(h => h(e));
+                return !e.Cancel;
+            }
+            catch (Exception ex) { Log.Write("moves: split: " + ex.Message); return true; }
+        }
+        static b3w Bag(euz c) { while (c != null && !(c is b3w)) c = c.Parent; return c as b3w; }
+
         // From Cancellable.Move (the prefix on c69.a): the player's moves inside their inventory window.
         internal static bool Allow(ebk from, ebk to, coh item)
         {

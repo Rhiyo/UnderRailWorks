@@ -44,6 +44,13 @@ public sealed partial class Coop
             e.Cancel = true;
             host.Send("MOVE", e.From, e.To);
         });
+        // Joiner: a stack split (Shift-click) is the host's to make too.
+        GameEvents.ItemSplitting.Add(this, e =>
+        {
+            if (host == null || !inWorld || e.Character == null || e.Character != World.Player) return;
+            e.Cancel = true;
+            host.Send("SPLIT", e.From, e.Stacks);
+        });
         // Joiner: an item dragged onto the ground is the host's to drop (where our character stands there): it stays in our
         // bag until the host's answer (our character without it, and the bag on the ground).
         GameEvents.ItemDropping.Add(this, e =>
@@ -125,6 +132,23 @@ public sealed partial class Coop
         if (why != null) return "can't move that: " + why;     // nothing changed (their copy didn't move it either)
         // Done: everyone else gets the character, its player the new version and its items, set in place (no rebuild:
         // their windows stay as they are).
+        var sheet = SheetOf(c);
+        if (sheet == null) { PushSheet(seat); return ""; }
+        seat.LastSign = SignOf(c);
+        SendSheet(seat, sheet, seat);
+        SendItems(seat, c);
+        return "";
+    }
+
+    // A joiner's stack split, made here as the game's (ItemMoves.SplitAs); their items go back as ITEMS.
+    string Split(Character c, string from, string stacks)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        int n;
+        if (seat == null || !int.TryParse(stacks, out n)) return "";
+        var why = ItemMoves.SplitAs(c, from, n);
+        Log.Info(c.Name + ": split " + from + " (" + n + "): " + (why ?? "done"));
+        if (why != null) return "can't split that: " + why;
         var sheet = SheetOf(c);
         if (sheet == null) { PushSheet(seat); return ""; }
         seat.LastSign = SignOf(c);
