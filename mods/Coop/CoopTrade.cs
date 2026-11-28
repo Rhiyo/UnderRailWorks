@@ -2,7 +2,7 @@
 // CoopShop.cs). MYSHEET goes whenever the joiner changes their character themselves (equipping, using, dropping: its
 // level, XP, bag or gear changed since the host's last sheet), checked every 3 s; the host takes it.
 // Messages, host to joiner: STOCK <key> <items> (packed with the game's own serializer: every item detail kept).
-// Joiner to host: MYSHEET <sheet>.
+// Joiner to host: MYSHEET <sheet>; LEVELUP <abilities> <skills> <feats> (totals chosen on the character screen).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +32,17 @@ public sealed partial class Coop
     void LoadTrade()
     {
         LoadShop();
+        // Joiner: points spent on the character screen are the host's to spend (its rules, its copy): the totals
+        // chosen go as LEVELUP when the screen is accepted.
+        GameEvents.LevelUpAccepted.Add(this, me =>
+        {
+            if (host == null || !inWorld || me == null || me != followed) return;
+            var abilities = string.Join(";", me.AbilityNames.Select(n => n + "=" + me.BaseAbility(n)).ToArray());
+            var skills = string.Join(";", me.SkillNames.Where(n => me.BaseSkill(n) > 0).Select(n => n + "=" + me.BaseSkill(n)).ToArray());
+            var feats = string.Join(";", me.Feats.ToArray());
+            lastSign = SignOf(me);
+            host.Send("LEVELUP", abilities, skills, feats);
+        });
         GameEvents.Update.Add(this, dt => { if (host != null && inWorld) Simulation.Apply(() => JoinerTick(dt)); });
     }
 
@@ -103,6 +114,37 @@ public sealed partial class Coop
     {
         var e = c.Equipment;
         return new HashSet<string>(e.All.Values.Concat(e.QuickSlots).Where(i => i != null).Select(i => i.Id));
+    }
+
+    // A joiner's level-up choices (LEVELUP <Name=total;...> <skills> <feats>), spent here a point at a time with the
+    // character screen's rules (Works' RaiseAbility / RaiseSkill / TakeFeat). Anything refused: their character goes
+    // back as it is here.
+    string LevelUp(Character c, string abilities, string skills, string feats)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat == null) return "";
+        string why = null;
+        Func<string, Func<string, int>, Func<string, bool>, string> reach = (list, now, raise) =>
+        {
+            foreach (var part in list.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split('='); int want;
+                if (kv.Length != 2 || !int.TryParse(kv[1], out want)) continue;
+                while (now(kv[0]) < want) if (!raise(kv[0])) return kv[0] + " can't go to " + want;
+            }
+            return null;
+        };
+        why = reach(abilities, c.BaseAbility, c.RaiseAbility) ?? reach(skills, c.BaseSkill, c.RaiseSkill);
+        if (why == null)
+            foreach (var f in feats.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                if (!c.Feats.Contains(f) && !c.TakeFeat(f)) { why = "the feat " + f + " can't be taken"; break; }
+        Log.Info(c.Name + ": level-up from " + seat.Peer.Name + ": " + (why ?? "done") + " (left " + c.AbilityPoints + "/" + c.SkillPoints + "/" + c.FeatPoints + ")");
+        if (why != null) { PushSheet(seat); return "level-up not taken: " + why; }
+        var sheet = SheetOf(c);
+        if (sheet == null) { PushSheet(seat); return ""; }
+        seat.LastSign = SignOf(c);
+        SendSheet(seat, sheet, seat);     // they have it already: only the version
+        return "";
     }
 
     // --- Joiner -------------------------------------------------------------------------------------------------

@@ -155,6 +155,13 @@ public sealed partial class Character
     public int AbilityPoints { get { var p = Data as e3q; return p == null ? 0 : p.g(); } set { var p = Data as e3q; if (p != null) p.b(Math.Max(0, value)); } }
     public int FeatPoints { get { var p = Data as e3q; return p == null ? 0 : p.j(); } set { var p = Data as e3q; if (p != null) p.f(Math.Max(0, value)); } }
     public IList<string> Feats { get { return Need.Feats.Select(f => f.Name).ToList(); } }
+    // Spending its unspent points as the character screen's buttons would (its rules: points left, the skill cap for
+    // its level, the feats the list offers). Characters with a player sheet only. False: the screen wouldn't allow it.
+    [Preview("multiplayer: built for Co-op so far")] public bool RaiseAbility(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseAbility") && PointRules.RaiseAbility(p, name); }
+    [Preview("multiplayer: built for Co-op so far")] public bool RaiseSkill(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseSkill") && PointRules.RaiseSkill(p, name); }
+    [Preview("multiplayer: built for Co-op so far")] public bool TakeFeat(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("TakeFeat") && PointRules.TakeFeat(p, name); }
+    // The names of its base abilities (as Ability/RaiseAbility take them).
+    public IList<string> AbilityNames { get { return Need.BaseAbilities.Select(a => a.Name).ToList(); } }
     // By display name or key (the game's internal name, or a mod feat's ModFeat.Key).
     public bool HasFeat(string name) { return Need.Feats.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase)); }
 

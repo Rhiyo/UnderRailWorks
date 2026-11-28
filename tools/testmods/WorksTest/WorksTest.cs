@@ -534,6 +534,28 @@ public sealed partial class WorksTest : WorksMod
             var why = ItemMoves.MoveAs(c, args[1], args[2]);
             return "moveas " + c.Name + " " + args[1] + " -> " + args[2] + ": " + (why ?? "done");
         });
+        Commands.Add(this, "wt.statsof", "wt.statsof [name]: level, XP, unspent points, skills with points, feats", args =>
+        {
+            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            if (c == null) return "none";
+            return "stats " + c.Name + ": level " + c.Level + ", xp " + c.Experience + ", left " + c.AbilityPoints + "/" + c.SkillPoints + "/" + c.FeatPoints
+                + "; skills " + string.Join(",", c.SkillNames.Where(n => c.BaseSkill(n) > 0).Select(n => n + " " + c.BaseSkill(n)).ToArray())
+                + "; feats " + string.Join(",", c.Feats.ToArray());
+        });
+        // On the level-up screen: every point spent (skills 5 at a time in list order, abilities on the first, a feat
+        // from the list), then Accept, as a player would.
+        Commands.Add(this, "wt.spendall", "wt.spendall: on the level-up screen, spend every point (skills in list order, then a feat) and accept", args =>
+        {
+            var c = CharacterCreation.LevelUpScreen;
+            if (c == null) return "no level-up screen";
+            foreach (var a in c.AbilityNames) while (c.AbilityPoints > 0 && c.RaiseAbility(a)) { }
+            foreach (var n in c.SkillNames) { if (c.SkillPoints <= 0) break; for (int k = 0; k < 5 && c.SkillPoints > 0; k++) if (!c.RaiseSkill(n)) break; }
+            while (c.FeatPoints > 0) { var f = c.FeatsAvailable.FirstOrDefault(); if (f == null || !c.TakeFeat(f)) break; }
+            c.Refresh();
+            var left = c.AbilityPoints + "/" + c.SkillPoints + "/" + c.FeatPoints;
+            c.Accept();
+            return "spent, left " + left;
+        });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;

@@ -30,6 +30,21 @@ namespace UnderRailWorks
             get { var s = UiPopups.Screen() as iw; return s != null && s.h() == a9m.c ? new CharacterCreation(s) : null; }
         }
 
+        // The same screen after a level-up (the player spending new points), or null. Its values start where the
+        // character is; Accept needs every point spent, as the game's.
+        [Preview("multiplayer: built for Co-op so far")]
+        public static CharacterCreation LevelUpScreen
+        {
+            get
+            {
+                // In a game the screen is a child of the in-game screen (ci3.a(a9m): aox), not a screen of its own.
+                var top = UiPopups.Screen();
+                var s = top as iw ?? (top == null ? null : top.Controls.OfType<iw>().LastOrDefault());
+                return s != null && s.h() == a9m.b ? new CharacterCreation(s) : null;
+            }
+        }
+        public bool IsLevelUp { get { return Screen.h() == a9m.b; } }
+
         public string Name { get { return Sheet.Name; } set { Sheet.Name = value ?? ""; } }
         public int Level { get { return Sheet.Level; } }
         public int AbilityPoints { get { return Sheet.g(); } }
@@ -44,41 +59,15 @@ namespace UnderRailWorks
         public IList<string> Feats { get { return Sheet.Feats.Select(f => f.Name).ToList(); } }
 
         // One point, as the row's + / - would (false: the screen wouldn't allow it).
-        public bool RaiseAbility(string name)
-        {
-            var a = Ability(name);
-            if (a == null || Sheet.g() <= 0 || (a is av8 && Sheet.b(d8o.t))) return false;
-            if (a.f() >= (Sheet.Level != 1 ? 99 : CharacterRules.AbilityMaxAtCreation)) return false;
-            ((TimelapseVertigo.Rules.Characters.Stat<int>)a).a(a.f() + 1); Sheet.b(Sheet.g() - 1); Sheet.bl();
-            return true;
-        }
-        public bool LowerAbility(string name)
-        {
-            var a = Ability(name);
-            if (a == null || a.f() <= CharacterRules.AbilityMinAtCreation) return false;
-            ((TimelapseVertigo.Rules.Characters.Stat<int>)a).a(a.f() - 1); Sheet.b(Sheet.g() + 1); Sheet.bl();
-            return true;
-        }
-        public bool RaiseSkill(string name)
-        {
-            var s = Skill(name);
-            if (s == null || Sheet.h() <= 0 || s.f() >= SkillCap) return false;
-            ((TimelapseVertigo.Rules.Characters.Stat<int>)s).a(s.f() + 1); Sheet.d(Sheet.h() - 1); Sheet.bl();
-            return true;
-        }
+        public bool RaiseAbility(string name) { return PointRules.RaiseAbility(Sheet, name); }
+        public bool LowerAbility(string name) { return PointRules.LowerAbility(Sheet, name); }
+        public bool RaiseSkill(string name) { return PointRules.RaiseSkill(Sheet, name); }
         // The highest base a skill can have at this level.
         public int SkillCap { get { return csn.a(Sheet.Level); } }
 
         // Feats the list would let it take now (display names), and taking one.
-        public IList<string> FeatsAvailable { get { return Takeable().Select(f => f.Name).OrderBy(n => n).ToList(); } }
-        public bool TakeFeat(string name)
-        {
-            if (Sheet.j() <= 0) return false;
-            var feat = Takeable().FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase));
-            if (feat == null || !Sheet.Feats.d(feat.GetType())) return false;
-            Sheet.f(Sheet.j() - 1); Sheet.bl();
-            return true;
-        }
+        public IList<string> FeatsAvailable { get { return PointRules.Takeable(Sheet).Select(f => f.Name).OrderBy(n => n).ToList(); } }
+        public bool TakeFeat(string name) { return PointRules.TakeFeat(Sheet, name); }
 
         // Shows the changes (every tab made again from the character). Changes made in CharacterCreationOpened are
         // shown without it.
@@ -86,15 +75,9 @@ namespace UnderRailWorks
         // Its Accept button (its checks: a name, every point spent; if they fail the game's own message shows).
         public void Accept() { try { if (AcceptClick != null) AcceptClick.Invoke(Screen, new object[] { null, null }); } catch (Exception ex) { Log.Write("creation: accept: " + (ex.InnerException ?? ex).Message); } }
 
-        to Ability(string name) { return Sheet.BaseAbilities.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)); }
-        csn Skill(string name) { return Sheet.Skills.FirstOrDefault(s => Shown(s) && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)); }
-        static bool Shown(csn s) { return s.DLC == null || dk2.b(s.DLC); }     // as the skills page (bda) lists them
-        IEnumerable<ai8> Takeable()
-        {
-            var c = Sheet;
-            return ck.b().Where(f => f.Enabled && f.Visible && f.Purchasable && !c.Feats.a(f) && (c.Level > aiy.bk || !f.Veteran)
-                && (f.DLC == null || dk2.b(f.DLC)) && (f.IsAvailableToMutant || !c.b(d8o.t)) && f.d(c));
-        }
+        to Ability(string name) { return PointRules.Ability(Sheet, name); }
+        csn Skill(string name) { return PointRules.Skill(Sheet, name); }
+        static bool Shown(csn s) { return PointRules.Shown(s); }
 
         const BindingFlags Inst = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly MethodInfo Rebuild = typeof(iw).GetMethod("f", Inst, null, Type.EmptyTypes, null);
@@ -105,20 +88,79 @@ namespace UnderRailWorks
     {
         // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
         // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
+        // The player accepted the character screen after a level-up (the points they spent are in their character).
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("LevelUpAccepted");
         [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened");
     }
 }
 
 namespace UnderRailWorks.Internal
 {
+    // The character screen's own rules for spending points (creation and level-ups alike), on a player sheet (e3q):
+    // an ability row (c3p) raises while points are left and the base is below aiy.x at level 1 (CharacterRules' when a
+    // mod set it), 99 later (a mutant can't raise av8); lowers to aiy.y at creation; a skill row (b0a) raises while
+    // points are left, below csn.a(level), on the skills the page shows; the feat list (eis) as Takeable.
+    static class PointRules
+    {
+        internal static to Ability(e3q c, string name) { return c.BaseAbilities.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)); }
+        internal static csn Skill(e3q c, string name) { return c.Skills.FirstOrDefault(s => Shown(s) && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)); }
+        internal static bool Shown(csn s) { return s.DLC == null || dk2.b(s.DLC); }     // as the skills page (bda) lists them
+        internal static bool RaiseAbility(e3q c, string name)
+        {
+            var a = Ability(c, name);
+            if (a == null || c.g() <= 0 || (a is av8 && c.b(d8o.t))) return false;
+            if (a.f() >= (c.Level != 1 ? 99 : CharacterRules.AbilityMaxAtCreation)) return false;
+            ((TimelapseVertigo.Rules.Characters.Stat<int>)a).a(a.f() + 1); c.b(c.g() - 1); c.bl();
+            return true;
+        }
+        internal static bool LowerAbility(e3q c, string name)
+        {
+            var a = Ability(c, name);
+            if (a == null || a.f() <= CharacterRules.AbilityMinAtCreation) return false;
+            ((TimelapseVertigo.Rules.Characters.Stat<int>)a).a(a.f() - 1); c.b(c.g() + 1); c.bl();
+            return true;
+        }
+        internal static bool RaiseSkill(e3q c, string name)
+        {
+            var s = Skill(c, name);
+            if (s == null || c.h() <= 0 || s.f() >= csn.a(c.Level)) return false;
+            ((TimelapseVertigo.Rules.Characters.Stat<int>)s).a(s.f() + 1); c.d(c.h() - 1); c.bl();
+            return true;
+        }
+        internal static IEnumerable<ai8> Takeable(e3q c)
+        {
+            return ck.b().Where(f => f.Enabled && f.Visible && f.Purchasable && !c.Feats.a(f) && (c.Level > aiy.bk || !f.Veteran)
+                && (f.DLC == null || dk2.b(f.DLC)) && (f.IsAvailableToMutant || !c.b(d8o.t)) && f.d(c));
+        }
+        internal static bool TakeFeat(e3q c, string name)
+        {
+            if (c.j() <= 0) return false;
+            var feat = Takeable(c).FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase));
+            if (feat == null || !c.Feats.d(feat.GetType())) return false;
+            c.f(c.j() - 1); c.bl();
+            return true;
+        }
+    }
+
     static class CreationHooks
     {
         // After h1.a() (a new game's creation: it makes the screen, iw kind a9m.c, and shows it). A postfix on iw's
         // constructor never ran (measured: patched, not called).
         internal static void Install(HarmonyLib.Harmony harmony)
         {
+            // The screen's result (amm.a(cku): cku.a when accepted), on a level-up's screen (iw kind a9m.b).
+            harmony.Patch(typeof(amm).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(cku) }, null),
+                postfix: new HarmonyLib.HarmonyMethod(typeof(CreationHooks).GetMethod("Closed", BindingFlags.Static | BindingFlags.NonPublic)));
             harmony.Patch(typeof(h1).GetMethod("a", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null),
                 postfix: new HarmonyLib.HarmonyMethod(typeof(CreationHooks).GetMethod("Shown", BindingFlags.Static | BindingFlags.NonPublic)));
+        }
+
+        static void Closed(amm __instance, cku __0)
+        {
+            var screen = __instance as iw;
+            if (screen == null || __0 != cku.a || screen.h() != a9m.b || !GameEvents.LevelUpAccepted.Any) return;
+            try { var p = World.Player; if (p != null) GameEvents.LevelUpAccepted.Run(h => h(p)); }
+            catch (Exception ex) { PatchGuard.Failed("CreationHooks.Closed", ex); }
         }
 
         static void Shown()

@@ -210,6 +210,10 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `int AbilityPoints`
 - `int FeatPoints`
 - `IList<string> Feats`
+- `bool RaiseAbility(string name)` **(preview)** — Spending its unspent points as the character screen's buttons would (its rules: points left, the skill cap for its level, the feats the list offers). Characters with a player sheet only. False: the screen wouldn't allow it.
+- `bool RaiseSkill(string name)` **(preview)**
+- `bool TakeFeat(string name)` **(preview)**
+- `IList<string> AbilityNames` — The names of its base abilities (as Ability/RaiseAbility take them).
 - `bool HasFeat(string name)` — By display name or key (the game's internal name, or a mod feat's ModFeat.Key).
 - `int Experience`
 - `void GiveExperience(int amount, string reason = null)` — XP as the game gives it (its notice, level-ups): the player, or a character with a player sheet (amc.a(int, string)).
@@ -240,6 +244,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 ## CharacterCreation  _(class, CharacterCreation.cs)_
 
 - `static CharacterCreation Current` — The creation screen making a new character now, or null.
+- `static CharacterCreation LevelUpScreen`
+- `bool IsLevelUp`
 - `string Name`
 - `int Level`
 - `int AbilityPoints`
@@ -645,7 +651,8 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<ZoneLeave>> CharacterLeavingZone = new Hook<Action<ZoneLeave>>("CharacterLeavingZone")` — A character other than the player is about to take a zone exit (which changes the zone for the whole game, as the player's would): Who, From, To, Entry. Cancel: nothing happens.
 - `static readonly Hook<Action<WeaponSwitch>> WeaponSwitching = new Hook<Action<WeaponSwitch>>("WeaponSwitching")`
 - `static readonly Hook<Action<CraftAttempt>> Crafting = new Hook<Action<CraftAttempt>>("Crafting")`
-- `static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened")` **(preview)** — The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
+- `static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("LevelUpAccepted")` **(preview)** — The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it through the CharacterCreation given; the screen then shows the changes. Not for level-ups. The player accepted the character screen after a level-up (the points they spent are in their character).
+- `static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened")` **(preview)**
 - `static readonly Hook<Action<Container, Character, bool>> ContainerOpened = new Hook<Action<Container, Character, bool>>("ContainerOpened");     // container, opener, first time`
 - `static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("ItemTaken")`
 - `static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("ItemPut")` **(preview)** — An item was put into a container (dragged in from a bag in its loot window): container, item, who.
