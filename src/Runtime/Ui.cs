@@ -632,6 +632,7 @@ static class UiHooks
         Group("containers, loot and locks", () => ContainerHooks.Install(harmony));
         Group("character creation", () => CreationHooks.Install(harmony));
         Group("item splits", () => ItemMoveHooks.Install(harmony));
+        Group("monitors", () => MonitorHooks.Install(harmony));
         Group("stealth", () => StealthHooks.Install(harmony));
         Group("lights", () => LightsHooks.Install(harmony));
         Group("mod windows", () => UiWindows.Install(harmony));

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Co-op objects: what the host changes on the map reaches the joiner's copy (which has the map as the save had it): a
 # lock picked open (the host's character with a lockpick, the game's own pick), a light switch flipped (the game's own
-# toggle: what it lights follows), an object taken off the map (as one destroyed or set off).
+# toggle: what it lights follows), an object taken off the map (as one destroyed or set off), and a monitor the joiner's
+# character uses showing its camera view on the joiner's screen.
 #   tools/smoketest/coop-objects.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -31,6 +32,10 @@ printf 'wt.objs\n' > "$JA"; sleep 2
 # A lock: the locker at 10,8 (mechanical, unguarded), picked by the host.
 printf 'wt.giveto asd devices\\lockpick 1\n' > "$HA"; sleep 2; printf 'wt.skill Lockpicking 150\n' > "$HA"; sleep 1; printf 'wt.goto 11 8\n' > "$HA"; sleep 6
 printf 'wt.useon asd lockpick 1293e6cc\n' > "$HA"; waitfor "$HL" "lock attempt (opened|failed)" 20; sleep 2
+# A monitor (16,1): used by the joiner's character, its camera view on the joiner's screen (the game shows it only to
+# the player; the host passes it on).
+printf 'wt.put Mira 17 2\n' > "$HA"; sleep 3; printf 'works.usables 15\n' > "$HA"; sleep 2
+MON=$(grep 'usables:' "$HL" | tail -1 | tr ';' '\n' | grep '6acd573d' | grep -oE '[0-9a-f-]{36}'); printf 'coop.use %s\n' "$MON" > "$JA"; waitfor "$JL" "view: " 20; sleep 2
 # A switch, and an object gone (the power box at 16,3).
 printf 'wt.switch 83e3abe6\n' > "$HA"; sleep 2; printf 'wt.objremove 8b4e1ffb\n' > "$HA"; sleep 3
 printf 'wt.objs\n' > "$HA"; printf 'wt.objs\n' > "$JA"; sleep 3
@@ -49,6 +54,8 @@ check "the host flips the switch"                   "$HL" "wt.switch 83e3abe6 ->
 is    "... and it's on on the joiner"               "$jN" "83e3abe6 Light Switch on"
 isnt  "the power box is gone on the host"           "$hN" "8b4e1ffb"
 isnt  "... and on the joiner"                       "$jN" "8b4e1ffb"
+check "the joiner's character watches the monitor on the host" "$HL" "Coop: Mira watches Surveillance Monitor: shown to tester"
+check "... and the joiner's screen shows its camera view" "$JL" "Coop: view: Surveillance Monitor True"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op objects test: $pass passed, $fail failed (logs: $HL, $JL)"

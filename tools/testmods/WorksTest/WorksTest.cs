@@ -593,6 +593,12 @@ public sealed partial class WorksTest : WorksMod
             return "craftas " + c.Name + " " + args[1] + ": " + (why ?? "crafted");
         });
         Commands.Add(this, "wt.blueprints", "wt.blueprints [text]: blueprint ids and names (containing text)", args => string.Join("; ", Crafting.All.Where(b => args.Length == 0 || b.Name.Contains(args[0]) || b.Id.Contains(args[0])).Take(20).Select(b => b.Id + "=" + b.Name).ToArray()));
+        Commands.Add(this, "wt.use", "wt.use <name> <id start>: that character uses the object (Character.UseObject: walks there and uses it)", args =>
+        {
+            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var id = args.Length > 1 ? World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[1])) : null;
+            return c == null || id == null ? "none" : "use " + c.Name + " " + id.Substring(0, 8) + ": " + c.UseObject(id);
+        });
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {

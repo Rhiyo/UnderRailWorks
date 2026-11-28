@@ -668,6 +668,7 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("FeedLineAdded")` **(preview)** — A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
 - `static readonly Hook<Action<ItemSplit>> ItemSplitting = new Hook<Action<ItemSplit>>("ItemSplitting")` **(preview)**
 - `static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving")` **(preview)**
+- `static readonly Hook<Action<Character, WorldObject, bool>> MonitorViewing = new Hook<Action<Character, WorldObject, bool>>("MonitorViewing")` **(preview)** — Someone started (true) or stopped (false) watching a monitor's camera view (the player or anyone else).
 - `static readonly Hook<Action<StatusChange>> StatusApplying = new Hook<Action<StatusChange>>("StatusApplying")` — A status effect is about to be applied (set Cancel to refuse it), was applied, or was removed (also on expiry).
 - `static readonly Hook<Action<StatusChange>> StatusApplied = new Hook<Action<StatusChange>>("StatusApplied")`
 - `static readonly Hook<Action<StatusChange>> StatusRemoved = new Hook<Action<StatusChange>>("StatusRemoved")`
@@ -1374,6 +1375,11 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `void Apply(Character who, int turns)` — Puts it on a character for turns (5 s each outside combat); applying again refreshes it.
 - `bool Has(Character who)`
 - `void Remove(Character who)`
+
+## Monitors  _(class, Monitors.cs)_
+
+- `static bool Show(WorldObject monitor)` — The game's camera view of this monitor, for the player. False: not a monitor, or no game screen.
+- `static void Close()`
 
 ## MouseButton  _(enum, Ui.cs)_
 

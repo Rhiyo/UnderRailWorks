@@ -44,6 +44,15 @@ public sealed partial class Coop
             e.Cancel = true;
             host.Send("MOVE", e.From, e.To);
         });
+        // Objects that show their user something: a joined character watching a monitor's camera (the game shows its
+        // view only to the player): their player sees it (VIEW <monitor> <1/0>).
+        GameEvents.MonitorViewing.Add(this, (who, monitor, start) =>
+        {
+            if (listener == null) return;
+            var seat = seats.Values.FirstOrDefault(s => s.Character == who && s.InWorld && s.Peer != null);
+            Log.Info(who.Name + (start ? " watches " : " stops watching ") + monitor.Name + (seat != null ? ": shown to " + seat.Peer.Name : ""));
+            if (seat != null) seat.Peer.Send("VIEW", monitor.EntityId, start ? 1 : 0);
+        });
         // Joiner: crafting is the host's (the crafting window here is where the player picks; the host crafts from their
         // real bag with the game's rules). While the window is open its slots hold items out of the bag here: no MYSHEET.
         GameEvents.Crafting.Add(this, e =>
@@ -252,6 +261,11 @@ public sealed partial class Coop
     {
         if (w[0] == "ITEMS") { if (w.Length > 2) SetItems(w[1], w[2]); return true; }
         if (w[0] == "CRAFTED") { Simulation.Apply(Crafting.ClearSlots); return true; }
+        if (w[0] == "VIEW")
+        {
+            if (w.Length > 2 && inWorld) Simulation.Apply(() => { if (w[2] == "1") { var m = World.ObjectById(w[1]); Log.Info("view: " + (m == null ? "no such monitor" : m.Name + " " + Monitors.Show(m))); } else Monitors.Close(); });
+            return true;
+        }
         if (w[0] != "LOOT") return false;
         if (w.Length > 2) ShowLoot(w[1], w[2], w.Length > 3 && w[3] == "1");
         return true;
