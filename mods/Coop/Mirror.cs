@@ -79,8 +79,10 @@ public sealed partial class Coop
     {
         if ((sheetTimer -= dt) > 0 || Combat.InCombat) return;
         sheetTimer = 5;
+        // Exporting the player's sheet closes the host's open game windows (the shop it's trading in...): only while
+        // none is open and no conversation is going.
         var me = World.Player;
-        if (me != null)
+        if (me != null && !hostTalking && !talkActive && !Windows.OpenWindows.Any())
         {
             var sign = SignOf(me);
             if (hostSign == null) hostSign = sign;
@@ -123,9 +125,13 @@ public sealed partial class Coop
             var l = o.Lock;
             states[o.EntityId] = (o.HasSwitch ? (o.SwitchOn ? "1" : "0") : "-") + " " + (l == null ? "-" : l.Locked ? "1" : "0");
         }
-        var ids = World.ObjectIds;
+        var ids = World.ObjectIds; var zone = World.ZoneId;
+        if (zone == null || ids.Count == 0) return;
         foreach (var s in watching)
         {
+            // Another zone (the host moved on, the joiner may still be in the last one): a new baseline; objects of the
+            // zone left aren't "gone".
+            if (s.ObjectsZone != zone) { s.ObjectsZone = zone; s.Objects.Clear(); s.ObjectIds = null; }
             bool first = s.ObjectIds == null;
             foreach (var kv in states)
             {
@@ -134,9 +140,9 @@ public sealed partial class Coop
                 s.Objects[kv.Key] = kv.Value;
                 if (first) continue;     // what the joiner's copy loaded: the same
                 var p = kv.Value.Split(' ');
-                s.Peer.Send("OBJ", kv.Key, p[0], p[1]);
+                s.Peer.Send("OBJ", kv.Key, p[0], p[1], zone);
             }
-            if (!first) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Peer.Send("OBJGONE", id); }
+            if (!first) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Peer.Send("OBJGONE", id, zone); }
             s.ObjectIds = new HashSet<string>(ids);
         }
     }
@@ -339,7 +345,7 @@ public sealed partial class Coop
             }
             case "OBJ":
             {
-                if (!inWorld || w.Length < 4) return;
+                if (!inWorld || w.Length < 5 || w[4] != World.ZoneId) return;     // the host's zone, not (yet) ours: nothing
                 Simulation.Apply(() =>
                 {
                     var o = World.ObjectById(w[1]);
@@ -352,8 +358,8 @@ public sealed partial class Coop
             }
             case "OBJGONE":
             {
-                if (!inWorld || w.Length < 2) return;
-                Simulation.Apply(() => { var o = World.ObjectById(w[1]); if (o != null) o.Remove(); });
+                if (!inWorld || w.Length < 3 || w[2] != World.ZoneId) return;
+                Simulation.Apply(() => { var o = World.ObjectById(w[1]); if (o != null) { Log.Info("mirror: " + o.Name + " gone (as on the host)"); o.Remove(); } });
                 return;
             }
             case "BAGGONE":
