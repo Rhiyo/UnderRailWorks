@@ -28,6 +28,7 @@ gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1; gamecopy "$ODD" || exit 
 rm -rf "$JOIN/Mods/HudLayout"     # "multiplayer": "client": players needn't match
 echo "Grudges=0" >> "$JOIN/Mods/mods.ini"     # installed but off: refused, then Match host switches it on
 rm -rf "$ODD/Mods/Grudges"; sed -i 's/"version": "[^"]*"/"version": "9.9.9"/' "$ODD/Mods/FairTrade/mod.json"
+waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 OL="$ODD/UnderRailWorks.log"
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log"
 HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
@@ -36,7 +37,7 @@ HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
 printf 'wait 8\nwt.load %s\n' "$SAVE" > "$HOST/Mods/WorksTest/menurun.txt"
 printf 'wait 3\nwt.clone\nwait 2\nwt.unclone\nworks.charcheck %s\n' "$(win "$HOST/Mods/WorksTest/clone.char")" > "$HA"
 h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1
-sleep 50
+waitfor "$HL" "charcheck clone.char" 90; sleep 2
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 cp "$HL" "$WORK/host-first.log"     # each launch starts its log afresh
 # Host, second run: on the main menu the single-player save is refused; made a co-op save with Mira, it's hosted;
@@ -45,26 +46,26 @@ SAVES="${CACHE:-$HOME/.cache/underrail-test}/runs/cooph/prefix/pfx/drive_c/users
 printf 'wait 8\ncoop.hostsave %s %s\n' "$SAVE" "$PORT" > "$HOST/Mods/WorksTest/menurun.txt"
 printf 'wait 3\nworks.var wt_god true\n' > "$HA"
 h timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1
-sleep 25
+waitfor "$HL" "isn't a co-op game" 60
 python3 "$HERE/coopsave.py" "$SAVES/$SAVE" Mira "$HOST/Mods/WorksTest/clone.char" >/dev/null
 printf 'coop.hostsave %s %s\nwait 2\ncoop.start\n' "$SAVE" "$PORT" > "$HOST/Mods/WorksTest/menurun.txt"
-sleep 8
+waitfor "$HL" "coop.start -> waiting for" 30
 # A joiner with other mods: refused.
 printf 'wait 8\ncoop.join 127.0.0.1:%s odd\nwait 6\ncoop.match\nwait 3\ncoop.restore\n' "$PORT" > "$ODD/Mods/WorksTest/menurun.txt"
 o timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
-sleep 40; o timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+waitfor "$OL" "your own mods are back" 60; sleep 1; o timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 cp "$OL" "$WORK/odd-first.log"     # the same copy joins again later (a new log)
 # Joiner: from the main menu, join, then take Mira's place.
 printf 'wait 8\ncoop.join 127.0.0.1:%s tester\nwait 6\ncoop.match\nwait 15\ncoop.pick 1\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
 j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
-sleep 60
+waitfor "$HL" "tester will play Mira" 90; sleep 2
 # Every place taken: the host starts (the save loads), Mira enters it.
 printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"
-sleep 60
+waitfor "$HL" "tester is in the world" 120; sleep 5
 # Someone joining now: refused (the game has started).
 printf 'wait 8\ncoop.join 127.0.0.1:%s late\n' "$PORT" > "$ODD/Mods/WorksTest/menurun.txt"
 o timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
-sleep 35; o timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+waitfor "$OL" "already started" 60; sleep 1; o timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 # Mira walks next to the host; a hostile Rathound appears by both; Mira goes down; the host's turns pass.
 printf 'coop.go 32 23\n' > "$JA"; sleep 10
 # XP the host's character earns: all of it to Mira as well.

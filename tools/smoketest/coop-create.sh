@@ -17,24 +17,25 @@ h() { TEST_GAME="$HOST" RUN=coopch "$@"; }
 j() { TEST_GAME="$JOIN" RUN=coopcj "$@"; }
 t() { TEST_GAME="$TWO" RUN=coopct "$@"; }
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; t timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1; gamecopy "$TWO" || exit 1
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log"
 printf 'wait 8\ncoop.hostnew 4 %s\n' "$PORT" > "$HOST/Mods/WorksTest/menurun.txt"
-h timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; sleep 25
+h timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "lobby: new game" 60
 printf 'wait 8\ncoop.join 127.0.0.1:%s\nwait 8\ncoop.ui coop\nwait 4\ncoop.ui create\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
-j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; sleep 45
-j "$SKILL/inp.sh" focus click 1036 678 >/dev/null 2>&1; sleep 8     # creation's Back (1280x720)
-printf 'coop.ui create\nwait 10\nworks.accept Bobby\n' > "$JOIN/Mods/WorksTest/menurun.txt"; sleep 25
+j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$JL" "character creation's Cancel says Back" 90; sleep 3
+j "$SKILL/inp.sh" focus click 1036 678 >/dev/null 2>&1; waitfor "$JL" "back from character creation: nothing made" 20; sleep 2     # creation's Back (1280x720)
+printf 'coop.ui create\nwait 10\nworks.accept Bobby\n' > "$JOIN/Mods/WorksTest/menurun.txt"; waitfor "$JL" "Bobby made in character creation" 45; sleep 3
 # A second joiner without a name: "Player (2)".
 printf 'wait 8\ncoop.join 127.0.0.1:%s\n' "$PORT" > "$TWO/Mods/WorksTest/menurun.txt"
-t timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; sleep 40
+t timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "Player \\(2\\) has a place" 60; sleep 2
 t timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; sleep 3
 # Start is refused until the host has a character; the host makes one, then Start: the Rules screen, then the game
 # starts as that character (no creation), with Bobby.
-printf 'coop.start\nwait 2\ncoop.ui hostcreate\nwait 10\nworks.accept Hosty\nwait 8\ncoop.ui hostcreate\n' > "$HOST/Mods/WorksTest/menurun.txt"; sleep 30
-h "$SKILL/inp.sh" focus click 1036 678 >/dev/null 2>&1; sleep 8     # Recreate character, then Back: still Hosty
-printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; sleep 8
-h "$SKILL/inp.sh" focus click 902 678 >/dev/null 2>&1; sleep 25
+printf 'coop.start\nwait 2\ncoop.ui hostcreate\nwait 10\nworks.accept Hosty\nwait 8\ncoop.ui hostcreate\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "the host will play Hosty" 60; sleep 12
+h "$SKILL/inp.sh" focus click 1036 678 >/dev/null 2>&1; waitfor "$HL" "nothing made, still Hosty" 20; sleep 2     # Recreate character, then Back: still Hosty
+printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; sleep 6
+h "$SKILL/inp.sh" focus click 902 678 >/dev/null 2>&1; waitfor "$HL" "Player plays Bobby" 60; sleep 3
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1     # the joiner first
 
 pass=0; fail=0

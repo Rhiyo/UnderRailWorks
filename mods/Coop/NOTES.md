@@ -77,6 +77,20 @@ add a rule when the player gives one, fix a line when it stops being true.
   inventory went deaf after an off-screen window was made for them; one left subscribed kept the character from being
   saved or exported. Works notes every field of the sheet, bag, gear and slots before making the window and puts them
   back before anything changes (once: a second time would undo the change).
+- **Open questions (Nov 28 2026), measured but not done:**
+  - Lockpicking/hacking by a joiner: Works' UseAbility on a door queues the game's object action (cp.b -> e4y, its
+    steps built with the Lockpicking activity source ccu), but the activity (cut: the lock check with the tool's bonus,
+    XP) never runs, for the player too. The player's real UI path wasn't reproduced in a test yet; how players pick
+    locks in game is the next thing to find out.
+  - Objects whose use shows something to the user (surveillance monitors: akr.mz raises a view for the user; unpowered
+    ones say "It's blank." only to the player) give a joiner nothing, or show it on the host's screen.
+  - Object state isn't mirrored: light switches (bsl via axh run "jobs": lights, sprite frames, other objects),
+    generators, placed mines, destroyed objects; a joiner's copy shows them as the save had them until the next zone.
+    Options: replay such uses on the copies (jobs run there: side effects?) or send each object's state.
+  - Crafting and splitting stacks still go as MYSHEET (the joiner's copy does them with the same rules; versions keep
+    them from undoing host changes). Crafting could move to the host like moves (ahu(efk) is made for a character,
+    ahu.i() crafts as "the player").
+  - The joiner's log can show the host's "Item acquired" lines (not from FEED: source not found yet).
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
 ## Testing
