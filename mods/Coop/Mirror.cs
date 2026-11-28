@@ -73,10 +73,27 @@ public sealed partial class Coop
     double mirrorTimer, sheetTimer;
 
     // Each joined character's sheet, sent again when it changed (XP, items, skills...), checked every 5 s out of combat.
+    // The host's own character too (HOSTSHEET): a joiner's copy has it as the save had it (its gear, its look).
+    string hostSign;
     void HostSheets(double dt)
     {
         if ((sheetTimer -= dt) > 0 || Combat.InCombat) return;
         sheetTimer = 5;
+        var me = World.Player;
+        if (me != null)
+        {
+            var sign = SignOf(me);
+            if (hostSign == null) hostSign = sign;
+            else if (sign != hostSign)
+            {
+                var sheet = SheetOf(me); var key = KeyOf(me);
+                if (sheet != null && key != null)
+                {
+                    hostSign = sign;
+                    foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("HOSTSHEET", key, sheet);
+                }
+            }
+        }
         foreach (var seat in seats.Values.Concat(orphans).Where(x => x.Character != null && x.Record != null && x.Record.Sheet != null).ToList())
         {
             // What a change worth a new sheet looks like (the sheet's bytes change all the time: its fog of war, clocks).
@@ -348,6 +365,17 @@ public sealed partial class Coop
             }
             case "YOU": myKey = w.Length > 1 ? w[1] : null; FollowMe(); return;
             case "SPAWN": if (w.Length > 2) spawnInfo[w[1]] = w; return;
+            case "HOSTSHEET":
+            {
+                // The host's character as the host has it now: swapped in place on our copy of it (its gear, its look).
+                if (!inWorld || w.Length < 3) return;
+                var c = World.ByEntityId(w[1]);
+                if (c == null || c.IsPlayer) return;
+                bool ok = false;
+                Simulation.Apply(() => { try { ok = c.ReplaceSheet(WriteSheet("mirror-host", w[2])); } catch (Exception ex) { Log.Warn("host sheet: " + ex.Message); } });
+                Log.Info("mirror: " + c.Name + "'s sheet from the host" + (ok ? "" : ": not taken"));
+                return;
+            }
             case "SHEET":
             {
                 if (w.Length < 3) return;
