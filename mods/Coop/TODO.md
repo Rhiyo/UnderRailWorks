@@ -23,7 +23,12 @@ removing them, with the commit that did it.
     - (b) Run the same placement on the joiner's copy (the setter's copy, the item, the tile) under
       Simulation.Apply, and map the host's entity id to the copy's, so OBJGONE still finds it.
     - (c) Send only what's needed to draw it (sprite, tile), as a marker.
-    - (b) looks the most robust.
+    - (b) looks the most robust. Its details: the placement is `c11.a(ak1 tile, coh item, out c5x made, bool
+      scripted = false, int difficulty = 1, string extra = null)`. With scripted = true it places without a setter
+      (no "(player)" suffix, no owner, no skill maths, no hostile check), from given values: the ed2's d and f. But c11
+      derives from a6k : dvv (the action that runs, with its context vg()), not from the ability definition (blb : dg1 :
+      c0r : ehl). So the joiner needs the right c11 subclass for the trap kind and its context. The copy also gets a
+      new GUID: map host id -> copy id for OBJGONE.
   - Test tools: `wt.settrap <name> <x> <y>` (UseAbility; the tile must be next to the setter and trappable),
     `wt.toquick`, `wt.objnear <x> <y> [r]`; giving `traps\beartrap`.
 - **A joiner's lockpicking through the real UI.** In game you right-click the lockpick, then click the door. As the
