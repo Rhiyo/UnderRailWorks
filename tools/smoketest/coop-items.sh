@@ -58,6 +58,9 @@ printf 'wt.boxcount %s\n' "${HB:-none}" > "$JA"; sleep 3
 printf 'wt.itemmark Mira 42\n' > "$HA"; sleep 9; printf 'wt.itemmarkof\n' > "$JA"; sleep 2
 j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 3; drag j 778 306 1100 450; sleep 9
 printf 'wt.itemmarkof Mira\nwt.bagof Mira\n' > "$HA"; printf 'wt.itemmarkof\n' > "$JA"; sleep 3
+# Players' status effects reach the joiner too (their own and the host's).
+printf 'wt.fx Mira dazed\n' > "$HA"; sleep 2; printf 'wt.fx asd crippled\n' > "$HA"; sleep 5
+printf 'wt.fx Mira\n' > "$JA"; sleep 2; printf 'wt.fx asd\n' > "$JA"; sleep 2
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -85,6 +88,8 @@ is    "the host's drop reaches the joiner with the knife" "$(grep 'wt.boxcount .
 is    "a change inside an item on the host reaches the joiner" "$(grep 'wt.itemmarkof ->' "$JL" | sed -n 1p)" "mark .* 42"
 is    "... the joiner's next change (jacket off) is taken" "$(grep 'bagof Mira:' "$HL" | tail -1)" "jkkTacticalVest"
 is    "... and keeps the host's change (nothing comes back)" "$(grep 'wt.itemmarkof Mira ->' "$HL" | tail -1)" "mark .* 42"
+is    "the joiner sees their own status effect"       "$(grep 'fx Mira:' "$JL" | tail -1)" "dazed"
+is    "... and the host's"                            "$(grep 'fx asd:' "$JL" | tail -1)" "crippled"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"
 never "the joined character can always be exported (no window left holding it)" "$HL" "can.t export"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"

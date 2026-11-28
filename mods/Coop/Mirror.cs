@@ -126,7 +126,9 @@ public sealed partial class Coop
         var bagList = World.Containers.Where(b => b.IsLootBag).ToList();
         var bags = bagList.ToDictionary(b => b.EntityId, b => (int)b.Position.X + " " + (int)b.Position.Y + " " + string.Join(",", b.Items.Select(LootKey).ToArray()));
         var statuses = new Dictionary<string, string>();
-        foreach (var c in everyone) { var key = KeyOf(c); if (key == null || key.StartsWith("c:") || c.IsPlayer) continue; statuses[key] = string.Join(",", c.StatusEffects.Select(e => e.Code).Distinct().OrderBy(x => x).ToArray()); }
+        // Everyone's, the players' too (a joiner sees their own poison or stun, and the host's): a status alone doesn't
+        // make a new sheet.
+        foreach (var c in everyone) { var key = KeyOf(c); if (key == null) continue; statuses[key] = string.Join(",", c.StatusEffects.Select(e => e.Code).Distinct().OrderBy(x => x).ToArray()); }
         foreach (var s in watching)
         {
             foreach (var kv in walks)
