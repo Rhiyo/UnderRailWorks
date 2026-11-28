@@ -44,6 +44,14 @@ public sealed partial class Coop
             e.Cancel = true;
             host.Send("MOVE", e.From, e.To);
         });
+        // Joiner: crafting is the host's (the crafting window here is where the player picks; the host crafts from their
+        // real bag with the game's rules). While the window is open its slots hold items out of the bag here: no MYSHEET.
+        GameEvents.Crafting.Add(this, e =>
+        {
+            if (host == null || !inWorld || e.BlueprintId == null || e.Components == null) return;
+            e.Cancel = true;
+            host.Send("CRAFT", e.BlueprintId, string.Join(";", e.Components.Select(kv => kv.Key + "=" + ItemMoves.KeyOf(kv.Value)).ToArray()));
+        });
         // Joiner: a stack split (Shift-click) is the host's to make too.
         GameEvents.ItemSplitting.Add(this, e =>
         {
@@ -157,6 +165,27 @@ public sealed partial class Coop
         return "";
     }
 
+    // A joiner's craft (CRAFT <blueprint> <slot=item;...>), made here from their bag as the crafting window makes the
+    // player's (Works' Crafting.CraftAs). Done: CRAFTED (their window's slots empty: those items were used here), then
+    // their items.
+    string Craft(Character c, string blueprint, string comps)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat == null) return "";
+        var parts = new Dictionary<string, string>();
+        foreach (var p in comps.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) { var i = p.IndexOf('='); if (i > 0) parts[p.Substring(0, i)] = p.Substring(i + 1); }
+        var why = Combat.InCombat && c.IsInCombat ? "not during a fight" : Crafting.CraftAs(c, blueprint, parts);
+        Log.Info(c.Name + ": craft " + blueprint + ": " + (why ?? "done"));
+        if (why != null) return "can't craft that: " + why;
+        var sheet = SheetOf(c);
+        seat.Peer.Send("CRAFTED", blueprint);
+        if (sheet == null) { PushSheet(seat); return ""; }
+        seat.LastSign = SignOf(c);
+        SendSheet(seat, sheet, seat);
+        SendItems(seat, c);
+        return "";
+    }
+
     // ITEMS <bag> <slots>: the joined character's bag (packed) and its gear and quick slots ("n:<packed item>" for each
     // filled one, as Works' ItemMoves.Places numbers them), for its player's copy to set in place.
     void SendItems(Seat seat, Character c)
@@ -222,6 +251,7 @@ public sealed partial class Coop
     bool LootMessage(string[] w)
     {
         if (w[0] == "ITEMS") { if (w.Length > 2) SetItems(w[1], w[2]); return true; }
+        if (w[0] == "CRAFTED") { Simulation.Apply(Crafting.ClearSlots); return true; }
         if (w[0] != "LOOT") return false;
         if (w.Length > 2) ShowLoot(w[1], w[2], w.Length > 3 && w[3] == "1");
         return true;

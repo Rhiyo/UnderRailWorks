@@ -79,6 +79,59 @@ namespace UnderRailWorks
 
     public static partial class Crafting
     {
+        // Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's
+        // ItemMoves.KeyOf) taken from who's bag, the blueprint's own result (cwp.a: the product, the skills it needs,
+        // what's left of each component), checked against who's skills; then what's left goes back into the bag, the
+        // products in, and the game's "crafted" event (erv) for who. Null: crafted; else why not (nothing changed).
+        [Preview("multiplayer: built for Co-op so far")]
+        public static string CraftAs(Character who, string blueprintId, IDictionary<string, string> components)
+        {
+            if (Simulation.Refuses("Crafting.CraftAs")) return "not in a copy";
+            var body = who == null ? null : who.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
+            var sheet = aspect == null ? null : aspect.aa();
+            var bp = All.FirstOrDefault(b => b.Id == blueprintId);
+            var maker = bp == null || bp.Type == null ? null : Activator.CreateInstance(bp.Type) as cwp;
+            if (maker == null) maker = ModRecipes.Select(r => r.Blueprint as cwp).FirstOrDefault(b => b != null && b.TechnicalName == blueprintId);     // a mod's recipe
+            if (sheet == null || maker == null || components == null) return "no such recipe";
+            var comps = new Dictionary<string, coh>(); var taken = new List<coh>();
+            foreach (var kv in components)
+            {
+                var item = sheet.Bag.z2().FirstOrDefault(i => !taken.Contains(i) && ItemMoves.KeyOf(new Item(i)) == kv.Value);
+                if (item == null) return "a component isn't there any more";
+                comps[kv.Key] = item; taken.Add(item);
+            }
+            foreach (var i in taken) sheet.Bag.z5(i);
+            cfe result = null;
+            try { result = maker.a(sheet, comps); } catch (Exception ex) { Log.Write("crafting: " + ex.Message); }
+            if (result == null || !result.d || result.a() == null || !result.a(sheet))
+            {
+                foreach (var i in taken) sheet.Bag.z3(i, false);
+                return result != null && result.a() != null && !result.a(sheet) ? "not enough skill" : "those don't make it";
+            }
+            foreach (var kv in result.c) if (kv.Value != null && kv.Value.Stacks > 0) sheet.Bag.z3(kv.Value, false);
+            foreach (var made in ((List<coh>)CfeItems.GetValue(result)).ToList()) { sheet.Bag.z3(made); a7v.a(new erv(new ap9(sheet), made)); }
+            return null;
+        }
+
+        static readonly System.Reflection.FieldInfo CfeItems = typeof(cfe).GetField("a");     // the products (a method shares the name)
+
+        // The open crafting window's component slots emptied without giving their items back (a copy whose real
+        // crafting was done elsewhere: its slots held copies of what the other game used up).
+        [Preview("multiplayer: built for Co-op so far")]
+        public static void ClearSlots()
+        {
+            var window = Windows.OpenWindows.FirstOrDefault(w => w.Kind == Window.Crafting);
+            var root = window == null ? null : window.Element.Control;
+            if (root == null) return;
+            var stack = new Stack<euz>(); stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var c = stack.Pop();
+                var slot = c as emy; if (slot != null && slot.x6() != null) slot.a((coh)null);
+                foreach (var child in c.Controls) stack.Push(child);
+            }
+        }
+
         static List<Blueprint> all;
         // Every blueprint in the game (its blueprint classes).
         public static IList<Blueprint> All

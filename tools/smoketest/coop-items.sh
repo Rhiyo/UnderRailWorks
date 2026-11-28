@@ -66,6 +66,14 @@ P=$(grep 'wt.bag ->' "$JL" | tail -1 | sed 's/.*-> //' | tr ',' '\n' | grep -n h
 printf 'works.findtext Sort\n' > "$JA"; sleep 2; grep 'works.findtext Sort ->' "$JL" | tail -1 | grep -q -- '-> [1-9]' || { j "$SKILL/inp.sh" focus move 640 300 key 0x49 >/dev/null 2>&1; sleep 3; }
 j "$SKILL/inp.sh" focus move $SX 255 sleep 300 down 0xA0 sleep 200 click $SX 255 sleep 300 up 0xA0 sleep 800 key 0x0D >/dev/null 2>&1; sleep 6
 printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
+# Crafting: the joiner's crafting window picks (WorksTest's Field Kit: 2 bandages and a flare -> a health hypo), the
+# host crafts from Mira's bag; closing the window after brings nothing back (its slots held what the host used up).
+j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 1
+printf 'wt.giveto Mira consumables\\medicine\\bandage 2\n' > "$HA"; sleep 2; printf 'wt.giveto Mira devices\\flare 1\n' > "$HA"; sleep 6
+printf 'wt.bagof Mira\n' > "$HA"; sleep 2
+j "$SKILL/inp.sh" focus move 640 300 key 0x47 sleep 1500 move 145 234 sleep 300 click 145 234 sleep 800 move 118 455 sleep 300 click 118 455 sleep 800 move 168 455 sleep 300 click 168 455 sleep 800 move 369 629 sleep 300 click 369 629 >/dev/null 2>&1; sleep 6
+j "$SKILL/inp.sh" focus key 0x47 >/dev/null 2>&1; sleep 8
+printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
 # Players' status effects reach the joiner too (their own and the host's).
 printf 'wt.fx Mira dazed\n' > "$HA"; sleep 2; printf 'wt.fx asd crippled\n' > "$HA"; sleep 5
 printf 'wt.fx Mira\n' > "$JA"; sleep 2; printf 'wt.fx asd\n' > "$JA"; sleep 2
@@ -103,6 +111,10 @@ never "gear changes aren't shown as items acquired" "$HL" "feed line: Item acqui
 check "a joiner's split is made by the host"       "$HL" "Coop: Mira: split bag:med.healthHypo[^ ]* \\([0-9]+\\): done"
 hs=$(grep 'bagof Mira:' "$HL" | tail -1 | grep -o 'med.healthHypo x[0-9]*' | sort | tr '\n' ' '); js=$(grep 'wt.bag ->' "$JL" | tail -1 | grep -o 'med.healthHypo x[0-9]*' | sort | tr '\n' ' ')
 if [ -n "$hs" ] && [ "$hs" = "$js" ] && [ "$(echo $hs | wc -w)" -ge 2 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: ... both bags have the two stacks (host: $hs | joiner: $js)"; fi
+check "a joiner's craft is made by the host"        "$HL" "Coop: Mira: craft works_WorksTest_fieldkit: done"
+c=$(grep 'bagof Mira:' "$HL" | tail -1); isnt "... the flare was used up"                "$c" "flare"
+hb=$(grep 'bagof Mira:' "$HL" | tail -1 | tr -d '\r' | sed 's/.*bag //' | tr ',' '\n' | sed 's/^ *//' | sort | tr '\n' ' '); jb=$(grep 'wt.bag ->' "$JL" | tail -1 | tr -d '\r' | sed 's/.*-> //' | tr ',' '\n' | sed 's/^ *//' | sort | tr '\n' ' ')
+if [ -n "$hb" ] && [ "$hb" = "$jb" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: ... both bags the same after the window closed (host: $hb | joiner: $jb)"; fi
 is    "the joiner sees their own status effect"       "$(grep 'fx Mira:' "$JL" | tail -1)" "dazed"
 is    "... and the host's"                            "$(grep 'fx asd:' "$JL" | tail -1)" "crippled"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"

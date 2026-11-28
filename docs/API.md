@@ -382,7 +382,9 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## CraftAttempt  _(class, Cancellable.cs)_
 
-- `string Blueprint { get; }`
+- `string Blueprint`
+- `string BlueprintId` **(preview)** — The blueprint's id (Crafting's Blueprint.Id) and the components in the window's slots by slot name.
+- `IDictionary<string, Item> Components` **(preview)**
 
 ## Crafted  _(class, Activities.cs)_
 

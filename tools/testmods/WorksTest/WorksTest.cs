@@ -582,6 +582,17 @@ public sealed partial class WorksTest : WorksMod
             return o == null ? "none" : "switch " + o.Name + ": " + o.SetSwitch(!o.SwitchOn) + ", now " + (o.SwitchOn ? "on" : "off");
         });
         Commands.Add(this, "wt.objcount", "wt.objcount: how many non-character objects the zone has", args => "objects " + World.ObjectIds.Count);
+        // As Co-op's CRAFT on the host: wt.craftas <name> <blueprint id> <slot=item code>... (Crafting.CraftAs).
+        Commands.Add(this, "wt.craftas", "wt.craftas <name> <blueprint id> <slot=item code>...: that character crafts as the crafting window would (Crafting.CraftAs)", args =>
+        {
+            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            if (c == null) return "none";
+            var comps = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var a in args.Skip(2)) { var i = a.IndexOf('='); if (i <= 0) continue; var item = c.Inventory.Items.FirstOrDefault(x => x.Code == a.Substring(i + 1)); if (item != null) comps[a.Substring(0, i).Replace('_', ' ')] = ItemMoves.KeyOf(item); }
+            var why = Crafting.CraftAs(c, args[1], comps);
+            return "craftas " + c.Name + " " + args[1] + ": " + (why ?? "crafted");
+        });
+        Commands.Add(this, "wt.blueprints", "wt.blueprints [text]: blueprint ids and names (containing text)", args => string.Join("; ", Crafting.All.Where(b => args.Length == 0 || b.Name.Contains(args[0]) || b.Id.Contains(args[0])).Take(20).Select(b => b.Id + "=" + b.Name).ToArray()));
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {

@@ -222,6 +222,7 @@ public sealed partial class Coop
         signTimer = 3;
         var me = World.Player;
         if (me == null || followed == null || me != followed || lastSign == null || lootPending > 0) return;
+        if (Windows.OpenWindows.Any(w => w.Kind == Window.Crafting)) return;     // its slots hold items out of the bag
         if (SignOf(me) != lastSign) SendMySheet();
     }
 

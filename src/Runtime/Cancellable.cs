@@ -27,7 +27,14 @@ namespace UnderRailWorks
     public sealed class ZoneLeave : Cancellable { internal ZoneLeave() { } public string From { get; internal set; } public string To { get; internal set; } public string Entry { get; internal set; } public Character Character { get; internal set; } }
     // A character (the player or an NPC's AI) about to switch between its primary and secondary weapon.
     public sealed class WeaponSwitch : Cancellable { internal WeaponSwitch() { } public Character Character { get; internal set; } public bool ToSecondary { get; internal set; } }
-    public sealed class CraftAttempt : Cancellable { internal CraftAttempt() { } public string Blueprint { get; internal set; } }
+    public sealed class CraftAttempt : Cancellable
+    {
+        internal CraftAttempt() { }
+        public string Blueprint { get; internal set; }
+        // The blueprint's id (Crafting's Blueprint.Id) and the components in the window's slots by slot name.
+        [Preview("multiplayer: built for Co-op so far")] public string BlueprintId { get; internal set; }
+        [Preview("multiplayer: built for Co-op so far")] public IDictionary<string, Item> Components { get; internal set; }
+    }
     // A new game's character creation was accepted (CharacterCreated): the character as made, before the game starts.
     // ExportTo writes it as a .char (the game's export format: a new game's Import reads it; World.SpawnFromCharacterFile
     // builds it). BackToMainMenu = true: the game doesn't start, the main menu comes back (as Cancel would), e.g. a
@@ -153,7 +160,9 @@ namespace UnderRailWorks.Internal
         { try {
             if (!GameEvents.Crafting.Any) return true;
             var bp = Blueprint.GetValue(__instance) as cwp;
-            var e = new CraftAttempt { Blueprint = bp == null ? null : bp.LocalizedName };
+            var comps = new Dictionary<string, Item>();
+            foreach (var slot in __instance.Controls.OfType<emy>()) if (!string.IsNullOrEmpty(slot.ComponentName) && slot.x6() != null) comps[slot.ComponentName] = new Item(slot.x6());
+            var e = new CraftAttempt { Blueprint = bp == null ? null : bp.LocalizedName, BlueprintId = bp == null ? null : bp.TechnicalName, Components = comps };
             GameEvents.Crafting.Run(h => h(e));
             if (!e.Cancel) return true;
             craftRefused = true;

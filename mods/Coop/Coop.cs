@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 22;
+    const int Protocol = 23;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -205,7 +205,7 @@ public sealed partial class Coop : WorksMod
         if (downed.Contains(seat.Character) && w[0] != "STATUS" && w[0] != "DLGSUGGEST") { if (loot) LootRefused(seat, w); p.Send("SAID", "you're down"); return; }
         // A conversation is going: the game is paused for it (as in single player), so nobody moves or acts meanwhile
         // (a step or an attack could start a fight in the middle of it).
-        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE", "SPLIT" }, w[0]) >= 0)
+        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE", "SPLIT", "CRAFT" }, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
         string said = null;
         quietItems++;     // what a request does with items isn't someone getting an item (its own line, if any)
@@ -524,6 +524,7 @@ public sealed partial class Coop : WorksMod
             case "DROP": return w.Length > 1 ? Drop(c, w[1]) : "";
             case "MOVE": return w.Length > 2 ? Move(c, w[1], w[2]) : "";
             case "SPLIT": return w.Length > 2 ? Split(c, w[1], w[2]) : "";
+            case "CRAFT": return w.Length > 2 ? Craft(c, w[1], w[2]) : "";
             case "LEVELUP": return w.Length > 3 ? LevelUp(c, w[1], w[2], w[3]) : "";
             case "DEAL": if (w.Length > 4) { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) Deal(seat, w[1], w[2], w[3], w[4]); } return "";
             case "SHOPCLOSED": { var seat = seats.Values.FirstOrDefault(s => s.Character == c); if (seat != null) { shopSeen.Remove(seat); Log.Info(seat.Peer.Name + " closed the shop"); } return ""; }
