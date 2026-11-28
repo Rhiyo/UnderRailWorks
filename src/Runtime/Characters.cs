@@ -28,6 +28,9 @@ public sealed class Inventory
 
     internal efk Owner { get { var o = owner(); if (o == null) throw new InvalidOperationException("the character is gone"); return o; } }
     bool IsPlayer { get { return owner() is e3q; } }
+    // The game's current player (the "item received / lost" lines are theirs): not any character with a player sheet
+    // (measured: items given to a co-op character showed "Item acquired" on the host's screen).
+    bool IsThePlayer { get { var o = owner(); var g = bpo.GetService<cnk>(); var st = g == null ? null : g.aqu(); return o != null && st != null && ReferenceEquals(o, st.v()); } }
 
     // Puts an item that exists (taken out of a container or another bag: its condition, ammo and stacks kept) into the bag.
     public void Put(Item item) { if (item != null && !Simulation.Refuses("Inventory.Put")) Owner.Bag.z3(item.Game, true); }
@@ -52,7 +55,7 @@ public sealed class Inventory
         item.Stacks = stacks;
         if (IsPlayer) { item.Lootable = true; item.Stealable = true; }
         Owner.Bag.z3(item);
-        if (IsPlayer && notify) a7v.a(new bou(item));
+        if (IsThePlayer && notify) a7v.a(new bou(item));
         return true;
     }
 
@@ -63,7 +66,7 @@ public sealed class Inventory
         if (stacks <= 0 || Simulation.Refuses("Inventory.Take")) return 0;
         var taken = Owner.a(code, stacks, true);
         if (taken == null) return 0;
-        if (IsPlayer && notify) a7v.a(new aub(taken));
+        if (IsThePlayer && notify) a7v.a(new aub(taken));
         return taken.Stacks;
     }
 
