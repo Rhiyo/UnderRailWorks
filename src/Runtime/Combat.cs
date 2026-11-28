@@ -123,10 +123,20 @@ public static partial class Combat
         var e = c == null ? null : c.Entity as c5x;
         var a = e == null ? null : e.GetAspect<amc>();
         if (m == null || a == null || c.IsDead) return false;
-        if (c.IsInCombat) return true;
+        if (IsFighting(c)) return true;
         m.ahn(a, false);
         return true;
     }
+    // In the running fight's turn order (crp's fighters by character data): what decides whose turn it is. Not the
+    // character's own IsInCombat flag, a timer that runs down while it still takes turns.
+    [Preview("multiplayer: built for Co-op so far")] public static bool IsFighting(Character c)
+    {
+        var m = Manager; var d = c == null ? null : c.GameData;
+        if (m == null || d == null || !m.ahg()) return false;
+        var f = FightersField == null ? null : FightersField.GetValue(m) as System.Collections.Generic.Dictionary<efk, d4n>;
+        return f != null && f.ContainsKey(d);
+    }
+    static readonly System.Reflection.FieldInfo FightersField = typeof(crp).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(System.Collections.Generic.Dictionary<efk, d4n>));
     // Whose turn it is (null outside combat).
     public static Character Current { get { var m = Manager; var e = m == null || !m.ahg() ? null : m.ahe(); var f = Fighter(e); return f == null ? null : Character.Of(f.a8()); } }
     public static int Round { get; internal set; }

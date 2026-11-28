@@ -57,7 +57,7 @@ public sealed partial class Coop
         // In a fight, what the game charges the player: an item from the bag into a weapon or quick slot costs AP
         // (Combat.GearSwapCost each), only on their turn with the AP for it. Their copy isn't in the fight and charged
         // nothing (measured: the host paid 50 AP for a knife, the joiner 0).
-        bool fighting = Combat.InCombat && old.IsInCombat;
+        bool fighting = Combat.IsFighting(old);
         var gearBefore = fighting ? GearIds(old) : null;
         string mineBefore = fighting ? SheetOf(old) : null;
         int apBefore = fighting ? Combat.ActionPoints(old) : 0;
@@ -229,18 +229,23 @@ public sealed partial class Coop
         var me = World.Player;
         if (me == null || followed == null || me != followed || lastSign == null || lootPending > 0) return;
         if (Windows.OpenWindows.Any(w => w.Kind == Window.Crafting)) return;     // its slots hold items out of the bag
-        if (SignOf(me) == lastSign) return;
-        // Tests: a file "coop-nomysheet" in the game folder holds MYSHEET back, to find what still depends on it.
-        if (System.IO.File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "coop-nomysheet"))) { lastSign = SignOf(me); Log.Info("MYSHEET held back (test)"); return; }
-        SendMySheet();
+        var sign = SignOf(me);
+        if (sign == lastSign) return;
+        // The host enacts everything a joiner does (MOVE, SPLIT, CRAFT, LEVELUP, orders...): the whole character isn't
+        // sent back any more (MYSHEET; measured Nov 28 2026: the whole co-op suite passes without it). A change made
+        // here without a request is logged: something still to move to the host. The host's next SHEET puts it back.
+        Log.Info("my character changed here without the host (not sent): " + SignDiff(lastSign, sign));
+        lastSign = sign;
     }
 
-    void SendMySheet()
+    // Which parts of two SignOf strings differ (level, XP, bag, gear, items).
+    static string SignDiff(string was, string now)
     {
-        var me = World.Player;
-        var sheet = SheetOf(me);
-        if (sheet == null) return;
-        lastSign = SignOf(me);
-        host.Send("MYSHEET", sheet, mySheetVersion);
+        var names = new[] { "level", "XP", "bag", "gear", "items" };
+        var a = (was ?? "").Split('|'); var b = (now ?? "").Split('|');
+        var parts = new List<string>();
+        for (int i = 0; i < names.Length; i++) if ((i < a.Length ? a[i] : "") != (i < b.Length ? b[i] : "")) parts.Add(names[i] + (i < 2 && i < a.Length && i < b.Length ? " " + a[i] + " -> " + b[i] : ""));
+        return parts.Count == 0 ? "?" : string.Join(", ", parts.ToArray());
     }
+
 }

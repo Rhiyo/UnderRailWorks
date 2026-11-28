@@ -144,7 +144,7 @@ public sealed partial class Coop
     {
         var seat = seats.Values.FirstOrDefault(s => s.Character == c);
         if (seat == null) return "";
-        string why = Combat.InCombat && c.IsInCombat && Combat.Current != c ? "wait for your turn" : ItemMoves.MoveAs(c, from, to);
+        string why = Combat.IsFighting(c) && Combat.Current != c ? "wait for your turn" : ItemMoves.MoveAs(c, from, to);
         Log.Info(c.Name + ": move " + from + " -> " + to + ": " + (why ?? "done") + Points(c));
         if (why != null) return "can't move that: " + why;     // nothing changed (their copy didn't move it either)
         // Done: everyone else gets the character, its player the new version and its items, set in place (no rebuild:
@@ -183,7 +183,7 @@ public sealed partial class Coop
         if (seat == null) return "";
         var parts = new Dictionary<string, string>();
         foreach (var p in comps.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) { var i = p.IndexOf('='); if (i > 0) parts[p.Substring(0, i)] = p.Substring(i + 1); }
-        var why = Combat.InCombat && c.IsInCombat ? "not during a fight" : Crafting.CraftAs(c, blueprint, parts);
+        var why = Combat.IsFighting(c) ? "not during a fight" : Crafting.CraftAs(c, blueprint, parts);
         Log.Info(c.Name + ": craft " + blueprint + ": " + (why ?? "done"));
         if (why != null) return "can't craft that: " + why;
         var sheet = SheetOf(c);

@@ -43,17 +43,11 @@ removing them, with the commit that did it.
   games followed). Its entrance area has only a key-only door, unlocked lockers and monitors. Its north exit
   (`wt.exit 16 0`) didn't load the next zone in a test. Easiest: a save of the player's that already stands near a
   computer and a mechanical lock (ask for one).
-- **MYSHEET is still there.** Moves, splits, level-ups and crafting are requests the host enacts. MYSHEET (the
-  joiner's whole sheet sent back) is left for anything not moved yet. **Measured (Nov 28 2026):**
-  - Across the whole test suite the host got MYSHEET only once: in coop-levelup, where it carried the joiner's
-    **new level**. The joiner's game takes the level (e3q.k) when its level-up screen opens; the host's never did,
-    because there the character isn't the player. LEVELUP only worked because MYSHEET usually arrived first (a race).
-  - Fixed: LEVELUP carries the level, and the host takes it (Works' Character.CanLevelUp/GainLevel, e3q.k) up to
-    that level, then tells mods (Party.LeveledUp). Protocol 27.
-  - `NOMYSHEET=1 tools/smoketest/coop-levelup.sh` runs it with MYSHEET held back (a file `coop-nomysheet` in the
-    joiner's game folder). Passes 10/10.
-  - Next: run the other co-op tests with that file too, see what fails, move those to requests, then remove MYSHEET.
-
+- **MYSHEET: the joiner no longer sends it (Nov 28 2026).** With it held back, the whole co-op suite passed once the
+  host took a joiner's new level itself (LEVELUP carries the level). The host's MYSHEET handler is left in place, but
+  nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here
+  without the host (not sent): ...", which names an action still made locally (the host's next SHEET undoes it); move
+  that one to a request.
 ## Checks to keep in mind
 
 - After a change, run the relevant test only while iterating. At milestones, run the full suite in three lanes. Ports

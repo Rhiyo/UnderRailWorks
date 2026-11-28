@@ -290,6 +290,7 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `static bool InCombat`
 - `static bool Leave(Character c)` **(preview)** — Takes c out of the fight (as the game removes one who leaves the zone or dies: crp.a(amc), its place in the turn order goes; on its turn the turn ends first). For a character the game brought in that a mod wants out (a co-op partner far from the enemies). False: not in the fight.
 - `static bool Join(Character c)` **(preview)** — Puts c in the fight (starting one if there's none), as the game does for an attacker (crp.ahn(amc): a new fight with it, or it joins the running one and gets its place in the turn order). For characters whose AI doesn't notice enemies itself (a co-op partner a mod drives). False: not a character, dead, or no combat manager.
+- `static bool IsFighting(Character c)` **(preview)** — In the running fight's turn order (crp's fighters by character data): what decides whose turn it is. Not the character's own IsInCombat flag, a timer that runs down while it still takes turns.
 - `static Character Current` — Whose turn it is (null outside combat).
 - `static int Round`
 - `static int GearSwapCost(Character c)` **(preview)** — A fighter's AP and MP (as the combat panel shows them); 0 outside combat. What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl: euf.h, less with a feat); moving between those slots is free. 0 outside a fight.
