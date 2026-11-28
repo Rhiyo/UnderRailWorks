@@ -165,6 +165,8 @@ namespace UnderRailWorks
         public bool IsOpen { get { return Aspect.q(); } set { if (Aspect.q() != value) Aspect.d(value); } }
         public void Toggle() { Aspect.b(!Aspect.q()); }
         public bool IsLocked { get { var l = Entity.GetAspect<d2b>(); return l != null && l.n(); } }
+        // Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
+        public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
     }
 
     public static partial class World

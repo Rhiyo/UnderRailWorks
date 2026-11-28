@@ -499,7 +499,11 @@ public sealed partial class Coop
         // copy runs no fight of its own to make them.
         GameEvents.FeedLineAdded.Add(this, line =>
         {
+            // Not the game's per-player item lines (acquired / lost: in Combat too): each player gets their own (GOT);
+            // relayed, the joiners saw the host's items as theirs.
             if (listener == null || !line.In("Combat")) return;
+            var t = line.Text ?? "";
+            if (t.StartsWith("Item acquired") || t.StartsWith("Item lost")) return;
             string text = null;
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("FEED", text = text ?? line.Encode());
         });

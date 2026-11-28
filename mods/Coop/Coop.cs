@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 19;
+    const int Protocol = 20;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -207,7 +207,9 @@ public sealed partial class Coop : WorksMod
         // (a step or an attack could start a fight in the middle of it).
         if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE" }, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
-        var said = Act(seat.Character, w);
+        string said = null;
+        quietItems++;     // what a request does with items isn't someone getting an item (its own line, if any)
+        try { said = Act(seat.Character, w); } finally { quietItems--; }
         if (!string.IsNullOrEmpty(said)) p.Send("SAID", said);
     }
 
@@ -430,7 +432,7 @@ public sealed partial class Coop : WorksMod
             case "FEED": if (inWorld && w.Length > 1) Notify.AddFeedLine(FeedLine.Decode(w[1])); return;     // the host's combat feed, line by line
         }
         if (w[0] == "POPUP") { ShowPopup(w); return; }
-        if (!TalkMessage(w) && !LootMessage(w) && !TradeMessage(w) && !ModMessage(null, w)) MirrorMessage(w);
+        if (!TalkMessage(w) && !LootMessage(w) && !TradeMessage(w) && !GotMessage(w) && !ModMessage(null, w)) MirrorMessage(w);
     }
 
     void Tell(string line)

@@ -519,6 +519,7 @@ A door in the player's area. IsOpen set: opens or closes it at once (passability
 - `bool IsOpen`
 - `void Toggle()`
 - `bool IsLocked`
+- `Lock Lock` — Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
 
 ## DrawContext  _(struct, DrawApi.cs)_
 

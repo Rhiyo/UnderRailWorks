@@ -556,6 +556,16 @@ public sealed partial class WorksTest : WorksMod
             c.Accept();
             return "spent, left " + left;
         });
+        Commands.Add(this, "wt.locks", "wt.locks: locked doors near the player: id, tile, kind, difficulty, pickable, guarded", args =>
+        {
+            var p = World.Player.Position;
+            Log.Info("locks: " + string.Join("; ", World.Doors.Where(d => d.IsLocked && Math.Abs(d.Position.X - p.X) + Math.Abs(d.Position.Y - p.Y) < 40)
+                .Select(d => { var l = d.Lock; return d.EntityId.Substring(0, 8) + " @" + (int)d.Position.X + "," + (int)d.Position.Y + (l == null ? " (no lock)" : " " + l.Kind + " " + l.Difficulty + (l.Pickable ? "" : " key-only") + (l.Guarded ? " guarded" : "")); })
+                .Concat(World.Containers.Where(b => b.Lock != null && b.Lock.Locked).Select(b => { var l = b.Lock; return b.EntityId.Substring(0, 8) + " " + b.Name + " @" + (int)b.Position.X + "," + (int)b.Position.Y + " " + l.Kind + " " + l.Difficulty + (l.Pickable ? "" : " key-only") + (l.Guarded ? " guarded" : ""); })).ToArray()));
+            return "locks";
+        });
+        GameEvents.FeedLineAdded.Add(this, l => { if (l.Text != null && l.Text.StartsWith("Item ")) Log.Info("feed line: " + l.Text); });
+        Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
