@@ -48,6 +48,7 @@ removing them, with the commit that did it.
   nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here
   without the host (not sent): ...", which names an action still made locally (the host's next SHEET undoes it); move
   that one to a request.
+
 ## Checks to keep in mind
 
 - After a change, run the relevant test only while iterating. At milestones, run the full suite in three lanes. Ports
