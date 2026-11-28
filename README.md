@@ -45,6 +45,9 @@ All switchable in game (**Options -> Works**) or in `UnderRailWorks.ini`; with a
 - **One API with readable names** for the game's scrambled ones: characters, items, quests, dialogs, stores, combat,
   the interface, drawing, saves and more, all in the `UnderRailWorks` namespace. Works checks each mod against what it
   actually uses before loading it, so a mod that doesn't fit is refused by name instead of crashing the game.
+- **Mods never touch the scrambled names.** The game's code names (`c58`, `dka`...) change with every game patch, so a
+  mod written against them breaks on each update. Works keeps the mapping to them in one place, behind its API: after
+  a game update only Works is updated, and mods built on its API keep working unchanged.
 - **Mods' data in saves** without changing the save: a save made with mods still loads in the unmodded game.
 - **Harmony** ([pardeike/Harmony](https://github.com/pardeike/Harmony)) is bundled for mods that need something the
   API doesn't have yet.
