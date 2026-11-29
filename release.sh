@@ -14,7 +14,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 GAME="${GAME:-$HOME/.local/share/Steam/steamapps/common/Underrail}"
-CECIL_DIR=/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756
+CECIL_DIR="${CECIL_DIR:-$HERE/lib/cecil/lib/net40}"     # the Mono.Cecil build.sh fetches (NuGet, hash-pinned)
 REPO=Rhiyo/UnderRailWorks
 
 VERSION="${1:-}"; shift || true

@@ -9,9 +9,20 @@
 # ./build.sh install   also patches the local Steam copy.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-# Both can be set from outside (GAME: another Steam library or the GOG copy; CECIL: another distro's Mono GAC).
+# GAME can be set from outside (another Steam library, the GOG copy).
 GAME="${GAME:-$HOME/.local/share/Steam/steamapps/common/Underrail}"
-CECIL="${CECIL:-/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756/Mono.Cecil.dll}"
+# Mono.Cecil 0.11.6 (MIT) from NuGet, its .NET Framework 4.0 build: the patchers use it and the Windows one ships it.
+# Not a distro's Mono GAC copy: those are built against Mono's own class libraries (Ubuntu's 0.11.0 calls
+# Array.Reverse<T>(T[], int, int), which .NET Framework lacks: the Windows patcher died with "Method not found" on real
+# Windows, Nov 30 2026; under Mono and Wine Mono it works, so the release checks never saw it). CECIL overrides it.
+CECIL_PKG="$HERE/lib/mono.cecil-0.11.6.nupkg"
+CECIL_SHA=d2a23832aaa948ba9a01acc42b5726e34c5f995958f1b30d45c0e7c70b3a72d5
+if [ -z "${CECIL:-}" ]; then
+    if [ ! -f "$CECIL_PKG" ]; then mkdir -p "$HERE/lib"; curl -fsSL https://www.nuget.org/api/v2/package/Mono.Cecil/0.11.6 -o "$CECIL_PKG"; fi
+    echo "$CECIL_SHA  $CECIL_PKG" | sha256sum -c --quiet - || { echo "Mono.Cecil 0.11.6 doesn't match the expected hash" >&2; rm -f "$CECIL_PKG"; exit 1; }
+    mkdir -p "$HERE/lib/cecil"; unzip -qo "$CECIL_PKG" lib/net40/Mono.Cecil.dll -d "$HERE/lib/cecil"
+    CECIL="$HERE/lib/cecil/lib/net40/Mono.Cecil.dll"
+fi
 OUT="$HERE/dist/UnderRailWorks"
 DOTNET="${DOTNET:-$HOME/.dotnet10/dotnet}"     # the .NET 10 SDK (for the launcher)
 rm -rf "$HERE/dist" && mkdir -p "$OUT" "$HERE/build"
@@ -226,7 +237,9 @@ fi
 # src/Bundle/mono.config maps System.Native to the file.
 patchers() {     # <dist folder> <Windows exe name> <Linux name> [mcs flags]
     local dir="$1" exe="$2" name="$3"; shift 3
-    mcs -nologo -optimize+ "$@" -out:"$dir/$exe" -r:"$CECIL" -r:System.Core.dll "$HERE"/src/Installer/*.cs "$HERE/src/Runtime/Json.cs"
+    # Against .NET Framework 4.8's reference assemblies (as the Steam helper): the Windows patcher runs on .NET Framework,
+    # and a member only Mono has would compile here and fail there ("Method not found").
+    mcs -nologo -optimize+ "$@" -nostdlib -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" -out:"$dir/$exe" -r:"$CECIL" "$HERE"/src/Installer/*.cs "$HERE/src/Runtime/Json.cs"
     mkdir -p "$dir/linux"
     mkbundle --simple --runtime "$MONO_GENERIC/mono-sgen" --i18n none --deps --machine-config /etc/mono/4.5/machine.config --config "$HERE/src/Bundle/mono.config" \
         -L "$(dirname "$CECIL")" -L /usr/lib/mono/4.5 -L /usr/lib/mono/4.5/Facades -o "$dir/linux/$name.bin" "$dir/$exe" "$dir/Mono.Cecil.dll" >/dev/null

@@ -165,8 +165,7 @@ the files with a script that lists the assembly names in the gzip'd data.
 
 ### Building (Linux)
 
-Needs: `mono` + `mcs` + `mkbundle` (Arch: `mono`), Mono.Cecil 0.11 in the GAC
-(`/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756/`), a stock `underrail.exe` (the build compiles against
+Needs: `mono` + `mcs` + `mkbundle` (Arch: `mono`), a stock `underrail.exe` (the build compiles against
 the Steam copy, or its `.backup`); FNA comes from `tools/fetch-fna.sh` (lib/fna). Paths are at the top of build.sh.
 
 Output `dist/UnderrailFix/`: `UnderrailFix.dll`, `UnderrailFix-Patcher.exe` + `Mono.Cecil.dll` (Windows, .NET
@@ -465,6 +464,11 @@ the code changed, the bad tile moved by exactly one tile.
   XNA types in their signatures didn't compile (CS0012) and were called by reflection; some of that reflection is
   still in the runtime and now optional.)
 - Cecil drops IMAGE_FILE_LARGE_ADDRESS_AWARE; the patcher copies the original COFF characteristics.
+- **Never ship a distro's Mono.Cecil** (Mono GAC): it is built against Mono's class libraries. Ubuntu's 0.11.0 calls
+  `Array.Reverse<T>(T[], int, int)`, which .NET Framework lacks, and the Windows patcher died with "Method not found" on
+  its first real Windows run (Nov 30 2026; Mono and Wine Mono have the method, so check-release.sh never saw it).
+  build.sh fetches Mono.Cecil 0.11.6's net40 build from NuGet (hash-pinned, lib/cecil; `CECIL=` overrides) and compiles
+  the patcher against .NET Framework 4.8's reference assemblies, so a Mono-only member is a compile error.
 - An exe-loading launcher must not touch game types before loading the patched copy (the stock exe would load).
 - **The Linux patcher must bundle a baseline x86-64 Mono runtime, not the build machine's**: this machine's mono is
   CachyOS's x86-64-v4 build, and bundling it shipped AVX-512 in v1.0.0-1.0.6 (crashed on Zen 3 and most CPUs).

@@ -17,7 +17,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 GAME="${GAME:-$HOME/.local/share/Steam/steamapps/common/Underrail}"
 DIST="$HERE/dist/UnderRailWorks"
-CECIL_DIR=/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756
+CECIL_DIR="${CECIL_DIR:-$HERE/lib/cecil/lib/net40}"     # the Mono.Cecil build.sh fetches (NuGet, hash-pinned)
 [ -d "$DIST" ] || { echo "no $DIST: run ./build.sh first" >&2; exit 1; }
 
 # The stock exe: the backup if the local copy is patched.
