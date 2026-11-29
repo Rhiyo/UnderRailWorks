@@ -1305,7 +1305,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModLoader  _(class, ModLoader.cs)_
 
-- `static readonly string ModsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods")`
+- `static readonly string ModsFolder = ModsFolderFromArgs() ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods")` — The game's Mods folder, or the one a mod manager passes on the command line: --mods-path <folder> (r2modman and other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...") is taken as Wine's Z: drive.
 - `static IReadOnlyList<ModInfo> Mods` — Every mod folder, in load order (mods that can't load at the end, by name). Every mod found (loaded or not), in load order then by name. Read-only to mods.
 - `static ModInfo Find(string id)`
 - `static bool IsLoaded(string id)`

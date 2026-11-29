@@ -127,7 +127,29 @@ public static class ModLoader
     }
     internal static string ExpansionName(string id) { return id == "xpbl" ? "Expedition" : id == "xphw" ? "Heavy Duty" : id; }
 
-    public static readonly string ModsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods");
+    // The game's Mods folder, or the one a mod manager passes on the command line: --mods-path <folder> (r2modman and
+    // other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...")
+    // is taken as Wine's Z: drive.
+    public static readonly string ModsFolder = ModsFolderFromArgs() ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods");
+    static string ModsFolderFromArgs()
+    {
+        try
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++)
+            {
+                string v = null;
+                if (args[i] == "--mods-path" && i + 1 < args.Length) v = args[i + 1];
+                else if (args[i].StartsWith("--mods-path=")) v = args[i].Substring("--mods-path=".Length);
+                if (string.IsNullOrEmpty(v)) continue;
+                v = v.Trim('"');
+                if (v.StartsWith("/") && Path.DirectorySeparatorChar == '\\') v = "Z:" + v.Replace('/', '\\');
+                return Path.GetFullPath(v);
+            }
+        }
+        catch { }
+        return null;
+    }
     static string ListPath { get { return Path.Combine(ModsFolder, "mods.ini"); } }
     // Every mod folder, in load order (mods that can't load at the end, by name).
     // Every mod found (loaded or not), in load order then by name. Read-only to mods.
@@ -141,7 +163,8 @@ public static class ModLoader
 
     internal static void Init()
     {
-        if (!Directory.Exists(ModsFolder)) return;
+        if (ModsFolder != Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods")) Log.Write("mods: from " + ModsFolder + " (--mods-path)");
+        if (!Directory.Exists(ModsFolder)) { if (ModsFolderFromArgs() != null) Log.Write("mods: " + ModsFolder + " (--mods-path) doesn't exist: no mods"); return; }
         HashSet<string> listed;
         var off = Disabled(out listed);
         var all = Directory.GetDirectories(ModsFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).Select(Read).ToList();

@@ -37,6 +37,12 @@ world files) list a mod's added files too.
 - **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
   which mod serves it.
 
+## Mod managers
+
+A mod manager can keep mods outside the game folder (r2modman's profiles do) and start the game with
+`--mods-path <folder>`: Works then loads the mods from there, with their `mods.ini`, order and profiles. Under Proton a
+Linux path (`/home/...`) is taken as Wine's `Z:` drive. The log's first mods line says where they came from.
+
 ## 2. The rules
 
 **Use Works' API, not the game's code.** Mods reference `UnderRailWorks.dll` and `FNA.dll`, not `underrail.exe`.
