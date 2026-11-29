@@ -111,7 +111,9 @@ namespace UnderRailWorks
 
         internal static void Built(a8k menu)
         {
-            MainMenuPage.Current = null;     // a new menu shows its own column
+            // A new menu shows its own column: a page open on the old one closes (its Closed runs; nothing to restore).
+            var open = MainMenuPage.Current;
+            if (open != null) { open.menu = null; open.Close(); }
             World.StartAs = null; World.CreationOnly = false;     // back on the menu: a New Game left before creation
             List<Entry> list;
             lock (entries) list = entries.ToList();
@@ -158,7 +160,7 @@ namespace UnderRailWorks
         readonly List<Entry> entries = new List<Entry>();
         internal static MainMenuPage Current;
         // While open: the column as it was, to put back.
-        a8k menu; euz panel; List<zt> hidden; List<zt> shown; esj panelSize; object panelAt;
+        internal a8k menu; euz panel; List<zt> hidden; List<zt> shown; esj panelSize; object panelAt;
 
         internal MainMenuPage(string mod, string text) { Mod = mod; Text = text; }
         // A button on the page, in the order added (again with the same text: replaced).

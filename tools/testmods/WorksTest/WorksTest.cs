@@ -893,6 +893,18 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.travel", "wt.travel: World.Travel to lu-c1b", args => "travel: " + World.Travel("lu-c1b", "entry"));
         Dialogs.Starting.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked dialog " + e.Name); } });
         Commands.Add(this, "wt.block", "wt.block: refuse trades, containers, dialogs", args => { block = true; return "blocking"; });
+        Commands.Add(this, "wt.unblock", "wt.unblock: stop refusing", args => { block = false; return "not blocking"; });
+        Commands.Add(this, "wt.openbox", "wt.openbox <id start>: the player opens that container (Container.Open)", args =>
+        {
+            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            return box == null ? "no such container" : "openbox: " + box.Open();
+        });
+        Commands.Add(this, "wt.despawnplaced", "wt.despawnplaced <placement id>: World.Despawn on that placement's character", args =>
+        {
+            var c = args.Length < 1 ? null : World.Placed(args[0]);
+            return c == null ? "not there" : "despawn: " + World.Despawn(c);
+        });
+        Commands.Add(this, "wt.placed", "wt.placed <placement id>: whether that placement's character is in the world", args => "placed " + (args.Length > 0 ? args[0] : "?") + ": " + (args.Length > 0 && World.Placed(args[0]) != null));
         Commands.Add(this, "wt.uiclose", "wt.uiclose: the widgets window, then closed", args =>
         {
             var win = Ui.Window(this, "widgets2", "Widgets", 520, 300);
@@ -984,7 +996,7 @@ public sealed partial class WorksTest : WorksMod
                 Log.Info("took off " + (armor == null ? "nothing" : armor.Name) + "; put back: " + (armor != null && eq.Equip(World.Player.Inventory.Items.First(i => i.Code == armor.Code))));
             }
             if (Input.Pressed(Keys.V)) { var inv = World.Player.Inventory; inv.Add("armor\\jkktacticalvest", 1); var vest = inv.Items.FirstOrDefault(i => i.Code == "jkkTacticalVest"); Log.Info("vest on: " + (vest != null && World.Player.Equipment.Equip(vest))); }
-            if (Input.Pressed(Keys.X)) Log.Info("xp " + World.Player.Experience + " (oddity " + Progression.Oddity + "), level " + World.Player.Level + "; next levels cost " + string.Join(", ", Enumerable.Range(2, 5).Select(l => l + ":" + Progression.XpFor(l))));
+            if (Input.Pressed(Keys.X)) Log.Info("xp " + World.Player.Experience + " (oddity " + Progression.UsesOdditySystem + "), level " + World.Player.Level + "; next levels cost " + string.Join(", ", Enumerable.Range(2, 5).Select(l => l + ":" + Progression.XpFor(l))));
             if (Input.Pressed(Keys.B) && !Input.Down(Keys.LeftControl)) { var lines = Dialogs.StockLines("characters\\bigbret1"); Log.Info("bigbret1: " + lines.Count + " lines"); foreach (var l in lines.Take(12)) Log.Info("  | " + l.Replace("\n", " ").Substring(0, Math.Min(90, l.Length))); }
             if (Input.Pressed(Keys.H) && !Input.Down(Keys.LeftControl)) Log.Info("bret dialog with the merchant: " + Dialogs.Start(World.Placed("workstest_merchant"), "characters\\bigbret1"));
             if (Input.Pressed(Keys.C) && Input.Down(Keys.LeftShift))

@@ -43,7 +43,7 @@ namespace UnderRailWorks
 
         // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again
         // replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can
-        // refuse it.
+        // refuse it (the one on is taken off first, so a refused re-apply leaves none).
         public void Apply(Character who, int turns) { ModStatusStore.Apply(this, who, turns * 5000.0, 1); }
         // who has it on now.
         public bool Has(Character who) { return who != null && who.HasStatusEffect(Code); }

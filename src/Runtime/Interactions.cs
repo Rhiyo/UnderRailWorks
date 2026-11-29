@@ -40,7 +40,8 @@ namespace UnderRailWorks
         internal static readonly List<AreaTrigger> All = new List<AreaTrigger>();
         // A trigger on tiles of an area; entered / left (either may be null) get the character that stepped in or out.
         // Checked about every 0.2 s while the player is in that zone, so a character crossing it within that time
-        // isn't seen. zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
+        // isn't seen. Leaving the zone doesn't raise left. zone/area: ids as World.ZoneId and Area.Name show them (area
+        // null: any area of the zone).
         public static AreaTrigger Add(WorksMod mod, string zone, string area, Rectangle tiles, Action<Character> entered, Action<Character> left)
         {
             var t = new AreaTrigger { Mod = mod.Id, Zone = zone, Area = area, Tiles = tiles, Enter = entered, Leave = left };
@@ -57,7 +58,13 @@ namespace UnderRailWorks
             var zone = World.ZoneId;
             if (zone == null || World.Player == null) return;
             List<AreaTrigger> here;
-            lock (All) here = All.Where(t => string.Equals(t.Zone, zone, StringComparison.OrdinalIgnoreCase)).ToList();
+            lock (All)
+            {
+                here = All.Where(t => string.Equals(t.Zone, zone, StringComparison.OrdinalIgnoreCase)).ToList();
+                // Triggers of a zone the player left: whoever was inside went with it (left isn't raised for them; a
+                // later visit starts empty instead of raising left for characters from this one).
+                foreach (var t in All) if (t.Inside.Count > 0 && !here.Contains(t)) t.Inside.Clear();
+            }
             if (here.Count == 0) return;
             var people = here.Any(t => !t.PlayerOnly) ? World.Characters : new List<Character> { World.Player };
             foreach (var t in here)

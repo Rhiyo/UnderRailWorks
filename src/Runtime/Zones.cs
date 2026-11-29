@@ -69,18 +69,30 @@ namespace UnderRailWorks
         public static AreaTrigger AddEdgeExit(WorksMod mod, string id, string zone, string area, Rectangle tiles, string toZone, string toWaypoint)
         {
             if (mod == null || id == null || zone == null || toZone == null) throw new ArgumentException("an exit needs a mod, an id, its zone and where it goes");
-            lock (edge) { edge.RemoveAll(e => e.Id == mod.Id + "." + id); edge.Add(new EdgeExit { Id = mod.Id + "." + id, Zone = zone, Area = area, Tiles = tiles, ToZone = toZone }); }
+            string key = mod.Id + "." + id;
             var made = DateTime.UtcNow;     // someone standing on it when it's made doesn't go either
-            return Triggers.Add(mod, zone, area, tiles, who =>
+            var trigger = Triggers.Add(mod, zone, area, tiles, who =>
             {
                 if (who == null || !who.IsPlayer || (DateTime.UtcNow - World.ZoneLoadedAt).TotalSeconds < 1.0 || (DateTime.UtcNow - made).TotalSeconds < 1.0) return;
                 World.Travel(toZone, toWaypoint);
             }, null);
+            AreaTrigger old = null;
+            lock (edge)
+            {
+                var had = edge.FirstOrDefault(e => e.Id == key);
+                if (had != null) { old = had.Trigger; edge.Remove(had); }     // the same id again: this one replaces it
+                edge.Add(new EdgeExit { Id = key, Zone = zone, Area = area, Tiles = tiles, ToZone = toZone, Trigger = trigger });
+            }
+            if (old != null) old.Remove();
+            return trigger;
         }
+        // A mod switched off or reloaded: its edge exits go (its triggers go with the rest of its triggers).
+        internal static void ForgetEdgeExits(string mod) { lock (edge) edge.RemoveAll(e => e.Id.StartsWith(mod + ".", StringComparison.OrdinalIgnoreCase)); }
         // A mod's exit at the edge of a zone (Zones.AddEdgeExit): its tiles and the zone it leads to.
         public sealed class EdgeExit
         {
             internal EdgeExit() { }
+            internal AreaTrigger Trigger;
             // "<mod id>.<id>": the id the mod gave it, after its mod's id.
             public string Id { get; internal set; }
             // The zone it is in.

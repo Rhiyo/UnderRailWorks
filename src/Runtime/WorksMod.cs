@@ -63,9 +63,9 @@ public sealed class ModLog
 // it calls must exist, with the same signature), not by the number.
 public static class WorksApi
 {
-    // The API's version (docs/Versioning.md): a mod's "works" in mod.json must have the same major and at most this
-    // minor. Major: something mods could use was removed or changed. Minor: something was added. 0.x: a preview, each
-    // minor may break. build.sh compares the API with api/UnderRailWorks.api.txt (the last release's) and fails on a
+    // The API's version (docs/Versioning.md; a mod's "works" is compared with it for information only, see above).
+    // Major: something mods could use was removed or changed. Minor: something was added. 0.x: a preview, each minor
+    // may break. build.sh compares the API with api/UnderRailWorks.api.txt (the last release's) and fails on a
     // break this version doesn't account for. Change only these two numbers (the tools read them).
     internal const int Major = 0, Minor = 9;
     // This Works' API version (major.minor, e.g. 0.9).

@@ -525,9 +525,18 @@ namespace UnderRailWorks.Internal
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<e3q, Dictionary<string, object>> imported = new System.Runtime.CompilerServices.ConditionalWeakTable<e3q, Dictionary<string, object>>();
         static Dictionary<string, object> pending; static string pendingName;
 
+        // The file being written holds another character's sheet (Character.ExportTo on a co-op partner, say): the
+        // current game's CharacterData is the player's, so none goes with it.
+        [ThreadStatic] static bool othersSheet;
         // ajk.b(path): the export is being written.
         static void Writing(ajk __instance, string __0)
         {
+            try
+            {
+                var sheet = Char(__instance); var player = World.Player;
+                othersSheet = sheet != null && player != null && player.PlayerData != sheet && World.Characters.Any(c => c.PlayerData == sheet);
+            }
+            catch (Exception ex) { othersSheet = false; Log.Write("export: " + ex.Message); }
             try { if (CharacterCreation.Exporting.Any) CharacterCreation.Exporting.Run(h => h(__0)); } catch (Exception ex) { Log.Write("export: " + ex.Message); }
             try { ModStatusStore.Strip(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
             try { ModSlots.Strip(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
@@ -537,6 +546,7 @@ namespace UnderRailWorks.Internal
             try { ModStatusStore.PutBack(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
             try { ModSlots.PutBack(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
             if (__exception != null) return __exception;
+            if (othersSheet) { Log.Write("export: " + Path.GetFileName(__0) + " (another character's sheet: no character data)"); return null; }
             try
             {
                 var data = SaveFiles.Current.Where(kv => kv.Key.StartsWith(Prefix, StringComparison.Ordinal) && kv.Value is Dictionary<string, object> && ((Dictionary<string, object>)kv.Value).Count > 0)

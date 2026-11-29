@@ -337,9 +337,9 @@ static class ContainerHooks
 
     static void OpenBefore(c7j __instance, out bool __state) { try { __state = !__instance.Inspected; } catch (Exception ex_) { PatchGuard.Failed("Containers.OpenBefore", ex_); __state = default(bool); }
     }
-    static void Opened(c7j __instance, c5x __0, bool __state)
+    static void Opened(c7j __instance, c5x __0, bool __state, bool __runOriginal)
     {
-        if (!Containers.Opened.Any) return;
+        if (!Containers.Opened.Any || !__runOriginal) return;     // a Containers.Opening handler cancelled: nothing opened
         try { var c = new Container(__instance); var who = __0 == null ? null : Character.Of(__0); Containers.Opened.Run(h => h(c, who, __state)); }
         catch (Exception ex) { Log.Write("containers: " + ex.Message); }
     }

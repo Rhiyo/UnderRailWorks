@@ -47,10 +47,10 @@ public static partial class Ui
     //   Ui.AskNumber(this, "How many rations?", 1, 20, 5, n => { ... });
     public static bool AskNumber(WorksMod mod, string question, int min, int max, int initial, Action<int> onAnswer, string okText = "OK")
     {
+        if (max < min) { var t = min; min = max; max = t; }     // here and on another player's screen alike
         if (PlayerScreens.Route(new RemotePopup { Kind = PopupKind.AskNumber, Text = question, Min = min, Max = max, Initial = initial.ToString(), Buttons = new[] { okText } }, t => { int n; if (onAnswer != null && int.TryParse(t, out n)) onAnswer(n); })) return true;
         var screen = UiPopups.Screen();
         if (screen == null) return false;
-        if (max < min) { var t = min; min = max; max = t; }
         if (max == min) max = min + 1;     // the slider needs a range
         var popup = new tg(max + 1);
         var slider = UiPopups.Field<oz>(popup, "d");

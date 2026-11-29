@@ -265,7 +265,7 @@ Characters controlled from code instead of their AI (a co-op player, a possessed
 The character creation screen while it makes a new character (Current), or the same screen on a level-up (LevelUpScreen): its unspent points, abilities, skills and feats.
 
 - `static readonly Hook<Action<NewCharacter>> Accepted` — A new game's character creation was just accepted (see NewCharacter).
-- `static readonly Hook<Action<string>> Exporting` — A character file is about to be written (path: the .char; the game's export, NewCharacter.ExportTo or Character.ExportTo): write what should travel with it into CharacterData.
+- `static readonly Hook<Action<string>> Exporting` — A character file is about to be written (path: the .char; the game's export, NewCharacter.ExportTo or Character.ExportTo): write what should travel with it into CharacterData. That data is the player's: it isn't written next to another character's sheet (Character.ExportTo on someone else).
 - `static readonly Hook<Action> Imported` — A new game started with an imported character that brought mods' CharacterData (its .works.json side file): the data is there now. Fires when that game's first zone has loaded; not for an import without such data.
 - `static readonly Hook<Action<CharacterCreation>> Opened` — The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
 - `IList<string> AbilityNames { get; }` — The names of the character's base abilities, as the game names them.
@@ -661,7 +661,7 @@ ModConfig: the row is greyed out unless the named mod is loaded.
 
 ## EquipAttempt  _(class, Cancellable.cs)_
 
-Arguments of Equipment.Equipping: the player (Character) dragging an item (Item) into a gear slot on the inventory screen (Cancel: it stays where it was). Quick slots aren't asked so far: their control (b75) isn't the generic gear slot the check looks for. Nor are the game's scripted equips (NPC loadouts) or Equipment.Equip/ToQuickSlot. ItemMoves.MoveAs's moves are, with its character as the player.
+Arguments of Equipment.Equipping: the player (Character) dragging an item (Item) into a gear slot, a quick slot or a mod's slot on the inventory screen (Cancel: it stays where it was). The game's scripted equips (NPC loadouts) and Equipment.Equip/ToQuickSlot aren't asked; ItemMoves.MoveAs's moves are, with its character as the player.
 
 - `Character Character { get; }` — Whose slot the item is going into.
 - `Item Item { get; }` — The item being equipped.
@@ -678,7 +678,7 @@ Arguments of Equipment.Equipped and Unequipped: the character and the item.
 What a character wears and wields, by slot and in its quick slots, and equipping from code.
 
 - `static readonly Hook<Action<EquipChange>> Equipped` — An item went into one of a character's slots (gear or quick slot), any way (inventory screen, dialog, code). Raised for the player and characters on the current map.
-- `static readonly Hook<Action<EquipAttempt>> Equipping` — The player is about to drag an item into a gear slot on the inventory screen (Cancel: it stays where it was). Not asked for the quick slots so far (their control, b75, fails the check; see EquipAttempt).
+- `static readonly Hook<Action<EquipAttempt>> Equipping` — The player is about to drag an item into a gear slot, a quick slot or a mod's slot on the inventory screen (Cancel: it stays where it was). See EquipAttempt for what isn't asked.
 - `static readonly Hook<Action<EquipChange>> Unequipped` — An item came out of one of a character's slots (gear or quick slot), any way; as Equipped.
 - `IDictionary<EquipSlot, Item> All { get; }` — Everything worn or wielded, by slot (empty slots left out; quick slots are in QuickSlots). A copy.
 - `Item this[EquipSlot] { get; }` — The item in a gear slot (null: empty).
@@ -1606,7 +1606,7 @@ A mod's settings.ini as raw keys and values (ModConfig is the typed way).
 - `bool Bool(string key, bool fallback)` — key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
 - `string Get(string key)` — key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits to the file while the game runs are seen after works.reload.
 - `int Int(string key, int fallback, int min, int max)` — key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them) when missing or not a number.
-- `void Set(string key, string value)` — Changes the value now and in the file (the line starting "key=", or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload.
+- `void Set(string key, string value)` — Changes the value now and in the file (its "key=" line, however spaced, or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload.
 
 ## ModSkill  _(class, CustomStats.cs)_
 
@@ -1639,7 +1639,7 @@ A status effect a mod added with StatusEffects.Add: its code, name, icon and bon
 - `string Mod { get; }` — The id of the mod that added it.
 - `string Name { get; }` — Its shown name, as given to StatusEffects.Add.
 - `event Action<Character, int> OnTick` — Each turn it is on a character (each owner's turn in combat, every 5 s outside): the character, its stacks.
-- `void Apply(Character who, int turns)` — Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can refuse it.
+- `void Apply(Character who, int turns)` — Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can refuse it (the one on is taken off first, so a refused re-apply leaves none).
 - `bool Has(Character who)` — who has it on now.
 - `void Remove(Character who)` — Takes it off who (nothing if it isn't on).
 
@@ -1940,7 +1940,7 @@ Marks a part of the API that isn't stable yet (not covered by the API version); 
 
 Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySelling).
 
-- `static readonly Hook<Action<BuyPrice>> ModifyBuying` — Change what merchants charge (each handler sees the markup the earlier ones left; below 0.01 counts as 0.01). Read when the barter window opens. Prices.ModifyBuying.Add(this, p => p.Markup *= 0.9f);
+- `static readonly Hook<Action<BuyPrice>> ModifyBuying` — Change what merchants charge (each handler sees the markup the earlier ones left; below 0.01 counts as 0.01). Asked each time the game reads a merchant's markup (dvp.aqd), and when a mod reads Character.Markup. Prices.ModifyBuying.Add(this, p => p.Markup *= 0.9f);
 - `static readonly Hook<Action<SellPrice>> ModifySelling` — Change what the player gets for selling (each handler sees the factor the earlier ones left; below 0 counts as 0).
 
 ## Progression  _(class, Catalogue.cs)_
@@ -1956,11 +1956,11 @@ Levelling: XP gains, XP needed and points per level (changeable by mods), the le
 - `static readonly Hook<Action<XpNeeded>> ModifyXpNeeded` — Changes what reaching a level costs (c2h.a): both the level-up check and the deduction on level-up use it.
 - `static bool BelowLevelCap { get; }` — The player is below the level cap (MaxLevel), so points freed now can be spent at a later level-up. Not whether they have the XP for the next level: that's the player's Character.CanLevelUp.
 - `static int MaxLevel { get; }` — The level cap of this game (the base game's, or the expansion's / custom difficulty's): c2h.a().
-- `static bool Oddity { get; }` — The player's game uses the Oddity experience system (else Classic XP); false without a player.
 - `static IDictionary<string, int> StudiedOddities { get; }` — The oddities the player has studied (item code -> times), as the Oddities window counts them. Empty without a game.
+- `static bool UsesOdditySystem { get; }` — The player's game uses the Oddity experience system (else Classic XP); false without a player.
 - `static int XpFor(int level)` — What reaching a level costs now (with every mod's change), for the player's system and Intelligence. 0 without a player.
 
-_Old names, still working for mods built with them (the compiler warns):_ `CanLevelUp` (Renamed: Progression.BelowLevelCap (Character.CanLevelUp is whether the XP for the next level is there)).
+_Old names, still working for mods built with them (the compiler warns):_ `CanLevelUp` (Renamed: Progression.BelowLevelCap (Character.CanLevelUp is whether the XP for the next level is there)); `Oddity` (Renamed: Progression.UsesOdditySystem).
 
 ## QuestInfo  _(class, Content.cs)_
 
@@ -2471,7 +2471,7 @@ A trap a character has just spotted (the player sees "Trap detected!").
 
 Area triggers: tiles of an area that run a mod's code when characters enter or leave them.
 
-- `static AreaTrigger Add(WorksMod mod, string zone, string area, Rectangle tiles, Action<Character> entered, Action<Character> left)` — A trigger on tiles of an area; entered / left (either may be null) get the character that stepped in or out. Checked about every 0.2 s while the player is in that zone, so a character crossing it within that time isn't seen. zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
+- `static AreaTrigger Add(WorksMod mod, string zone, string area, Rectangle tiles, Action<Character> entered, Action<Character> left)` — A trigger on tiles of an area; entered / left (either may be null) get the character that stepped in or out. Checked about every 0.2 s while the player is in that zone, so a character crossing it within that time isn't seen. Leaving the zone doesn't raise left. zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
 
 ## TurnPoints  _(class, Combat.cs)_
 
@@ -2769,7 +2769,7 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static IList<Character> CharactersNear(Vector3 at, float radius)` — Living characters in the current zone within radius tiles of a point (distance on the map, levels ignored), nearest first (the player included if in range; filter with Where). at: e.g. World.Player.Position.
 - `static bool ChooseNewGameRules(Action<NewGameRules> done)` **(preview)** — On the main menu: the game's own Rules screen for a new game (difficulty, XP system, custom rules, the Mods tab) alone, with Back instead of Close. Accept: done gets the rules chosen (to start a game with them later: StartNewGameAs(file, rules)); Back: done gets null. Either way the main menu comes back. False: not on the main menu, or done is null.
 - `static bool ChooseNewGameRules(Action<NewGameRules> done, NewGameRules previous)` **(preview)** — previous: the screen opens with those rules chosen (difficulty, XP system, custom settings, the Mods tab).
-- `static bool Despawn(Character c)` — Takes a character out of the world now. One from World.Spawn or SpawnFromCharacterFile is gone for good; one from World.Place keeps its placement (it is placed again when its zone loads while When holds). Any other is removed as the game removes one (c5x.w(), an()). Never the player. False: nothing was removed (no such character in the world, the player, or refused on a copy of another game for a character Works didn't place).
+- `static bool Despawn(Character c)` — Takes a character out of the world now. One from World.Spawn or SpawnFromCharacterFile is gone for good; one from World.Place keeps its placement: it stays away for the rest of this visit and is placed again the next time its zone loads while When holds (or at once when World.Place is called for it again). Any other is removed as the game removes one (c5x.w(), an()). Never the player. False: nothing was removed (no such character in the world, the player, or refused on a copy of another game for a character Works didn't place).
 - `static bool EndGame()` **(preview)** — The game's own game over (its death screen: Resume, Load, Quit), now.
 - `static bool ExportPlayer()` — Exports the player character as the game does at its end (My Games/Underrail/Characters/<name>.char, for the import button of a new game), with the mods' CharacterData beside it. False outside a game.
 - `static IList<Point> FreeTilesNear(int x, int y, int radius)` — Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object.
@@ -2878,8 +2878,10 @@ Arguments of Progression.ModifyExperience: who gets how much XP, and why.
 - `int Amount { get; set; }` — What it is about to get (Classic: before the game's intelligence bonus); change it. Below 0 counts as 0.
 - `Character Character { get; }` — Who gets it (the player, or another character with a player sheet); null for a sheet with no body in the world.
 - `bool FromOddity { get; }` — For studying an oddity.
-- `bool Oddity { get; }` — The game uses the Oddity experience system (XP from studying oddities and quests, none for kills).
 - `string Reason { get; }` — Why, as the game says it ("studying an oddity: ...", a quest's reason, null for kills).
+- `bool UsesOdditySystem { get; }` — The game uses the Oddity experience system (XP from studying oddities and quests, none for kills). Not whether this XP is from an oddity: that's FromOddity.
+
+_Old names, still working for mods built with them (the compiler warns):_ `Oddity` (Renamed: UsesOdditySystem (FromOddity is whether this XP is from studying an oddity)).
 
 ## XpNeeded  _(class, Progression.cs)_
 
@@ -2887,7 +2889,9 @@ Arguments of Progression.ModifyXpNeeded: the XP the next level costs, to change.
 
 - `int Level { get; }` — The level being reached.
 - `int Needed { get; set; }` — What reaching Level costs (XP, or Oddity points); change it. Below 1 counts as 1.
-- `bool Oddity { get; }` — The game uses the Oddity system (else Classic XP).
+- `bool UsesOdditySystem { get; }` — The game uses the Oddity system (else Classic XP).
+
+_Old names, still working for mods built with them (the compiler warns):_ `Oddity` (Renamed: UsesOdditySystem).
 
 ## ZoneLeave  _(class, Cancellable.cs)_
 

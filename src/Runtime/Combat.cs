@@ -251,7 +251,7 @@ public static partial class Combat
         var data = target == null ? null : target.GameData;
         if (data == null || amount <= 0 || data.Dead) return 0;
         DamageType dt;
-        if (!Enum.TryParse(type ?? "Mechanical", true, out dt)) throw new ArgumentException("unknown damage type " + type);
+        if (!Enum.TryParse(type ?? "Mechanical", true, out dt) || !Enum.IsDefined(typeof(DamageType), dt)) throw new ArgumentException("unknown damage type " + type);     // ("6" parses too)
         var src = source == null ? null : source.GameData;
         var hit = new cwt { b = true, q = resistances, f = new List<csk> { new csk(dt, amount) }, i = src == null ? null : new ap9(src) };
         var result = data.Defense.a(hit);

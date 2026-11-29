@@ -22,7 +22,8 @@ public sealed class XpNeeded
     // The level being reached.
     public int Level { get; internal set; }
     // The game uses the Oddity system (else Classic XP).
-    public bool Oddity { get; internal set; }
+    public bool UsesOdditySystem { get; internal set; }
+    [Obsolete("Renamed: UsesOdditySystem")] public bool Oddity { get { return UsesOdditySystem; } }
     // What reaching Level costs (XP, or Oddity points); change it. Below 1 counts as 1.
     public int Needed { get; set; }
 }
@@ -43,8 +44,10 @@ public sealed class LevelPoints
 // Arguments of Progression.ModifyExperience: who gets how much XP, and why.
 public sealed class XpGain
 { internal XpGain() { }
-    // The game uses the Oddity experience system (XP from studying oddities and quests, none for kills).
-    public bool Oddity { get; internal set; }
+    // The game uses the Oddity experience system (XP from studying oddities and quests, none for kills). Not whether
+    // this XP is from an oddity: that's FromOddity.
+    public bool UsesOdditySystem { get; internal set; }
+    [Obsolete("Renamed: UsesOdditySystem (FromOddity is whether this XP is from studying an oddity)")] public bool Oddity { get { return UsesOdditySystem; } }
     // Who gets it (the player, or another character with a player sheet); null for a sheet with no body in the world.
     public Character Character { get; internal set; }
     // Why, as the game says it ("studying an oddity: ...", a quest's reason, null for kills).
@@ -90,7 +93,8 @@ public static partial class Progression
     public static bool BelowLevelCap { get { var p = World.Player; return p != null && p.IsCharacter && p.Level < c2h.a(); } }
     [Obsolete("Renamed: Progression.BelowLevelCap (Character.CanLevelUp is whether the XP for the next level is there)")] public static bool CanLevelUp { get { return BelowLevelCap; } }
     // The player's game uses the Oddity experience system (else Classic XP); false without a player.
-    public static bool Oddity { get { var p = World.Player; var d = p == null ? null : p.PlayerData; return d != null && d.e() == ExperienceSystem.Oddity; } }
+    public static bool UsesOdditySystem { get { var p = World.Player; var d = p == null ? null : p.PlayerData; return d != null && d.e() == ExperienceSystem.Oddity; } }
+    [Obsolete("Renamed: Progression.UsesOdditySystem")] public static bool Oddity { get { return UsesOdditySystem; } }
 }
 
 static class ProgressionHooks
@@ -109,7 +113,7 @@ static class ProgressionHooks
     static void Needed(int __0, ExperienceSystem __1, ref int __result)
     { try {
         if (!Progression.ModifyXpNeeded.Any) return;
-        var x = new XpNeeded { Level = __0, Oddity = __1 == ExperienceSystem.Oddity, Needed = __result };
+        var x = new XpNeeded { Level = __0, UsesOdditySystem = __1 == ExperienceSystem.Oddity, Needed = __result };
         Progression.ModifyXpNeeded.Run(h => h(x));
         __result = Math.Max(1, x.Needed);     // 0 would level forever in c2h.b's loop
     } catch (Exception ex_) { PatchGuard.Failed("Progression.Needed", ex_); }
@@ -146,7 +150,7 @@ static class ProgressionHooks
     { try {
         if (!Progression.ModifyExperience.Any) return;
         var sheet = __instance as au2; var body = sheet == null ? null : sheet.b() as c5x;
-        var g = new XpGain { Oddity = __instance.e() == ExperienceSystem.Oddity, Amount = __0, Character = body == null ? null : Character.Of(body), Reason = XpReason };
+        var g = new XpGain { UsesOdditySystem = __instance.e() == ExperienceSystem.Oddity, Amount = __0, Character = body == null ? null : Character.Of(body), Reason = XpReason };
         Progression.ModifyExperience.Run(h => h(g));
         __0 = Math.Max(0, g.Amount);
     } catch (Exception ex_) { PatchGuard.Failed("Progression.Gain", ex_); }

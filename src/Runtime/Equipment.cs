@@ -34,8 +34,8 @@ public sealed class EquipChange
 // What a character wears and wields, by slot and in its quick slots, and equipping from code.
 public sealed partial class Equipment
 {
-    // The player is about to drag an item into a gear slot on the inventory screen (Cancel: it stays where it was).
-    // Not asked for the quick slots so far (their control, b75, fails the check; see EquipAttempt).
+    // The player is about to drag an item into a gear slot, a quick slot or a mod's slot on the inventory screen
+    // (Cancel: it stays where it was). See EquipAttempt for what isn't asked.
     public static readonly Hook<Action<EquipAttempt>> Equipping = new Hook<Action<EquipAttempt>>("Equipment.Equipping");
     // An item went into one of a character's slots (gear or quick slot), any way (inventory screen, dialog, code).
     // Raised for the player and characters on the current map.

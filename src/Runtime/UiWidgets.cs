@@ -26,7 +26,7 @@ namespace UnderRailWorks
         readonly List<UiElement> made = new List<UiElement>();
         // The rows added since the last Clear.
         public int Count { get; private set; }
-        UiRows(UiElement parent, int x, int y, int width, int height) { this.parent = parent; this.x = x; this.y = y; this.width = width; this.height = height; }
+        UiRows(UiElement parent, int x, int y, int width, int height) { this.parent = parent; this.x = x; this.y = y; this.width = width; this.height = height; Bottom = y; }
         // Rows in parent from x, y down, width wide (interface units), each at least rowHeight high. Nothing is added
         // until Add.
         public static UiRows In(UiElement parent, int x, int y, int width, int rowHeight) { return new UiRows(parent, x, y, width, rowHeight); }

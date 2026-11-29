@@ -352,7 +352,7 @@ namespace UnderRailWorks.Internal
             step("Escape menu actions", () => UnderRailWorks.EscapeMenu.Forget(id));
             step("interface", () => ui = ModScope.RemoveUi(id));
             step("commands", () => Commands.Forget(id));
-            step("triggers", () => { lock (Triggers.All) Triggers.All.RemoveAll(t => t.Mod == id); });
+            step("triggers", () => { lock (Triggers.All) Triggers.All.RemoveAll(t => t.Mod == id); Zones.ForgetEdgeExits(id); });
             step("loot", () => LootHooks.Rules.RemoveAll(r => r.Mod == id));
             step("stores", () => StoreHooks.Forget(id));
             step("dialogs", () => { Dialogs.Forget(id); Dialogs.ForgetDefined(id); });

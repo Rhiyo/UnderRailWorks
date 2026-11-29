@@ -41,8 +41,9 @@ namespace UnderRailWorks
         public static void Release(Character c)
         {
             if (c == null) return;
-            lock (Taken) Taken.Remove(c.Entity);
-            ControlHooks.ResetTurnClock(c.Entity as c5x);
+            bool was;
+            lock (Taken) was = Taken.Remove(c.Entity);
+            if (was) ControlHooks.ResetTurnClock(c.Entity as c5x);     // a character never taken keeps its AI's clock
         }
         // c was taken by a mod (Take) and not released.
         public static bool IsControlled(Character c) { lock (Taken) return c != null && Taken.ContainsKey(c.Entity); }

@@ -73,7 +73,7 @@ static class ProgressHooks
 
     static void Applied(br5 __instance, els __0, ea4 __result)
     {
-        // Only when it was applied (ea4.a new, ea4.c replaced): not refused (d), nor kept out by a stronger one already
+        // Only when it was applied (ea4.a applied, ea4.c applied with its stacks capped at the maximum): not refused (d), nor kept out by a stronger one already
         // on (b).
         if (!StatusEffects.Applied.Any || __0 == null || (__result != ea4.a && __result != ea4.c)) return;
         try { var c = Change(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }

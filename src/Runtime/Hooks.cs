@@ -46,6 +46,11 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
     readonly string maker;
     internal HookBase(string name) : this(name, null) { }
     internal HookBase(string name, string maker) { this.name = name; this.maker = maker; lock (ModScope.Hooks) ModScope.Hooks.Add(this); }
+    static string IdOf(WorksMod mod)
+    {
+        if (mod == null) throw new ArgumentNullException("mod", "Add(this, handler): the mod adding the handler");
+        return mod.Id;
+    }
     internal static string MakerId(WorksMod mod)
     {
         if (mod == null) throw new ArgumentNullException("mod", "a mod's hook needs its mod: new Hook<T>(this, name)");
@@ -99,10 +104,10 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
 
     // Adds your mod's handler at HookOrder.Normal: after the handlers of mods earlier in the load order. mod: your mod
     // (the log names it if the handler fails; the handler goes when your mod is reloaded or switched off).
-    public void Add(WorksMod mod, T handler) { Add(mod.Id, handler, HookOrder.Normal); }
+    public void Add(WorksMod mod, T handler) { Add(IdOf(mod), handler, HookOrder.Normal); }
     // order: where among the handlers this one runs (First: runs before the rest in a Hook, and is asked last in a
     // ReplaceHook or RunUntil); handlers of the same order keep the load order.
-    public void Add(WorksMod mod, T handler, HookOrder order) { Add(mod.Id, handler, order); }
+    public void Add(WorksMod mod, T handler, HookOrder order) { Add(IdOf(mod), handler, order); }
     // mod: the mod's id, for the log if the handler fails.
     internal void Add(string mod, T handler) { Add(mod, handler, HookOrder.Normal); }
     internal void Add(string mod, T handler, HookOrder order)

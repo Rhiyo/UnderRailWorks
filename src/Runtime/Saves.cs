@@ -174,7 +174,7 @@ static class Saves
         bool first = firstVisit; firstVisit = false;
         Log.Write("saves: zone loaded: " + id + (first ? " (first visit)" : ""));
         World.ZoneLoadedAt = DateTime.UtcNow;
-        Run("placing characters", () => World.SpawnPlacements(zone, id));
+        Run("placing characters", () => World.SpawnPlacements(zone, id, true));
         Run("imported character", CharacterFiles.ZoneReady);
         Run("followers", World.UnpackFollowers);
         // The game rebuilt the player's stats while loading, before the player was known: once more now, so mods'

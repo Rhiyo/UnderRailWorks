@@ -153,8 +153,8 @@ public static class Hud
     const int StackGap = 6;
 
     // The game's own parts are in the way too: their sizes change with the interface scale (the game has a layout per
-    // size tier), so an offset that clears them at one resolution can cover them at another. Hidden ones count (the
-    // combat panel, the target portrait come and go: a part shouldn't jump when they do).
+    // size tier), so an offset that clears them at one resolution can cover them at another. Only the ones showing now
+    // count (so a part can move when the combat panel or the target portrait comes or goes).
     static List<Rectangle> GameObstacles()
     {
         var list = new List<Rectangle>();
@@ -623,7 +623,7 @@ public sealed class SellPrice
 public static class Prices
 {
     // Change what merchants charge (each handler sees the markup the earlier ones left; below 0.01 counts as
-    // 0.01). Read when the barter window opens.
+    // 0.01). Asked each time the game reads a merchant's markup (dvp.aqd), and when a mod reads Character.Markup.
     //   Prices.ModifyBuying.Add(this, p => p.Markup *= 0.9f);
     public static readonly Hook<Action<BuyPrice>> ModifyBuying = new Hook<Action<BuyPrice>>("Prices.ModifyBuying");
     // Change what the player gets for selling (each handler sees the factor the earlier ones left; below 0 counts

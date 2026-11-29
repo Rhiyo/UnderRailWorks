@@ -64,10 +64,10 @@ namespace UnderRailWorks
         // The character the player talks to.
         public Character With { get; internal set; }
     }
-    // Arguments of Equipment.Equipping: the player (Character) dragging an item (Item) into a gear slot on the
-    // inventory screen (Cancel: it stays where it was). Quick slots aren't asked so far: their control (b75) isn't the
-    // generic gear slot the check looks for. Nor are the game's scripted equips (NPC loadouts) or
-    // Equipment.Equip/ToQuickSlot. ItemMoves.MoveAs's moves are, with its character as the player.
+    // Arguments of Equipment.Equipping: the player (Character) dragging an item (Item) into a gear slot, a quick slot
+    // or a mod's slot on the inventory screen (Cancel: it stays where it was). The game's scripted equips (NPC
+    // loadouts) and Equipment.Equip/ToQuickSlot aren't asked; ItemMoves.MoveAs's moves are, with its character as
+    // the player.
     public sealed class EquipAttempt : Cancellable
     {
         internal EquipAttempt() { }
@@ -253,12 +253,19 @@ namespace UnderRailWorks.Internal
         // (A_0.yd(), inside the condition) before it asks the target (A_1.ye), so a refusal anywhere inside the move
         // loses the item (measured: the armour was gone from bag and body). Mods are asked here, before the move starts;
         // refused, nothing moves. Once per move (the item coming back in a swap isn't asked).
+        // A gear slot of the inventory screen: the game's PlayerGearItemSlotControl<T> or a control derived from one
+        // (the quick slots' b75, mods' slots).
+        static bool IsGearSlot(Type t)
+        {
+            for (; t != null; t = t.BaseType)
+                if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(TimelapseVertigo.UI.Controls.PlayerGearItemSlotControl<>)) return true;
+            return false;
+        }
         static bool Move(ebk __0, ebk __1, coh __2, ref bool __result)
         {
             if (!ItemMoveHooks.Allow(__0, __1, __2)) { __result = false; return false; }
             if (!Equipment.Equipping.Any || __1 == null || __2 == null || World.Player == null) return true;
-            var t = __1.GetType();
-            if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(TimelapseVertigo.UI.Controls.PlayerGearItemSlotControl<>)) return true;
+            if (!IsGearSlot(__1.GetType())) return true;
             try
             {
                 var e = new EquipAttempt { Character = World.Player, Item = new Item(__2) };

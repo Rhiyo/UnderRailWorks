@@ -110,8 +110,10 @@ public static partial class Items
         if (path == null) return null;
         if (!cache.TryGetValue(path, out d))
         {
-            try { d = ez2.b(path, false); cache[path] = d; }
-            catch { d = null; }     // not remembered: a lookup before the game's data is ready fails, and would stay failed
+            // Only found ones are remembered: a lookup before the game's data is ready (or before Items.Add defined
+            // the path) fails, and would otherwise stay failed for the session.
+            try { d = ez2.b(path, false); if (d != null) cache[path] = d; }
+            catch { d = null; }
         }
         return d;
     }
@@ -298,6 +300,7 @@ public static partial class World
             Log.Write("world: " + (owner.Length == 0 ? "?" : owner) + " replaces " + (had.Length == 0 ? "another" : had + "'s") + " placement " + p.Id + " (prefix ids with the mod's id)");
         placementOwners[p.Id] = owner;
         lock (placements) { placements.RemoveAll(x => x.Id == p.Id); placements.Add(p); }
+        despawned.Remove(p.Id);     // placed again on purpose
         if (string.Equals(ZoneId, p.Zone, StringComparison.OrdinalIgnoreCase)) SpawnPlacements(Areas.CurrentZone(), p.Zone);
     }
 
@@ -435,7 +438,8 @@ public static partial class World
     }
 
     // Takes a character out of the world now. One from World.Spawn or SpawnFromCharacterFile is gone for good; one
-    // from World.Place keeps its placement (it is placed again when its zone loads while When holds). Any other is
+    // from World.Place keeps its placement: it stays away for the rest of this visit and is placed again the next
+    // time its zone loads while When holds (or at once when World.Place is called for it again). Any other is
     // removed as the game removes one (c5x.w(), an()). Never the player. False: nothing was removed (no such
     // character in the world, the player, or refused on a copy of another game for a character Works didn't place).
     public static bool Despawn(Character c)
@@ -446,6 +450,7 @@ public static partial class World
         {
             placed.Remove(kv.Key);
             lock (placements) placements.RemoveAll(x => x.Id == kv.Key && x.Temporary);
+            despawned.Add(kv.Key);     // not back with the next Place in this zone (SpawnPlacements), only on a new visit
             if (kv.Value.Area == null) return false;
             kv.Value.an();
             return true;
@@ -489,14 +494,19 @@ public static partial class World
     }
 
     // The zone was loaded (also when loading a save): spawn its placements whose condition holds.
-    internal static void SpawnPlacements(c1a zone, string zoneId)
+    // Placements despawned during this visit of their zone (World.Despawn): SpawnPlacements leaves them out until the
+    // zone loads again.
+    static readonly HashSet<string> despawned = new HashSet<string>();
+    internal static void SpawnPlacements(c1a zone, string zoneId, bool zoneLoaded = false)
     {
         if (zone == null || zoneId == null) return;
+        if (zoneLoaded) despawned.Clear();
         if (Simulation.IsMirror && !Simulation.Applying) return;     // a copy of another game: its placed characters come from there (the copy's own mirroring places them)
         foreach (var p in placements.Where(x => string.Equals(x.Zone, zoneId, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             c5x existing;
             if (placed.TryGetValue(p.Id, out existing) && existing.Area != null && existing.Area.Zone == zone) continue;
+            if (despawned.Contains(p.Id)) continue;
             bool wanted;
             try { wanted = p.When == null || p.When.Test(); } catch (Exception ex) { Log.Write("world: " + p.Id + ": condition failed: " + ex.Message); continue; }
             if (!wanted) continue;

@@ -28,7 +28,8 @@ namespace UnderRailWorks
         // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
         [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> Opened = new Hook<Action<CharacterCreation>>("CharacterCreation.Opened");
         // A character file is about to be written (path: the .char; the game's export, NewCharacter.ExportTo or
-        // Character.ExportTo): write what should travel with it into CharacterData.
+        // Character.ExportTo): write what should travel with it into CharacterData. That data is the player's: it isn't
+        // written next to another character's sheet (Character.ExportTo on someone else).
         public static readonly Hook<Action<string>> Exporting = new Hook<Action<string>>("CharacterCreation.Exporting");
         // A new game started with an imported character that brought mods' CharacterData (its .works.json side file):
         // the data is there now. Fires when that game's first zone has loaded; not for an import without such data.

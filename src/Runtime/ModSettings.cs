@@ -94,7 +94,7 @@ public sealed class ModSettings
         return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
     }
 
-    // Changes the value now and in the file (the line starting "key=", or a new line at the end; other lines and
+    // Changes the value now and in the file (its "key=" line, however spaced, or a new line at the end; other lines and
     // comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig
     // sees it on Reload.
     public void Set(string key, string value)
@@ -105,7 +105,8 @@ public sealed class ModSettings
         try
         {
             var lines = File.Exists(Path) ? File.ReadAllLines(Path).ToList() : new List<string>();
-            int i = lines.FindIndex(l => l.TrimStart().StartsWith(key + "=", StringComparison.OrdinalIgnoreCase));
+            // Its line, however it's spaced ("key = value" as a person may write it, which the reader accepts too).
+            int i = lines.FindIndex(l => { int eq = l.IndexOf('='); var t = l.TrimStart(); return eq > 0 && !t.StartsWith(";") && !t.StartsWith("#") && string.Equals(l.Substring(0, eq).Trim(), key, StringComparison.OrdinalIgnoreCase); });
             if (i >= 0) lines[i] = key + "=" + value;
             else lines.Add(key + "=" + value);
             string temp = Path + ".tmp";

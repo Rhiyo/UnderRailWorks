@@ -40,6 +40,21 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
     Character has 96 public members; this is tidiness, not correctness.
 - [ ] **A comment-accuracy pass**: each public comment checked against its code (the review looked at design, not
   that), and the 671 members without a description (exceptions.txt [undocumented]) written.
+- [ ] **Found by the comment review (Nov 30), not changed** (each needs a decision or a test in game):
+  - `CharacterCreation.LowerAbility` on a level-up refuses only at `AbilityMinAtCreation`; the game's row stops at
+    the value the level-up started from (dec/bbk.cs `s()`), so it may refund points the game wouldn't. Needs the
+    level-up screen's row minimum measured.
+  - HUD parts: `Hud.GameObstacles` counts only the game's parts showing now (its comment said hidden ones count, as
+    intended: "a part shouldn't jump when the combat panel comes and goes"). The comment now matches the code; whether
+    to change the behaviour is yours (it moves default positions).
+  - `ModStatus.Apply` takes the old effect off before applying: a `StatusEffects.Applying` handler that refuses the
+    new one leaves none (documented).
+  - Co-op preview: `Online.Send` splits a message into parts; a refused middle part leaves the receiver's buffer with
+    the earlier parts, corrupting the next message.
+  - `World.ChooseNewGameRules`: whether `NewGameOptions.Accepted` clears the mods' values before `RulesClosing` reads
+    them (the order of two postfixes) is unverified.
+  - `Trade.Dealt` runs even when the game's deal handler returns early (no merchant); minor.
+  - `Zones.Add` with an id already added: an index already built may keep the old entry.
 - [ ] **When to call it 1.0.** Raise `WorksApi.Major`/`Minor` to 1.0 (WorksMod.cs) and every shipped mod's
   `"works"` to "1.0" (one sed), and release; from then on the build refuses breaking changes.
 - [x] **Release notes** (Nov 29): 0.0.1's for Works and the four mods in tools/release-notes/.
