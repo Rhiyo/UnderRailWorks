@@ -352,6 +352,18 @@ namespace UnderRailWorks
                 game.arb(settings);
                 return "config saved: " + hk + " = " + Keybinds.GameKey(a[0]);
             });
+            Add("UnderRailWorks", "works.uisize", "works.uisize <Auto|Classic|Small|Large|Huge>: (tests) sets the game's interface size as the Options screen does (saved, the interface laid out again)", a =>
+            {
+                var game = bpo.GetService<cnk>();
+                TimelapseVertigo.Common.Settings.UiSize size;
+                if (game == null || a.Length < 1 || !Enum.TryParse(a[0], true, out size)) return "usage: works.uisize Classic";
+                var settings = game.aq1();
+                settings.b().b(size);     // a6t's interface size (I39:IS)
+                game.arb(settings);
+                // As the Options screen after Accept when the interface size changed: the interface laid out again.
+                bl9.b(); var screen = bpo.GetService<ps>(); if (screen != null) screen.anc();
+                return "interface size saved: " + size;
+            });
             Add("UnderRailWorks", "works.gamecode", "works.gamecode <name> [member] | of <scrambled type> | check: the game's code under stable names (GameCode)", a =>
             {
                 if (a.Length == 0) return "map " + (GameCode.MapVersion ?? "none") + (GameCode.Available ? "" : " (unavailable)");

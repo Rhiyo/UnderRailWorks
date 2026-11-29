@@ -119,6 +119,20 @@ sealed class WorksSlotControl : PlayerGearItemSlotControl<coh>
         var item = A_0 == null ? null : A_0.c() as coh;
         return item != null && ModSlots.Fits(slot.Type, item);
     }
+    // "Would it fit": the glow on the slot while an item is dragged or picked in the bag (stock: yes to anything).
+    protected override bool aek(coh A_0) { return ModSlots.Fits(slot.Type, A_0); }
+    // Ctrl+click and double-click send the item to the bag, as on the game's gear slots (bts.b / bts.a), with its sound.
+    internal void ToBag(object sender, b25 e, bool needsCtrl)
+    {
+        try
+        {
+            if (e == null || e.b() != eoo.b || slot.Item == null) return;
+            if (needsCtrl) { var k = Microsoft.Xna.Framework.Input.Keyboard.GetState(); if (!k.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftControl) && !k.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightControl)) return; }
+            var who = Combat.OfData(slot.Owner);
+            if (who != null && slot.Type.Take(who) != null) e4z.c();
+        }
+        catch (Exception ex) { Log.Write("slots: " + ex.Message); }
+    }
 }
 
 static class ModSlots
@@ -200,21 +214,38 @@ static class ModSlots
     internal static euz Control(WorksItemSlot s)
     {
         var ui = wj.a();
-        if ((int)Get(ui, "d") == 1) return new WorksSlotControl(s, s.Type.Name);     // UiSize.Classic (1): the game's plain slot
-        var c = new WorksSlotControl(s, s.Type.Name, (esj)Get(ui, "cs"), (esj)Get(ui, "o"));
-        Set(c, typeof(cqy), "d", Get(ui, "f"));
-        Set(c, typeof(cqy), "e", Get(ui, "cr"));
-        Set(c, typeof(cqy), "h", Get(ui, "w"));
-        Set(c, typeof(cqy), "i", Get(ui, "x"));
-        c.a(Color.Black);
-        var cp = Get(ui, "cp"); var co = (Point)Get(ui, "co");
-        int w = (int)Get(cp, "c"), h = (int)Get(cp, "d");
-        Set(c, typeof(FreeItemSlotControl<coh>), "b", new Rectangle(co.X, co.Y, w, h));
-        Set(c, typeof(FreeItemSlotControl<coh>), "c", new Rectangle(co.X + 2 * w, co.Y, w, h));
-        Set(c, typeof(cqy), "u", true);
-        Set(c, typeof(PlayerGearItemSlotControl<coh>), "b", -1);     // no picture of a kind of gear behind it
+        WorksSlotControl c;
+        if ((int)Get(ui, "d") == 1) c = new WorksSlotControl(s, s.Type.Name);     // UiSize.Classic (1): the game's plain slot
+        else
+        {
+            c = new WorksSlotControl(s, s.Type.Name, (esj)Get(ui, "cs"), (esj)Get(ui, "o"));
+            Set(c, typeof(cqy), "d", Get(ui, "f"));
+            Set(c, typeof(cqy), "e", Get(ui, "cr"));
+            Set(c, typeof(cqy), "h", Get(ui, "w"));
+            Set(c, typeof(cqy), "i", Get(ui, "x"));
+            c.a(Color.Black);
+            var cp = Get(ui, "cp"); var co = (Point)Get(ui, "co");
+            int w = (int)Get(cp, "c"), h = (int)Get(cp, "d");
+            Set(c, typeof(FreeItemSlotControl<coh>), "b", new Rectangle(co.X, co.Y, w, h));
+            Set(c, typeof(FreeItemSlotControl<coh>), "c", new Rectangle(co.X + 2 * w, co.Y, w, h));
+            Set(c, typeof(cqy), "u", true);
+            Set(c, typeof(PlayerGearItemSlotControl<coh>), "b", -1);     // no picture of a kind of gear behind it
+            Set(c, typeof(cqy), "r", Get(ui, "s"));
+        }
+        // As every gear slot (bts.CreateGearSlot's end): the gear's colour, name and exchange party, the bag item the
+        // player picked (for the fit glow), Ctrl+click and double-click to the bag. Not in the bag's double-click-to-
+        // equip (bts.n): any item would fit a slot of the game's base item type.
+        c.Color = new Color(0, 74, 37);
+        c.Name = "CharacterGearSlot";
+        c.x9("PlayerGear");     // ItemExchangeParty.PlayerGear
+        ((FreeItemSlotControl<coh>)c).a(PickedInBag);
+        var me = c;
+        c.p((o, e) => me.ToBag(o, e, true));
+        c.i((o, e) => me.ToBag(o, e, false));
         return c;
     }
+    // The item control focused in a bag (evh.a does it for its own bag view).
+    static coh PickedInBag() { var f = bpo.GetService<d1a>(); var d = f == null ? null : f.aa8() as dkk; return d == null ? null : d.x6(); }
 
     // --- Saves: out of the game's files, into the bag, while they're written ------------------------------------
     [ThreadStatic] static List<KeyValuePair<WorksItemSlot, coh>> stripped;

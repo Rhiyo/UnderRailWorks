@@ -138,6 +138,18 @@ public sealed partial class WorksTest : WorksMod
         GameEvents.Equipped.Add(this, e => { if (e.Item != null) Log.Info("equipped: " + e.Item.Name + " on " + e.Character.Name); });
         GameEvents.Unequipped.Add(this, e => { if (e.Item != null) Log.Info("unequipped: " + e.Item.Name + " from " + e.Character.Name); });
         Commands.Add(this, "wt.open", "wt.open <window>: opens a game window (Inventory, Notes...)", a => "open " + a[0] + ": " + Windows.Open((Window)Enum.Parse(typeof(Window), a[0], true)));
+        Commands.Add(this, "wt.charmof", "wt.charmof <name> [put <item>]: a character's charm slot (a mod slot on someone else)", a =>
+        {
+            var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "nobody called " + a[0];
+            if (a.Length > 2 && a[1] == "put")
+            {
+                var item = c.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(a[2], StringComparison.OrdinalIgnoreCase) >= 0);
+                Log.Info("charmof put " + (item == null ? "?" : item.Name) + ": " + (item != null && charm.Put(c, item)));
+            }
+            var now = charm.Get(c);
+            var line = "charmof " + c.Name + ": " + (now == null ? "empty" : now.Name) + ", worn list has it " + (now != null && c.Equipment.Worn.Contains(now));
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.charm", "wt.charm [put <name>|take|coin]: the player's charm slot (a mod slot)", a =>
         {
             var p = World.Player; if (p == null) return "no player";

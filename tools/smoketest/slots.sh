@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mods' equipment slots (EquipmentSlots, Ui.ItemSlot, UiEvents.WindowOpened): WorksTest's "charm" slot (anything but
 # money) placed in the inventory window by the mod. An item put in is worn (Equipment.Worn, Equipped), out of the bag;
-# money is refused; it stays through a zone change and a save + load; the save, as the stock game reads it, has the item
+# money is refused; a slot on an NPC (Waylon) too; it stays through a zone change and a save + load; the save, as the stock game reads it, has the item
 # in the bag (tools/savecheck). The item: a steel plate (given first).; taking it out puts it back in the bag.
 # Usage: tools/smoketest/slots.sh   (after ./build.sh)
 set -uo pipefail
@@ -29,6 +29,8 @@ run 'wt.charm coin'; sleep 1
 run 'wt.open Inventory'; sleep 3
 "$SKILL/shot.sh" "$WORK/inventory.png" 100 >/dev/null 2>&1
 run 'wt.open Inventory'; sleep 1
+run 'wt.giveto Waylon components\\metalplates\\steel 1'; sleep 1
+run 'wt.charmof Waylon put Steel'; sleep 1
 run 'wt.save slotsave'; sleep 5
 rm -rf "$WORK/slotsave"; cp -r "$SAVES/slotsave" "$WORK/" 2>/dev/null
 run 'wt.charm'; sleep 1
@@ -36,6 +38,7 @@ run 'wt.travelto lu-southgatestation elevatorEntrance'; waitfor "$LOG" "zone loa
 run 'wt.charm'; sleep 1
 run 'wt.load slotsave'; waitfor "$LOG" "slots: .* back in mods' slots" 120; sleep 6
 run 'wt.charm'; sleep 1
+run 'wt.charmof Waylon'; sleep 1
 run 'wt.charm take'; sleep 1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
@@ -47,7 +50,8 @@ check "... Equipped fired"                    "equipped: [^C].* on asd"
 check "money refused (the mod's rule)"        "charm put coin: False"
 check "the mod placed its slot when the inventory opened" "charm slot placed in the inventory"
 check "back after the save was written (still in the slot)" "console: wt.charm -> charm: [^e][^,]*, worn list has it True, in bag False"
-check "back in the slot after loading the save" "slots: 1 item\\(s\\) back in mods' slots"
+check "back in the slot after loading the save (the player's and an NPC's)" "slots: 2 item\\(s\\) back in mods' slots"
+check "an NPC's slot after the load"          "console: wt.charmof Waylon -> charmof Waylon: Steel Plates, worn list has it True"
 check "taken out: in the bag again"           "charm take: [A-Z]"
 [ "$(grep -cE 'console: wt.charm -> charm: [^e][^,]*, worn list has it True' "$LOG")" -ge 3 ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: in the slot after the save, the zone change and the load (3 times): $(grep -c 'console: wt.charm -> charm' "$LOG")"; }
 echo "the stock game's loader on the save:"
