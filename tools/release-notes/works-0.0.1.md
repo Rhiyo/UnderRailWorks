@@ -7,7 +7,8 @@ DPI awareness on Windows and the window icon under Proton. All switchable in **O
 
 **The mod framework.** Mods are folders in the game's `Mods` folder: a `mod.json` and a DLL, a JSON content pack, or
 both. A **Mods** screen on the main menu switches them, orders them and shows their errors; each mod's settings are in
-Options -> Works. Mods can replace or add the game's data files without touching the game folder, and get one API with
+Options -> Works. Mods can replace or add the game's data files without touching the game folder (new zones too: they join the
+world map), add buttons to the Escape menu, and get one API with
 readable names for the game's scrambled ones (characters, items, combat, quests, dialogs, stores, crafting, the
 interface, drawing, saves, equipment slots of their own...). A mod is checked against what it uses before it loads,
 so one that doesn't fit is refused by name instead of crashing the game. Mod managers can keep profiles outside the

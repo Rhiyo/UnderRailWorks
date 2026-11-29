@@ -10,7 +10,7 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
 
 - [ ] **When to call it 1.0.** Raise `WorksApi.Major`/`Minor` to 1.0 (WorksMod.cs) and every shipped mod's
   `"works"` to "1.0" (one sed), and release; from then on the build refuses breaking changes.
-- [ ] **Release notes**: the 1.0 draft was lost with the scratchpad (Nov 19); write them again for a 0.9 preview release.
+- [x] **Release notes** (Nov 29): 0.0.1's for Works and the four mods in tools/release-notes/.
 - [ ] **What stays Preview at 1.0**: co-op's plumbing (Simulation, PlayerScreens, TalkAs, PlayerOrder, CharacterControl,
   remote Character members...), ability ids, the AI's target, the world pass layer by layer (WorldDraw's hooks,
   Outlines, the batch/context handles: back to Preview on Nov 18, one user so far). The composing drawing parts
@@ -71,8 +71,8 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
 - [ ] Work down `build/api-coverage.txt`: 321 stable members no code of ours uses and 289 only shipped mods use (Nov 18
   2026, of 1,097). A smoke check per member (or [Preview] until it has one). release.sh already refuses new untested
   members.
-- [ ] Later, once there's a settled place mods are published: update checks (mod.json names where; Works tells players a
-  newer version exists, as SMAPI). An option, since it contacts the internet.
+- [x] Update checks (Nov 2026): mod.json "updateKeys" (GitHub, Nexus), UpdateChecks=1 in the ini; left to the mod manager
+  with --mods-path.
 
 ## Housekeeping
 
@@ -179,8 +179,12 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
 ## For modders
 
 - [x] A mod template / SDK: sdk/template + UnderRailWorks.Mod.targets (references, mod.json check, copy into the game, PackMod zip); built and installed in a test (Nov 2026).
-- [ ] Docs: the framework rules, the API per area, a walkthrough for a first mod.
-- [ ] The map editor, as its own project, once the item and map slices exist.
+- [x] Docs: docs/ModdingGuide.md (rules, a first mod), Cookbook.md (an example per area), FromBepInEx.md, API.md.
+- [ ] Maps and campaigns: klowd92's campaign editor (github.com/klowd92/underrail-campaign-editor) instead of our own.
+  Measured Nov 29 (~/UnderRailWorks-research/campaign/FINDINGS.md): its campaigns run as plain Works mods (data
+  overlay + ModWorldMap) except quests and its item scripts. Asks for klowd92: quests written as a Works content pack
+  (content/quests.json, which their plugin reads too), find the original exe via underrail.exe.backup on a Works
+  install, campaigns packaged as Works mods; agree how its item scripts (buffs, mounts) map onto Works.
 
 ## Testing gaps (from 1.x, still open)
 
@@ -193,6 +197,15 @@ leaving a zone), UI widgets, item kinds/uses/values, decimal/string settings, co
 sounds/recipes, works.reload, docs/API.md, StatBonus for feats and statuses, mod abilities (ability bars), Combat.Damage,
 CharacterDying, allies and followers, MoveTo/TeleportTo, mod crafting recipes, key clashes with the game's keys,
 startsOff, works.perf. Mods: Bounty Hunter, Beastmaster, Hunger, Ambushes.
+
+## Distribution (Nov 29)
+
+- [ ] Thunderstore: the UnderRail community (Sean: #game-requests on Thunderstore's Discord; draft in
+  tools/thunderstore/README.md), then upload under the team Rhiyo (tools/thunderstore/package.sh).
+- [ ] One-click installs from r2modman / Gale / the Thunderstore Mod Manager: a loader entry of our own in
+  Thunderstore's ecosystem schema plus launcher support in the managers; the start files (src/Start, build/start) and
+  --works-root / --mods-path are ready, profile.sh tests them.
+- [ ] Ask Styg before the announcement (the name map ships the game's type and member names; no game code or assets).
 
 ## Next
 

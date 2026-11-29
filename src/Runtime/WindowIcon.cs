@@ -24,7 +24,7 @@ public static class WindowIcon
         {
             IntPtr hwnd = FnaWindow.Hwnd(((Microsoft.Xna.Framework.Game)game).Window.Handle);
             IntPtr exe = IntPtr.Zero;
-            // The game's own icon: the patched game (Works' cache), or the original exe (kept as it is with --keep-exe).
+            // The game's own icon: the patched game (Works' cache), or the original exe (when Works is started without replacing it).
             var gameDir = AppDomain.CurrentDomain.BaseDirectory;
             foreach (string path in new[] { System.IO.Path.Combine(System.IO.Path.Combine(UnderRailWorks.Internal.WorksHome.Folder, "UnderRailWorks.cache"), "UnderRail.Game.exe"),
                 System.IO.Path.Combine(gameDir, "underrail.exe.backup"), System.IO.Path.Combine(gameDir, "underrail.exe") })

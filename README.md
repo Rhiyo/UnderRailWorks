@@ -77,11 +77,6 @@ settings, a merchants' ledger, a respec NPC, an arena...). They aren't released 
 2. Run the patcher: **Windows** `UnderRailWorks-Patcher.exe`; **Linux / Steam Deck** `./underrailworks-patcher`.
 3. Start the game from Steam as usual. The main menu has a **Mods** button, and **Options -> Works** shows Works' version.
 
-**Keeping the game's own `underrail.exe`** (preview): run the patcher with `--keep-exe`. Works then starts through
-`underrail.exe.config` (Windows) or a small `mscoree.dll` (Linux / Steam Deck, which needs this Steam launch option:
-`WINEDLLOVERRIDES="mscoree=n,b" %command%`; the patcher shows it). Game updates and Steam's "Verify integrity of game
-files" no longer undo Works. Tested under Proton; not yet on Windows.
-
 **Adding a mod:** extract its zip into the game's `Mods` folder (you get `Mods/<Mod name>/`), then switch it on from
 the main menu's Mods button if it isn't. Updating a mod the same way keeps its settings.
 

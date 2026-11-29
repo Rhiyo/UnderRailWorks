@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Works kept outside the game (a mod manager's profile): the game folder has only the original underrail.exe, the
-# game's own files and the start files (mscoree.dll, underrail.exe.config, UnderRailWorks.Start.dll); Works and the
+# game's own files and the start files (build/start: mscoree.dll, underrail.exe.config, UnderRailWorks.Start.dll; not
+# shipped yet, for mod managers later); Works and the
 # mods are in a profile folder, given with --works-root and --mods-path (as r2modman would pass them: Linux paths).
 # The Wine setting the patcher writes is given here as WINEDLLOVERRIDES (a test prefix is made fresh each launch).
 # Usage: tools/smoketest/profile.sh   (after ./build.sh)
@@ -24,10 +25,10 @@ cp -r "$REPO/dist/mods/HudLayout" "$PROF/mods/Team-HudLayout"; find "$PROF/mods/
 cp "$TEST_GAME/underrail.exe.backup" "$TEST_GAME/underrail.exe"
 for f in underrail.exe.backup UnderRailWorks.dll FNA.dll NVorbis.dll 0Harmony.dll UnderrailSteamHost.exe UnderRailLauncher.exe UnderRailLauncher.dll \
          UnderRailLauncher.runtimeconfig.json UnderRailLauncher.deps.json UnderRailWorks-Patcher.exe Mono.Cecil.dll \
-         System.Runtime.Serialization.Formatters.dll UnderRailWorks-names.tsv UnderRailWorks.Start.config underrailworks-patcher \
+         System.Runtime.Serialization.Formatters.dll UnderRailWorks-names.tsv underrailworks-patcher \
          UnderRailWorks.log UnderRailLauncher.log; do rm -f "$TEST_GAME/$f"; done
 for d in dotnet x64 linux UnderRailWorks.cache Mods; do rm -rf "${TEST_GAME:?}/$d"; done
-cp "$DIST/mscoree.dll" "$DIST/UnderRailWorks.Start.dll" "$TEST_GAME/"; cp "$DIST/UnderRailWorks.Start.config" "$TEST_GAME/underrail.exe.config"
+cp "$REPO/build/start/mscoree.dll" "$REPO/build/start/UnderRailWorks.Start.dll" "$REPO/build/start/underrail.exe.config" "$TEST_GAME/"
 STOCK=$(md5sum "$TEST_GAME/underrail.exe" | cut -c1-32)
 
 LOG="$TEST_GAME/UnderRailWorks.log"
