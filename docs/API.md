@@ -74,6 +74,9 @@ Values: `Melee, Ranged, Thrown`
 ## AttackOutcome  _(class, Combat.cs)_
 
 - `Character Target`
+- `Character Attacker` — Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
+- `Item Weapon` — The weapon the attack was made with (null: not made with a weapon: psi, traps, explosions...).
+- `string Ammo` — The ammunition's type as the game names it (null: not made with a weapon).
 - `string AttackerName`
 - `bool ByPlayer`
 - `bool Hit`
@@ -832,6 +835,9 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 ## IncomingDamage  _(class, Combat.cs)_
 
 - `Character Target`
+- `Character Attacker` — Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
+- `Item Weapon` — The weapon the attack was made with (null: not made with a weapon: psi, traps, explosions...).
+- `string Ammo` — The ammunition's type as the game names it (null: not made with a weapon).
 - `string AttackerName`
 - `bool ByPlayer`
 - `bool Hit`
@@ -1302,6 +1308,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `string Issues`
 - `string License`
 - `string Game`
+- `bool ManagedOff` — Switched off in a mod manager (its files renamed *.old, as r2modman does): listed, never loaded; switched on there.
 - `IReadOnlyList<string> UpdateKeys` — mod.json "updateKeys": where it's published, for update checks ("GitHub:owner/repo", "GitHub:owner/repo@Prefix", "Nexus:123"; UpdateCheck.cs).
 - `IReadOnlyList<string> Expansions` — mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
 - `bool ClientOnly` — mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
@@ -1314,6 +1321,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 ## ModLoader  _(class, ModLoader.cs)_
 
 - `static readonly string ModsFolder = ModsFolderFromArgs() ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods")` — The game's Mods folder, or the one a mod manager passes on the command line: --mods-path <folder> (r2modman and other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...") is taken as Wine's Z: drive.
+- `static readonly bool Managed = ModsFolderFromArgs() != null` — The mods come from a mod manager (--mods-path): it installs, updates and removes them; Works switches and orders.
 - `static IReadOnlyList<ModInfo> Mods` — Every mod folder, in load order (mods that can't load at the end, by name). Every mod found (loaded or not), in load order then by name. Read-only to mods.
 - `static ModInfo Find(string id)`
 - `static bool IsLoaded(string id)`

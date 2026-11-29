@@ -80,6 +80,8 @@ public sealed class Cookbook : WorksMod
         GameEvents.GameStarted.Add(this, () => Log.Info("another game: reset per-game state"));     // new game or load
         GameEvents.ZoneLoaded.Add(this, (zone, firstVisit) => { if (firstVisit) Notify.Log("New place: " + zone); });
         Combat.ModifyIncomingDamage.Add(this, d => { if (!d.Target.IsPlayer) d.Scale(1 + config.Bonus / 100f); });
+    // The attacker and the weapon: +20% for the player's pistols (an NPC's weapon may have no item code: match by name or kind).
+    Combat.ModifyIncomingDamage.Add(this, d => { if (d.Attacker != null && d.Attacker.IsPlayer && d.Weapon != null && d.Weapon.Name.Contains("Pistol")) d.Scale(1.2f); });
     }
     #endregion
 

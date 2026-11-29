@@ -35,6 +35,12 @@ public sealed class DamagePart
 public sealed class IncomingDamage : Cancellable
 { internal IncomingDamage() { }
     public Character Target { get; internal set; }
+    // Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
+    public Character Attacker { get; internal set; }
+    // The weapon the attack was made with (null: not made with a weapon: psi, traps, explosions...).
+    public Item Weapon { get; internal set; }
+    // The ammunition's type as the game names it (null: not made with a weapon).
+    public string Ammo { get; internal set; }
     public string AttackerName { get; internal set; }     // as the game records it (no attacker for traps and the like: null)
     public bool ByPlayer { get; internal set; }           // the player attacked
     public bool Hit { get; internal set; }
@@ -48,6 +54,12 @@ public sealed class IncomingDamage : Cancellable
 public sealed class AttackOutcome
 { internal AttackOutcome() { }
     public Character Target { get; internal set; }
+    // Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
+    public Character Attacker { get; internal set; }
+    // The weapon the attack was made with (null: not made with a weapon: psi, traps, explosions...).
+    public Item Weapon { get; internal set; }
+    // The ammunition's type as the game names it (null: not made with a weapon).
+    public string Ammo { get; internal set; }
     public string AttackerName { get; internal set; }
     public bool ByPlayer { get; internal set; }
     public bool Hit { get; internal set; }
@@ -226,6 +238,10 @@ static class CombatHooks
         harmony.Patch(typeof(crp).GetMethod("d", any, null, Type.EmptyTypes, null), postfix: m("TurnStartDone"));     // the next turn
         harmony.Patch(typeof(crp).GetMethod("g", any, null, Type.EmptyTypes, null), postfix: m("TurnStartDone"));     // the first
         harmony.Patch(typeof(crp).GetMethod("ahq", any), prefix: m("TurnEnd"));
+        // The attack builders (euf.a -> cwt, with a cd1 weapon parameter that's null for "the weapon in hand"): the
+        // weapon actually used, kept beside the attack (the game records only one passed in).
+        foreach (var b in typeof(euf).GetMethods(any).Where(x => x.ReturnType == typeof(cwt) && x.GetParameters().Any(p => p.ParameterType == typeof(cd1)) && x.GetParameters()[0].ParameterType == typeof(efk)))
+            harmony.Patch(b, postfix: m("Built"));
         harmony.Patch(typeof(crp).GetMethod("c", any, null, Type.EmptyTypes, null), postfix: m("RoundEnd"));
         harmony.Patch(typeof(crp).GetMethod("ahn", any), prefix: m("CombatStarting"), postfix: m("CombatStart"));
         harmony.Patch(typeof(d4n).GetMethod("a", any, null, Type.EmptyTypes, null), postfix: m("Refill"));
@@ -303,6 +319,27 @@ static class CombatHooks
         return a.i != null && p != null && (Guid)AttackerUidField.GetValue(a.i) == p.Uid;
     }
 
+    static Character Attacker(cwt a)
+    {
+        if (a.i == null) return null;
+        var uid = (Guid)AttackerUidField.GetValue(a.i);
+        return uid == Guid.Empty ? null : World.Characters.FirstOrDefault(x => x.GameData != null && x.GameData.Uid == uid);
+    }
+    // The weapon an attack was made with: the one the builder was given (cwt.ai, "AR2:CW") or else the attacker's in hand.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<cwt, cd1> weaponOf = new System.Runtime.CompilerServices.ConditionalWeakTable<cwt, cd1>();
+    static void Built(object[] __args, cwt __result)
+    { try {
+        if (__result == null || __args.Length == 0) return;
+        var given = __args.OfType<cd1>().FirstOrDefault();
+        var attacker = __args[0] as efk;
+        var w = given ?? (attacker == null ? null : attacker.Offense.u());
+        if (w != null) { weaponOf.Remove(__result); weaponOf.Add(__result, w); }
+    } catch (Exception ex_) { PatchGuard.Failed("Combat.Built", ex_); }
+    }
+    static Item Weapon(cwt a) { cd1 w; return weaponOf.TryGetValue(a, out w) ? new Item(w) : a.ai == null ? null : new Item(a.ai); }
+    // cwt.x: the ammunition's type ("AR2:Y"), set only for attacks made by a weapon.
+    static string Ammo(cwt a) { cd1 w; return weaponOf.TryGetValue(a, out w) || a.ai != null ? a.x.ToString() : null; }
+
     static List<DamagePart> Parts(List<csk> list) { return list == null ? new List<DamagePart>() : list.Select((p, i) => new DamagePart { Type = p.DamageType.ToString(), Amount = p.Amount, Index = i }).ToList(); }
 
     // Damage dealt from inside a damage handler ("5 more fire damage on every hit") comes back here: past a few levels
@@ -319,7 +356,7 @@ static class CombatHooks
         if (target == null || target.Dead) return;     // a corpse: the game does nothing, nor do the handlers
         Run("incoming damage", () =>
         {
-            var d = new IncomingDamage { Target = Combat.OfData(__instance.a1()), AttackerName = AttackerName(__0), ByPlayer = ByPlayer(__0), Hit = __0.b, Critical = __0.e, Parts = Parts(__0.f) };
+            var d = new IncomingDamage { Target = Combat.OfData(__instance.a1()), Attacker = Attacker(__0), Weapon = Weapon(__0), Ammo = Ammo(__0), AttackerName = AttackerName(__0), ByPlayer = ByPlayer(__0), Hit = __0.b, Critical = __0.e, Parts = Parts(__0.f) };
             Combat.ModifyIncomingDamage.Run(h => h(d));
             if (d.Cancel) { __0.b = false; return; }
             // Each of the game's parts takes the amount of the part made from it; one a handler removed counts as 0. Parts a
@@ -342,7 +379,7 @@ static class CombatHooks
         {
             // A miss comes back with an outcome whose damage list is null (or none at all).
             var parts = __result == null ? new List<DamagePart>() : Parts(__result.a);
-            var o = new AttackOutcome { Target = Combat.OfData(__instance.a1()), AttackerName = AttackerName(__0), ByPlayer = ByPlayer(__0), Hit = __0.b && __result != null, Critical = __0.e, Killed = __result != null && __result.c, Parts = parts, HealthLost = parts.Sum(p => p.Amount) };
+            var o = new AttackOutcome { Target = Combat.OfData(__instance.a1()), Attacker = Attacker(__0), Weapon = Weapon(__0), Ammo = Ammo(__0), AttackerName = AttackerName(__0), ByPlayer = ByPlayer(__0), Hit = __0.b && __result != null, Critical = __0.e, Killed = __result != null && __result.c, Parts = parts, HealthLost = parts.Sum(p => p.Amount) };
             Combat.AttackResolved.Run(h => h(o));
         });
     } catch (Exception ex_) { PatchGuard.Failed("Combat.Resolved", ex_); }

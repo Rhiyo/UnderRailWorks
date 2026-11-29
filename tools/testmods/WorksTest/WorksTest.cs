@@ -94,6 +94,14 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.belt", "wt.belt: the player's first bag item onto the belt", a => { var p = World.Player; var i = p.Inventory.Items.FirstOrDefault(); var ok = i != null && p.Equipment.ToQuickSlot(i); Log.Info("belt " + (i == null ? "nothing" : i.ToString()) + ": " + ok); return "belt " + ok; });
         Commands.Add(this, "wt.release", "wt.release <name>: release a controlled character (its AI back)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; CharacterControl.Release(c); Log.Info("released " + c.Name); return "ok"; });
         Commands.Add(this, "wt.att", "wt.att <a> <b>: a's attitude to b", a => { var x = World.Characters.FirstOrDefault(c => c.Name == a[0]); var y = World.Characters.FirstOrDefault(c => c.Name == a[1]); Log.Info("att " + a[0] + " -> " + a[1] + ": " + (x == null || y == null ? "?" : x.AttitudeTo(y) + " (factions " + x.Faction + " / " + y.Faction + ", passive " + x.Passive + "/" + y.Passive + ")")); return "ok"; });
+        Commands.Add(this, "wt.shoot", "wt.shoot <name>: the player attacks the nearest living character whose name contains <name> (Character.Attack)", a =>
+        {
+            var p = World.Player; if (p == null || a.Length == 0) return "usage: wt.shoot <name>";
+            var t = World.Characters.Where(c => !c.IsDead && c != p && c.Name != null && c.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0)
+                .OrderBy(c => Math.Abs(c.Position.X - p.Position.X) + Math.Abs(c.Position.Y - p.Position.Y)).FirstOrDefault();
+            return t == null ? "nobody" : "attack " + t.Name + ": " + p.Attack(t);
+        });
+        Commands.Add(this, "wt.endturn", "wt.endturn: the player's combat turn ends", a => World.Player == null ? "no player" : "end turn: " + World.Player.EndTurn());
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });
@@ -102,6 +110,9 @@ public sealed partial class WorksTest : WorksMod
     string lastHover;
     internal static WorksTest Me;
     string trackName; double trackLeft;
+    static string WithWhat(Character attacker, Item weapon, string ammo)
+    { return "; attacker " + (attacker == null ? "-" : attacker.Name) + ", weapon " + (weapon == null ? "-" : weapon.Name + " [" + weapon.Code + "] " + weapon.Kind) + ", ammo " + (ammo ?? "-"); }
+
     public override void Load()
     {
         Me = this;
@@ -958,8 +969,8 @@ public sealed partial class WorksTest : WorksMod
         });
         Combat.TurnStarted.Add(this, c => Log.Info("turn: " + c.Name + " AP " + Combat.ActionPoints(c) + ", round " + Combat.Round));
         Combat.ModifyHitChance.Add(this, h => { if (h.Attacker != null && h.Attacker.IsPlayer) Log.Info("hit chance " + h.Kind + " " + (h.Target == null ? "?" : h.Target.Name) + ": " + h.Chance.ToString("0.00")); });
-        Combat.ModifyIncomingDamage.Add(this, d => Log.Info("incoming to " + (d.Target == null ? "?" : d.Target.Name) + " from " + d.AttackerName + ": hit " + d.Hit + ", crit " + d.Critical + ", " + string.Join(" + ", d.Parts)));
-        Combat.AttackResolved.Add(this, o => Log.Info("resolved: " + (o.Target == null ? "?" : o.Target.Name) + " lost " + o.HealthLost + (o.Killed ? " (killed)" : "")));
+        Combat.ModifyIncomingDamage.Add(this, d => Log.Info("incoming to " + (d.Target == null ? "?" : d.Target.Name) + " from " + d.AttackerName + ": hit " + d.Hit + ", crit " + d.Critical + ", " + string.Join(" + ", d.Parts) + WithWhat(d.Attacker, d.Weapon, d.Ammo)));
+        Combat.AttackResolved.Add(this, o => Log.Info("resolved: " + (o.Target == null ? "?" : o.Target.Name) + " lost " + o.HealthLost + (o.Killed ? " (killed)" : "") + WithWhat(o.Attacker, o.Weapon, o.Ammo)));
         // A test merchant at the north gate (Big Bret's store).
         World.Place(new Placement { Id = "workstest_merchant", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 23,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Test Merchant", Store = "bigbret" });
