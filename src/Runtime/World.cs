@@ -21,14 +21,20 @@ namespace UnderRailWorks
 public enum TileKind
 {
     Nothing,    // no floor, or not discovered yet while the fog of war is on
-    Floor,
+    Floor,      // floor or ground with nothing solid on it
     Wall,       // unnamed solid scenery: the rooms' outlines
     Prop,       // named solid objects standing on floor: desks, shelves, barrels, lockers
-    Door,
+    Door,       // a door (wins over the wall it stands in)
 }
 
 // A resistance to one damage type (a character's or an item's): its threshold and percentage.
-public struct Resistance { public int Threshold { get; set; } public int Percent { get; set; } }
+public struct Resistance
+{
+    // The damage threshold: a flat amount (the game's DT).
+    public int Threshold { get; set; }
+    // The damage resistance, in percent (the game's DR).
+    public int Percent { get; set; }
+}
 
 // An exit of an area: its tiles, and whether it leads to another zone or another area.
 public struct Exit
@@ -48,6 +54,7 @@ public sealed partial class Character
     // One wrapper per game character, so == and dictionaries work across frames.
     internal static Character Of(b0b entity) { return entity == null ? null : Wrappers.GetValue(entity, e => new Character(e)); }
 
+    // The character the player controls now (the game's c5x.IsPlayer); false for every other character and object.
     public bool IsPlayer { get { return Entities.IsPlayer(Entity); } }
     // How opaque its body is drawn, 0 to 1 (1: normally). The game's scripts hide a character by setting it to 0 (the
     // player in cutscenes: c5x.ae, with the "hidePlayer" flag); fades and stealth effects lower it too (c5x.ajl()).
@@ -56,18 +63,25 @@ public sealed partial class Character
     public bool IsHostile { get { return Entities.IsHostile(Entity); } }
     // Map position (tiles; fractional while moving).
     public Vector3 Position { get { return Entities.MapPosition(Entity); } }
-    // Keeps near leader (within distance tiles) out of combat; null stops it. For spawned allies, pets, escorts.
+    // Keeps near leader (within distance tiles, at least 1) out of combat; null stops it. For spawned allies, pets,
+    // escorts. Ends by itself when either dies or the follower leaves the world. Never saved.
     public void Follow(Character leader, int distance = 3) { World.SetFollow(this, leader, distance); }
     // travels: a spawned follower of the player comes along to other zones (spawned again next to the player, with its
     // health; Party.FollowerArrived gives the new character). Never saved: a loaded game has none.
     public void Follow(Character leader, int distance, bool travels) { World.SetFollow(this, leader, distance, travels); }
+    // Stops a Follow (it stays where it is).
     public void StopFollowing() { World.SetFollow(this, null, 0); }
+    // It follows someone through Follow (not the game's own companions' following).
     public bool IsFollowing { get { return World.IsFollowing(this); } }
+    // The area it is in, or null (not in the world).
     public Area Area { get { return Area.Of(Entities.AreaOf(Entity)); } }
     // Where it was drawn on screen in the last frame (interface units, as Ui positions), or null (not drawn).
     public Rectangle? ScreenBounds { get { return World.ScreenBoundsOf(Entity); } }
+    // How it stands towards the player: its own override for the player's faction, else the faction table (as the Tab
+    // outline's colour is chosen). None for non-characters, Neutral when no game is loaded.
     public Attitude Attitude { get { return Entities.AttitudeOf(Entity); } }
-    // The colour holding Tab outlines it in (gold for the player, sandy brown if passive, else by attitude).
+    // The colour holding Tab outlines it in: a co-op player's colour first (Party.SetColor), else gold for the player
+    // (or any player sheet), sandy brown if passive, else by attitude.
     public Color OutlineColor { get { var p = Party.ColorOf(this); return p ?? Entities.OutlineColor(Entity); } }     // a player's colour first (Party.SetColor)
     // --- Character data (efk), as the game's own console commands read and change it ---------------------------
     internal efk GameData { get { return Data; } }
@@ -86,17 +100,24 @@ public sealed partial class Character
     // Still in the world: false once it was removed, or after a load or a new game (a wrapper held from before points
     // at the old world: look the character up again).
     public bool IsInWorld { get { try { return Area != null; } catch { return false; } } }
+    // Its shown name (translated if the game has a translation), or a placed object's internal name. Setting it changes
+    // the character data's name and the entity's (the hover label); characters only.
     public string Name { get { var d = Data; return d == null ? Entities.Name(Entity) : d.LocalizedName ?? d.Name; } set { Need.Name = value; ((c5x)Entity).q(value); } }     // the data's name and the entity's (the hover label)
+    // Its character level.
     public int Level { get { return Need.Level; } }
+    // Its faction id (efk.FactionId), which the faction table's attitudes go by; settable.
     public string Faction { get { return Need.FactionId; } set { Need.FactionId = value; } }
+    // The game's passive flag (efk.Passive: sandy brown outline, not counted as hostile); settable.
     public bool Passive { get { return Need.Passive; } set { Need.Passive = value; } }
+    // Dead (the character data's Dead flag); false for non-characters.
     public bool IsDead { get { var d = Data; return d != null && d.Dead; } }
     // Its own "in combat" flag (efk.IsInCombat: a timer set by hostility, running down per turn). Note: in a fight
     // the whole zone is turn-based and every character with an AI is in the turn order (crp.ahx registers each one
     // when it becomes active), flag or not: for "is there a fight" use Combat.InCombat, for "is it in the fight"
     // Combat.IsFighting(c).
     public bool IsInCombat { get { return Need.IsInCombat; } }
-    // Nothing for one already dead (the game would run its death a second time: loot, scripts, mods' death events).
+    // Kills it now through the game's own death (efk.a, no attacker). Nothing for one already dead (the game would run
+    // its death a second time: loot, scripts, mods' death events).
     public void Kill() { if (!IsDead) Need.a((cwt)null, (cru)null, false); }
 
     // Its AI can see where other stands now: the game's own field of view (walls and all), as enemies notice the player
@@ -125,8 +146,9 @@ public sealed partial class Character
         return ai != null && target != null && ai.e(target);
     }
 
-    // Setting it on a dead character does nothing (it would get hit points and stay dead).
+    // Its current hit points. Setting it on a dead character does nothing (it would get hit points and stay dead).
     public float Health { get { return Need.Defense.q().zo(); } set { if (!IsDead) Need.Defense.q().zp(value); } }
+    // Its maximum hit points.
     public float MaxHealth { get { return Need.Defense.q().zm(); } }
     // Damage threshold (flat, subtracted first) and resistance (percent) per damage type, as combat uses them
     // (efk.Defense.af()[type]: du2.a() threshold, du2.c() resistance fraction). Keys: Mechanical, Heat, Cold,
@@ -143,20 +165,29 @@ public sealed partial class Character
     // How well it notices sneaking characters (compared with their Stealth).
     public int Detection { get { return Need.Detection; } }
 
-    // Base abilities by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence) and skills by
-    // name (Guns, Persuasion, Mercantile...): the value with bonuses, and the base value, which can be set.
+    // A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence), with
+    // bonuses; 0 for an unknown name.
     public int Ability(string name) { var s = Need.BaseAbilities.a(name); return s == null ? 0 : s.g(); }
+    // A base ability's own value, without bonuses; 0 for an unknown name.
     public int BaseAbility(string name) { var s = Need.BaseAbilities.a(name); return s == null ? 0 : s.f(); }
+    // Sets a base ability's own value and works its stats out again (efk.bl). ArgumentException for an unknown name.
     public void SetBaseAbility(string name, int value) { var s = Need.BaseAbilities.a(name); if (s == null) throw new ArgumentException("no ability " + name); s.a(value); Need.bl(); }
+    // A skill by name (Guns, Persuasion, Mercantile...), with bonuses; 0 for an unknown name.
     public int Skill(string name) { var s = Need.Skills.a(name); return s == null ? 0 : s.g(); }
+    // A skill's base value, without bonuses; 0 for an unknown name.
     public int BaseSkill(string name) { var s = Need.Skills.a(name); return s == null ? 0 : s.f(); }
+    // Sets a skill's base value and works its stats out again (efk.bl). ArgumentException for an unknown name.
     public void SetBaseSkill(string name, int value) { var s = Need.Skills.a(name); if (s == null) throw new ArgumentException("no skill " + name); ((TimelapseVertigo.Rules.Characters.Stat<int>)s).a(value); Need.bl(); }
     // The names of its skills (as Skill/SetBaseSkill take them).
     public IList<string> SkillNames { get { return Need.Skills.Select(k => k.Name).ToList(); } }
-    // The player's unspent points (spent on the game's level-up screen): skills, abilities, feats (0 for others).
+    // Unspent skill points (spent on the game's level-up screen). Player sheets only (the player, or a character from
+    // SpawnFromCharacterFile): 0 for others, and setting it does nothing there. Set values below 0 count as 0.
     public int SkillPoints { get { var p = Data as e3q; return p == null ? 0 : p.h(); } set { var p = Data as e3q; if (p != null) p.d(Math.Max(0, value)); } }
+    // Unspent ability points, as SkillPoints (player sheets only, 0 for others, at least 0).
     public int AbilityPoints { get { var p = Data as e3q; return p == null ? 0 : p.g(); } set { var p = Data as e3q; if (p != null) p.b(Math.Max(0, value)); } }
+    // Unspent feat points, as SkillPoints (player sheets only, 0 for others, at least 0).
     public int FeatPoints { get { var p = Data as e3q; return p == null ? 0 : p.j(); } set { var p = Data as e3q; if (p != null) p.f(Math.Max(0, value)); } }
+    // The display names of the feats it has.
     public IList<string> Feats { get { return Need.Feats.Select(f => f.Name).ToList(); } }
     // Has the XP for its next level (the game's own check, c2h.a: as the level-up button lights up). Player sheets only.
     [Preview("multiplayer: built for Co-op so far")] public bool CanLevelUp { get { var p = Data as e3q; return p != null && c2h.a(p); } }
@@ -169,20 +200,27 @@ public sealed partial class Character
         p.k();
         return true;
     }
-    // Spending its unspent points as the character screen's buttons would (its rules: points left, the skill cap for
-    // its level, the feats the list offers). Characters with a player sheet only. False: the screen wouldn't allow it.
+    // Spends one ability point on a base ability, as the character screen's + button would (an ability point left; at
+    // most 99, or CharacterRules.AbilityMaxAtCreation at level 1; Intelligence not while the sheet has the game's d8o.t
+    // flag). Player sheets only. False: the screen wouldn't allow it, or refused on a mirror (Simulation).
     [Preview("multiplayer: built for Co-op so far")] public bool RaiseAbility(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseAbility") && PointRules.RaiseAbility(p, name); }
+    // Spends one skill point on a skill (one the skills page shows), up to the skill cap for its level (csn.a). Player
+    // sheets only. False: no point left, at the cap, unknown or hidden skill, or refused on a mirror (Simulation).
     [Preview("multiplayer: built for Co-op so far")] public bool RaiseSkill(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseSkill") && PointRules.RaiseSkill(p, name); }
+    // Spends one feat point on a feat (display name or key) that the level-up list offers it (its requirements met,
+    // not taken yet, its DLC owned). Player sheets only. False: no point left, not offered, or refused on a mirror.
     [Preview("multiplayer: built for Co-op so far")] public bool TakeFeat(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("TakeFeat") && PointRules.TakeFeat(p, name); }
     // The names of its base abilities (as Ability/RaiseAbility take them).
     public IList<string> AbilityNames { get { return Need.BaseAbilities.Select(a => a.Name).ToList(); } }
-    // By display name or key (the game's internal name, or a mod feat's ModFeat.Key).
+    // It has the feat, by display name or key (the game's internal name, or a mod feat's ModFeat.Key); any case.
     public bool HasFeat(string name) { return Need.Feats.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase)); }
 
     // The player's XP (0 for others) and the game's way to award it (Intelligence factor, notice, level-up).
     internal e3q PlayerData { get { return Data as e3q; } }
+    // Its XP. Player sheets only (the player, or a character from SpawnFromCharacterFile): 0 for others.
     public int Experience { get { var p = Data as e3q; return p == null ? 0 : p.i(); } }
     // XP as the game gives it (its notice, level-ups): the player, or a character with a player sheet (amc.a(int, string)).
+    // Does nothing for other characters, or when refused on a mirror (Simulation).
     public void GiveExperience(int amount, string reason = null)
     {
         if (Simulation.Refuses("GiveExperience")) return;
@@ -191,6 +229,7 @@ public sealed partial class Character
         if (a != null && a.aa() is e3q) a.a(amount, reason);
     }
 
+    // Its bag: the items it carries (not what it wears; that's Equipment).
     public Inventory Inventory { get { return inventory ?? (inventory = new Inventory(() => Data)); } }
     // What it wears and wields; equip and unequip.
     public Equipment Equipment { get { return equipment ?? (equipment = new Equipment(() => Data)); } }
@@ -198,11 +237,13 @@ public sealed partial class Character
     internal bool HasGear(acd gear) { var d = Data; return d != null && ReferenceEquals(d.Gear, gear); }
     Inventory inventory;
 
+    // Its Name, or "?" (none, or no longer readable).
     public override string ToString() { try { return Name ?? "?"; } catch { return "?"; } }
-    // Its personal attitude to the player (overrides its faction's), as the game's scripts set it.
+    // The same as Attitude: its own override for the player's faction (SetAttitudeToPlayer, the game's scripts), else
+    // the faction table.
     public Attitude AttitudeToPlayer { get { return Attitude; } }
     // How it stands towards another character (its own override for the other's faction, else the faction table),
-    // e.g. whether an enemy would fight the player's ally. None for non-characters.
+    // e.g. whether an enemy would fight the player's ally. None for non-characters, Neutral when either has no faction.
     public Attitude AttitudeTo(Character other)
     {
         try
@@ -224,6 +265,8 @@ public sealed partial class Character
         Need.a(faction, (h)((int)attitude - 1));
     }
     static Attitude ToAttitude(h a) { return a == global::h.a ? Attitude.Hostile : a == global::h.b ? Attitude.Unfriendly : a == global::h.d ? Attitude.Friendly : a == global::h.e ? Attitude.Ally : Attitude.Neutral; }
+    // Its own attitude to the player's faction (SetAttitudeToFaction with the game's player faction, asp.a), whatever
+    // the faction table says. None: back to the table.
     public void SetAttitudeToPlayer(Attitude attitude)
     {
         if (attitude == Attitude.None) { Need.c(asp.a); return; }
@@ -247,8 +290,11 @@ public sealed partial class Character
 
     // Its status effects (the game's br5), and the shop it runs (null if it isn't a merchant).
     internal br5 Effects { get { return Need.StatusEffects; } }
+    // The status effects on it now (a new list each time).
     public IList<StatusEffect> StatusEffects { get { var b = Need.StatusEffects; return b.d().Select(e => new StatusEffect(e, b)).ToList(); } }
+    // It has a status effect with this code (StatusEffect.Code, a ModStatus's Code; any case).
     public bool HasStatusEffect(string code) { return Need.StatusEffects.d().Any(e => string.Equals(e.Code, code, StringComparison.OrdinalIgnoreCase)); }
+    // It runs a shop (has the game's merchant aspect, dvp): what MakeMerchant gives, StoreName names.
     public bool IsMerchant { get { var c = Entity as c5x; return c != null && c.GetAspect<dvp>() != null; } }
     // Makes a placed character a merchant with one of the game's stores (data/Rules/Stores/<name>.store, e.g.
     // "bigbret"), as the game's scripts do (die: the merchant aspect, the store name, a restock). Only characters
@@ -266,10 +312,12 @@ public sealed partial class Character
         return true;
     }
 
-    // A merchant's stock (what the barter screen lists on their side), and what they charge the player per item value.
-    // The game store it runs ("bigbret": data/rules/stores/<name>.store), or null.
+    // The game store it runs ("bigbret": data/rules/stores/<name>.store), or null (not a merchant).
     public string StoreName { get { var c = Entity as c5x; var m = c == null ? null : c.GetAspect<dvp>(); return m == null ? null : m.g(); } }
+    // A merchant's stock (what the barter screen lists on their side); empty if it isn't a merchant.
     public IList<Item> Stock { get { var c = Entity as c5x; var m = c == null ? null : c.GetAspect<dvp>(); return m == null ? new List<Item>() : m.ap7().z2().Select(i => new Item(i)).ToList(); } }
+    // What a merchant charges the player per item value, as a factor (dvp.aqd with the player's data); 1 if it isn't a
+    // merchant or there is no player.
     public float Markup { get { var c = Entity as c5x; var m = c == null ? null : c.GetAspect<dvp>(); var p = World.Player; var pd = p == null ? null : ((c5x)p.Entity).GetAspect<amc>().aa(); return m == null || pd == null ? 1 : m.aqd(pd); } }
 
     // Its own variables (the game's per-character CustomProperties, saved with it).
@@ -285,12 +333,15 @@ public sealed class Area
     static readonly ConditionalWeakTable<aud, Area> Wrappers = new ConditionalWeakTable<aud, Area>();
     internal static Area Of(aud area) { return area == null ? null : Wrappers.GetValue(area, a => new Area(a)); }
 
+    // The area's name, as the game holds it (aud.y8).
     public string Name { get { return Game.y8(); } }
+    // Its size in tiles (map units), across: tile x runs from 0 to Width - 1.
     public int Width { get { return Areas.Width(Game); } }
+    // Its size in tiles (map units), down: tile y runs from 0 to Height - 1.
     public int Height { get { return Areas.Height(Game); } }
 
     // What tile x, y holds. With the fog of war on, only what the player has discovered counts (as the world view draws
-    // it); discoveredOnly: false shows everything.
+    // it); discoveredOnly: false shows everything. Nothing outside the area.
     public TileKind KindAt(int x, int y, bool discoveredOnly = true)
     {
         if (x < 0 || y < 0 || x >= Width || y >= Height) return TileKind.Nothing;
@@ -316,7 +367,8 @@ public sealed class Area
 
 public static partial class World
 {
-    // The player's character, as the game finds it (cnk.aqu(): the player's data au2, its entity).
+    // The player's character, as the game finds it (cnk.aqu(): the player's data au2, its entity); null on the main
+    // menu. While a party member acts (Party.As), that character instead.
     public static Character Player
     {
         get
@@ -339,13 +391,17 @@ public static partial class World
     }
 
     // The characters the game drew in the last frame, the player excepted: the ones in sight (stealthed or out of sight
-    // characters aren't drawn). Updated at the end of each world pass.
+    // characters aren't drawn). Updated at the end of each world pass. The first call starts the tracking, so it is
+    // empty until the next frame; empty without a world view (main menu).
     public static IList<Character> Visible { get { tracking = true; return View == null ? new Character[0] : visible; } }
 
     // The game's fog of war is on: undiscovered parts are hidden under the shroud.
     public static bool FogOfWar { get { var v = View; return v != null && WorldViews.Shroud(v); } }
 
-    public static readonly Color AreaExitColor = new Color(0, 0, 150), ZoneExitColor = new Color(150, 0, 0);
+    // The colour the game draws exit tiles to another area of the zone in (dark blue).
+    public static readonly Color AreaExitColor = new Color(0, 0, 150);
+    // The colour the game draws exit tiles to another zone in (dark red).
+    public static readonly Color ZoneExitColor = new Color(150, 0, 0);
 
     // --- Fed by the drawing hooks (WorldDrawHooks) ----------------------------------------------------------------
     // The world view: the in-game screen's map (ps.akw(), the game's own way to it; null on the main menu).

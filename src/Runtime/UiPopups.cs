@@ -21,7 +21,8 @@ public static partial class Ui
 {
     // A line of text, in the save-name popup with the question above the box. OK (or Enter) passes the trimmed text
     // (OK stays disabled while it's empty); Cancel or Escape don't. Letters, digits and spaces, up to 30, plus the
-    // characters in alsoAllow (".:" for an address, "-'" for names...).
+    // characters in alsoAllow (".:" for an address, "-'" for names...). initial: the box's text at first (null or
+    // empty: the game's "<New>"). False: no interface to show it on.
     //   Ui.Ask(this, "What will you call your dog?", "Rex", name => { ... });
     public static bool Ask(WorksMod mod, string question, string initial, Action<string> onAnswer, string okText = "OK", string alsoAllow = null)
     {
@@ -41,7 +42,8 @@ public static partial class Ui
     }
 
     // A number from min to max, in the split-stack popup (slider and a typed number) with the question above. OK or
-    // Enter passes it; Cancel or Escape don't.
+    // Enter passes it; Cancel or Escape don't. min and max are swapped if reversed; equal, the slider offers min to
+    // min + 1. initial is kept inside them. False: no interface to show it on.
     //   Ui.AskNumber(this, "How many rations?", 1, 20, 5, n => { ... });
     public static bool AskNumber(WorksMod mod, string question, int min, int max, int initial, Action<int> onAnswer, string okText = "OK")
     {
@@ -71,7 +73,8 @@ public static partial class Ui
         return true;
     }
 
-    // Yes or no, in the game's message box (title, text, a button per answer). Enter: yes; Escape: no.
+    // Yes or no, in the game's message box (title, text, a button per answer). Enter: yes; Escape: no (onNo runs).
+    // False: no interface to show it on.
     //   Ui.Confirm(this, "Release Max", "Give Max to the Housing Corporation? This can't be undone.", () => { ... });
     public static bool Confirm(WorksMod mod, string title, string text, Action onYes, string yes = "Yes", string no = "No", Action onNo = null)
     {
@@ -79,7 +82,7 @@ public static partial class Ui
     }
 
     // One of a few answers (buttons top to bottom) in the game's message box; onChoice gets the button's index.
-    // Enter: the first; Escape: the last.
+    // Enter: the first; Escape: the last. False: no interface to show it on, or no buttons.
     public static bool Choose(WorksMod mod, string title, string text, Action<int> onChoice, params string[] buttons)
     {
         if (PlayerScreens.Route(new RemotePopup { Kind = PopupKind.Choose, Title = title, Text = text, Buttons = buttons }, t => { int n; if (onChoice != null && int.TryParse(t, out n)) onChoice(n); })) return true;

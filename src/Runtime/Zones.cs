@@ -24,14 +24,17 @@ namespace UnderRailWorks
     public static partial class Zones
     {
         // A character other than the player is about to take a zone exit (which changes the zone for the whole game, as
-        // the player's would): Who, From, To, Entry. Cancel: nothing happens.
+        // the player's would): Character, From, To, Entry. Cancel: nothing happens. The player's own leaving is
+        // GameEvents.ZoneLeaving.
         public static readonly Hook<Action<ZoneLeave>> CharacterLeaving = new Hook<Action<ZoneLeave>>("Zones.CharacterLeaving");
 
         sealed class Entry { public WorksMod Mod; public string Id, Name, Like, Folder; }
         static readonly Dictionary<string, Entry> added = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
         // A zone from the mod's data\Maps folder (<id>.uz and <id>_L1.uzl). likeZone: a game zone whose music, locale
-        // type and level it takes (null: none). Prefix the id with the mod's id.
+        // type and level it takes (null: none). Prefix the id with the mod's id. name: its name in the world index
+        // (null: the id). Adding an id again replaces it. Throws ArgumentException without a mod or an id; a missing
+        // .uz is only logged.
         public static void Add(WorksMod mod, string id, string name, string likeZone = null)
         {
             if (mod == null || string.IsNullOrEmpty(id)) throw new ArgumentException("a zone needs a mod and an id");
@@ -44,6 +47,8 @@ namespace UnderRailWorks
 
         // An exit: a usable object placed in a zone (any zone, the game's too; re-added each time it loads, never saved)
         // that takes the player to a waypoint of another zone (a mod's or the game's) when used. name: its hover label.
+        // Its placement id is "<mod id>.exit.<id>"; area null: the area named like the zone. Only the player's use
+        // travels. Returns the placement (World.Place'd). Throws ArgumentException without mod, id, zone or toZone.
         //   Zones.AddExit(this, "cave_in", "cc-res", "cc-res", 30, 12, "mymod_cave", "Entrance", "Cave entrance");
         public static Placement AddExit(WorksMod mod, string id, string zone, string area, int x, int y, string toZone, string toWaypoint,
             string name = null, string blueprint = "objects\\largemachines\\tchortparts\\tchortholes")
@@ -57,7 +62,9 @@ namespace UnderRailWorks
 
         // An exit at a map's edge, as the game's own area transitions: walking onto the tiles takes the player to a waypoint
         // of another zone. Shown on map mods (EdgeExits). Not on arrival (or when it's made under the player): someone
-        // already standing on its tiles goes only after stepping off and back on.
+        // already standing on its tiles goes only after stepping off and back on. Only the player travels; area null:
+        // any area of the zone. Returns its trigger (AreaTrigger.Remove takes the exit's walking-on away, not its entry
+        // in EdgeExits). Throws ArgumentException without mod, id, zone or toZone.
         //   Zones.AddEdgeExit(this, "cave_mouth", "cc-res", "cc-res", new Rectangle(0, 30, 1, 4), "mymod_cave", "Entrance");
         public static AreaTrigger AddEdgeExit(WorksMod mod, string id, string zone, string area, Rectangle tiles, string toZone, string toWaypoint)
         {
@@ -71,13 +78,27 @@ namespace UnderRailWorks
             }, null);
         }
         // A mod's exit at the edge of a zone (Zones.AddEdgeExit): its tiles and the zone it leads to.
-        public sealed class EdgeExit { internal EdgeExit() { } public string Id { get; internal set; } public string Zone { get; internal set; } public string Area { get; internal set; } public Rectangle Tiles { get; internal set; } public string ToZone { get; internal set; } }
+        public sealed class EdgeExit
+        {
+            internal EdgeExit() { }
+            // The id the mod gave it.
+            public string Id { get; internal set; }
+            // The zone it is in.
+            public string Zone { get; internal set; }
+            // The area of that zone it is in.
+            public string Area { get; internal set; }
+            // Its tiles.
+            public Rectangle Tiles { get; internal set; }
+            // The zone it leads to.
+            public string ToZone { get; internal set; }
+        }
         static readonly List<EdgeExit> edge = new List<EdgeExit>();
         // Mods' edge exits in the current zone (a map draws them like the game's exits).
         public static IList<EdgeExit> EdgeExits { get { var z = World.ZoneId; lock (edge) return edge.Where(e => string.Equals(e.Zone, z, StringComparison.OrdinalIgnoreCase)).ToList(); } }
 
         // A zone a mod added (true), so not one of the game's.
         public static bool IsModZone(string id) { return id != null && added.ContainsKey(id); }
+        // The ids of the zones mods added (Zones.Add).
         public static IList<string> Added { get { return added.Keys.ToList(); } }
 
         internal static bool TryFile(string id, string fileName, out string path)

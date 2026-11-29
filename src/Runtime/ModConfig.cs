@@ -12,7 +12,7 @@
 //   }
 //   ... in the mod: var config = GetConfig<MyConfig>();  config.Strength;  override OnChanged() to react.
 //
-// Field initialisers are the defaults ("Restore defaults" puts them back). Values are stored by field name: bool 1/0,
+// Field initialisers are the defaults ("Default settings" puts them back). Values are stored by field name: bool 1/0,
 // int as a number, enum as its name in lower case (read in any case). Supported types: bool, int, float (as a
 // slider in steps), enums; other fields are ini-only.
 using System;
@@ -27,22 +27,52 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
-// ModConfig: a heading above this setting's row.
-[AttributeUsage(AttributeTargets.Field)] public sealed class HeaderAttribute : Attribute { public readonly string Text; public HeaderAttribute(string text) { Text = text; } }
+// ModConfig: a heading above this setting's row (none in game on a [Hidden] field), and above its key in a newly
+// written settings.ini.
+[AttributeUsage(AttributeTargets.Field)] public sealed class HeaderAttribute : Attribute
+{
+    // The heading's text.
+    public readonly string Text;
+    public HeaderAttribute(string text) { Text = text; }
+}
 // ModConfig: the text shown for a setting (or an enum member) instead of its name.
-[AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)] public sealed class LabelAttribute : Attribute { public readonly string Text; public LabelAttribute(string text) { Text = text; } }
-// ModConfig: a setting's description, written above its key in settings.ini.
-[AttributeUsage(AttributeTargets.Field)] public sealed class TooltipAttribute : Attribute { public readonly string Text; public TooltipAttribute(string text) { Text = text; } }
-// ModConfig: a number setting's range, shown as a slider from Min to Max.
-[AttributeUsage(AttributeTargets.Field)] public sealed class RangeAttribute : Attribute { public readonly float Min, Max; public RangeAttribute(float min, float max) { Min = min; Max = max; } }
-// ModConfig: the step a number setting's slider moves in.
-[AttributeUsage(AttributeTargets.Field)] public sealed class IncrementAttribute : Attribute { public readonly float Step; public IncrementAttribute(float step) { Step = step; } }
-// ModConfig: a change to this setting needs a restart (its row says so).
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)] public sealed class LabelAttribute : Attribute
+{
+    // The text shown instead of the name.
+    public readonly string Text;
+    public LabelAttribute(string text) { Text = text; }
+}
+// ModConfig: a setting's description, written above its key when settings.ini is first written (not shown in game).
+[AttributeUsage(AttributeTargets.Field)] public sealed class TooltipAttribute : Attribute
+{
+    // The description written into settings.ini.
+    public readonly string Text;
+    public TooltipAttribute(string text) { Text = text; }
+}
+// ModConfig: a number setting's range, shown as a slider from Min to Max; values read from settings.ini are kept
+// inside it. Without it a slider goes 0-100 (int) or 0-1 (float).
+[AttributeUsage(AttributeTargets.Field)] public sealed class RangeAttribute : Attribute
+{
+    // The slider's lowest value.
+    public readonly float Min;
+    // The slider's highest value.
+    public readonly float Max;
+    public RangeAttribute(float min, float max) { Min = min; Max = max; }
+}
+// ModConfig: the step a number setting's slider moves in (without it: 1 for int, 0.1 for float).
+[AttributeUsage(AttributeTargets.Field)] public sealed class IncrementAttribute : Attribute
+{
+    // The slider's step.
+    public readonly float Step;
+    public IncrementAttribute(float step) { Step = step; }
+}
+// ModConfig: a change to this setting needs a restart (its row's label ends in "(after a restart)").
 [AttributeUsage(AttributeTargets.Field)] public sealed class ReloadRequiredAttribute : Attribute { }
-// ModConfig: a setting kept in settings.ini only, with no row in Options -> Works.
+// ModConfig: a setting kept in settings.ini only, with no row in Options -> Works ("Default settings" leaves it).
 [AttributeUsage(AttributeTargets.Field)] public sealed class HiddenAttribute : Attribute { }
 
-// Settings that depend on others, applied live on the Options page while the player edits (before Accept).
+// ModConfig: the row is greyed out unless another setting has a value. Settings that depend on others are applied
+// live on the Options page while the player edits (before Accept).
 // setting: a field of this config ("ShowEffect"), or another mod's setting ("OtherMod:Field"). value: what it must be:
 // omitted = a tick box that's ticked; an enum's name, a number, "1"/"0"; "!x" = anything but x. Several attributes: all
 // must hold.
@@ -50,13 +80,37 @@ namespace UnderRailWorks
 //   [ShowIf("Style", "Custom")] public int CustomSize = 10;             // only shown while Style is Custom
 //   [EnabledIfMod("Minimap")] public bool PinsOnMinimap = true;         // greyed out unless Minimap is loaded
 //   [ShowIf("WallVision:ShowCovered")] public bool Outline = true;      // another mod's setting
-[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfAttribute : Attribute { public readonly string Setting, Value; public EnabledIfAttribute(string setting, string value = null) { Setting = setting; Value = value; } }
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfAttribute : Attribute
+{
+    // The setting it depends on: a field of this config, or "OtherMod:Field".
+    public readonly string Setting;
+    // The value that setting must have (null: a ticked tick box; "!x": anything but x).
+    public readonly string Value;
+    public EnabledIfAttribute(string setting, string value = null) { Setting = setting; Value = value; }
+}
 // ModConfig: the row is shown only while another setting has a value (see the comment above EnabledIf).
-[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfAttribute : Attribute { public readonly string Setting, Value; public ShowIfAttribute(string setting, string value = null) { Setting = setting; Value = value; } }
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfAttribute : Attribute
+{
+    // The setting it depends on: a field of this config, or "OtherMod:Field".
+    public readonly string Setting;
+    // The value that setting must have (null: a ticked tick box; "!x": anything but x).
+    public readonly string Value;
+    public ShowIfAttribute(string setting, string value = null) { Setting = setting; Value = value; }
+}
 // ModConfig: the row is greyed out unless the named mod is loaded.
-[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfModAttribute : Attribute { public readonly string Mod; public EnabledIfModAttribute(string mod) { Mod = mod; } }
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfModAttribute : Attribute
+{
+    // The id of the mod that must be loaded.
+    public readonly string Mod;
+    public EnabledIfModAttribute(string mod) { Mod = mod; }
+}
 // ModConfig: the row is shown only while the named mod is loaded.
-[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfModAttribute : Attribute { public readonly string Mod; public ShowIfModAttribute(string mod) { Mod = mod; } }
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfModAttribute : Attribute
+{
+    // The id of the mod that must be loaded.
+    public readonly string Mod;
+    public ShowIfModAttribute(string mod) { Mod = mod; }
+}
 
 // The Options page while the player edits it (ModConfig.OnEdit): read and change settings as the rows show them now,
 // this mod's or another loaded mod's. Values in settings.ini's form: "1"/"0", an enum's name, a number. Changes are
@@ -65,11 +119,20 @@ public sealed class SettingsEdit
 {
     internal SettingsEdit(string mod) { Mod = mod; }
     internal readonly string Mod;
+    // This mod's setting as its row shows it now (else as in settings.ini); null when there's no such setting.
     public string Get(string field) { return ModOptions.Value(Mod, field); }
+    // Another mod's setting as its row shows it now (else as in its settings.ini); null when that mod isn't loaded,
+    // has no settings page, or no such setting.
     public string Get(string mod, string field) { return ModOptions.Value(mod, field); }
+    // This mod's setting is on ("1", "true" or "on"); false when off or missing.
     public bool On(string field) { return ModOptions.Truthy(Get(field)); }
+    // Another mod's setting is on ("1", "true" or "on"); false when off, missing, or the mod isn't loaded.
     public bool On(string mod, string field) { return ModOptions.Truthy(Get(mod, field)); }
+    // Changes this mod's row to value (bool, enum, number or text, written as settings.ini holds it); doesn't call
+    // OnEdit. False when the Options page isn't open or there's no such row.
     public bool Set(string field, object value) { return ModOptions.SetValue(Mod, field, ModConfig.Format(value)); }
+    // Changes another mod's row to value, as Set(field, value). False when the Options page isn't open, that mod has no
+    // page on it, or there's no such row.
     public bool Set(string mod, string field, object value) { return ModOptions.SetValue(mod, field, ModConfig.Format(value)); }
 }
 
@@ -78,13 +141,16 @@ public sealed class SettingsEdit
 // rows.
 public abstract class ModConfig
 { protected ModConfig() { }
+    // The mod this config belongs to (set when Works loads the config).
     public ModInfo Mod { get; internal set; }
     // Bumped whenever values change (load, Accept), so code reading settings per frame can keep its own copy.
     public int Changes { get; private set; }
-    // After the values changed (Accept in Options -> Works, works.reload): for code that copies settings elsewhere.
+    // After the values changed (Accept in Options -> Works, works.reload, works.config): for code that copies settings
+    // elsewhere.
     public event Action Changed;
 
-    // After Accept wrote new values.
+    // After the values were read again (Reload: Accept in Options -> Works, works.reload, works.config). Runs before
+    // Changed.
     public virtual void OnChanged() { }
 
     // While the player edits the Options page, before Accept: field (a field of this config) was just changed. Change
@@ -225,7 +291,9 @@ public abstract class ModConfig
             });
     }
 
-    // Reads settings.ini again (after Accept wrote it, or after the mod changed values with Settings.Set).
+    // Reads the values again from the mod's settings (as Accept or WorksMod.Settings.Set left them; works.reload
+    // re-reads the file first), then calls OnChanged and Changed. A value that doesn't parse leaves its field as it
+    // was.
     public void Reload()
     {
         foreach (var f in Fields())

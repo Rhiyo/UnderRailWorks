@@ -18,10 +18,13 @@ namespace UnderRailWorks
     {
         internal sealed class MarkInfo { public string Mod, Key, Zone; public Color Color; }
         internal static readonly List<MarkInfo> Marks = new List<MarkInfo>();
+        // Outlines the world map's node holding that zone in colour, as the mod's mark key (marking the same key again
+        // moves it; zoneId null or empty: removes it). Kept while the mod is on; not saved.
         public static void Mark(WorksMod mod, string key, string zoneId, Color colour)
         {
             lock (Marks) { Marks.RemoveAll(m => m.Mod == mod.Id && m.Key == key); if (!string.IsNullOrEmpty(zoneId)) Marks.Add(new MarkInfo { Mod = mod.Id, Key = key, Zone = zoneId, Color = colour }); }
         }
+        // Removes the mod's mark key (nothing if there is none).
         public static void Unmark(WorksMod mod, string key) { lock (Marks) Marks.RemoveAll(m => m.Mod == mod.Id && m.Key == key); }
         internal static void Forget(string mod) { lock (Marks) Marks.RemoveAll(m => m.Mod == mod); }
     }

@@ -24,16 +24,24 @@ public sealed class Keybind
 { internal Keybind() { }
     internal Hotkey Slot;
     internal string Mod, ModName, Id;
+    // What the Controls tab shows after the mod's name (Keybinds.Add's label).
     public string Label { get; internal set; }
+    // The key the mod asked for (Keys.None: unbound by default).
     public Keys DefaultKey { get; internal set; }
-    // The key the player chose (Keys.None: unbound).
+    // The key bound now: the player's choice, else the default (Keys.None: unbound, also when the default was taken by
+    // another mod's key or one of the game's).
     public Keys Key { get; internal set; }
-    // True on the update the key went down (not while typing in a text box: the game's own hotkeys don't fire then either).
-    // Not while typing, nor while the Options window is open (binding a game key there mustn't run a mod's action).
+    // True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the
+    // game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there
+    // mustn't run a mod's action).
     public bool Pressed { get { return Keybinds.Replaying == this || (Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key)); } }
     static bool OptionsOpen { get { var o = UiHooks.CurrentOptions; return o != null && o.Parent != null; } }
+    // The id of the mod that added it.
     public string ModId { get { return Mod; } }
+    // Its id within the mod (Keybinds.Add's id).
     public string KeyId { get { return Id; } }
+    // True while the key is held. Not while typing in a text box; unlike Pressed, also while the Options window is
+    // open.
     public bool Down { get { return Key != Keys.None && !Input.Typing && Input.Down(Key); } }
     internal string SettingKey { get { return "key." + Id; } }
 }
@@ -62,7 +70,7 @@ public static class Keybinds
     }
 
     // Runs the mod's Update handlers once (0 s passed) with that keybind pressed and who as the player (World.Player):
-    // a key another player pressed on their machine, done here (the real game).
+    // a key another player pressed on their machine, done here (the real game). False when the mod has no such key.
     [Preview("multiplayer: built for Co-op so far")] public static bool Replay(string modId, string keyId, Character who)
     {
         var k = all.FirstOrDefault(x => x.Mod == modId && x.Id == keyId);
@@ -77,6 +85,9 @@ public static class Keybinds
     // name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's
     // settings.ini (key.<id>).
     public static Keybind Add(WorksMod mod, string id, string label) { return Add(mod, id, label, Keys.None); }     // unbound by default
+    // Registers an action with a default key (as the Add above). The default starts unbound when another mod's key
+    // already has it, or, once the game's keys are loaded, when it is one of the game's own; a key the player chose is
+    // kept (both act). Adding the same id again returns the same Keybind with the new label and default.
     // (Not an optional parameter: an enum default value makes the build's retargeting resolve XNA itself.)
     public static Keybind Add(WorksMod mod, string id, string label, Keys defaultKey)
     {
@@ -124,10 +135,9 @@ public static class Keybinds
         }
     }
 
-    // A mod's keys (for its settings page).
+    // A mod's keys, in the order added (for its settings page); empty when it has none.
     public static IList<Keybind> Of(string modId) { return all.Where(k => k.Mod == modId).ToList(); }
 
-    // A key's name as the game writes it.
     // The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory").
     // Keys.None: no such action, or unbound.
     public static Keys GameKey(string action)
@@ -135,6 +145,7 @@ public static class Keybinds
         try { var hk = (TimelapseVertigo.Common.Settings.Hotkey)Enum.Parse(typeof(TimelapseVertigo.Common.Settings.Hotkey), action, true); return d1o.a(hk); }
         catch { return Keys.None; }
     }
+    // A key's name for showing: "(none)" for Keys.None, else the Keys name ("F7", "OemTilde").
     public static string Name(Keys key) { return key == Keys.None ? "(none)" : key.ToString(); }
 
     static Keybind Find(Hotkey h) { int i = (int)h - First; return i >= 0 && i < all.Count ? all[i] : null; }

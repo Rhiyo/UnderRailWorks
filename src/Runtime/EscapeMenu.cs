@@ -24,12 +24,17 @@ namespace UnderRailWorks
         public sealed class ModAction
         {
             internal string Mod; internal Action Click; internal Func<bool> When; internal int Order;
+            // The button's text; a change shows the next time the menu opens.
             public string Text { get; set; }
+            // Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
             public string Tooltip { get; set; }
             internal ModAction() { }
         }
         static readonly List<ModAction> actions = new List<ModAction>();
 
+        // A button for the mod between Options and Quit, shown while availableWhen says so (null: always in a game;
+        // asked each time the menu opens). Clicking it closes the menu and runs onClick. Adding the same text again
+        // replaces it. Returns it, to change its text or tooltip later. Throws ArgumentNullException without a mod.
         public static ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)
         {
             if (mod == null) throw new ArgumentNullException("mod");

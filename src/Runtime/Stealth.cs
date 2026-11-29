@@ -15,16 +15,22 @@ namespace UnderRailWorks
 // Arguments of Stealth.ModifyDetection: one scan of an observer against a sneaking character; Rate can be changed.
 public sealed class Detection
 { internal Detection() { }
-    // The sneaking character, the observer's detection and the target's stealth (as the game counts them), the
-    // distance and the observer's sight range in tiles, the angle off the observer's facing (degrees), the light on the
-    // target (0 dark .. 1), whether the observer has darkvision.
+    // The sneaking character (null if Works can't tell who it is). The observer isn't known here: the game's rule
+    // only takes its numbers.
     public Character Target { get; internal set; }
+    // The observer's detection, as the game counts it.
     public int ObserverDetection { get; internal set; }
+    // The target's stealth, as the game counts it.
     public int TargetStealth { get; internal set; }
+    // The distance from the observer to the target, in tiles.
     public double Distance { get; internal set; }
+    // The observer's sight range, in tiles.
     public double SightRange { get; internal set; }
+    // The angle off the observer's facing (degrees).
     public double Angle { get; internal set; }
+    // The light on the target (0 dark .. 1).
     public double Light { get; internal set; }
+    // The observer has darkvision.
     public bool Darkvision { get; internal set; }
     // Awareness gained per scan step (negative: losing track). Change it.
     public double Rate { get; set; }
@@ -33,7 +39,10 @@ public sealed class Detection
 // Arguments of Stealth.ModifyInstant: whether the observer sees the sneaking character at once; Instant can be changed.
 public sealed class InstantDetection
 { internal InstantDetection() { }
+    // The observer's detection, as the game counts it. Neither character is known here: the game's check only takes
+    // the two numbers.
     public int ObserverDetection { get; internal set; }
+    // The sneaking character's stealth, as the game counts it.
     public int TargetStealth { get; internal set; }
     // The game's verdict: the stealth is hopeless against this observer. Change it.
     public bool Instant { get; set; }
@@ -42,7 +51,11 @@ public sealed class InstantDetection
 // Stealth detection: how fast observers notice a sneaking character, and what an observer notices of the player.
 public static partial class Stealth
 {
+    // Each scan of an observer against a sneaking character in view: change how fast its awareness rises (Rate).
+    // Also run by Stealth.Notice and NoticesAt, with the distances they try.
     public static readonly Hook<Action<Detection>> ModifyDetection = new Hook<Action<Detection>>("ModifyDetection");
+    // The game's check whether an observer sees a sneaking character at once (stealth far below its detection):
+    // change the verdict (Instant). Also asked by Stealth.Notice and NoticesAt.
     public static readonly Hook<Action<InstantDetection>> ModifyInstant = new Hook<Action<InstantDetection>>("ModifyInstant");
 }
 

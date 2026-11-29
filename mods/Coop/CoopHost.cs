@@ -42,7 +42,7 @@ public sealed class CoopApi
     public bool EveryoneListens { get { return coop.everyoneListens; } set { coop.everyoneListens = value; } }
     // A joiner's conversation pauses the game, as any conversation does. Off: it runs while the others play.
     public bool ConversationsPause { get { return coop.conversationsPause; } set { coop.conversationsPause = value; } }
-    // Co-op's Shared XP. Off: XP is the game's (a mod's own rule: Works' Progression.ModifyExperience, XpGain.Who).
+    // Co-op's Shared XP. Off: XP is the game's (a mod's own rule: Works' Progression.ModifyExperience, XpGain.Character).
     public bool SharesXp { get { return coop.sharesXp; } set { coop.sharesXp = value; } }
 
     // --- For mods that change how co-op plays -------------------------------------------------------------------

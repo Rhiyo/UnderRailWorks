@@ -13,13 +13,24 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
     // Arguments of Combat.Dying: the character about to die (Cancel: it lives on).
-    [Preview("multiplayer: built for Co-op so far")] public sealed class DeathAttempt : Cancellable { public Character Who { get; internal set; } }
-    // Arguments of GameEvents.GameOver: the character whose death would end the game (Cancel: the game goes on).
-    [Preview("multiplayer: built for Co-op so far")] public sealed class GameOverAttempt : Cancellable { public Character Who { get; internal set; } }
+    [Preview("multiplayer: built for Co-op so far")] public sealed class DeathAttempt : Cancellable
+    {
+        internal DeathAttempt() { }
+        // The character about to die.
+        public Character Character { get; internal set; }
+    }
+    // Arguments of GameEvents.GameOver: the game is about to end. Cancel: the game goes on.
+    [Preview("multiplayer: built for Co-op so far")] public sealed class GameOverAttempt : Cancellable
+    {
+        internal GameOverAttempt() { }
+        // The character whose death would end the game: the last death Works saw (null: none seen).
+        public Character Character { get; internal set; }
+    }
 
     public static partial class GameEvents
     {
-        // The game is about to end (a death in the player's faction: Who). Cancel: it goes on.
+        // The game is about to end (a death in the player's faction: Who, the last character seen dying before it; null
+        // if none was). Cancel: it goes on.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<GameOverAttempt>> GameOver = new Hook<Action<GameOverAttempt>>("GameOver");
     }
 
@@ -61,7 +72,7 @@ namespace UnderRailWorks.Internal
             {
                 var who = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance);
                 if (who == null) return true;
-                var d = new DeathAttempt { Who = who };
+                var d = new DeathAttempt { Character = who };
                 Combat.Dying.Run(h => h(d));
                 if (!d.Cancel) { lastDied = who; return true; }
                 // Kept alive: at 1 health if it had none left (a scripted death at full health keeps it), and the
@@ -79,7 +90,7 @@ namespace UnderRailWorks.Internal
             if (!GameEvents.GameOver.Any) return true;
             try
             {
-                var g = new GameOverAttempt { Who = lastDied };
+                var g = new GameOverAttempt { Character = lastDied };
                 GameEvents.GameOver.Run(h => h(g));
                 return !g.Cancel;
             }

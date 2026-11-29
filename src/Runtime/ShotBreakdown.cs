@@ -17,17 +17,18 @@ namespace UnderRailWorks
     { internal Shot() { }
         public double Chance { get; internal set; }      // 0..1, as the game previews it
         public bool Ranged { get; internal set; }        // a gun, crossbow...: the range and light parts apply
-        public double Distance { get; internal set; }    // tiles
-        public double Light { get; internal set; }       // the target's light, 0..1
-        public double IfClose { get; internal set; }     // the same shot from 3 tiles (no range penalty)
-        public double IfLit { get; internal set; }       // the same shot at a fully lit target
+        public double Distance { get; internal set; }    // tiles (0 for melee)
+        public double Light { get; internal set; }       // the target's light, 0..1 (0 for melee)
+        public double IfClose { get; internal set; }     // the same shot from 3 tiles or nearer (melee: Chance)
+        public double IfLit { get; internal set; }       // the same shot at a fully lit target (melee: Chance)
     }
 
     public static partial class Combat
     {
         static readonly MethodInfo LightOf = typeof(c5x).GetMethod("l", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
 
-        // The player's plain attack on target with the weapon in hand (no special attack), or null (no target, no weapon).
+        // The player's plain attack on target with the weapon in hand (no special attack), or null (no target, target
+        // is the player or not a character, no weapon). Includes what Combat.ModifyHitChance handlers change.
         public static Shot ShotBreakdown(Character target)
         {
             try

@@ -146,7 +146,8 @@ static class Entities
     }
 }
 
-// How a character stands towards the player (the game's own levels, h.a-h.e).
+// How a character stands towards the player or another character (the game's own levels, h.a-h.e). None: not a
+// character; when setting an attitude, back to the faction table.
 public enum Attitude { None, Hostile, Unfriendly, Neutral, Friendly, Ally }
 
 // Zones (c1a: a map file) and their areas (aud: one floor of it, a grid of tiles ak1), as the game holds them.

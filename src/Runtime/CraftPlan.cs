@@ -17,13 +17,17 @@ namespace UnderRailWorks
     // missing.
     public sealed class CraftPlan
     { internal CraftPlan() { }
+        // The blueprint's name as the crafting window shows it (a mod recipe's Name).
         public string Name { get; internal set; }
+        // The blueprint's crafting category ("Medicine"...).
         public string Category { get; internal set; }
+        // Whether it is a mod's recipe (Crafting.AddRecipe) rather than a game blueprint.
         public bool FromMod { get; internal set; }
         // Labels of required slots nothing in the bag fills.
         public IList<string> Missing { get; internal set; }
-        // The skills the picked components need (skill -> value) and the ones the character lacks (skill -> needed).
+        // The skills the picked components need (skill -> value), as the crafting window computes them.
         public IDictionary<string, int> Needs { get; internal set; }
+        // The needed skills the character's are below (skill -> value needed).
         public IDictionary<string, int> Lacks { get; internal set; }
         // Every required slot filled and the skills enough.
         public bool CanCraft { get { return Missing.Count == 0 && Lacks.Count == 0; } }
@@ -34,7 +38,8 @@ namespace UnderRailWorks
         static readonly MethodInfo Requirements = typeof(cwp).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
             .FirstOrDefault(m => m.Name == "a" && m.ReturnType == typeof(Dictionary<string, int>) && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Dictionary<string, coh>));
 
-        // Plans for every blueprint the character knows (the game's and mods' recipes), sorted by name.
+        // Plans for every blueprint the player knows (Crafting.Known: the player's, whoever crafter is) and every known
+        // mod recipe, from crafter's bag and skills, sorted by name. Empty for a null crafter.
         public static IList<CraftPlan> Plans(Character crafter)
         {
             var result = new List<CraftPlan>();

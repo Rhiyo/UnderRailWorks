@@ -22,7 +22,9 @@ namespace UnderRailWorks
 
         // A console command: run gets the words after the name (quotes keep spaces) and returns a line to print (or
         // null). Name it after the mod ("mymod.heal"): mods' commands are tried before the game's, so a plain name could
-        // hide one of the game's; a name another mod already uses replaces it (logged).
+        // hide one of the game's; a name another mod already uses replaces it (logged). Names ignore case. help is the
+        // line the "works" command lists. If run throws, the console shows "<name> failed: ..." and the mod's error is
+        // reported.
         public static void Add(WorksMod mod, string name, string help, Func<string[], string> run) { Add(mod.Id, name, help, run); }
         internal static void Add(string mod, string name, string help, Func<string[], string> run)
         {
@@ -35,6 +37,7 @@ namespace UnderRailWorks
 
         // Opens the game's console (as its ` key does; in game only).
         public static void OpenConsole() { var hud = Hud.Current; if (hud != null) hud.k(); }
+        // Closes the game's console (in game only; nothing happens when it isn't open or there's no game).
         public static void CloseConsole() { var hud = Hud.Current; if (hud != null) CloseField.Invoke(hud, null); }
         static readonly MethodInfo CloseField = typeof(ci3).GetMethod("j", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
 

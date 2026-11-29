@@ -17,7 +17,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    // The character creation screen while it makes a new character: its unspent points, abilities and feats.
+    // The character creation screen while it makes a new character (Current), or the same screen on a level-up
+    // (LevelUpScreen): its unspent points, abilities, skills and feats.
     [Preview("built for DevTools so far")]
     public sealed class CharacterCreation
     {
@@ -26,9 +27,11 @@ namespace UnderRailWorks
         // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
         // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
         [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> Opened = new Hook<Action<CharacterCreation>>("CharacterCreation.Opened");
-        // The player character is about to be exported (path: the .char being written): write what should travel with
-        // it into CharacterData. And a new game started with an imported character: its CharacterData is there now.
+        // A character file is about to be written (path: the .char; the game's export, or NewCharacter.ExportTo): write
+        // what should travel with it into CharacterData.
         public static readonly Hook<Action<string>> Exporting = new Hook<Action<string>>("CharacterCreation.Exporting");
+        // A new game started with an imported character that brought mods' CharacterData (its .works.json side file):
+        // the data is there now. Fires when that game's first zone has loaded; not for an import without such data.
         public static readonly Hook<Action> Imported = new Hook<Action>("CharacterCreation.Imported");
 
         internal readonly iw Screen;
@@ -54,30 +57,47 @@ namespace UnderRailWorks
                 return s != null && s.h() == a9m.b ? new CharacterCreation(s) : null;
             }
         }
+        // This is the level-up screen (LevelUpScreen), not a new character's.
         public bool IsLevelUp { get { return Screen.h() == a9m.b; } }
 
+        // The character's name (setting null sets "").
         public string Name { get { return Sheet.Name; } set { Sheet.Name = value ?? ""; } }
+        // The character's level (1 for a new character unless changed).
         public int Level { get { return Sheet.Level; } }
+        // Unspent ability points.
         public int AbilityPoints { get { return Sheet.g(); } }
+        // Unspent skill points.
         public int SkillPoints { get { return Sheet.h(); } }
+        // Unspent feat points.
         public int FeatPoints { get { return Sheet.j(); } }
 
+        // The names of the character's base abilities, as the game names them.
         public IList<string> AbilityNames { get { return Sheet.BaseAbilities.Select(a => a.Name).ToList(); } }
         // The skills its page shows (an expansion's only while that expansion is on in this game).
         public IList<string> SkillNames { get { return Sheet.Skills.Where(Shown).Select(s => s.Name).ToList(); } }
+        // An ability's base value (before bonuses), by name (any case); 0: no such ability.
         public int BaseAbility(string name) { var a = Ability(name); return a == null ? 0 : a.f(); }
+        // A skill's base value (points spent), by name (any case); 0: no such skill, or one the page doesn't show.
         public int BaseSkill(string name) { var s = Skill(name); return s == null ? 0 : s.f(); }
+        // The display names of the feats the character has.
         public IList<string> Feats { get { return Sheet.Feats.Select(f => f.Name).ToList(); } }
 
-        // One point, as the row's + / - would (false: the screen wouldn't allow it).
+        // One point into an ability, as the row's + would: false without ability points, at the cap (level 1:
+        // CharacterRules.AbilityMaxAtCreation; later 99), for an unknown name, or the ability a mutant can't raise.
         public bool RaiseAbility(string name) { return PointRules.RaiseAbility(Sheet, name); }
+        // One point back from an ability: false at CharacterRules.AbilityMinAtCreation or for an unknown name. Works
+        // checks only that minimum, at any level (not where a level-up started).
         public bool LowerAbility(string name) { return PointRules.LowerAbility(Sheet, name); }
+        // One point into a skill, as the row's + would: false without skill points, at SkillCap, or for a skill the
+        // page doesn't show (an expansion's that's off) or an unknown name.
         public bool RaiseSkill(string name) { return PointRules.RaiseSkill(Sheet, name); }
         // The highest base a skill can have at this level.
         public int SkillCap { get { return csn.a(Sheet.Level); } }
 
         // Feats the list would let it take now (display names), and taking one.
         public IList<string> FeatsAvailable { get { return PointRules.Takeable(Sheet).Select(f => f.Name).OrderBy(n => n).ToList(); } }
+        // Takes a feat from FeatsAvailable (by display name or id, any case), using one feat point. False: no feat
+        // points, the feat isn't available now, or the game refused it.
         public bool TakeFeat(string name) { return PointRules.TakeFeat(Sheet, name); }
 
         // Shows the changes (every tab made again from the character). Changes made in CharacterCreation.Opened are

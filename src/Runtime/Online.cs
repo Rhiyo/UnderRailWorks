@@ -23,7 +23,9 @@ namespace UnderRailWorks
     [Preview("multiplayer: built for Co-op so far")]
     public sealed class OnlinePlayer
     {
+        // The player's store id (a decimal string).
         public string Id { get; internal set; }
+        // The player's name in the store (MemberJoined: the id when the store gave none).
         public string Name { get; internal set; }
         public string Lobby { get; internal set; }     // FriendsHosting: the lobby they're hosting or in
         public override string ToString() { return Name + " (" + Id + ")"; }
@@ -41,12 +43,18 @@ namespace UnderRailWorks
 
         // "Steam" (or "Test store"), or null (not signed in to a store: then nothing here works).
         public static string Service { get { Ask(); return service; } }
+        // Signed in to a store (Service isn't null).
         public static bool Available { get { return Service != null; } }
+        // This player's store id; null without a store.
         public static string MyId { get { Ask(); return myId; } }
+        // This player's name in the store; null without a store.
         public static string MyName { get { Ask(); return myName; } }
-        // The lobby this player is in (hosting or joined), or null; and who made it.
+        // The lobby this player is in (hosting or joined), or null. Set when Hosted / Entered is raised, cleared by
+        // Host, Join and Leave (not when the host goes: see MemberLeft).
         public static string Lobby { get; private set; }
+        // Who made that lobby (store id; MyId while hosting), or null.
         public static string LobbyOwner { get; private set; }
+        // In a lobby this player made.
         public static bool IsHosting { get { return Lobby != null && LobbyOwner == myId; } }
 
         // A lobby of ours is up (lobby id): friends can now see and join it.
@@ -55,9 +63,11 @@ namespace UnderRailWorks
         public static readonly Hook<Action<string, string>> Entered = new Hook<Action<string, string>>("Online.Entered");
         // Host or Join didn't work ("host" / "join", why, for the player).
         public static readonly Hook<Action<string, string>> Failed = new Hook<Action<string, string>>("Online.Failed");
+        // Another player came into the lobby (not raised for this player).
         public static readonly Hook<Action<OnlinePlayer>> MemberJoined = new Hook<Action<OnlinePlayer>>("Online.MemberJoined");
         // A member left the lobby or their connection failed (id). For a joiner: the host's id means the game is gone.
         public static readonly Hook<Action<string>> MemberLeft = new Hook<Action<string>>("Online.MemberLeft");
+        // A whole message from another player (sender's id, the bytes as sent with Send), on the game's thread.
         public static readonly Hook<Action<string, byte[]>> Received = new Hook<Action<string, byte[]>>("Online.Received");
         // The player accepted an invite or chose Join Game in the store's friends list (lobby id), also when the game
         // was started by it (Steam's "+connect_lobby"; raised once the main menu is up).
@@ -83,7 +93,8 @@ namespace UnderRailWorks
 
         static string Text(string b64) { try { return Encoding.UTF8.GetString(Convert.FromBase64String(b64)); } catch { return ""; } }
 
-        // Makes a friends-only lobby for up to maxMembers players (you included). Answered by Hosted or Failed.
+        // Makes a friends-only lobby for up to maxMembers players (you included, at least 2); Lobby is cleared first.
+        // Answered by Hosted or Failed; false at once without a store or when the store refused.
         public static bool Host(int maxMembers)
         {
             if (!Available) return false;
@@ -91,7 +102,8 @@ namespace UnderRailWorks
             pending = Store.Call("NetHost " + Math.Max(2, maxMembers)) == "1";
             return pending;
         }
-        // Enters a friend's lobby. Answered by Entered or Failed.
+        // Enters a friend's lobby; Lobby is cleared first. Answered by Entered or Failed; false at once without a
+        // store, with no lobby id, or when the store refused.
         public static bool Join(string lobby)
         {
             if (!Available || string.IsNullOrEmpty(lobby)) return false;
@@ -99,6 +111,7 @@ namespace UnderRailWorks
             pending = Store.Call("NetJoin " + lobby) == "1";
             return pending;
         }
+        // Leaves the lobby (or a Host / Join still waiting for its answer); nothing without a store.
         public static void Leave()
         {
             if (service == null) return;
@@ -106,7 +119,8 @@ namespace UnderRailWorks
             Lobby = null; LobbyOwner = null; pending = false; partial.Clear();
         }
 
-        // Reliable, in order. False: not in a lobby, or the helper refused.
+        // Sends a message to one player (store id): reliable, in order, any length (in parts of 256 KB). False: not in
+        // a lobby, no id, null data, or the helper refused a part (parts before it may have gone).
         public static bool Send(string to, byte[] data)
         {
             if (Lobby == null || string.IsNullOrEmpty(to) || data == null) return false;
@@ -123,10 +137,12 @@ namespace UnderRailWorks
             return true;
         }
 
+        // The lobby's members, this player included (their Lobby is null); empty when not in a lobby.
         public static IList<OnlinePlayer> Members() { return Players(Lobby == null ? null : Store.Call("NetMembers")); }
         // Friends hosting (or in) a lobby of this game, with their lobby.
         public static IList<OnlinePlayer> FriendsHosting() { return Players(Available ? Store.Call("NetFriends") : null); }
-        // The store's overlay invite dialog for our lobby (if the overlay runs in this game).
+        // The store's overlay invite dialog for our lobby (if the overlay runs in this game). False: not in a lobby, or
+        // the store couldn't.
         public static bool OpenInviteDialog() { return Lobby != null && Store.Call("NetInvite") == "1"; }
         // The store's overlay with the player's friends (Steam: Join Game on a friend there). False: no store, or it
         // couldn't (the overlay may not run in this game, e.g. under Proton: nothing shows then either).

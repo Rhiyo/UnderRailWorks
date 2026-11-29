@@ -17,20 +17,30 @@ namespace UnderRailWorks
     // A run of text in one colour, part of a line in the game's feeds.
     [Preview("multiplayer: built for Co-op so far")] public struct FeedRun
     {
-        public string Text; public Color Color;
+        // Its text.
+        public string Text;
+        // Its colour.
+        public Color Color;
+        // A run of this text in this colour.
         public FeedRun(string text, Color color) { Text = text; Color = color; }
     }
 
     // One line of a feed: its rows (as the game wrapped them before its own wrapping), each a list of coloured runs.
     [Preview("multiplayer: built for Co-op so far")] public sealed class FeedLine
     {
+        // The feeds it goes to ("Combat", "Chat").
         public string[] Feeds = new string[0];
+        // It starts a new block in the feed (as the game's b2h.a()).
         public bool NewBlock;
+        // Its rows, each a list of coloured runs.
         public List<List<FeedRun>> Rows = new List<List<FeedRun>>();
+        // It goes to that feed (name ignoring case, e.g. "Combat").
         public bool In(string feed) { return Feeds.Any(f => string.Equals(f, feed, StringComparison.OrdinalIgnoreCase)); }
+        // Its plain text: each row's runs joined, rows joined with a space.
         public string Text { get { return string.Join(" ", Rows.Select(r => string.Concat(r.Select(x => x.Text).ToArray())).ToArray()); } }
 
-        // One line of text without tabs or line breaks (for a network message), and back.
+        // One line of text without tabs or line breaks (for a network message); Decode turns it back. Tabs, line breaks
+        // and the separator characters (U+001C-U+001E) in run texts become spaces.
         public string Encode()
         {
             var sb = new StringBuilder();
@@ -49,6 +59,7 @@ namespace UnderRailWorks
             return sb.ToString();
         }
         static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Replace('\u001c', ' ').Replace('\u001d', ' ').Replace('\u001e', ' '); }
+        // The line Encode made; null for null or empty text. Runs it can't read are left out.
         public static FeedLine Decode(string text)
         {
             if (string.IsNullOrEmpty(text)) return null;
@@ -76,7 +87,8 @@ namespace UnderRailWorks
         // A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("Notify.FeedLineAdded");
 
-        // A line into this game's feeds, shown as the game shows its own (its font, wrapping, the feed tabs).
+        // A line into this game's feeds, shown as the game shows its own (its font, wrapping, the feed tabs). False:
+        // no line, or no feeds to add it to.
         [Preview("multiplayer: built for Co-op so far")] public static bool AddFeedLine(FeedLine line)
         {
             if (line == null) return false;

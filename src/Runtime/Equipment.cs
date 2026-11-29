@@ -25,27 +25,32 @@ public enum EquipSlot { Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, Secon
 // Arguments of Equipment.Equipped and Unequipped: the character and the item.
 public sealed class EquipChange
 { internal EquipChange() { }
+    // Whose gear changed: the player, or a character on the current map (others raise nothing).
     public Character Character { get; internal set; }
+    // The item that went into the slot (Equipped) or came out of it (Unequipped).
     public Item Item { get; internal set; }
 }
 
 // What a character wears and wields, by slot and in its quick slots, and equipping from code.
 public sealed partial class Equipment
 {
-    // The player is about to put an item into a gear or quick slot (Cancel: it stays where it was).
+    // The player is about to drag an item into a gear slot on the inventory screen (Cancel: it stays where it was).
+    // Not asked for the quick slots so far (their control, b75, fails the check; see EquipAttempt).
     public static readonly Hook<Action<EquipAttempt>> Equipping = new Hook<Action<EquipAttempt>>("Equipment.Equipping");
-    // An item went into one of a character's slots (gear or quick slot), or came out of one.
+    // An item went into one of a character's slots (gear or quick slot), any way (inventory screen, dialog, code).
+    // Raised for the player and characters on the current map.
     public static readonly Hook<Action<EquipChange>> Equipped = new Hook<Action<EquipChange>>("Equipment.Equipped");
+    // An item came out of one of a character's slots (gear or quick slot), any way; as Equipped.
     public static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Equipment.Unequipped");
 
     readonly Func<efk> owner;
     internal Equipment(Func<efk> owner) { this.owner = owner; }
     efk Owner { get { var o = owner(); if (o == null) throw new InvalidOperationException("the character is gone"); return o; } }
 
-    // The item in a slot (null: empty).
+    // The item in a gear slot (null: empty).
     public Item this[EquipSlot slot] { get { var i = Slot(Owner.Gear, slot); return i == null ? null : new Item(i); } }
 
-    // Everything worn or wielded, by slot.
+    // Everything worn or wielded, by slot (empty slots left out; quick slots are in QuickSlots). A copy.
     public IDictionary<EquipSlot, Item> All
     {
         get
@@ -57,7 +62,7 @@ public sealed partial class Equipment
         }
     }
 
-    // The quick slots' items (null for an empty slot), as many as the character has.
+    // The quick slots' items (null for an empty slot), one per enabled quick slot.
     public IList<Item> QuickSlots
     {
         get { return Owner.Gear.d().Where(s => s.Enabled).Select(s => s.Item == null ? null : new Item(s.Item)).ToList(); }
@@ -65,8 +70,9 @@ public sealed partial class Equipment
 
     // Equips an item from the bag the game's way (the slot follows from the item's kind; what was there goes into the
     // bag). Free of AP and requirement checks, as dialog rewards are: a mod that wants them checks them itself.
-    // A weapon goes into the primary slot, or the secondary one with secondary = true.
+    // A weapon goes into the primary slot. False (the item stays in the bag): it isn't in the bag, or no slot takes it.
     public bool Equip(Item item) { return Equip(item, false); }
+    // As Equip(item); a weapon goes into the secondary slot with secondary = true.
     public bool Equip(Item item, bool secondary)
     {
         if (item == null) return false;
@@ -83,7 +89,8 @@ public sealed partial class Equipment
 
     // Puts an item from the bag into a quick slot (index from 0; -1: the first free one), as the game's scripts do
     // (bn.SwapIn: what was there goes back into the bag). bn.a only takes items it knows as quick-slot items, which
-    // medicine like bandages isn't (its quick-slot flag is unset in the data, yet the player can slot it).
+    // medicine like bandages isn't (its quick-slot flag is unset in the data, yet the player can slot it). False: no
+    // free slot, slot out of range or disabled, or the item isn't in the bag. No check that the item fits a quick slot.
     public bool ToQuickSlot(Item item, int slot = -1)
     {
         if (item == null) return false;
@@ -97,7 +104,7 @@ public sealed partial class Equipment
         return true;
     }
 
-    // Takes the item out of a slot into the bag.
+    // Takes the item out of a gear slot into the bag and returns it; null if the slot is empty.
     public Item Unequip(EquipSlot slot)
     {
         var c = Owner;

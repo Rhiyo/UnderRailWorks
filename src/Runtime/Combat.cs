@@ -33,10 +33,11 @@ public sealed class DamagePart
     public override string ToString() { return Amount + " " + Type; }
 }
 
-// Arguments of Combat.ModifyIncomingDamage: the damage parts before shields, threshold and resistances (Cancel: no
-// damage).
+// Arguments of Combat.ModifyIncomingDamage: the damage parts before shields, threshold and resistances (Cancel: the
+// attack becomes a miss, no damage).
 public sealed class IncomingDamage : Cancellable
 { internal IncomingDamage() { }
+    // The character taking the damage (null: its character couldn't be found in the zone).
     public Character Target { get; internal set; }
     // Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
     public Character Attacker { get; internal set; }
@@ -46,8 +47,12 @@ public sealed class IncomingDamage : Cancellable
     public string Ammo { get; internal set; }
     public string AttackerName { get; internal set; }     // as the game records it (no attacker for traps and the like: null)
     public bool ByPlayer { get; internal set; }           // the player attacked
+    // The game rolled a hit (cwt.b). Damage handlers also see misses: Hit false.
     public bool Hit { get; internal set; }
+    // The game rolled a critical hit (cwt.e).
     public bool Critical { get; internal set; }
+    // The damage per type, as the game will apply it (before shields, threshold and resistances); change each part's
+    // Amount. Parts added, removed (counts as 0) or with another Type are not taken.
     public IList<DamagePart> Parts { get; internal set; }
     // Multiplies every part's amount (0: no damage; Cancel: Cancellable turns the attack into a miss).
     public void Scale(float factor) { foreach (var p in Parts) p.Amount = Math.Max(0, (int)Math.Round(p.Amount * factor)); }
@@ -56,6 +61,7 @@ public sealed class IncomingDamage : Cancellable
 // Arguments of Combat.AttackResolved: who attacked whom, whether it hit or was critical, and the health lost.
 public sealed class AttackOutcome
 { internal AttackOutcome() { }
+    // The character attacked (null: its character couldn't be found in the zone).
     public Character Target { get; internal set; }
     // Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
     public Character Attacker { get; internal set; }
@@ -63,23 +69,33 @@ public sealed class AttackOutcome
     public Item Weapon { get; internal set; }
     // The ammunition's type as the game names it (null: not made with a weapon).
     public string Ammo { get; internal set; }
+    // The attacker's name as the game records it (null: no attacker, as for traps).
     public string AttackerName { get; internal set; }
+    // The player made the attack (the attacker's id is the player's).
     public bool ByPlayer { get; internal set; }
+    // It hit: the game rolled a hit and the target's defence gave an outcome (false: a miss).
     public bool Hit { get; internal set; }
+    // The game rolled a critical hit (also set on a miss that was rolled critical: check Hit).
     public bool Critical { get; internal set; }
+    // This attack killed the target (false when Combat.Dying cancelled the death).
     public bool Killed { get; internal set; }
+    // The health the target lost: the sum of Parts.
     public int HealthLost { get; internal set; }
     public IList<DamagePart> Parts { get; internal set; }   // HP damage per type, after resistances
 }
 
-// What sort of attack a hit chance is for: melee, ranged or thrown.
+// What sort of attack a hit chance is for: melee, ranged or thrown (told apart by which of the game's three
+// hit-chance builders ran).
 public enum AttackKind { Melee, Ranged, Thrown }
 
 // Arguments of Combat.ModifyHitChance: the attacker, the target, the kind of attack and the chance to change.
 public sealed class HitChance
 { internal HitChance() { }
+    // Who attacks (null: its character couldn't be found in the zone).
     public Character Attacker { get; internal set; }
+    // Who is attacked (null: its character couldn't be found in the zone).
     public Character Target { get; internal set; }
+    // Melee, ranged or thrown.
     public AttackKind Kind { get; internal set; }
     // 0..1 (the game clamps its own to 0.10-0.95; a mod's value is used as given, within 0..1).
     public double Chance { get; set; }
@@ -88,8 +104,12 @@ public sealed class HitChance
 // Arguments of Combat.ModifyTurnPoints: a fighter's AP and MP for the turn starting, to change.
 public sealed class TurnPoints
 { internal TurnPoints() { }
+    // The fighter whose turn is starting.
     public Character Character { get; internal set; }
+    // Its action points for the turn (the game's, rounded down). Set it to change them; below 0 counts as 0, and left
+    // unchanged the game's own value (with fractions) stays.
     public int ActionPoints { get; set; }
+    // Its movement points for the turn, as ActionPoints.
     public int MovementPoints { get; set; }
 }
 
@@ -98,31 +118,39 @@ public static partial class Combat
 {
     // A character (the player or an NPC's AI) is about to switch weapon sets (Cancel: it doesn't).
     public static readonly Hook<Action<WeaponSwitch>> WeaponSwitching = new Hook<Action<WeaponSwitch>>("Combat.WeaponSwitching");
-    // A character is about to die (any cause). Cancel: it doesn't; it's left at 1 health.
+    // A character in the zone is about to die (any cause). Cancel: it doesn't; it's left at 1 health (or at the health
+    // it has, for a scripted death).
     [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<DeathAttempt>> Dying = new Hook<Action<DeathAttempt>>("Combat.Dying");
-    // A character about to reload (Cancel: it doesn't; the action ends without AP spent on loading).
+    // A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it
+    // doesn't; the reload step ends as the game's failed ones do (nothing loaded).
     public static readonly Hook<Action<Reload>> Reloading = new Hook<Action<Reload>>("Combat.Reloading");
-    // A reload went through (ammo loaded).
+    // A reload went through (the reload step finished; also an unload: Ammo null).
     public static readonly Hook<Action<Reload>> Reloaded = new Hook<Action<Reload>>("Combat.Reloaded");
     // A character died (any cause; its status effects are already cleared: CharacterDying comes before).
     public static readonly Hook<Action<Character>> CharacterDied = new Hook<Action<Character>>("Combat.CharacterDied");
     // Just before the game handles a death: the character still has its status effects (the game clears them while
     // it dies: measured, none left at CharacterDied) and gear. Killer: who dealt the blow, when known.
     public static readonly Hook<Action<Character, Character>> CharacterDying = new Hook<Action<Character, Character>>("Combat.CharacterDying");
-    // Combat started / ended.
+    // A fight started (one wasn't going before the game's crp.ahn; not raised again when others join it).
     public static readonly Hook<Action> Started = new Hook<Action>("Combat.Started");
+    // The fight is ending (before the game's crp.ahr ends it; Combat.InCombat still true).
     public static readonly Hook<Action> Ended = new Hook<Action>("Combat.Ended");
 
+    // A fighter's turn started (the player's or an NPC's): the character whose turn it is now (Combat.Current).
     public static readonly Hook<Action<Character>> TurnStarted = new Hook<Action<Character>>("TurnStarted");
+    // The current fighter's turn is about to end (only when the game really ends it, not for an ignored request).
     public static readonly Hook<Action<Character>> TurnEnding = new Hook<Action<Character>>("TurnEnding");
+    // A round ended: the number of the round that ended (Combat.Round is then the next one).
     public static readonly Hook<Action<int>> RoundEnded = new Hook<Action<int>>("RoundEnded");
     // Change a fighter's AP and MP for the turn starting (after the game refilled them).
     public static readonly Hook<Action<TurnPoints>> ModifyTurnPoints = new Hook<Action<TurnPoints>>("ModifyTurnPoints");
     // Change a hit chance (also what the game's targeting preview shows).
     public static readonly Hook<Action<HitChance>> ModifyHitChance = new Hook<Action<HitChance>>("ModifyHitChance");
-    // Change damage before the target's shields, threshold and resistances (every damage source).
+    // Change damage before the target's shields, threshold and resistances (every damage source). Not raised for a
+    // target already dead, nor for damage dealt from inside damage handlers past 3 levels deep.
     public static readonly Hook<Action<IncomingDamage>> ModifyIncomingDamage = new Hook<Action<IncomingDamage>>("ModifyIncomingDamage");
-    // After an attack or any damage was applied.
+    // After an attack or any damage was applied (misses too: Hit false). Not raised for an attack on a corpse (except
+    // the one that killed it), nor past 3 levels of damage dealt from inside damage handlers.
     public static readonly Hook<Action<AttackOutcome>> AttackResolved = new Hook<Action<AttackOutcome>>("AttackResolved");
 
     // d4n's fields b (amc), c (AP), d (MP) share names with methods: by reflection.
@@ -177,14 +205,18 @@ public static partial class Combat
     static readonly System.Reflection.FieldInfo FightersField = typeof(crp).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(System.Collections.Generic.Dictionary<efk, d4n>));
     // Whose turn it is (null outside combat).
     public static Character Current { get { var m = Manager; var e = m == null || !m.ahg() ? null : m.ahe(); var f = Fighter(e); return f == null ? null : Character.Of(f.a8()); } }
+    // The fight's round, from 1 when a fight starts; counted by Works (kept after the fight ends, until the next).
     public static int Round { get; internal set; }
 
     // What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl:
     // euf.h, less with a feat); moving between those slots is free. 0 outside a fight.
     [Preview("multiplayer: built for Co-op so far")] public static int GearSwapCost(Character c) { var a = c == null || !(c.Entity is c5x) ? null : ((c5x)c.Entity).GetAspect<amc>(); return a == null || a.aa() == null || !InCombat ? 0 : euf.h(a.aa()); }
-    // A fighter's AP and MP (as the combat panel shows them); 0 outside combat.
+    // A fighter's AP (as the combat panel shows them, rounded down); 0 outside combat or when c isn't in the fight.
     public static int ActionPoints(Character c) { var e = Entry(c); return e == null ? 0 : (int)Ap(e); }
+    // Sets a fighter's AP now (any fighter, not only the current one). Does nothing outside combat or when c isn't in
+    // the fight.
     public static void SetActionPoints(Character c, int ap) { var e = Entry(c); if (e != null) SetAp(e, ap); }
+    // A fighter's MP (as the combat panel shows them, rounded down); 0 outside combat or when c isn't in the fight.
     public static int MovementPoints(Character c) { var e = Entry(c); return e == null ? 0 : (int)Mp(e); }
     // Any fighter's entry (crp.ahu(character data)), not only the current one's.
     static d4n Entry(Character c)
@@ -195,10 +227,9 @@ public static partial class Combat
         return data == null || data.aa() == null ? null : m.ahu(data.aa());
     }
 
-    // A line in the chat/combat log, and floating text over a character (the game's own).
     // A line in the combat feed (the log during fights; Notify.Log writes to the chat feed, which a fight hides), as the
     // game's own combat lines (vr, shown through bey.a when the player's side is involved). {0} in the text is the
-    // actor's name (default: the player).
+    // actor's name (default: the player). Without an actor (no player either), it goes to Notify.Log.
     public static void Log(string text, Color? colour = null, Character actor = null)
     {
         actor = actor ?? World.Player;
@@ -212,7 +243,8 @@ public static partial class Combat
     static efk CharacterData(Character c) { var e = c.Entity as c5x; var a = e == null ? null : e.GetAspect<amc>(); return a == null ? null : a.aa(); }
     // Damage the game's way (as its traps and scripts do: Defense.a with a hit): resistances and thresholds when
     // resistances is true, shields, the combat log, death, and Works' damage events. type: Mechanical, Heat, Cold,
-    // Electricity, Acid, Energy, Bio. Returns the health it took (0 when dead already or immune).
+    // Electricity, Acid, Energy, Bio (any other name throws ArgumentException). Returns the health it took (0 when
+    // dead already, immune or absorbed, or amount <= 0).
     public static int Damage(Character target, int amount, string type = "Mechanical", Character source = null, bool resistances = true)
     {
         var data = target == null ? null : target.GameData;

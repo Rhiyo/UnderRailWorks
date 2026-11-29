@@ -14,10 +14,30 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
   `Combat.InCombat`); `Progression.CanLevelUp` -> `BelowLevelCap`; 54 events moved from `GameEvents` to their areas
   (old names kept as [Obsolete]); the NeedsTheRealGame C# events -> hooks on `Simulation`. Rules for new API:
   API-RULES.md, the `works-api-change` skill, checks in apidoc.py (tools/apidoc/exceptions.txt: what predates them).
-- [ ] **From the same review, to decide before 1.0:** World's new-game and session functions (about 15) into a class
-  of their own; argument objects for the 48 older events that pass loose values (tools/apidoc/exceptions.txt
-  [loose-events]); merging the death events (`Combat.Dying`, `CharacterDying`, `CharacterDied`), the two XP ones and
-  the two level-up ones; merchant members off `Character` into `character.Merchant`.
+- [ ] **From the same review, to decide before 1.0** (proposals, Nov 30; nothing done yet):
+  - *6. Session functions off `World`:* `StartNewGame`, `StartNewGameAs` (x2), `ChooseNewGameRules` (x2),
+    `OpenCharacterCreation` (x2), `CreationImport`, `CharacterFileProblems`, `QuitToMainMenu`, `EndGame`,
+    `MakePlayer`, `ExperienceSystemName` into a `Session` class. All are Preview except `World.ExportPlayer`, so this
+    can also wait until after the first release without breaking stable mods.
+  - *7. Argument objects for the older events that pass loose values* (exceptions.txt [loose-events]; the WorldDraw
+    and Online ones are Preview). Stable ones that would change: `GameEvents.ZoneLoaded(string, bool)` ->
+    `ZoneLoad { Zone, FirstVisit }`; `Saving`/`Saved(string)` -> `SaveWrite { Name }`; `Dialogs.Started(string,
+    Character)` / `Ended(string)` -> `DialogInfo { Name, With }`; `Containers.Opened(Container, Character, bool)` /
+    `ItemTaken(Container, Item, Character)`; `Quests.Changed(string, QuestState)`; `Progression.LeveledUp(int)`,
+    `ExperienceGained(int)`, `CharacterExperienceGained(Character, int)`; `Party.FollowerArrived(Character,
+    Character)`; `Combat.CharacterDying(Character, Character)` / `CharacterDied(Character)`;
+    `CharacterCreation.Exporting(string)`; `Trade.Dealt`, `CustomStats.Changed`, `Markers.Changed`,
+    `Mods.Reloaded`, `Hud.VisibilityChanged`, `UiEvents.HudDestroyed`, `NewGameOptions.Applied`. Events without
+    arguments (`NewGame`, `Combat.Started`...) can stay. A changed delegate type can't keep the old name working, so
+    each is a break for every mod using it: do it before the first release that others build on, or not at all.
+  - *8. Merge overlapping events:* death (`Combat.Dying` preview + cancellable, `CharacterDying`, `CharacterDied`)
+    -> `Dying` (cancellable, before) and `Died` (after), both with a `Death { Character, Killer }`; XP
+    (`ExperienceGained` for the player, `CharacterExperienceGained` for anyone) -> one `ExperienceGained` with an
+    `XpGained { Character, Amount, Reason }`; level-up (`LeveledUp(int)` player, `LevelUpAccepted(Character)`
+    preview) -> one `LeveledUp` with `LevelUp { Character, Level }`. Overlaps with 7.
+  - *9. Merchant members into `character.Merchant`* (null when not a merchant): `IsMerchant`, `Stock`, `Markup`,
+    `StoreName`, `MakeMerchant` (stays on Character), `SetStock`/`AddToStock`/`RemoveFromStock` (Preview).
+    Character has 96 public members; this is tidiness, not correctness.
 - [ ] **A comment-accuracy pass**: each public comment checked against its code (the review looked at design, not
   that), and the 671 members without a description (exceptions.txt [undocumented]) written.
 - [ ] **When to call it 1.0.** Raise `WorksApi.Major`/`Minor` to 1.0 (WorksMod.cs) and every shipped mod's

@@ -25,14 +25,21 @@ namespace UnderRailWorks
     public sealed class ModAbility
     { internal ModAbility() { }
         internal WorksMod Owner;
+        // The id of the mod that added it.
         public string Mod { get { return Owner.Id; } }
+        // The id the mod gave it in Abilities.Add.
         public string Id { get; internal set; }
+        // Its shown name (also its key's name in Controls, and in Use's refusals).
         public string Name { get; internal set; }
+        // Its description, as given to Abilities.Add.
         public string Description { get; internal set; }
+        // AP it costs in turn-based combat (taken after Used, never below 0 AP); nothing outside combat.
         public int ApCost { get; set; }
         public int Cooldown { get; set; }          // in turns (5 s of game time out of combat)
+        // What it is used on (Self: Used gets the user as the target).
         public AbilityTarget Target { get; internal set; }
         public int Range { get; set; }                      // tiles, for Character targets (0: any distance)
+        // Its keybind (players change it in Controls; the default key from Abilities.Add).
         public Keybind Key { get; internal set; }
         internal string IconFile;
         Texture2D icon;
@@ -40,6 +47,7 @@ namespace UnderRailWorks
         internal Texture2D Icon { get { if ((icon == null || icon.IsDisposed) && IconFile != null) icon = Assets.Texture(Owner, IconFile); return icon; } }
         // Shown and usable only while true for the player (null: always), e.g. c => c.HasFeat(feat.Key).
         public Func<Character, bool> Available { get; set; }
+        // It was used: (the user, the target: the user itself for Self). The mod's effect goes here.
         public event Action<Character, Character> Used;
 
         // Turns left before it can be used again (0: ready).
@@ -55,7 +63,9 @@ namespace UnderRailWorks
             }
         }
 
-        // Uses it as the player would (the checks, AP and cooldown included). Returns why not, or null when done.
+        // Uses it as the player would (the checks, AP and cooldown included): Available, cooldown, a living target in
+        // Range for Character, and in combat the player's turn with ApCost AP. Returns why not (a line for the player),
+        // or null when done.
         public string Use(Character target = null)
         {
             var p = World.Player;
@@ -98,6 +108,7 @@ namespace UnderRailWorks
             AbilityBars.Dirty = true;
             return a;
         }
+        // The abilities mod added, in the order added.
         public static IList<ModAbility> Of(WorksMod mod) { return All.Where(a => a.Owner == mod).ToList(); }
     }
 }

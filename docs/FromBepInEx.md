@@ -7,7 +7,8 @@ carry over; two things change.
    the interface...). Where you still need Harmony on the game's code, find the method by **stable name**
    (`GameCode`), never by its scrambled name: scrambled names change with every game patch, stable names don't.
 2. **It runs on Works' engine:** the game is 64-bit on .NET 10 with FNA (an XNA 4.0 reimplementation). XNA types are
-   the same; WinForms, `BinaryFormatter` and other .NET Framework-only APIs aren't there.
+   the same, and most .NET Framework code runs unchanged; .NET Framework-only features that modern .NET dropped
+   (creating AppDomains, .NET Remoting, `.exe.config` files) aren't there.
 
 | BepInEx | UnderRailWorks |
 |---|---|
@@ -15,9 +16,9 @@ carry over; two things change.
 | `public override void Load()` | `public override void Load()` (then `PostLoad()` once every mod has loaded) |
 | `[BepInDependency("other", ">=1.2")]` | `"requires": ["other >= 1.2"]` in mod.json (`optional`, `incompatible` too) |
 | `Config.Bind("Section", "Key", 5, "Description")` | a `ModConfig` class with fields and attributes: Works writes `settings.ini` and builds the page in Options -> Works (`GetConfig<T>()`) |
-| `Log.LogInfo(...)` | `Log.Info(...)` (`UnderRailWorks.log`, with your mod's name) |
+| `Log.LogInfo(...)` | `Log.Info(...)` (your mod's `Log`: a line in `UnderRailWorks.log` with your mod's name, written with `Log=1` in UnderRailWorks.ini; `Log.Error` always) |
 | `new Harmony(guid).PatchAll()` | the same Harmony (`new HarmonyLib.Harmony("YourMod")`, `<UseHarmony>true</UseHarmony>` in the project) |
-| `[HarmonyPatch(typeof(c58), nameof(c58.wx))]` | `GameCode.Method("T01234", "M7")`: a stable name (`works.gamecode of c58` in the game's console gives it) |
+| `[HarmonyPatch(typeof(c58), nameof(c58.wx))]` | `GameCode.Method("T01234", "M7")`: a stable name (`works.gamecode of c58` in the game's console gives it; `GameCode` is [Preview](Versioning.md)) |
 | `BepInEx/plugins/YourPlugin.dll` | `Mods/YourMod/YourMod.dll` + `mod.json` |
 | `BepInEx/config/guid.cfg` | `Mods/YourMod/settings.ini` |
 | started from `BepInEx.NET.Framework.Launcher.exe` | started from Steam as usual (the patcher installs Works once) |
@@ -100,7 +101,10 @@ capture worked. What has to change:
 
 - **An in-game config menu:** Options -> Works builds a page from your `ModConfig`; no ConfigurationManager needed.
 - **Hot reload:** Works reloads mods without restarting (Mods screen; `works.reload YourMod` in the console).
-- **A console:** the game's console (the ` key) with Works' commands; add your own with `Commands.Add`.
-- **Mod managers:** Works reads `--mods-path <folder>` (and `--works-root <folder>`) so a manager can keep profiles outside the game. Then the manager installs, updates and removes mods (Works checks no updates) while the Mods screen switches and orders them; a mod the manager switched off (its files renamed `*.old`, as r2modman does) is listed as off there and never loaded.
+- **A console:** the game's console (the `` ` `` key) with Works' commands; add your own with `Commands.Add`.
+- **Mod managers:** Works reads `--mods-path <folder>` (and `--works-root <folder>`) so a manager can keep profiles
+  outside the game. Then the manager installs, updates and removes mods (Works checks no updates) while the Mods
+  screen switches and orders them; a mod the manager switched off (its files renamed `*.old`, as r2modman does) is
+  listed as off there and never loaded.
 
 More: [Modding guide](ModdingGuide.md), [Cookbook](Cookbook.md), the [API reference](api/index.md).

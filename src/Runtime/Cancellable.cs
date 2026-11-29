@@ -12,33 +12,105 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
     // The base of event arguments with a veto: a handler sets Cancel and the game's step doesn't happen.
-    public class Cancellable { internal Cancellable() { } public bool Cancel { get; set; } }
+    public class Cancellable
+    {
+        internal Cancellable() { }
+        // Set to true to stop the game's step (each event's comment says what that means for it).
+        public bool Cancel { get; set; }
+    }
     // Arguments of Trade.Opening: the merchant whose barter window is about to open (Cancel: it doesn't).
-    public sealed class TradeStart : Cancellable { internal TradeStart() { } public Character Merchant { get; internal set; } }
+    public sealed class TradeStart : Cancellable
+    {
+        internal TradeStart() { }
+        // The merchant whose barter window is about to open.
+        public Character Merchant { get; internal set; }
+    }
     // Arguments of Containers.Opening: who is about to open which container (Cancel: it stays shut).
-    public sealed class ContainerOpen : Cancellable { internal ContainerOpen() { } public Container Container { get; internal set; } public Character Character { get; internal set; } }
-    // The player dropping an item on the ground (dragged out of a window onto the world). Cancel: it goes back where
-    // it came from.
-    [Preview("multiplayer: built for Co-op so far")] public sealed class ItemDrop : Cancellable { internal ItemDrop() { } public Item Item { get; internal set; } public Character Character { get; internal set; } }
+    public sealed class ContainerOpen : Cancellable
+    {
+        internal ContainerOpen() { }
+        // The container about to be opened.
+        public Container Container { get; internal set; }
+        // Who is opening it.
+        public Character Character { get; internal set; }
+    }
+    // Arguments of Items.Dropping: the player (Character, always World.Player) dropping an item (Item) on the ground
+    // (dragged out of a window onto the world). Cancel: it goes back where it came from.
+    [Preview("multiplayer: built for Co-op so far")] public sealed class ItemDrop : Cancellable
+    {
+        internal ItemDrop() { }
+        // The item being dropped.
+        public Item Item { get; internal set; }
+        // Who drops it (the player: World.Player).
+        public Character Character { get; internal set; }
+    }
     // Arguments of Containers.ItemTaking: who is about to take which item from which container (Cancel: it stays).
-    public sealed class ItemTake : Cancellable { internal ItemTake() { } public Container Container { get; internal set; } public Item Item { get; internal set; } public Character Character { get; internal set; } }
+    public sealed class ItemTake : Cancellable
+    {
+        internal ItemTake() { }
+        // The container the item is in.
+        public Container Container { get; internal set; }
+        // The item about to be taken.
+        public Item Item { get; internal set; }
+        // Who takes it.
+        public Character Character { get; internal set; }
+    }
     // Arguments of Dialogs.Starting: the conversation about to start and with whom; Name can be changed.
-    public sealed class DialogStart : Cancellable { internal DialogStart() { } public string Name { get; set; } public Character With { get; internal set; } }
-    // The player putting an item into a gear or quick slot (Cancel: it stays where it was). The game's own scripted
-    // equips (NPC loadouts, Items.ToQuickSlot) aren't asked.
-    public sealed class EquipAttempt : Cancellable { internal EquipAttempt() { } public Character Character { get; internal set; } public Item Item { get; internal set; } }
-    // The player about to leave the zone (an exit, a door between maps, a script, World.Travel). To: the destination
-    // zone's id, Entry: the entry point there.
-    public sealed class ZoneLeave : Cancellable { internal ZoneLeave() { } public string From { get; internal set; } public string To { get; internal set; } public string Entry { get; internal set; } public Character Character { get; internal set; } }
-    // A character (the player or an NPC's AI) about to switch between its primary and secondary weapon.
-    public sealed class WeaponSwitch : Cancellable { internal WeaponSwitch() { } public Character Character { get; internal set; } public bool ToSecondary { get; internal set; } }
+    public sealed class DialogStart : Cancellable
+    {
+        internal DialogStart() { }
+        // The conversation's name, as Dialogs.Start takes it; set it to open another conversation instead.
+        public string Name { get; set; }
+        // The character the player talks to.
+        public Character With { get; internal set; }
+    }
+    // Arguments of Equipment.Equipping: the player (Character) dragging an item (Item) into a gear slot on the
+    // inventory screen (Cancel: it stays where it was). Quick slots aren't asked so far: their control (b75) isn't the
+    // generic gear slot the check looks for. Nor are the game's scripted equips (NPC loadouts) or
+    // Equipment.Equip/ToQuickSlot. ItemMoves.MoveAs's moves are, with its character as the player.
+    public sealed class EquipAttempt : Cancellable
+    {
+        internal EquipAttempt() { }
+        // Whose slot the item is going into.
+        public Character Character { get; internal set; }
+        // The item being equipped.
+        public Item Item { get; internal set; }
+    }
+    // A character about to leave the zone: the player (GameEvents.ZoneLeaving: an exit, a door between maps, a script,
+    // World.Travel) or another character (Zones.CharacterLeaving). Character: who; From: the current zone's id; To: the
+    // destination zone's id; Entry: the entry point there.
+    public sealed class ZoneLeave : Cancellable
+    {
+        internal ZoneLeave() { }
+        // The current zone's id.
+        public string From { get; internal set; }
+        // The destination zone's id.
+        public string To { get; internal set; }
+        // The entry point in the destination zone.
+        public string Entry { get; internal set; }
+        // Who is leaving.
+        public Character Character { get; internal set; }
+    }
+    // Arguments of Combat.WeaponSwitching: a character (the player or an NPC's AI) about to switch between its primary
+    // and secondary weapon (Character), to the secondary one (ToSecondary true) or back. Not raised for a switch to the
+    // set already in hand.
+    public sealed class WeaponSwitch : Cancellable
+    {
+        internal WeaponSwitch() { }
+        // Who is switching.
+        public Character Character { get; internal set; }
+        // True: to the secondary weapon set; false: back to the primary one.
+        public bool ToSecondary { get; internal set; }
+    }
     // Arguments of Crafting.Attempting: the blueprint about to be crafted and its components (Cancel: nothing is made).
     public sealed class CraftAttempt : Cancellable
     {
         internal CraftAttempt() { }
+        // The blueprint's name as the crafting window shows it.
         public string Blueprint { get; internal set; }
-        // The blueprint's id (Crafting's Blueprint.Id) and the components in the window's slots by slot name.
+        // The blueprint's id (Crafting's Blueprint.Id).
         [Preview("multiplayer: built for Co-op so far")] public string BlueprintId { get; internal set; }
+        // The items in the window's component slots, by slot name (empty slots left out).
         [Preview("multiplayer: built for Co-op so far")] public IDictionary<string, Item> Components { get; internal set; }
     }
     // A new game's character creation was accepted (CharacterCreation.Accepted): the character as made, before the game
@@ -49,9 +121,14 @@ namespace UnderRailWorks
     {
         internal au2 Sheet;
         internal NewCharacter() { }
+        // The character's name as entered in creation.
         public string Name { get; internal set; }
+        // Set true to cancel the start: the game doesn't start and the main menu comes back.
         public bool BackToMainMenu { get; set; }
+        // Writes the character as a .char file at path (folders made as needed), dated now, with this game's version,
+        // expansions and difficulty. False: no game state to take them from. A write error is thrown.
         public bool ExportTo(string path) { return World.WriteSheet(Sheet, path, DateTime.Now); }
+        // The same, with the date the file records as made.
         public bool ExportTo(string path, DateTime made) { return World.WriteSheet(Sheet, path, made); }
     }
 

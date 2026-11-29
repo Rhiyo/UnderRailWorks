@@ -5,7 +5,7 @@
 //   var w = Ui.Window(this, "cam", "Front door", 420, 300);
 //   var view = Ui.WorldView(400, 260, new Vector2(30, 12));
 //   Ui.Add(w, view, 10, w.Top + 4);
-//   view.Center = World.Player.Position2D;     // look somewhere else
+//   view.Center = new Vector2(World.Player.Position.X, World.Player.Position.Y);     // look somewhere else
 // Each view draws the area again every frame: keep them small and few.
 using System;
 using Microsoft.Xna.Framework;
@@ -55,7 +55,7 @@ namespace UnderRailWorks
         internal UiWorldView(mv view) : base(new UiClipControl { Size = view.Size }) { this.view = view; Control.aox(view); }
         mv View { get { return view; } }
 
-        // The map position it is centred on (tiles). Setting it looks there.
+        // The map position it is centred on (tiles). Setting it looks there (at height 0).
         public Vector2 Center
         {
             get { var p = View.an9().t1(); return new Vector2(p.X, p.Y); }
@@ -65,7 +65,8 @@ namespace UnderRailWorks
 
     public static partial class Ui
     {
-        // A view of the player's area, width x height, centred on centre (null: the player). Null without a game.
+        // A view of the player's area, width x height (interface units), centred on centre (map tiles; null: the
+        // player). Add it to a panel or window with Ui.Add. Null without a game or a player in an area.
         public static UiWorldView WorldView(int width, int height, Vector2? centre = null)
         {
             var game = bpo.GetService<cnk>(); var scene = bpo.GetService<li>();

@@ -1,5 +1,14 @@
 # Multiplayer (co-op) mod: design notes and open questions
 
+!!! note "For mod authors"
+    This page is the design log of the Co-op mod ([`mods/Coop`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods/Coop), not released yet), oldest
+    decisions further down; version numbers in headings are Co-op's development builds. Short names like `d6f.d1` are
+    the game's scrambled (obfuscated) names, recorded for whoever works on Works. What a mod author needs: set
+    `"multiplayer": "client"` in `mod.json` when your mod only changes this player's screen (the default `"both"`
+    means every player needs it, same version); use `Party.Members` when you mean "the players" rather than
+    `World.Player`; and read "Other mods in co-op" and "Making other mods work in co-op" below. Works' multiplayer API
+    (`Simulation`, `Online`, `PlayerScreens`...) is **[Preview](Versioning.md)**: built for Co-op so far.
+
 Started 2026-11-11. The final test of the framework: a co-op mod (mods/Coop, 0.7). This file records what the
 player wants, what is known about the game, what was built and measured, and the questions still open.
 
@@ -284,7 +293,7 @@ Tested in game (test zone and Station Alpha, the player in god mode):
   Co-op window over the menu: joining, choosing and playing work without loading a save (tested against a scripted
   host). The address box didn't accept `.` or `:` before (Works' Ui.Ask now takes extra characters).
 - Works fix found on the way: HUD parts the player had placed were only reserved when the stacking reached them, so
-  a later-stacked one (the Layout button) could end up on top of another (Hud.Flow).
+  a later-stacked one (the Layout button) could end up on top of another (fixed inside Works' HUD stacking).
 
 ## Step 3 so far (2026-11-11, Co-op 0.4): the joiner in the host's world
 
@@ -354,8 +363,9 @@ joiner makes theirs (they only enter once it's done); conversations don't interr
 ## Enemy targeting (Co-op 1.11, 2026-11-13)
 
 - Bug: after the first save while a player character was in the world (and the world is saved for every join),
-  enemies stopped starting fights. Works' World.Adopt made a Placement with the default Friendly = true, so putting
-  the character back after the save made it passive and neutral. Adopt now leaves the character as it is.
+  enemies stopped starting fights. Works' internal Adopt (which takes over a character as a placement) made a Placement
+  with the default Friendly = true, so putting the character back after the save made it passive and neutral. Adopting
+  now leaves the character as it is.
 - Enemies go for joined players as for the host (tested: a Rathound next to Mira targeted and bit her).
 - Bug: every co-op body had the player's own entity id (the game builds player bodies with one fixed id, aju.a).
   The game keys AI memory, targets and entity references by that id, so an enemy that noticed one player could never
@@ -407,7 +417,7 @@ joiner makes theirs (they only enter once it's done); conversations don't interr
   use sends the object's tile as well, and the host falls back to the container on that tile. Tested: a JKK
   Gunslinger killed on the host; the joiner opened its own copy of the corpse and got the host's corpse's 9 items.
 - Found on the way: Works skipped mod placements on copies, which also blocked Co-op's own mirroring of spawned
-  characters (fixed: skipped only outside the copy's own changes, Simulation.Applying).
+  characters (fixed: skipped only outside the copy's own changes, `Simulation.Apply`).
 - Hostility mirrors (POS carries hostile/neutral): an NPC turning on the players on the host does so on joiners, so
   their click attacks rather than talks. Tested with Waylon.
 
@@ -473,10 +483,9 @@ on top of Co-op.
   joiner's bag.
 - **Level-ups:** spent on the joiner's own character screen; when their sheet comes back with a higher level the host
   raises Progression.LeveledUp as them (Party.LeveledUp). Not seen in game yet.
-- **Still not covered:** mod buttons (Ui.Button) clicked on a joiner's machine that change the world: refused there,
-  not forwarded (a button can't be found again on the host the way a key can); and before that a mod's keys
-  and buttons on a joiner's machine run against the copy (refused); level-ups happen on the joiner's screen
-  (Progression.LeveledUp doesn't fire on the host). World.Player is not changed outside an action: HUD mods, minimaps and windows
+- **Still not covered (at Co-op 1.1):** mod buttons (Ui.Button) clicked on a joiner's machine that change the world:
+  refused there, not forwarded (forwarded since Co-op 1.9, see "Status effects, mod buttons"); level-ups happen on
+  the joiner's screen (Progression.LeveledUp doesn't fire on the host). World.Player is not changed outside an action: HUD mods, minimaps and windows
   mean "this screen's player".
 - **Building on Co-op.** Co-op's rules can each be switched off by a mod doing it its own way (CoopApi):
   TravelTogether, EveryoneListens, ConversationsPause, SharesXp; plus IsMirror, PlayerOf, CharacterOf, SendWorld,
@@ -580,8 +589,9 @@ simulate it on their own machine.
    (asynchronous: the save waits a moment, or saves what it has and the next save catches up).
 5. **The world map.** Each machine shows its own player's zone (as the game does); the host also outlines the
    joiners' zones, and each joiner the others' (the eg0 postfix).
-6. **Works APIs this needs:** `Zones.Store(zoneId)` / `Zones.Export(zoneId)` / `Zones.Import(zoneId, blobs)`,
-   `GlobalState.Snapshot()` / `Diff(a, b)` / `Apply(diff)`, `WorldMap.Outline(zoneId, colour)`.
+6. **Works APIs this needs (first estimate; separate zones were later taken out of Co-op):** storing, exporting and
+   importing a zone, a snapshot / diff / apply of the global state, and outlining a zone on the world map. What
+   exists in Works now: `Zones.Export(zoneId)` / `Zones.Import(data)` and `WorldMap.Mark` (both Preview).
 - Risks: saves (an imported zone must stay loadable by the stock game: the blobs are the game's own format, so they
   should); scripts that run on zone entry for "the player" running on the joiner's machine; merchants (stored with
   their zone, so they move with it).
@@ -589,7 +599,7 @@ simulate it on their own machine.
 ## Same mods for everyone; Co-op first (Nov 2026)
 
 - **Which mods must match.** A mod.json says `"multiplayer": "client"` when it only changes this player's own screen
-  (Minimap, HUD Layout, Movable Windows, Quest Tracker, Scanner, Status Board, Occluded Characters...); the default
+  (Minimap, HUD Layout, Movable Windows, Quest Tracker, Scanner, Status Board, Wall Vision...); the default
   `"both"` means every player needs it at the same version. HELLO carries the joiner's "both" mods (`Mods.Running(true)`,
   id@version); the host compares with its own (`Mods.Differences`) and refuses with what differs ("only the host has:
   Grudges 1.0.0; other versions: Fair Trade 9.9.9 / 1.0.0"), and tells the host. Like tModLoader's mod sides and
@@ -613,12 +623,13 @@ first. What that can and can't mean:
 - **"The player" vs "the players".** A mod that gives the player an item, heals the player or checks the player's
   skill means one character. Works now has `Party.Members` (the player + co-op characters): a mod written against it
   works in co-op without knowing about Co-op. Co-op fills it.
-- **Next steps (not built):** (1) a Works flag for "this game is a mirror" so Works' world-changing calls (Spawn,
-  Place, Inventory.Add, Variables...) do nothing on joiners unless the mirror itself makes them; (2) Works events that
-  are about the player (Inventory.ItemAdded, LevelUp, Equipped...) also raised for party members, marked with the character;
-  (3) mod UI (popups, windows) that a joiner's action triggers on the host shown on that joiner instead (a remote
-  UI: the hardest; until then it shows on the host). Patching Works itself from Co-op (Harmony on Works' methods)
-  would work for (1), but the flag is cleaner and keeps Works the one place that knows.
+- **Next steps, as planned then (since built, see "Other mods in co-op"):** (1) a Works flag for "this game is a
+  mirror" so Works' world-changing calls (Spawn, Place, Inventory.Add, Variables...) do nothing on joiners unless the
+  mirror itself makes them (`Simulation.IsMirror`); (2) Works events that are about the player (Inventory.ItemAdded,
+  LevelUp, Equipped...) also raised for party members (`Party.Acting`: `World.Player` is the acting member during
+  their action); (3) mod UI (popups) that a joiner's action triggers on the host shown on that joiner instead
+  (`PlayerScreens`). Patching Works itself from Co-op (Harmony on Works' methods) would have worked for (1), but the
+  flag is cleaner and keeps Works the one place that knows.
 
 ## Plan
 

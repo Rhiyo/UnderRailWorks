@@ -34,31 +34,37 @@ namespace UnderRailWorks
         // file-based Replace / Icons / MainMenu calls from Load: they load when needed) or if the file can't be read.
         public static Texture2D Texture(WorksMod mod, string file) { return AssetStore.Load(Path.Combine(mod.Info.Folder, file)); }
 
-        // A sound from the mod's folder (16-bit PCM WAV), loaded once.
+        // A sound from the mod's folder (16-bit PCM WAV), loaded once; null if the file can't be read (logged, not
+        // tried again).
         public static SoundEffect Sound(WorksMod mod, string file) { return AssetStore.LoadSound(Path.Combine(mod.Info.Folder, file)); }
 
         // The game draws the mod's picture instead of its own texture gameAsset (its name under data, without the
-        // extension, e.g. "Portraits\\Male\\m_01"; ContentIndex lists them). Same size as the original for sprite sheets
-        // and atlases (their cells and hit-test shapes stay the game's); any size for whole pictures.
+        // extension, e.g. "Portraits\\Male\\m_01"; GameTextures lists them). Same size as the original for sprite
+        // sheets and atlases (their cells and hit-test shapes stay the game's); any size for whole pictures.
         public static void Replace(WorksMod mod, string gameAsset, string file) { AssetStore.Replace(mod.Id, gameAsset, Path.Combine(mod.Info.Folder, file)); }
+        // The same with a texture the mod made: used as given (not premultiplied as pictures from files are). It is
+        // never unloaded by the game's cache.
         public static void Replace(WorksMod mod, string gameAsset, Texture2D texture) { AssetStore.Replace(mod.Id, gameAsset, texture); }
 
-        // Writes one of the game's textures to a PNG (to edit for a replacement or a texture pack). False if it isn't
-        // a texture or the graphics aren't up.
+        // Writes one of the game's textures to a PNG (to edit for a replacement or a texture pack; folders made as
+        // needed). False if it isn't a texture, it can't be loaded or written (logged), or the graphics aren't up.
         public static bool Export(string gameAsset, string pngFile) { return AssetStore.Export(gameAsset, pngFile); }
 
-        // What the game has loaded now, by name (to find the texture behind something on screen).
+        // What the game's resource cache holds now, by name (to find the texture behind something on screen); empty
+        // before the cache is ready.
         public static IList<string> Loaded { get { return AssetStore.LoadedNames(); } }
 
-        // Every texture the game has, by name (from data's .xnb files).
+        // Every asset name in the game's data folder (each .xnb file, without the extension: textures, and sounds and
+        // other content too), as Replace and Export take them.
         public static IList<string> GameTextures { get { return AssetStore.GameNames().ToList(); } }
     }
 
     // Icons from pictures in a mod's folder: new icon names, and item icons by item code.
     public static class Icons
     {
-        // A new icon name for a picture in the mod's folder (drawn scaled into the icon's square): use it wherever the
-        // game takes an icon name.
+        // A new icon name ("works:<mod>:<id>") for a picture in the mod's folder (drawn scaled into the icon's square):
+        // use it wherever the game takes an icon name. Throws ArgumentException for no file or one outside the mod's
+        // folder; a missing file is logged.
         public static string Add(WorksMod mod, string id, string file)
         {
             var name = "works:" + mod.Id + ":" + id;
@@ -67,6 +73,7 @@ namespace UnderRailWorks
         }
 
         // Items with this code show the picture as their icon (inventory, quick slots, trade, containers, tooltips).
+        // Throws as Add.
         public static void SetItemIcon(WorksMod mod, string itemCode, string file) { AssetStore.ItemIcon(itemCode, Add(mod, "item." + itemCode, file)); }
     }
 
@@ -74,7 +81,9 @@ namespace UnderRailWorks
     public static partial class MainMenu
     {
         // The picture behind the main menu (and the other full-screen menus that use the same art: options, loading a
-        // game). Works' BackgroundFit setting decides between cropping and letterboxing it.
+        // game). Works' BackgroundFit setting decides between cropping and letterboxing it. file: a picture in the
+        // mod's folder (a path relative to it), in place of every main menu picture the game picks from
+        // (concept\*mm\...).
         public static void SetBackground(WorksMod mod, string file)
         {
             foreach (var name in AssetStore.GameNames().Where(n => n.StartsWith("concept\\", StringComparison.OrdinalIgnoreCase) && n.Split('\\').Length == 3 && n.Split('\\')[1].EndsWith("mm", StringComparison.OrdinalIgnoreCase)))

@@ -17,11 +17,14 @@ namespace UnderRailWorks
     // A popup meant for another player's screen: its kind, text, buttons and limits.
     [Preview("multiplayer: built for Co-op so far")] public sealed class RemotePopup
     {
+        // Which popup it is: Ask, AskNumber or Choose (Ui.Confirm comes as a Choose with its two buttons).
         public PopupKind Kind { get; internal set; }
         public string Title { get; internal set; }       // Choose
         public string Text { get; internal set; }        // the question
         public string Initial { get; internal set; }     // Ask: the text; AskNumber: the number
+        // AskNumber: the lowest number allowed, as the mod passed it (not put in order with Max); 0 otherwise.
         public int Min { get; internal set; }
+        // AskNumber: the highest number allowed, as the mod passed it; 0 otherwise.
         public int Max { get; internal set; }
         public string[] Buttons { get; internal set; }   // Choose; Ask / AskNumber: [0] the OK button's text
         public string AlsoAllow { get; internal set; }   // Ask
@@ -33,15 +36,17 @@ namespace UnderRailWorks
         // A popup on who's screen: true if it's shown there (the answer comes later: Ask text, AskNumber the number as
         // text, Choose the button's index as text; cancelled: never). False: not a remote player, show it here.
         bool Popup(Character who, RemotePopup popup, Action<string> answer);
-        // A line in who's message log. False: show it here.
+        // A line in who's message log (Notify.Log; colour white when the mod gave none). False: show it here.
         bool Message(Character who, string text, Color colour);
-        // who is played on another machine (their windows can't be shown here).
+        // who is played on another machine: Works then doesn't open a mod's window for them here.
         bool IsRemote(Character who);
     }
 
     // Where popups and messages for other players go: a co-op mod sets Provider.
     [Preview("multiplayer: built for Co-op so far")] public static class PlayerScreens
     {
+        // The co-op mod's screens, or null (the default: everything is shown here). Works asks it for the acting player
+        // (Party.Acting); a provider that throws counts as false (shown here) and is logged.
         public static IPlayerScreens Provider { get; set; }
 
         // Shown elsewhere (true), or here (false).

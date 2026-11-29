@@ -18,17 +18,22 @@ public struct WorldView : IEquatable<WorldView>
 {
     internal readonly a7m Game;
     internal WorldView(a7m view) { Game = view; }
+    // True for an empty handle (no world view).
     public bool IsNull { get { return Game == null; } }
+    // The game's view object, for identity tables (ConditionalWeakTable); null for an empty handle.
     public object Key { get { return Game; } }
+    // The view's zoom as the game holds it (dnn.y, copied from the camera's a3u.h): the stored zoom, already divided by
+    // the interface scale, not the zoom label's 1080p-equivalent percentage.
     public float Zoom { get { return WorldViews.Zoom(Game); } }
-    // The view's clipping rasterizer state.
+    // The view's clipping rasterizer state (a7m.aq, shared by every view).
     [Preview("the world pass, built for Wall Vision")] public RasterizerState Clip { get { return WorldViews.Clip(Game); } }
     // Starts the world batch the way the world pass does (lighting shader included).
     [Preview("the world pass, built for Wall Vision")] public void BeginWorldBatch(DrawContext context, SpriteSortMode sort, BlendState blend, SamplerState sampler, DepthStencilState depth, RasterizerState rasterizer)
     {
         WorldViews.BeginWorldBatch(Game, context.Game, sort, blend, sampler, depth, rasterizer);
     }
-    // Layers with their own shader, drawn after the world (key: the shader's name, e.g. "Outline").
+    // Layers with their own shader, drawn after the world (key: the shader's name, e.g. "Outline"): a new copy each
+    // call; empty when the view has none.
     [Preview("the world pass, built for Wall Vision")] public IDictionary<string, IList<Layer>> ShaderLayers
     {
         get
@@ -52,11 +57,13 @@ public struct DrawContext : IEquatable<DrawContext>
 {
     internal readonly cp9 Game;
     internal DrawContext(cp9 context) { Game = context; }
+    // True for an empty handle (no draw context).
     public bool IsNull { get { return Game == null; } }
+    // The graphics device it draws on (cp9.c).
     public GraphicsDevice Device { get { return DrawContexts.Device(Game); } }
     // Ends whichever batch is active.
     public void EndBatch() { DrawContexts.EndBatch(Game); }
-    // Begins the plain batch again (as the shader pass ends).
+    // Begins the plain batch again with this rasterizer state (as the shader pass ends).
     public void ResumeBatch(RasterizerState rasterizer) { DrawContexts.ResumeBatch(Game, rasterizer); }
     // The batch the context draws with now (the world's while one is set).
     public GameBatch Batch { get { return new GameBatch(Game.b()); } }
@@ -73,8 +80,11 @@ public struct GameBatch
 {
     internal readonly ob Game;
     internal GameBatch(ob batch) { Game = batch; }
+    // True for an empty handle (no batch).
     public bool IsNull { get { return Game == null; } }
+    // Ends the batch (ob.an).
     public void End() { Game.an(); }
+    // Begins the batch with these states and effect (ob.w3).
     public void Begin(SpriteSortMode sort, BlendState blend, SamplerState sampler, DepthStencilState depth, RasterizerState rasterizer, Effect effect)
     {
         DrawContexts.Begin(Game, sort, blend, sampler, depth, rasterizer, effect);
@@ -87,10 +97,13 @@ public struct LayerShader
 {
     internal readonly cmk Game;
     internal LayerShader(cmk shader) { Game = shader; }
+    // True for an empty handle: Find found no shader of that name.
     public bool IsNull { get { return Game == null; } }
+    // The game's layer shader of that name (b6l.a), e.g. "Outline"; IsNull when there is none or the name is empty.
     public static LayerShader Find(string name) { return new LayerShader(b6l.a(name)); }
-    // Its effect and its parameters for one layer, as the shader pass uses them.
+    // Its effect for this context and view, as the shader pass uses it (cmk.d3).
     public Effect Effect(DrawContext context, WorldView view) { return DrawContexts.ShaderEffect(Game, context.Game, view.Game); }
+    // Sets the effect's parameters for one layer, as the shader pass does before drawing it (cmk.d4).
     public void SetParameters(Effect effect, Layer layer, WorldView view) { DrawContexts.ShaderParameters(Game, effect, layer.Game, view.Game); }
 }
 
@@ -102,25 +115,33 @@ public struct Layer : IEquatable<Layer>
 {
     internal readonly a2f Game;
     internal Layer(a2f layer) { Game = layer; }
+    // True for an empty handle (no layer).
     public bool IsNull { get { return Game == null; } }
+    // The game's layer object, for identity tables (ConditionalWeakTable); null for an empty handle.
     public object Key { get { return Game; } }
-    // Where it is drawn (layout units; UiScaleFix.ToPixels gives screen pixels), its part of the texture.
+    // Where it is drawn (layout units; Interface.ToPixels gives screen pixels).
     public Rectangle Bounds { get { return Layers.Bounds(Game); } }
+    // Its part of the texture (texture pixels).
     public Rectangle Source { get { return Layers.Source(Game); } }
     // Its tint (null: none).
     public Color? Tint { get { return Layers.Tint(Game); } }
+    // Changes its tint (null: none). The layer is the game's own object, so the game draws it with the new tint.
     [Preview("the world pass, built for Wall Vision")] public void SetTint(Color? tint) { Layers.SetTint(Game, tint); }
+    // Its rotation as drawn (a2f.i, passed to the sprite draw).
     public float Rotation { get { return Layers.Rotation(Game); } }
+    // Its horizontal / vertical flip as drawn (a2f.k).
     public SpriteEffects Flip { get { return Layers.Flip(Game); } }
     // Its id: "SHD" a shadow, "marker", "shield"..., or null for a body or a piece of scenery.
     public string Id { get { return Layers.Id(Game); } }
-    // The layers of its entity this frame, and the entity.
+    // The layers of its entity this frame (IsNull when it has no owner).
     public LayerSet Owner { get { return new LayerSet(Layers.Owner(Game)); } }
+    // The entity it belongs to (IsNull when it has no owner).
     public MapObject Entity { get { return new MapObject(Layers.Entity(Game)); } }
     // It has a sprite and is shown (a2f.d, a2f.b): only these are drawn.
     public bool Drawable { get { return Game.d != null && (bool)Layers.ShownField.GetValue(Game); } }
-    // Drawn with its own shader after the world (e.g. "Outline"; null for ordinary layers), and that shader's values.
+    // The name of the shader it is drawn with after the world (e.g. "Outline"); null for ordinary layers.
     public string ShaderName { get { return Game.u; } }
+    // One of that shader's values for this layer (e.g. "OutlineColor"); null when it has none of that name.
     public object ShaderParameter(string name) { object v; return Game.v != null && Game.v.TryGetValue(name, out v) ? v : null; }
     // Floor or ground: flat on the floor.
     public bool IsFlat { get { return Layers.IsFlat(Game); } }
@@ -131,7 +152,8 @@ public struct Layer : IEquatable<Layer>
     // The same in the shader pass, where the world view itself is the view (a7m is a bkx).
     [Preview("the world pass, built for Wall Vision")] public void DrawAsGame(DrawContext context, WorldView view) { Game.f3(context.Game, view.Game); }
     // What it is: Floor (floor and ground, flat), Scenery (walls, props, doors: standing), Body (a character's own
-    // sprite), Shadow, Marker (selection marks under characters), Shield, Outline (the shader pass's, step 4).
+    // sprite), Shadow, Marker (selection marks under characters), Shield, Outline (any layer with its own shader, drawn
+    // in the shader pass, step 4); Other for an empty handle or a layer without an entity.
     public LayerKind Kind
     {
         get
@@ -150,7 +172,7 @@ public struct Layer : IEquatable<Layer>
     }
     // Standing scenery that is in front of the character: on its square or nearer the camera on both map axes (Wall
     // Vision's rule, measured). Draw order can't tell: a walking character is drawn after the wall piece on the square
-    // it's leaving, and floor beside it is drawn after it.
+    // it's leaving, and floor beside it is drawn after it. False for any layer that isn't Scenery, or a null character.
     public bool IsInFrontOf(Character character)
     {
         if (character == null || Kind != LayerKind.Scenery) return false;
@@ -158,15 +180,17 @@ public struct Layer : IEquatable<Layer>
         var at = character.Position;
         return own.X > (float)Math.Floor(at.X) - 0.01f && own.Y > (float)Math.Floor(at.Y) - 0.01f;
     }
-    // In front of the character and over where it was drawn last frame: this layer hides part of it.
+    // In front of the character (IsInFrontOf) and its rectangle meets where the character was drawn last frame
+    // (Character.ScreenBounds): this layer hides part of it. False when the character wasn't drawn last frame.
     public bool Covers(Character character)
     {
         if (!IsInFrontOf(character)) return false;
         var b = character.ScreenBounds;
         return b != null && Bounds.Intersects(b.Value);
     }
-    // Whether its sprite shows at a point (layout units, as Bounds), not just inside its rectangle: the game's sprite
-    // masks (8-pixel cells, as mouse picking uses them) or the texture's pixels; a character's body and its overlays.
+    // Whether its sprite shows at a point (layout units, as Bounds), not just inside its rectangle: the texture's
+    // pixels, else the game's sprite mask (8-pixel cells, as mouse picking uses them), else solid in the whole
+    // rectangle; for a character, its body and its overlays. False outside the rectangle or without a sprite.
     public bool IsSolidAt(Point at) { return SpriteMasks.Solid(Game, at.X, at.Y); }
     // How much of the two sprites lie over each other: points solid in both, sampled every `step` layout units where
     // their rectangles meet (0: their visible parts don't touch, e.g. a railing beside a character, not over it).
@@ -187,8 +211,11 @@ public struct LayerSet : IEquatable<LayerSet>
 {
     internal readonly bym Game;
     internal LayerSet(bym set) { Game = set; }
+    // True for an empty handle (no layer set).
     public bool IsNull { get { return Game == null; } }
+    // The game's set object (new every frame), for identity tables; null for an empty handle.
     public object Key { get { return Game; } }
+    // The entity these layers belong to (IsNull for an empty handle).
     public MapObject Entity { get { return new MapObject(Game == null ? null : Game.b); } }
     // Tab would outline this entity this frame.
     [Preview("the world pass, built for Wall Vision")] public bool HasOutline { get { return Outlines.Has(Game); } }
@@ -204,9 +231,13 @@ public struct MapObject : IEquatable<MapObject>
 {
     internal readonly b0b Game;
     internal MapObject(b0b e) { Game = e; }
+    // True for an empty handle (no map object).
     public bool IsNull { get { return Game == null; } }
+    // The game's object, for identity tables (ConditionalWeakTable); null for an empty handle.
     public object Key { get { return Game; } }
+    // Its map position: X and Y in squares (larger = nearer the camera), Z height.
     public Vector3 MapPosition { get { return Entities.MapPosition(Game); } }
+    // A floor or ground tile: flat on the floor.
     public bool IsFlat { get { return Entities.IsFloor(Game) || Entities.IsGround(Game); } }
     // The character it is (null for walls, props, floors).
     public Character Character { get { return Entities.Character(Game) == null ? null : UnderRailWorks.Character.Of(Game); } }
@@ -222,8 +253,9 @@ public struct MapTile
 {
     internal readonly ak1 Game;
     internal MapTile(ak1 tile) { Game = tile; }
+    // True for an empty handle (no tile).
     public bool IsNull { get { return Game == null; } }
-    // Its tile coordinates (as TileMarks and World.HoveredTile).
+    // Its tile coordinates (as TileMarks and World.HoveredTile); 0,0 for an empty handle.
     public Point Location { get { return Game == null ? Point.Zero : Game.Location; } }
 }
 

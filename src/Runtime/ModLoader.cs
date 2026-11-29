@@ -27,9 +27,11 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
-// A mod another one requires (mod.json), with the lowest version it accepts.
+// A mod named in another's mod.json ("requires", "optional", "incompatible"), with a lowest version (for
+// "incompatible": the version from which on it clashes).
 public sealed class ModDependency
 { internal ModDependency() { }
+    // The other mod's id, as written before ">=" or "@".
     public string Id { get; internal set; }
     public Version Min { get; set; }     // null: any version
     public override string ToString() { return Min == null ? Id : Id + " " + ModInfo.Text(Min) + "+"; }
@@ -48,32 +50,55 @@ public sealed class ModDependency
 // A mod as Works found it: its mod.json (id, name, author, version...), whether it is enabled, and its errors.
 public sealed class ModInfo
 { internal ModInfo() { }
+    // mod.json "id", or the folder's name.
     public string Id { get; internal set; }
+    // mod.json "name", or the id.
     public string Name { get; internal set; }
+    // The mod's folder (full path) under ModLoader.ModsFolder.
     public string Folder { get; internal set; }
+    // mod.json "author" (null: not given).
     public string Author { get; internal set; }
+    // mod.json "description" (null: not given).
     public string Description { get; internal set; }
+    // Why the mod isn't loaded, for a player (e.g. "needs OtherMod 1.2+ (switched off)", "mod.json: ...",
+    // "needs the 64-bit mode", "failed: ..."); null when nothing is wrong. Switched-off mods usually have none.
     public string Error { get; internal set; }
     // A problem found when the mod was read (its mod.json, its id, a second folder with the same id): switching it
     // on from the Mods screen can't fix it.
     internal string ReadError;
     // Loaded, but something to know (it uses Works' internals or the game's own code: it may break with an update).
     public string Warning { get; internal set; }
+    // mod.json "version" (always major.minor.build.revision), or the version of its main DLL; null: neither.
     public Version Version { get; internal set; }
+    // mod.json "works": the Works API version it was built for (null: not given). Information only (WorksApi).
     public Version Works { get; internal set; }
     internal WorksMod Instance { get; set; }
+    // Switched on (mods.ini, the Mods screen) and not switched off in a mod manager. Enabled mods can still fail to
+    // load: see Loaded and Error.
     public bool Enabled { get; internal set; }
     // mod.json "startsOff": true: switched off until the player switches it on (gameplay rules, difficulty changes).
     public bool StartsOff { get; internal set; }
+    // Its code is running: Load (and, at startup, PostLoad) succeeded, or it has no DLL. False when off or failed.
     public bool Loaded { get; internal set; }
+    // mod.json "requires": mods that must be installed, switched on, at least that version and loadable; they load
+    // first.
     public IReadOnlyList<ModDependency> Requires { get; internal set; } = new List<ModDependency>();
+    // mod.json "optional": mods loaded before this one when present; not needed.
     public IReadOnlyList<ModDependency> Optional { get; internal set; } = new List<ModDependency>();
+    // mod.json "sortAfter": ids of mods this one loads after when they are present (load order only).
     public IReadOnlyList<string> SortAfter { get; internal set; } = new List<string>();
+    // mod.json "sortBefore": ids of mods this one loads before when they are present (load order only).
     public IReadOnlyList<string> SortBefore { get; internal set; } = new List<string>();
+    // mod.json "incompatible": while one of these (at least that version) is switched on and loadable, this mod
+    // isn't loaded ("incompatible with ...").
     public IReadOnlyList<ModDependency> Incompatible { get; internal set; } = new List<ModDependency>();
+    // mod.json "homepage" (null: not given), shown in the Mods screen.
     public string Homepage { get; internal set; }
+    // mod.json "issues": where to report problems (null: not given).
     public string Issues { get; internal set; }
+    // mod.json "license" (null: not given), shown in the Mods screen.
     public string License { get; internal set; }
+    // mod.json "game": the game version it was made for, e.g. "1.3.1.2" (null: not given). Shown, not enforced.
     public string Game { get; internal set; }
     // Switched off in a mod manager (its files renamed *.old, as r2modman does): listed, never loaded; switched on there.
     public bool ManagedOff { get; internal set; }
@@ -91,6 +116,7 @@ public sealed class ModInfo
     public string Icon { get { var f = Path.Combine(Folder, "icon.png"); return File.Exists(f) ? f : null; } }
     // Handlers of this mod that failed while the game ran (HookBase), for the main menu's Mods screen.
     public int Failures { get; internal set; }
+    // The last of those failures ("<hook>: <exception type>: <message>"); null: none.
     public string LastFailure { get; internal set; }
 
     // "1.2", "1.2.0", "v1.2", "1.2.0-beta" (the suffix is ignored): always major.minor.build.revision, missing parts 0, so
@@ -108,6 +134,7 @@ public sealed class ModInfo
     internal static Version Norm(Version v) { return v == null ? null : new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)); }
     // Letters, digits, '.', '_' and '-': ids go into mods.ini lines, @order lists, file names and Harmony ids.
     internal static bool ValidId(string id) { return !string.IsNullOrEmpty(id) && id.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-')); }
+    // Version as text ("1.2.0"; the revision only when it isn't 0); "" when there is no version.
     public string VersionText { get { return Text(Version); } }
     // 1.2.0 (major.minor.build, the revision only when it isn't 0).
     internal static string Text(Version v) { v = Norm(v); return v == null ? "" : v.Revision > 0 ? v.ToString() : v.ToString(3); }
@@ -161,14 +188,16 @@ public static class ModLoader
         return null;
     }
     static string ListPath { get { return Path.Combine(ModsFolder, "mods.ini"); } }
-    // Every mod folder, in load order (mods that can't load at the end, by name).
-    // Every mod found (loaded or not), in load order then by name. Read-only to mods.
+    // Every mod found (loaded or not): the ones that could load in load order, then the rest (off or failing at the
+    // start) by name; folders added with the Mods screen's Refresh come after. Read-only to mods.
     public static IReadOnlyList<ModInfo> Mods { get { return view; } }
     internal static readonly List<ModInfo> All = new List<ModInfo>();
     static readonly System.Collections.ObjectModel.ReadOnlyCollection<ModInfo> view = new System.Collections.ObjectModel.ReadOnlyCollection<ModInfo>(All);
     static readonly List<string> Folders = new List<string>();
 
+    // The mod with this id (any case), loaded or not; null: none found.
     public static ModInfo Find(string id) { return All.FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)); }
+    // A mod with this id (any case) is loaded and running; false when missing, off or failed.
     public static bool IsLoaded(string id) { var m = Find(id); return m != null && m.Loaded; }
 
     internal static void Init()

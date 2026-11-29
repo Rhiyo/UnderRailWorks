@@ -27,7 +27,7 @@ namespace UnderRailWorks
         // The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game
         // folder or full); paths outside the game's data folder come back unchanged.
         public static string Resolve(string path) { string mod; return Internal.DataOverlayFiles.Map(path, out mod); }
-        // Which mod serves it (null: the game's own file).
+        // The id of the mod that serves it (null: the game's own file, or a path outside the data folder).
         public static string ServedBy(string path) { string mod; Internal.DataOverlayFiles.Map(path, out mod); return mod; }
     }
 }

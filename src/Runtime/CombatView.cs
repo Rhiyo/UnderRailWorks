@@ -1,5 +1,5 @@
 // UnderRailWorks: a fight as the game's HUD shows it, taken from one game and shown in a copy (a co-op joiner's).
-//   host:   var view = Combat.View();  send(view.Fighters.Select(f => key(f.Who) + " " + f.ActionPoints + " " + f.MovementPoints) ...)
+//   host:   var view = Combat.View();  send(view.Fighters.Select(f => key(f.Character) + " " + f.ActionPoints + " " + f.MovementPoints) ...)
 //   copy:   Simulation.ShowCombat(new CombatView { Active = true, Current = 1, Fighters = { ... } });
 // The game's side: the combat manager (crp) keeps the turn order (d4n entries: fighter, AP, MP), the index of whose
 // turn it is, its state (azz: a no fight, b running, c starting) and phase (bh3: b someone acting). The HUD reads only
@@ -18,13 +18,19 @@ namespace UnderRailWorks
     // One fighter in a CombatView: who it is and its AP and MP.
     [Preview("multiplayer: built for Co-op so far")] public sealed class CombatFighter
     {
-        public Character Who; public int ActionPoints; public int MovementPoints;
+        // Who it is.
+        public Character Character;
+        // Its action points, as the combat panel shows them.
+        public int ActionPoints;
+        // Its movement points, as the combat panel shows them.
+        public int MovementPoints;
     }
 
     // A fight as the HUD shows it (fighters in turn order, whose turn, the round), to take from one game and show in
     // another.
     [Preview("multiplayer: built for Co-op so far")] public sealed class CombatView
     {
+        // A fight is on (false: no fight; Combat.View then leaves Fighters empty and Current -1).
         public bool Active;
         public List<CombatFighter> Fighters = new List<CombatFighter>();     // in turn order
         public int Current = -1;                                             // index in Fighters of whose turn it is
@@ -48,7 +54,7 @@ namespace UnderRailWorks
                 var c = f == null ? null : Character.Of(f.a8());
                 if (c == null) continue;
                 if (e == cur) v.Current = v.Fighters.Count;
-                v.Fighters.Add(new CombatFighter { Who = c, ActionPoints = (int)Ap(e), MovementPoints = (int)Mp(e) });
+                v.Fighters.Add(new CombatFighter { Character = c, ActionPoints = (int)Ap(e), MovementPoints = (int)Mp(e) });
             }
             return v;
         }
@@ -56,8 +62,9 @@ namespace UnderRailWorks
 
     public static partial class Simulation
     {
-        // In a copy (IsMirror): the HUD shows this fight (turn panel, AP bar, End Turn) as the other game has it.
-        // Fighters not in this game are left out. Inactive: out of combat mode.
+        // For a copy (IsMirror; not checked here): the HUD shows this fight (turn panel, AP bar, End Turn) as the other
+        // game has it. Fighters not in this game are left out. Inactive: out of combat mode. Nothing without a game
+        // running or for a null view; errors are logged, not thrown.
         public static void ShowCombat(CombatView view)
         {
             var m = Combat.Manager;
@@ -106,7 +113,7 @@ namespace UnderRailWorks.Internal
                 for (int i = 0; i < view.Fighters.Count; i++)
                 {
                     var f = view.Fighters[i];
-                    var e = f.Who == null ? null : f.Who.Entity as c5x;
+                    var e = f.Character == null ? null : f.Character.Entity as c5x;
                     var a = e == null ? null : e.GetAspect<amc>();
                     var data = a == null ? null : a.aa();
                     if (data == null) continue;

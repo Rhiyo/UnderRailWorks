@@ -23,11 +23,17 @@ namespace UnderRailWorks
     // A status effect a mod added with StatusEffects.Add: its code, name, icon and bonuses.
     public sealed class ModStatus
     { internal ModStatus() { }
+        // The id of the mod that added it.
         public string Mod { get; internal set; }
+        // The id the mod gave it in StatusEffects.Add (Code is the game's name for it).
         public string Id { get; internal set; }
+        // Its shown name, as given to StatusEffects.Add.
         public string Name { get; internal set; }
+        // Its description, as given to StatusEffects.Add.
         public string Description { get; internal set; }
+        // The icon name given to StatusEffects.Add ("Status.Poison", or one from Icons.Add).
         public string Icon { get; internal set; }
+        // The stat bonuses it gives while on (empty when none were given); taken when it is applied.
         public StatBonus[] Bonuses { get; internal set; }
         // The code the game sees (StatusChange.Code, Character.HasStatusEffect).
         public string Code { get { return "mod:" + Mod + ":" + Id; } }
@@ -35,9 +41,13 @@ namespace UnderRailWorks
         public event Action<Character, int> OnTick;
         internal void Tick(Character c, int stacks) { var t = OnTick; if (t != null) try { t(c, stacks); } catch (Exception ex) { ModErrors.Report(Mod, "status " + Id + " tick", ex); } }
 
-        // Puts it on a character for turns (5 s each outside combat); applying again refreshes it.
+        // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again
+        // replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can
+        // refuse it.
         public void Apply(Character who, int turns) { ModStatusStore.Apply(this, who, turns * 5000.0, 1); }
+        // who has it on now.
         public bool Has(Character who) { return who != null && who.HasStatusEffect(Code); }
+        // Takes it off who (nothing if it isn't on).
         public void Remove(Character who) { ModStatusStore.Remove(this, who); }
     }
 

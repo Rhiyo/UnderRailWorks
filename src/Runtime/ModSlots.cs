@@ -24,17 +24,20 @@ namespace UnderRailWorks
 // A mod's equipment slot type: what fits, and the item in it on a character.
 public sealed class ModSlot
 { internal ModSlot() { }
+    // The id of the mod that added it.
     public string Mod { get; internal set; }
+    // Its id within the mod (as given to EquipmentSlots.Add).
     public string Id { get; internal set; }
     public string Name { get; internal set; }       // shown as the empty slot's tooltip
     internal Func<Item, bool> Accepts;
     internal string Key { get { return Mod + ":" + Id; } }
 
-    // Whether an item may go in (the mod's rule; no rule: anything).
+    // Whether an item may go in (the mod's rule; no rule: anything). False for null, or if the rule throws.
     public bool Fits(Item item) { return item != null && ModSlots.Fits(this, item.Game); }
-    // The item in it on a character (null: empty).
+    // The item in it on a character (null: empty, or no such character).
     public Item Get(Character who) { var s = ModSlots.For(who, this, false); return s == null || s.Item == null ? null : new Item(s.Item); }
-    // Puts an item from the character's bag into it (what was in it goes into the bag). False: not in the bag, or it doesn't fit.
+    // Puts an item from the character's bag into it (what was in it goes into the bag). False: not in the bag, it
+    // doesn't fit, or the character has no gear.
     public bool Put(Character who, Item item)
     {
         if (who == null || item == null || !Fits(item) || Simulation.Refuses("ModSlot.Put")) return false;
@@ -45,7 +48,7 @@ public sealed class ModSlot
         if (old != null) who.Inventory.Put(new Item(old));
         return true;
     }
-    // Takes its item into the character's bag (null: it was empty).
+    // Takes its item into the character's bag and returns it (null: it was empty).
     public Item Take(Character who)
     {
         var s = ModSlots.For(who, this, false);
@@ -54,13 +57,15 @@ public sealed class ModSlot
         who.Inventory.Put(new Item(item));
         return new Item(item);
     }
+    // "<mod>:<id>".
     public override string ToString() { return Key; }
 }
 
 // Equipment slots of mods' own (an implant, a charm): adding a slot type and listing them.
 public static class EquipmentSlots
 {
-    // A slot type of the mod's own. accepts: which items fit (null: any). The type stays until the game restarts.
+    // A slot type of the mod's own. accepts: which items fit (null: any). The type stays until the game restarts; the
+    // same id again replaces it. ArgumentException without a mod or an id.
     public static ModSlot Add(WorksMod mod, string id, string name, Func<Item, bool> accepts = null)
     {
         if (mod == null || string.IsNullOrEmpty(id)) throw new ArgumentException("a mod and an id");
@@ -69,6 +74,7 @@ public static class EquipmentSlots
         lock (ModSlots.Types) ModSlots.Types[s.Key] = s;
         return s;
     }
+    // Every mod slot type added so far. A copy.
     public static IList<ModSlot> All { get { lock (ModSlots.Types) return ModSlots.Types.Values.ToList(); } }
 }
 
@@ -83,7 +89,8 @@ public sealed partial class Equipment
 public static partial class Ui
 {
     // A slot element for a mod's slot on a character: the game's gear slot (its look at the interface size, drag and
-    // drop from and to the bag, the item's tooltip; the slot's name when empty). Place it anywhere (Ui.Add).
+    // drop from and to the bag, the item's tooltip; the slot's name when empty). Place it anywhere (Ui.Add). Throws
+    // ArgumentNullException without slot or who, InvalidOperationException for a character with no gear.
     public static UiElement ItemSlot(ModSlot slot, Character who)
     {
         if (slot == null || who == null) throw new ArgumentNullException(slot == null ? "slot" : "who");
@@ -93,7 +100,8 @@ public static partial class Ui
     }
 }
 
-// Interface events: the HUD, the main menu, the options screen or one of the game's windows was just made.
+// Interface events: the HUD, the main menu, the options screen or one of the game's windows was just made, or the HUD
+// went away.
 public static partial class UiEvents
 {
     // One of the game's windows opened (inventory, notes...): add to it (w.Element) here. Each opening builds a new window.

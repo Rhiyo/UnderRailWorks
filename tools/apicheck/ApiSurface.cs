@@ -126,7 +126,7 @@ static class ApiSurface
             lines.Add(tn + " :: " + kind + (t.BaseType != null && t.BaseType.FullName != "System.Object" && !t.IsEnum && !t.IsValueType ? " : " + N(t.BaseType, tn) : "")
                 + (t.Interfaces.Count > 0 ? " (" + string.Join(", ", t.Interfaces.Select(i => N(i.InterfaceType, tn)).OrderBy(x => x)) + ")" : "") + Mark(typePreview));
             if (t.IsEnum) { foreach (var f in t.Fields.Where(f => f.IsStatic && f.IsPublic)) lines.Add(tn + " :: " + f.Name + " = " + f.Constant); continue; }
-            foreach (var f in t.Fields.Where(f => Visible(f) && (Docs || !Preview(f)))) Add(lines, f, Mark(Preview(f)).Length > 0 ? tn + " :: [preview] " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name : tn + " :: " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name + (f.HasConstant ? " = " + f.Constant : ""));
+            foreach (var f in t.Fields.Where(f => Visible(f) && (Docs || !Preview(f)))) Add(lines, f, Mark(Preview(f)).Length > 0 ? tn + " :: [preview] " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name : tn + " :: " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name + (f.HasConstant ? " = " + (f.Constant ?? "null") : ""));
             foreach (var p in t.Properties)
             {
                 var g = p.GetMethod != null && Visible(p.GetMethod); var s = p.SetMethod != null && Visible(p.SetMethod);

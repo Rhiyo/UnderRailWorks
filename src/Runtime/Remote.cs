@@ -76,7 +76,8 @@ namespace UnderRailWorks
         }
 
         // Talks to npc as the player's click does (walks there, opens its conversation; j7.a). For the player: the
-        // ordinary conversation window. False: either can't talk.
+        // ordinary conversation window. False: either can't talk (no dialog aspect), or refused on a mirror
+        // (Simulation).
         [Preview("multiplayer: built for Co-op so far")] public bool TalkTo(Character npc)
         {
             var me = Entity as c5x; var them = npc == null ? null : npc.Entity as c5x;
@@ -123,11 +124,13 @@ namespace UnderRailWorks
             return false;
         }
 
-        // Reloads the weapon in hand from its bag, as the AI does (d3k.a: ammo or a battery).
+        // Reloads the weapon in hand from its bag, as the AI does (d3k.a: ammo or a battery). False: not a character,
+        // refused on a mirror (Simulation), nothing in the bag that fits, or the reload can't be used now.
         public bool Reload() { var a = (Entity as c5x) == null ? null : ((c5x)Entity).GetAspect<amc>(); if (a == null || Simulation.Refuses("Reload")) return false; return d3k.a(a.aa(), a) != null; }
 
         // Walks to the zone exit on tile x, y and takes it (as the player's click on an exit). The game then changes zone:
-        // for everyone, as when the player leaves. False: no exit there.
+        // for everyone, as when the player leaves. False: no open exit there (Exits, in the player's zone), or it can't
+        // move.
         [Preview("multiplayer: built for Co-op so far")] public bool TakeExitAt(int x, int y)
         {
             var c = Entity as c5x; var area = Area;
@@ -141,7 +144,8 @@ namespace UnderRailWorks
             return true;
         }
 
-        // Puts it exactly there (map tiles, fractional allowed) at once, facing that way (-1: as it is).
+        // Puts it exactly there (map tiles, fractional allowed) at once, facing that way (0-7 as Facing; -1 or any
+        // other value: as it is). Not checked for floor or the area's bounds. False: not on a map.
         [Preview("multiplayer: built for Co-op so far")] public bool PlaceAt(Vector3 at, int facing = -1)
         {
             var c = Entity as c5x;
@@ -158,10 +162,15 @@ namespace UnderRailWorks
     {
         internal readonly c5x Entity; internal readonly cnb Aspect;
         internal Door(c5x e, cnb a) { Entity = e; Aspect = a; }
+        // The game's own id for the door (kept in saves), as Character.UseObject takes it.
         public string EntityId { get { return Entity.qe().ToString(); } }
+        // Its map position (tiles).
         public Vector3 Position { get { return Entities.MapPosition(Entity); } }
+        // It is open. Setting it opens or closes it at once (passability too), quietly, without its scripts.
         public bool IsOpen { get { return Aspect.q(); } set { if (Aspect.q() != value) Aspect.d(value); } }
+        // Opens it if closed, closes it if open, as a use of it does (sound, scripts), with no character as the user.
         public void Toggle() { Aspect.b(!Aspect.q()); }
+        // It has a lock and is locked now.
         public bool IsLocked { get { var l = Entity.GetAspect<d2b>(); return l != null && l.n(); } }
         // Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
         public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
@@ -169,7 +178,8 @@ namespace UnderRailWorks
 
     public static partial class World
     {
-        // The tiles of the player's area with a zone exit (what the player clicks to leave; Character.TakeExitAt).
+        // The tiles of the player's area with an exit, to another area or another zone (what the player clicks to
+        // leave; Character.TakeExitAt). Empty without a player.
         [Preview("multiplayer: built for Co-op so far")] public static IList<Point> ExitTiles
         {
             get
@@ -189,7 +199,7 @@ namespace UnderRailWorks
             }
         }
 
-        // The doors in the player's area.
+        // The doors in the player's area (empty without a player).
         [Preview("multiplayer: built for Co-op so far")] public static IList<Door> Doors
         {
             get
@@ -202,7 +212,8 @@ namespace UnderRailWorks
             }
         }
 
-        // The character with this EntityId in the player's area, or null.
+        // The entity with this EntityId in the player's area as a Character (an object too: check IsCharacter), or null
+        // (none there, not an object or character, or not an id).
         [Preview("multiplayer: built for Co-op so far")] public static Character ByEntityId(string id)
         {
             Guid g;
@@ -231,21 +242,30 @@ namespace UnderRailWorks
     // other.
     [Preview("multiplayer: built for Co-op so far")] public enum PlayerOrderKind { Walk, Attack, Talk, Use, Ability, Travel, Other, EndTurn }
     // The player ordered their character to do something (a click on the world, the attack key). Cancel: it doesn't.
-    // EndTurn: only in a copy (Simulation.IsMirror): the player's End Turn (button, key, the automatic end at 0 AP).
+    // EndTurn: only in a copy (Simulation.IsMirror): the player's End Turn (button, key, the automatic end at 0 AP);
+    // the turn never ends there anyway, so Cancel changes nothing for it.
     // Walk / Travel: X, Y the tile (Travel: the exit's tile). Attack / Talk: Target. Use: TargetEntityId (a door, lever,
     // container...; also set for Attack and Talk) and X, Y its tile.
     [Preview("multiplayer: built for Co-op so far")] public sealed class PlayerOrder : Cancellable
     {
+        // What the order is (Other: a command Works doesn't tell apart; only the target fields are set then).
         public PlayerOrderKind Kind { get; internal set; }
+        // The tile's X: Walk, Travel, an Ability aimed at a tile, Use (the object's map position rounded); else 0.
         public int X { get; internal set; }
+        // The tile's Y, as X.
         public int Y { get; internal set; }
+        // The character the order is aimed at (Attack, Talk, an Ability on someone...); null when it isn't a character.
         public Character Target { get; internal set; }
+        // The game's id (as Character.EntityId) of the thing the order is aimed at, for any kind; null without one.
         public string TargetEntityId { get; internal set; }
         // Ability: the capability (Character.UseAbility's id: its type's full name), the item it's used from (a grenade,
         // a hypo: the item's id in the user's bag or gear; null: none), and whether it targets a tile (X, Y) or itself.
         public string AbilityId { get; internal set; }
+        // Ability: the id of the item it's used from (a grenade, a hypo); null: none.
         public string ItemId { get; internal set; }
+        // Ability: aimed at a tile (X, Y).
         public bool TargetsTile { get; internal set; }
+        // Ability: aimed at nothing or at the player character (World.Player).
         public bool TargetsSelf { get; internal set; }
     }
 
@@ -253,9 +273,11 @@ namespace UnderRailWorks
     [Preview("multiplayer: built for Co-op so far")] public static class SaveGames
     {
         static cnk Game { get { return bpo.GetService<cnk>(); } }
-        // The game would let the player save now (not in combat, not stopped by a script).
+        // The game would let the player save now (d6f.arh): a game with a player, not in combat, and the current zone
+        // doesn't have its SavingDisabled property set. Always false on a multiplayer mirror (Simulation.IsMirror).
         public static bool CanSave { get { var g = Game; return g != null && World.Player != null && g.arh(); } }
-        // Writes the current game into the save folder name now (replacing it). False: not in a game, or no save came out.
+        // Writes the current game into the save folder name now (replacing it). False: not in a game, an empty name, or
+        // no save came out. Doesn't check CanSave.
         public static bool SaveNow(string name)
         {
             var g = Game;
@@ -277,10 +299,14 @@ namespace UnderRailWorks
         // Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder
         // inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones
         // (Co-op: "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself
-        // never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves) keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game,
+        // never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves)
+        // keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game,
         // Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it.
         // The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
         public static string Location { get { return SaveLocation.Wanted; } }
+        // Sets Location: folder (a single folder name inside Saves) or null for the game's own. Throws
+        // ArgumentNullException without a mod, ArgumentException for an empty name, one with path characters or only
+        // dots, or the Saves folder's own name.
         public static void UseLocation(WorksMod mod, string folder)
         {
             if (mod == null) throw new ArgumentNullException("mod");
@@ -288,7 +314,8 @@ namespace UnderRailWorks
                 throw new ArgumentException("a folder name (no slashes; not \"" + d5x.u + "\")", "folder");
             SaveLocation.Set(folder);
         }
-        // The saves the Load Game window lists, newest first (folder names, as Load takes them).
+        // The saves the Load Game window lists, newest first (folder names, as Load takes them); empty before the
+        // game's services exist.
         public static IList<string> Names
         {
             get
@@ -343,8 +370,8 @@ namespace UnderRailWorks
         public string Text { get; internal set; }
     }
 
-    // Frozen: nothing in the zone moves or acts by itself (no walking, attacks, AI, combat turns), while it is still drawn
-    // and the UI works: for a world set from elsewhere (PlaceAt, Health).
+    // Running a game as a copy of another (IsMirror, Apply), the player's orders before they happen (PlayerOrdering),
+    // and a frozen world (Frozen).
     [Preview("multiplayer: built for Co-op so far")] public static partial class Simulation
     {
         // On a copy of another game (IsMirror): a mod key the player pressed whose handler then tried to change the
@@ -355,15 +382,21 @@ namespace UnderRailWorks
         // change: for a multiplayer mod to click it in the real game (Ui.PressButton there).
         public static readonly Hook<Action<ButtonPress>> ButtonNeedsTheRealGame = new Hook<Action<ButtonPress>>("Simulation.ButtonNeedsTheRealGame");
 
+        // The player ordered their character to do something (a click on the world, the attack key; tf.lj), before it
+        // runs, in any game; set Cancel to stop it (e.g. to send it to the real game instead). In a copy also EndTurn.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("Simulation.PlayerOrdering");
 
+        // Nothing in the zone acts by itself (no AI, attacks, triggers, aspects, combat turns), while it is still drawn
+        // and the UI works: for a world set from elsewhere (PlaceAt, Health). Walk orders still walk (MoveTo) and
+        // deaths still play out to the game's corpse.
         public static bool Frozen { get; set; }
 
         // This game is a copy of another one, set from there (a co-op joiner's): Works' calls that change the world
         // (Spawn, Place, SpawnFromCharacterFile, items in and out of bags and containers, GiveExperience, TeleportTo,
         // Travel, Use) do nothing here, so other mods running on this machine don't make things only it would see. The
-        // mod that keeps the copy makes its changes inside Apply.
+        // mod that keeps the copy makes its changes inside Apply. The game can't save while it is set.
         public static bool IsMirror { get; set; }
+        // Runs changes with Works' world-changing calls allowed on a copy (IsMirror), on this thread; calls nest.
         public static void Apply(Action changes)
         {
             scope++;

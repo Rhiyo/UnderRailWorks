@@ -19,19 +19,24 @@ namespace UnderRailWorks
 // Arguments of Progression.ModifyXpNeeded: the XP the next level costs, to change.
 public sealed class XpNeeded
 { internal XpNeeded() { }
-    // The level being reached, whether the game uses the Oddity system (else Classic XP), and the cost.
+    // The level being reached.
     public int Level { get; internal set; }
+    // The game uses the Oddity system (else Classic XP).
     public bool Oddity { get; internal set; }
+    // What reaching Level costs (XP, or Oddity points); change it. Below 1 counts as 1.
     public int Needed { get; set; }
 }
 
 // Arguments of Progression.ModifyLevelPoints: the level just reached and the ability, skill and feat points it gives.
 public sealed class LevelPoints
 { internal LevelPoints() { }
-    // The level just reached, and the points it gives (change them).
+    // The level just reached.
     public int Level { get; internal set; }
+    // The ability points it gives; change it (the character's unspent total never goes below 0).
     public int Ability { get; set; }
+    // The skill points it gives; change it (as Ability).
     public int Skill { get; set; }
+    // The feat points it gives; change it (as Ability).
     public int Feat { get; set; }
 }
 
@@ -40,13 +45,13 @@ public sealed class XpGain
 { internal XpGain() { }
     // The game uses the Oddity experience system (XP from studying oddities and quests, none for kills).
     public bool Oddity { get; internal set; }
-    // Who gets it (the player, or another character with a player sheet), and why, as the game says it ("studying an
-    // oddity: ...", a quest's reason, null for kills).
+    // Who gets it (the player, or another character with a player sheet); null for a sheet with no body in the world.
     public Character Character { get; internal set; }
+    // Why, as the game says it ("studying an oddity: ...", a quest's reason, null for kills).
     public string Reason { get; internal set; }
     // For studying an oddity.
     public bool FromOddity { get { return Reason != null && Reason.StartsWith("studying an oddity", StringComparison.OrdinalIgnoreCase); } }
-    // What the player is about to get (Classic: before the game's intelligence bonus).
+    // What it is about to get (Classic: before the game's intelligence bonus); change it. Below 0 counts as 0.
     public int Amount { get; set; }
 }
 
@@ -56,16 +61,22 @@ public static partial class Progression
     [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("Progression.LevelUpAccepted");
     // The player levelled up (the level-up screen closed without Cancel): the new level.
     public static readonly Hook<Action<int>> LeveledUp = new Hook<Action<int>>("Progression.LeveledUp");
-    // The player gained XP (before the game's own multipliers for the classic system are known: the amount given).
+    // The player gained XP: the amount added (Classic: after the game's intelligence bonus). Also for the party's
+    // other members, with that member as World.Player meanwhile (Party.As).
     public static readonly Hook<Action<int>> ExperienceGained = new Hook<Action<int>>("Progression.ExperienceGained");
-    // Any character with a player sheet gained XP (the player, and characters like co-op partners): who, how much.
+    // Any character with a player sheet in the world gained XP (the player, and characters like co-op partners): who,
+    // and the amount added (as ExperienceGained).
     public static readonly Hook<Action<Character, int>> CharacterExperienceGained = new Hook<Action<Character, int>>("Progression.CharacterExperienceGained");
 
+    // Changes what reaching a level costs (c2h.a): both the level-up check and the deduction on level-up use it.
     public static readonly Hook<Action<XpNeeded>> ModifyXpNeeded = new Hook<Action<XpNeeded>>("ModifyXpNeeded");
+    // Changes the ability, skill and feat points a level gives (not level 1, character creation).
     public static readonly Hook<Action<LevelPoints>> ModifyLevelPoints = new Hook<Action<LevelPoints>>("ModifyLevelPoints");
+    // Changes XP about to be gained by any character with a player sheet (e3q.c), before the game adds it.
     public static readonly Hook<Action<XpGain>> ModifyExperience = new Hook<Action<XpGain>>("ModifyExperience");
 
-    // What reaching a level costs now (with every mod's change), for the player's system.
+    // What reaching a level costs now (with every mod's change), for the player's system and Intelligence. 0 without a
+    // player.
     public static int XpFor(int level)
     {
         var p = World.Player;
@@ -78,6 +89,7 @@ public static partial class Progression
     // they have the XP for the next level: that's the player's Character.CanLevelUp.
     public static bool BelowLevelCap { get { var p = World.Player; return p != null && p.IsCharacter && p.Level < c2h.a(); } }
     [Obsolete("Renamed: Progression.BelowLevelCap (Character.CanLevelUp is whether the XP for the next level is there)")] public static bool CanLevelUp { get { return BelowLevelCap; } }
+    // The player's game uses the Oddity experience system (else Classic XP); false without a player.
     public static bool Oddity { get { var p = World.Player; var d = p == null ? null : p.PlayerData; return d != null && d.e() == ExperienceSystem.Oddity; } }
 }
 

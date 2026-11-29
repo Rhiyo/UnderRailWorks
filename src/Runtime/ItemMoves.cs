@@ -22,14 +22,18 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
     // The player moving one of their own items between their bag, gear and quick slots (a drag in the inventory window).
-    // Cancel: it stays where it was. From, To: places as Inventory.MoveAs takes them.
+    // Cancel: it stays where it was. From, To: places as ItemMoves.MoveAs takes them.
     [Preview("multiplayer: built for Co-op so far")]
     public sealed class ItemMove : Cancellable
     {
         internal ItemMove() { }
+        // Who moves it: World.Player (during ItemMoves.MoveAs, its character).
         public Character Character { get; internal set; }
+        // The item being moved.
         public Item Item { get; internal set; }
+        // Where it comes from, a place as MoveAs takes them ("bag:<key>", "slot:<n>").
         public string From { get; internal set; }
+        // Where it goes: "bag:<key>" (onto a bag item), "bag" (the bag's empty space), "slot:<n>".
         public string To { get; internal set; }
     }
 
@@ -39,9 +43,13 @@ namespace UnderRailWorks
     public sealed class ItemSplit : Cancellable
     {
         internal ItemSplit() { }
+        // Who splits it: World.Player.
         public Character Character { get; internal set; }
+        // The stack being split.
         public Item Item { get; internal set; }
+        // Its place, "bag:<key>" (as SplitAs takes it).
         public string From { get; internal set; }
+        // How many go into the new stack (the amount chosen in the popup).
         public int Stacks { get; internal set; }
     }
 
@@ -49,9 +57,11 @@ namespace UnderRailWorks
     // them.
     public static class ItemMoves
     {
-        // The player is about to split a stack / move an item between bag, gear and quick slots (Cancel: nothing
-        // happens). See ItemSplit, ItemMove.
+        // The player is about to split a stack in their bag in an inventory window (Cancel: nothing happens). See
+        // ItemSplit.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemSplit>> Splitting = new Hook<Action<ItemSplit>>("ItemMoves.Splitting");
+        // The player is about to move an item between bag, gear and quick slots of an inventory window (Cancel: nothing
+        // happens). Also raised for MoveAs's own move, with its character as World.Player. See ItemMove.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemMove>> Moving = new Hook<Action<ItemMove>>("ItemMoves.Moving");
 
         // The key a place names a bag item by (the same items are interchangeable).
@@ -147,6 +157,7 @@ namespace UnderRailWorks
 
         // Every place of who's inventory window with what's there now (null: empty): the gear and quick slots as
         // "slot:<n>" (with the game's name for the slot, e.g. "slot:3 weaponSlot"), the bag's items as "bag:<key>".
+        // Empty for a character without a player sheet.
         [Preview("multiplayer: built for Co-op so far")]
         public static IList<KeyValuePair<string, Item>> Places(Character who)
         {
@@ -170,7 +181,8 @@ namespace UnderRailWorks
         // Puts these items in who's places as they are (an item already there with the same key stays, the bag keeps its
         // order), without the game's rules (a copy of another game's character:
         // Simulation.Apply): the bag's items, and per slot ("slot:<n>" as Places numbers them) its item or nothing. The
-        // windows showing them follow (the game's own bag and slot events): no rebuild of the character or the HUD.
+        // windows showing them follow (the game's own bag and slot events), and the character's stats are rebuilt
+        // (efk.bl). False: refused (Simulation), no such character, or it failed (logged).
         [Preview("multiplayer: built for Co-op so far")]
         public static bool SetPlaces(Character who, IList<Item> bag, IDictionary<int, Item> slots)
         {

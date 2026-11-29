@@ -1,70 +1,35 @@
 # Writing an UnderRailWorks mod
 
 This guide is the starting point for mod authors. The examples are in [Cookbook.md](Cookbook.md) (one per API area,
-compiled on every build), every type and member is in [API.md](API.md), and how each part works inside the
-game is in UnderRailWorks.md.
+compiled on every build), every type and member is in the [API reference](API.md), and how each part works inside
+the game is in Works' design notes, [UnderRailWorks.md](https://github.com/Rhiyo/UnderRailWorks/blob/main/UnderRailWorks.md).
 
 ## 1. Set up
 
 1. Install UnderRailWorks into the game (the patcher), and the .NET SDK 8 or newer.
-2. Copy `sdk/template` (with `sdk/UnderRailWorks.Mod.targets`), rename `MyMod` (folder, `.cs`, `.csproj`, `mod.json`).
+2. Copy [`sdk/template`](https://github.com/Rhiyo/UnderRailWorks/tree/main/sdk/template) with
+   `sdk/UnderRailWorks.Mod.targets` (the project imports it from the folder above: keep that layout or fix the
+   `Import` path), and rename `MyMod` where it appears (folder, `.cs`, `.csproj` and its `<AssemblyName>`, the id
+   in `mod.json`).
 3. `dotnet build` builds the mod and copies it to the game's `Mods/MyMod`. Start the game; the main menu's Mods screen
    lists it, with any errors, and switches it on and off without a restart (its settings are in Options -> Works).
 4. `dotnet build -t:PackMod` makes `bin/MyMod-1.0.0.zip` to share.
 
 Set `UnderRailPath` if the game isn't in Steam's default folder. No code at all? A **content pack** is a mod with only
 `mod.json` and `content/*.json` (items, recipes, dialogs, quests, placements, triggers, stores, loot...): see
-`examples/CampfireCooking` and the "Content packs" section of UnderRailWorks.md.
-
-## Replacing or adding the game's own files
-
-A mod's `data` folder is laid over the game's: a file the game reads from `<game>\data\<path>` is read from
-`Mods\<mod>\data\<path>` when the mod has it. So a mod replaces or adds the game's own files without touching the
-game folder:
-- items (`rules\items\...\x.item`);
-- characters (`.char`), stores (`.store`), dialogs (`.udlg`), maps;
-- textures and sounds (`.xnb`), fragments, localization.
-
-Switching the mod off brings the game's files back after a restart. Folders the game scans (all the dialogs, all the
-world files) list a mod's added files too.
-
-- **Two mods with the same file:** the later one in the load order wins. The log and the Mods screen say so.
-- **Making the files:** with the game's own tools or a community editor (they're the game's formats). Never ship the
-  game's own files unchanged. Where Works' API or a content pack can express the change (`itemEdits`, new items,
-  recipes, music), prefer that: it combines with other mods' changes instead of replacing a whole file.
-- **Saves:** a replaced file defines the game's own data (an item's stats), so saves stay the stock game's format. A
-  save may still need the mod for what it adds: a new item shows as "?" in the unmodded game.
-- **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
-  which mod serves it.
-
-## Update checks
-
-Say where your mod is published, and players are told when a newer version is out (on the Mods screen and in the
-log), as SMAPI does:
-
-```json
-"updateKeys": ["GitHub:you/YourRepo"]            // releases tagged v1.2.0
-"updateKeys": ["GitHub:you/YourRepo@YourMod"]    // several mods in one repo: tags YourMod-v1.2.0
-"updateKeys": ["Nexus:123"]                       // your mod's page in UnderRail's Nexus section
-```
-
-Works checks at most every 12 hours, in the background (the answers are kept in `Mods\updates.json`), and only asks
-the named place for its newest version. Nothing about the player is sent. Players can switch it off with
-`UpdateChecks=0` in `UnderRailWorks.ini`.
-
-## Mod managers
-
-A mod manager can keep mods outside the game folder (r2modman's profiles do) and start the game with
-`--mods-path <folder>`: Works then loads the mods from there, with their `mods.ini`, order and profiles. Under Proton a
-Linux path (`/home/...`) is taken as Wine's `Z:` drive. The log's first mods line says where they came from.
+[`examples/CampfireCooking`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/CampfireCooking) and the
+[content packs notes](https://github.com/Rhiyo/UnderRailWorks/blob/main/UnderRailWorks.md#content-packs-mods-as-data-nov-2026).
+(A **placement** is a character or object a mod puts in the world: it's placed again every time the area loads, and
+never saved.)
 
 ## 2. The rules
 
 **Use Works' API, not the game's code.** Mods reference `UnderRailWorks.dll` and `FNA.dll`, not `underrail.exe`.
-The game's names are scrambled and change with game updates; Works keeps one readable layer over them, checked at
-startup, so a game update means fixing Works once instead of every mod breaking. Works also carries the traps you'd
-otherwise hit alone (obfuscated property accessors, members that share names, state the game caches). When Works lacks
-something that needs the game's code, see 3: an API mod keeps that code in one mod that others build on.
+The game's code is obfuscated: its classes and members have scrambled names (`c5x`, `tb.a`) that change with game
+updates. Works keeps one readable layer over them, checked at startup, so a game update means fixing Works once
+instead of every mod breaking. Works also carries the traps you'd otherwise hit alone (obfuscated property accessors,
+members that share names, state the game caches). When Works lacks something that needs the game's code, see 3: an
+API mod keeps that code in one mod that others build on.
 
 **Saves stay loadable by the stock game.** Never put a mod's own types into the game's save. Keep your data in
 `SaveData` (`SaveData.Set("kills", 12)`, JSON next to the save); things you put in the world (characters,
@@ -80,13 +45,16 @@ game's own popups (`Ui.Ask`, `Ui.AskNumber`, `Ui.Confirm`, `Ui.Choose`); lay tex
 test at Small and at Huge.
 
 **Drawing in the world: compose, don't take over.** Read [Drawing.md](Drawing.md): how a frame is drawn, and which
-parts combine with every other mod's drawing and Wall Vision's keyhole: `TileMarks`, `WorldDraw.LayerColour`,
-`WorldDraw.PostProcess` (effects over the finished world), `Lights`, and `World.ToScreen`/`TileBounds` with
-`Ui.Overlay`. The world pass itself (`RouteLayer`'s hide/copy/split requests, which combine across mods, `DrawLayer`, `Outlines`...) is **[Preview]**, with rules on each
-member. `works.drawtrace` writes one frame step by step into drawtrace.txt; `examples/Lantern` is a lighting mod.
+parts combine with every other mod's drawing and with Wall Vision (the released mod that shows characters behind
+walls through a "keyhole" cut into the scenery): `TileMarks`, `WorldDraw.LayerColour`, `WorldDraw.PostProcess`
+(effects over the finished world), `Lights`, and `World.ToScreen` / `World.TileBounds` with `Ui.Overlay`. The world
+pass itself (`WorldDraw.RouteLayer`'s hide/copy/split requests, which combine across mods, `WorldDraw.DrawLayer`,
+`Outlines`...) is **[Preview]** (it may change in any release; see [Versioning](Versioning.md)), with rules on each
+member. The console command `works.drawtrace` writes one frame step by step into `drawtrace.txt`;
+[`examples/Lantern`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/Lantern) is a lighting mod.
 
 **Handlers never throw into the game.** Works catches and reports a failing handler (log, the mod's card in the Mods
-tab, one message to the player), but keep per-frame handlers cheap and null-check the player (there is none in the
+screen, one message to the player), but keep per-frame handlers cheap and null-check the player (there is none in the
 menus).
 
 ## 3. When Works doesn't have what you need
@@ -94,7 +62,7 @@ menus).
 In this order:
 
 1. **Build it from Works' API.** Mods are full C#: most features are compositions of what's there (Workbench Planner,
-   Stealth Lens and Survey Pins are).
+   Stealth Lens and Survey Pins in [`examples/`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples) are).
 2. **Ask for it in Works** (an issue, or a pull request to `src/Runtime`). A gap in the API is fixed in Works, so
    every mod gets it and it survives game updates. This is how `Ui.WorldView`, `Camera`, `Stealth.Notice` and many
    others came about.
@@ -104,9 +72,10 @@ In this order:
    GetApi): Works makes an object implementing it that forwards to yours, or returns null and logs which member didn't
    fit. Or `Mods.Call("YourMod", "Method", args)` for one call, or events with `Mods.Event(name)` / `Raise`. Declare
    your API in your documentation, and only add to it (new members, new overloads): renaming or removing a member
-   breaks the mods that use it. Ask for it in PostLoad or later; after the providing mod is hot-reloaded, ask again (`Mods.Reloaded` says which mod).
+   breaks the mods that use it. Ask for it in PostLoad or later; after the providing mod is hot-reloaded, ask again
+   (`Mods.Reloaded` says which mod).
 4. **Raw game access, done once: an API mod.** When the piece needs Harmony on the game's code, put it in a mod of
-   its own that offers it to other mods the way Works offers its API (below), rather than patching inside your
+   its own that offers it to other mods the way Works offers its API ("Making an API mod" below), rather than patching inside your
    feature mod. Then only that one mod breaks when the game updates, and every mod that needs the piece shares one
    patch instead of each making its own, clashing ones. Ask for it in Works too (2): an API mod that several mods use
    has proved its shape, and is the best candidate to move into Works.
@@ -123,8 +92,10 @@ In this order:
    ```
 
    Look names up in the game's console: `works.gamecode of tb` gives a scrambled type's stable name,
-   `works.gamecode T08069 Draw` what a stable name finds in this build. The map is `UnderRailWorks-names.tsv` (text,
-   one line per type or member, with its scrambled name and signature). Example: `examples/StableNames`.
+   `works.gamecode T08069 Draw` what a stable name finds in this build. The map is `UnderRailWorks-names.tsv` in the
+   game folder (text, one line per type or member, with its scrambled name and signature). Example:
+   [`examples/StableNames`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/StableNames). `GameCode`
+   itself is **[Preview]**.
    Works reads the stable names written in your code (`GameCode.Method("T08069", "Draw")`) before your mod loads: if
    this game's map doesn't have one, your mod isn't loaded, and the Mods screen names what's missing. Names you build
    at run time can't be checked that way.
@@ -135,10 +106,14 @@ In this order:
    the mod may break with a game update.
 
 Load order and multiplayer, in `mod.json`: `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
-minimum version); `sortAfter` / `sortBefore` only order. Otherwise the order is the player's: the main menu's Mods screen
-lists loaded mods in load order with Up / Down (from the next start) (saved as `@order=` in `Mods/mods.ini`; "Automatic order" clears it), never
-against requirements. A handler that must run before other mods' uses `HookOrder.First` (Co-op's do), not load order.
-Players can save the switched-on mods and their order as profiles (the Mods screen's Profiles button; files in `Mods/profiles/`, the same lines as `mods.ini`), as RimWorld's saved mod lists.
+minimum version); `sortAfter` / `sortBefore` only order; `incompatible` (`"Rival >= 2.0"`) keeps your mod from loading
+while that one is on. Otherwise the order is the player's: the main menu's Mods screen lists loaded mods in load order
+with Up / Down buttons (the new order applies from the next start; it's saved as `@order=` in `Mods/mods.ini`, and
+"Automatic order" clears it). The player's order never overrides requirements. A handler that must run before other
+mods' uses `HookOrder.First` (Co-op's do), not load order. Players can save the switched-on mods and their order as
+profiles (the Mods screen's Profiles button; files in `Mods/profiles/`, the same lines as `mods.ini`), as RimWorld's
+saved mod lists. `"startsOff": true` leaves a new mod switched off until the player switches it on (for gameplay
+rules and difficulty changes).
 `"expansions": ["Expedition", "Heavy Duty"]` (or the game's ids, `xpbl` / `xphw`) for a mod that needs the game's
 expansions (their zones, items, feats): a player without one doesn't get the mod loaded, and the Mods screen says
 which expansion is missing. A mod that only adds something when an expansion is there needs no entry: switch that
@@ -151,16 +126,17 @@ naming the differences).
 **The final say:** when two mods change the same thing, the one lower in the load order wins: for ordinary hooks it
 runs last, for replace / "first answer" hooks (`ReplaceHook`, the AI's ChooseTarget and ShouldFlee) it's asked first.
 
-Versions: your `mod.json` says which Works API you built for (`"works": "1.0"`). Whether your mod loads on another
+Versions: your `mod.json` says which Works API you built for (`"works": "0.9"`). Whether your mod loads on another
 Works is decided by what it uses: if everything is there (same signatures, your overrides still override something),
-it loads, on older and newer Works alike; if not, it's refused by name instead of crashing later. Parts marked `[Preview]` may still change; the Mods screen
-notes mods that use them. Details: [Versioning](Versioning.md).
+it loads, on older and newer Works alike; if not, it's refused by name instead of crashing later. Parts marked
+`[Preview]` may still change; the Mods screen notes mods that use them. Details: [Versioning](Versioning.md).
 
 ### Making an API mod
 
 As SMAPI's framework mods (SpaceCore, Content Patcher) and tModLoader's library mods. A working pair, built and tested
-on every build: `examples/GameText` (the API mod: one Harmony patch on the game's text lookup, offered as a hook) and
-`examples/GameTextUser` (a mod built on it without referencing its DLL).
+on every build: [`examples/GameText`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/GameText) (the API mod: one Harmony patch on the game's
+text lookup, offered as a hook) and [`examples/GameTextUser`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/GameTextUser) (a mod built on it
+without referencing its DLL).
 
 - **Your own id and namespace**, never `UnderRailWorks`: players, the Mods screen and the version checks must be able to
   tell your API from Works'.
@@ -211,11 +187,11 @@ Cookbook: "Settings that depend on others".
 ## 4. Testing
 
 - Switching your mod off and on from the main menu's Mods screen (or `works.mod off|on <id>` in the console, main
-  menu only) runs the same steps as a reload, halved: off runs your `Unload()` and removes what you registered through
-  Works, your Harmony patches and your placements; on runs `Load` and `PostLoad`. What the game itself already holds
+  menu only) runs one half of a reload each: off runs your `Unload()` and removes what you registered through Works,
+  your Harmony patches and your placements; on runs `Load` and `PostLoad`. What the game itself already holds
   (item definitions, feats, quests, status effects, zones, pictures, sounds) stays until a restart, and the Mods screen
   says so. Mods that use your API hear of you being switched on through `Mods.Reloaded`.
-- `works.reload` (console, ` key) re-reads pictures, translations and settings.
+- `works.reload` (in the console: the `` ` `` key in game) re-reads pictures, translations and settings.
 - Code without restarting: `HotReload=1` in UnderRailWorks.ini, then build your mod into its folder while the game
   runs: within a couple of seconds the new DLL is loaded (the log says "reload: reloaded <id>"). Or by hand:
   `works.reload <mod id>`, `works.reload code` (every changed mod). Works removes what the old code registered through
@@ -223,14 +199,60 @@ Cookbook: "Settings that depend on others".
   PostLoad; in a running game your GameStarted, ZoneLoaded and HudCreated handlers run once to catch up. Your save data
   and settings stay. Override `Unload()` for anything Works doesn't know about (threads, files, game objects you
   changed yourself). Not undone: item definition edits already applied (they apply to definitions loaded later) and a
-  feat's type (texts and bonuses do change). Restart when in doubt; switching mods on or off still needs one.
+  feat's type (texts and bonuses do change). Restart when in doubt.
 - `works.patches [owner]`: the Harmony patches on the game by owner, or one owner's patched methods.
 - `works.dialog <name>` writes an outline of any game conversation (to patch it with `Dialogs.Patch`);
   `works.content` lists item paths, blueprints, stores and dialogs; `works.spawn`, `works.give`, `works.var` help set
   up a scene.
 - Launch options: read them with plain .NET (`Environment.GetCommandLineArgs()`); on Steam they go after `%command%`
   in the game's launch options. Name yours after your mod (`-yourmod-thing`) so two mods never answer the same one,
-  and list them in your mod's description. The Dev Tools mod's `-devtools-quickchar [accept]` fills in (and accepts)
-  every new character's creation with a random valid build, so a test gets past creation in one step.
+  and list them in your mod's description. The Dev Tools mod
+  ([`mods/DevTools`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods/DevTools)) has
+  `-devtools-quickchar [accept]`: it fills in (and accepts) every new character's creation with a random valid build,
+  so a test gets past creation in one step.
 - The log is `UnderRailWorks.log` in the game folder (`Log=1` in UnderRailWorks.ini for everything).
 - Before sharing: load a save with your mod, play, save; then remove the mod and load that save in the plain game.
+
+## 5. Replacing or adding the game's own files
+
+A mod's `data` folder is laid over the game's: a file the game reads from `<game>\data\<path>` is read from
+`Mods\<mod>\data\<path>` when the mod has it. So a mod replaces or adds the game's own files without touching the
+game folder:
+- items (`rules\items\...\x.item`);
+- characters (`.char`), stores (`.store`), dialogs (`.udlg`), maps;
+- textures and sounds (`.xnb`), fragments, localization.
+
+Switching the mod off brings the game's files back after a restart. Folders the game scans (all the dialogs, all the
+world files) list a mod's added files too.
+
+- **Two mods with the same file:** the later one in the load order wins. The log and the Mods screen say so.
+- **Making the files:** with the game's own tools or a community editor (they're the game's formats). Never ship the
+  game's own files unchanged. Where Works' API or a content pack can express the change (`itemEdits`, new items,
+  recipes, music), prefer that: it combines with other mods' changes instead of replacing a whole file.
+- **Saves:** a replaced file defines the game's own data (an item's stats), so saves stay the stock game's format. A
+  save may still need the mod for what it adds: a new item shows as "?" in the unmodded game.
+- **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
+  which mod serves it.
+
+## 6. Update checks and mod managers
+
+### Update checks
+
+Say where your mod is published, and players are told when a newer version is out (on the Mods screen and in the
+log), as SMAPI does:
+
+```json
+"updateKeys": ["GitHub:you/YourRepo"]            // releases tagged v1.2.0
+"updateKeys": ["GitHub:you/YourRepo@YourMod"]    // several mods in one repo: tags YourMod-v1.2.0
+"updateKeys": ["Nexus:123"]                       // your mod's page in UnderRail's Nexus section
+```
+
+Works checks at most every 12 hours, in the background (the answers are kept in `Mods\updates.json`), and only asks
+the named place for its newest version. Nothing about the player is sent. Players can switch it off with
+`UpdateChecks=0` in `UnderRailWorks.ini`.
+
+### Mod managers
+
+A mod manager can keep mods outside the game folder (r2modman's profiles do) and start the game with
+`--mods-path <folder>`: Works then loads the mods from there, with their `mods.ini`, order and profiles. Under Proton a
+Linux path (`/home/...`) is taken as Wine's `Z:` drive. The log's first mods line says where they came from.

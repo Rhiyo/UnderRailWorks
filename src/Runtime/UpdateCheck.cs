@@ -19,7 +19,9 @@ namespace UnderRailWorks
     // Update checks: the mods (and Works) with a newer version published.
     public static class Updates
     {
-        // Mod id ("UnderRailWorks" for Works) -> the newer version found and where to get it; empty until checked.
+        // Mod id ("UnderRailWorks" for Works) -> the newer version found (as published) and the page to get it from
+        // (its GitHub releases or Nexus page). Filled in the background once a start; stays empty with UpdateChecks=0
+        // or under a mod manager (--mods-path).
         public static IReadOnlyDictionary<string, KeyValuePair<string, string>> Available { get { lock (found) return new Dictionary<string, KeyValuePair<string, string>>(found); } }
         internal static readonly Dictionary<string, KeyValuePair<string, string>> found = new Dictionary<string, KeyValuePair<string, string>>();
     }

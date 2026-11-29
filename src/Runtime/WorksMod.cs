@@ -17,7 +17,9 @@ namespace UnderRailWorks
 
 public abstract partial class WorksMod
 { protected WorksMod() { }
+    // What Works read about this mod (mod.json, folder, version, load state). Set before Load runs.
     public ModInfo Info { get; internal set; }
+    // The mod's id (Info.Id): mod.json "id", or the folder name.
     public string Id { get { return Info.Id; } }
     // Lines in UnderRailWorks.log, marked with the mod's id (with Log=1 in UnderRailWorks.ini; errors always).
     public ModLog Log { get; internal set; }
@@ -26,13 +28,20 @@ public abstract partial class WorksMod
     // The mod's settings.ini as raw keys (defaults: SettingsDefaults, written on first start). GetConfig is the typed
     // way, with the mod's section in Options -> Works.
     public ModSettings Settings { get { return ModSettings.For(Id, SettingsDefaults); } }
+    // Override to give settings.ini's starting text (written when the file doesn't exist yet); null: none.
     protected virtual string SettingsDefaults { get { return null; } }
 
     // The mod's ModConfig class (ModConfig.cs), loaded from settings.ini on first use.
     public T GetConfig<T>() where T : ModConfig { return ModConfig.Get<T>(Info); }
 
+    // Called once when the mod is loaded (at startup, after the mods it requires; or when switched on or reloaded):
+    // add hook handlers and settings here. An exception marks the mod failed and removes what it registered.
     public virtual void Load() { }
+    // Called after every mod's Load, in load order: the place to look at other mods (ModLoader.IsLoaded). An
+    // exception marks the mod failed, removes what it registered, and the mods requiring it go too.
     public virtual void PostLoad() { }
+    // Called before the mod is switched off or its code reloaded (works.reload, HotReload=1), not at game exit: undo
+    // what Works doesn't know about (threads, files, game objects changed directly). An exception is only logged.
     public virtual void Unload() { }
 }
 
@@ -41,14 +50,17 @@ public sealed class ModLog
 {
     readonly string id;
     internal ModLog(string id) { this.id = id; }
+    // A line in UnderRailWorks.log ("mods: <id>: ..."); only written with Log=1 in UnderRailWorks.ini.
     public void Info(string line) { UnderRailWorks.Internal.Log.Write("mods: " + id + ": " + line); }
+    // A line marked "warning:"; only written with Log=1, as Info.
     public void Warn(string line) { UnderRailWorks.Internal.Log.Write("mods: " + id + ": warning: " + line); }
+    // A line marked "error:", always written, even without Log=1.
     public void Error(string line) { UnderRailWorks.Internal.Log.Always("mods: " + id + ": error: " + line); }
 }
 
-// The Works API version mods are checked against ("works": "0.9" in mod.json). From 1.0: same major version, at least
-// that minor (the minor goes up when the API gains something; the major only when something mods use changes or goes).
-// While it is 0.x (a preview): the same minor exactly, since a minor may still change what mods use.
+// The Works API's version and the game's. A mod's "works" in mod.json is compared with Version for information only (a
+// log line and a note in the Mods screen): whether a mod loads is decided by what it uses (ModCheck: every Works member
+// it calls must exist, with the same signature), not by the number.
 public static class WorksApi
 {
     // The API's version (docs/Versioning.md): a mod's "works" in mod.json must have the same major and at most this
@@ -56,11 +68,13 @@ public static class WorksApi
     // minor may break. build.sh compares the API with api/UnderRailWorks.api.txt (the last release's) and fails on a
     // break this version doesn't account for. Change only these two numbers (the tools read them).
     internal const int Major = 0, Minor = 9;
+    // This Works' API version (major.minor, e.g. 0.9).
     public static readonly Version Version = new Version(Major, Minor);
 
-    // The game running (e.g. "1.3.1.2"), and the one this Works was made for. After a game update they differ until
-    // Works is updated; most of Works usually still fits, and Unavailable says what doesn't.
+    // The game running (e.g. "1.3.1.2"; "?" when it can't be read). After a game update it differs from
+    // MadeForGameVersion until Works is updated; most of Works usually still fits, and Unavailable says what doesn't.
     public static string GameVersion { get { try { return dm9.d == null ? "?" : dm9.d.ToString(); } catch (Exception) { return "?"; } } }
+    // The game version this Works was made for (e.g. "1.3.1.2").
     public static string MadeForGameVersion { get { return FixVersion.ForGame; } }
     // Parts of Works that couldn't be set up in this game version (e.g. "party and exits"): their events never fire
     // and their calls do nothing. Empty normally. A mod that needs one can say so instead of misbehaving.

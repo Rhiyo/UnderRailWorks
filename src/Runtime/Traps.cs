@@ -5,7 +5,7 @@
 // detection difficulty, every couple of seconds.
 //   Traps.Disarming.Add(this, d => { if (d.Character.HasFeat(feat.Key)) d.Difficulty -= 10; });
 //   Traps.Disarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.CriticalFailure) Notify.OverPlayer("Ouch"); });
-//   Traps.ModifyDetection.Add(this, t => { if (t.Who.IsPlayer) t.Score += 5; });
+//   Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer) t.Score += 5; });
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,30 +22,45 @@ namespace UnderRailWorks
     // (nothing happens; the action ends).
     public sealed class TrapDisarm : Cancellable
     { internal TrapDisarm() { }
+        // Who is disarming.
         public Character Character { get; internal set; }
+        // The trap's map position (tiles).
         public Vector3 Position { get; internal set; }
         public int Skill { get; internal set; }          // the character's effective Traps skill
+        // The trap's disarm difficulty for this attempt: Skill >= it disarms, >= it + 20 also recovers the trap,
+        // <= it - 15 sets it off. Change it (the trap keeps its own).
         public int Difficulty { get; set; }
-        public bool OwnTrap { get; internal set; }       // the character's own trap: always disarmed and recovered
+        public bool OwnTrap { get; internal set; }       // the character's own trap: always disarmed (recovered if it has an item)
     }
 
     // A trap a character has just spotted (the player sees "Trap detected!").
     public sealed class TrapSpotted
     { internal TrapSpotted() { }
+        // Who spotted it.
         public Character Character { get; internal set; }
+        // The trap's map position (tiles).
         public Vector3 Position { get; internal set; }
+        // The trap's detection difficulty (what the detection score was against).
         public int DetectDifficulty { get; internal set; }
+        // The trap's disarm difficulty.
         public int DisarmDifficulty { get; internal set; }
+        // The trap itself.
         public Trap Trap { get; internal set; }
     }
 
     // Arguments of Traps.Disarmed: who tried, the skill against the difficulty, and the outcome.
     public sealed class TrapDisarmResult
     { internal TrapDisarmResult() { }
+        // Who tried.
         public Character Character { get; internal set; }
+        // The trap's map position (tiles).
         public Vector3 Position { get; internal set; }
+        // The character's effective Traps skill at the attempt.
         public int Skill { get; internal set; }
+        // The difficulty the attempt was against (after Traps.Disarming's changes).
         public int Difficulty { get; internal set; }
+        // How it went, worked out by Works with the game's rule from Skill and Difficulty (the character's own trap:
+        // always disarmed; Recovered only when the trap has an item to give back).
         public DisarmOutcome Outcome { get; internal set; }
     }
 
@@ -53,8 +68,11 @@ namespace UnderRailWorks
     public sealed class Trap
     { internal Trap() { }
         internal c5x Entity; internal ed2 Aspect;
+        // Its map position (tiles).
         public Vector3 Position { get { return Entity.Location; } }
+        // The detection difficulty a character's trap detection score is against (ed2.c).
         public int DetectDifficulty { get { return TrapHooks.Detect(Aspect); } }
+        // The disarm difficulty, as saved (Traps.Disarming's changes don't stay) (ed2.d).
         public int DisarmDifficulty { get { return TrapHooks.Get(Aspect); } }
         // Has this character spotted it (or laid it).
         public bool KnownTo(Character c) { return c != null && c.Entity != null && TrapHooks.Spotted(Aspect).Contains(c.Entity.qe()); }
@@ -72,13 +90,21 @@ namespace UnderRailWorks
     }
 
     // A character's trap detection score (the game's: Perception and Traps skill), against each trap's difficulty.
-    public sealed class TrapScore { internal TrapScore() { } public Character Character { get; internal set; } public int Score { get; set; } }
+    public sealed class TrapScore
+    {
+        internal TrapScore() { }
+        // Whose detection it is.
+        public Character Character { get; internal set; }
+        // The detection score so far (set it to change it; below 0 counts as 0).
+        public int Score { get; set; }
+    }
 
     // Traps: the traps in the current zone, and characters' trap detection.
     public static class Traps
     {
         // A disarm attempt is about to be decided (change its Difficulty, or Cancel) / was decided (the outcome).
         public static readonly Hook<Action<TrapDisarm>> Disarming = new Hook<Action<TrapDisarm>>("Traps.Disarming");
+        // A disarm attempt was decided: who, the skill against the difficulty, the outcome. Not after a cancelled one.
         public static readonly Hook<Action<TrapDisarmResult>> Disarmed = new Hook<Action<TrapDisarmResult>>("Traps.Disarmed");
         // A character spotted a trap (its scan every couple of seconds; the player's included).
         public static readonly Hook<Action<TrapSpotted>> Detected = new Hook<Action<TrapSpotted>>("Traps.Detected");
@@ -102,7 +128,8 @@ namespace UnderRailWorks
         }
 
         // A character's trap detection score (the player's is then x1.25 against the trap's difficulty): each handler
-        // gets the score so far and returns the new one. Also what the character sheet shows.
+        // sees the score the earlier ones left and changes TrapScore.Score (below 0 counts as 0). Also what the
+        // character sheet shows.
         public static readonly Hook<Action<TrapScore>> ModifyDetection = new Hook<Action<TrapScore>>("Traps.ModifyDetection");
     }
 }

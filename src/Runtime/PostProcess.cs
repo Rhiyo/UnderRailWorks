@@ -19,14 +19,21 @@ namespace UnderRailWorks
 public sealed class WorldPicture
 {
     internal WorldPicture() { }
+    // The world so far: the finished world pass for the first effect, the previous effect's Output for the next.
     public Texture2D Input { get; internal set; }
+    // The picture to draw this effect's result into, the same size as Input; already set as the render target, with a
+    // viewport covering all of it.
     public RenderTarget2D Output { get; internal set; }
+    // The graphics device.
     public GraphicsDevice Device { get; internal set; }
+    // Output's width in pixels.
     public int Width { get { return Output.Width; } }
+    // Output's height in pixels.
     public int Height { get { return Output.Height; } }
     // A sprite batch for effects (not begun; End it before returning).
     public SpriteBatch Batch { get; internal set; }
-    // The world's zoom (1080p-equivalent: 1.5 at the default view).
+    // The world view's zoom as the game holds it (as WorldView.Zoom: the camera's, divided by the interface scale), not
+    // the zoom label's 1080p-equivalent percentage.
     public float Zoom { get; internal set; }
     // This picture is the save screenshot's, not the screen's.
     public bool ForSaveScreenshot { get; internal set; }

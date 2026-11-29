@@ -27,19 +27,24 @@ namespace UnderRailWorks
         internal static readonly Dictionary<b0b, string> Taken = new Dictionary<b0b, string>();
         static CharacterControl() { lock (ModScope.Hooks) ModScope.Hooks.Add(new Owners()); }
 
-        // Its AI stops (see the file's header). False: not a character (or the player, who is the player's already).
+        // Takes c from its AI for mod: the AI keeps only its awareness (what it sees and hears); it doesn't wander,
+        // follow, flee or fight by itself, and in combat its turns wait (no 15 s limit) until EndTurn. Lasts until
+        // Release or the next zone load (characters are new then: take it again). False: not a character, or the
+        // player.
         public static bool Take(WorksMod mod, Character c)
         {
             if (c == null || c.IsPlayer || !(c.Entity is c5x) || ((c5x)c.Entity).GetAspect<amc>() == null) return false;
             lock (Taken) Taken[c.Entity] = mod.Id;
             return true;
         }
+        // Gives c back to its AI (mid-turn: the AI's 15 s turn clock starts afresh).
         public static void Release(Character c)
         {
             if (c == null) return;
             lock (Taken) Taken.Remove(c.Entity);
             ControlHooks.ResetTurnClock(c.Entity as c5x);
         }
+        // c was taken by a mod (Take) and not released.
         public static bool IsControlled(Character c) { lock (Taken) return c != null && Taken.ContainsKey(c.Entity); }
         // The controlled characters in the current zone.
         public static IList<Character> All { get { lock (Taken) return Taken.Keys.Where(e => e.Area != null).Select(e => Character.Of(e)).ToList(); } }

@@ -18,14 +18,19 @@ namespace UnderRailWorks
     // A mod's rectangle of tiles in an area that runs code when characters enter or leave it (never saved).
     public sealed class AreaTrigger
     { internal AreaTrigger() { }
+        // The id of the mod that added it.
         public string Mod { get; internal set; }
+        // The zone it is in, as World.ZoneId shows it (compared in any case).
         public string Zone { get; internal set; }
+        // The area it is in, as Area.Name shows it; null: any area of the zone.
         public string Area { get; internal set; }
+        // Its tiles (map units): a character is inside while its position, rounded down, is in this rectangle.
         public Rectangle Tiles { get; internal set; }
         // Only the player (default), or every character.
         public bool PlayerOnly { get; set; } = true;
         internal Action<Character> Enter, Leave;
         internal readonly HashSet<object> Inside = new HashSet<object>();
+        // Takes the trigger away: no more enter or leave calls (not even for those inside now).
         public void Remove() { lock (Triggers.All) Triggers.All.Remove(this); }
     }
 
@@ -33,7 +38,9 @@ namespace UnderRailWorks
     public static class Triggers
     {
         internal static readonly List<AreaTrigger> All = new List<AreaTrigger>();
-        // zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
+        // A trigger on tiles of an area; entered / left (either may be null) get the character that stepped in or out.
+        // Checked about every 0.2 s while the player is in that zone, so a character crossing it within that time
+        // isn't seen. zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
         public static AreaTrigger Add(WorksMod mod, string zone, string area, Rectangle tiles, Action<Character> entered, Action<Character> left)
         {
             var t = new AreaTrigger { Mod = mod.Id, Zone = zone, Area = area, Tiles = tiles, Enter = entered, Leave = left };
@@ -87,7 +94,8 @@ namespace UnderRailWorks
         }
 
         // Sends the player to another zone as an exit does (zone id and entry point, as the game's maps name them,
-        // e.g. "lu-c1b", "entry"; the ids are in UnderRailWorks-content.txt). False if there's no player.
+        // e.g. "lu-c1b", "entry"; the ids are in UnderRailWorks-content.txt). False if there's no player, zone or entry
+        // is empty, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
         public static bool Travel(string zone, string entry)
         {
             if (Simulation.Refuses("World.Travel")) return false;
@@ -97,7 +105,9 @@ namespace UnderRailWorks
             return true;
         }
 
-        // A character uses a placed object (as clicking it does, without walking there or the game's checks).
+        // A character uses a placed object (as clicking it does, without walking there or the game's checks); its
+        // Placement.OnUse runs if it has one. False: no such placement here, it has no use, user is null, or in a copy
+        // of another game (Simulation.IsMirror) outside Simulation.Apply.
         public static bool Use(Character user, string placementId)
         {
             if (Simulation.Refuses("World.Use")) return false;

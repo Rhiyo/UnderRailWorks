@@ -28,6 +28,7 @@ namespace UnderRailWorks
         }
 
         // The view on a character: centred on it, at its height (a floor above or below draws elsewhere on screen).
+        // Nothing without a world view, or for null.
         public static void CenterOn(Character c)
         {
             var v = View; var cam = v == null ? null : v.an9();
@@ -61,17 +62,18 @@ namespace UnderRailWorks
             cam.t7(new Vector2(w, h));
             Log.Write("camera: kept inside the area again (" + w + "x" + h + ")");
         }
-        // The camera's height (the floor level it looks at).
+        // The camera's height (the floor level it looks at; 0 without a world view).
         public static float Height { get { var v = View; var c = v == null ? null : v.an9(); return c == null ? 0 : c.t1().Z; } }
 
-        // The zoom (1 = 100%).
+        // The world view's zoom (1 = 100%; 1 without a world view).
         public static float Zoom { get { var v = View; return v == null || ZoomField == null ? 1f : Convert.ToSingle(ZoomField.GetValue(v)); } }
 
-        // Interface units on screen for half a tile, across and down, at the current zoom (0 without a world view).
+        // Interface units on screen for half a tile, across, at the current zoom (0 without a world view).
         public static float TileWidth { get { var t = Tile(); return t.X * Zoom; } }
+        // Interface units on screen for half a tile, down, at the current zoom (0 without a world view).
         public static float TileHeight { get { var t = Tile(); return t.Y * Zoom; } }
 
-        // The world view's size (interface units: the screen's world area).
+        // The world view's size (interface units: the screen's world area; 0, 0 without a world view).
         public static Point ViewSize { get { var v = View; return v == null ? Point.Zero : new Point(UnderrailDropdownScroll.W(v.Size), UnderrailDropdownScroll.H(v.Size)); } }
 
         static Vector2 Tile()

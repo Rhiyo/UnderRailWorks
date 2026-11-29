@@ -21,9 +21,11 @@ namespace UnderRailWorks
     public sealed class RecipeSlot
     { internal RecipeSlot() { }
         internal string Label; internal string[] Codes; internal int Skill, Count; internal bool Optional;
-        // A component by item code (Item.Code, e.g. "syringe"), the crafting skill it needs, how many.
+        // A component by item code (Item.Code, e.g. "syringe"), the crafting skill it needs, how many (at least 1).
         public static RecipeSlot Item(string label, string code, int skill = 0, int count = 1) { return new RecipeSlot { Label = label, Codes = new[] { code }, Skill = skill, Count = Math.Max(1, count) }; }
+        // A component any of several item codes fill, the crafting skill it needs, how many (at least 1).
         public static RecipeSlot AnyOf(string label, string[] codes, int skill = 0, int count = 1) { return new RecipeSlot { Label = label, Codes = codes, Skill = skill, Count = Math.Max(1, count) }; }
+        // Makes the slot optional (the recipe can be crafted with it empty); returns the same slot.
         public RecipeSlot AsOptional() { Optional = true; return this; }
     }
 
@@ -31,11 +33,17 @@ namespace UnderRailWorks
     public sealed class ModRecipe
     { internal ModRecipe() { }
         internal WorksMod Owner;
+        // "<mod id>.<id>" (the id given to AddRecipe, prefixed with the mod's).
         public string Id { get; internal set; }
+        // The name the crafting window shows.
         public string Name { get; internal set; }
+        // The crafting category, as the game's enum names it ("Medicine"...).
         public string Category { get; internal set; }
+        // The item path crafting it makes (as Inventory.Add takes them).
         public string Result { get; internal set; }
+        // How many of Result one craft makes (the result's stack size; default 1).
         public int Count { get; set; } = 1;
+        // Whether it is known in a game that hasn't learned or forgotten it yet (default true).
         public bool KnownByDefault { get; set; } = true;
         internal RecipeSlot[] Slots;
         internal object Blueprint;
@@ -46,14 +54,18 @@ namespace UnderRailWorks
             get { var v = SaveData.Of(Owner).Get<object>(Key, null); return v == null ? KnownByDefault : Convert.ToBoolean(v); }
             set { SaveData.Of(Owner).Set(Key, value); }
         }
+        // Makes it known in the current game (saved), as Known = true.
         public void Learn() { Known = true; }
+        // Makes it unknown in the current game (saved), as Known = false.
         public void Forget() { Known = false; }
     }
 
     public static partial class Crafting
     {
         internal static readonly List<ModRecipe> Recipes = new List<ModRecipe>();
-        // category: Weapons, Armor, Grenades, Ammo, Medicine, Traps, Devices, Processing. result: an item path.
+        // A new crafting recipe, shown in the crafting window while known (ModRecipe.Known). category: Weapons, Armor,
+        // Grenades, Ammo, Medicine, Traps, Devices, Processing (any case; ArgumentException otherwise). result: an item
+        // path. slots: its components (RecipeSlot.Item / AnyOf).
         public static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, string result, params RecipeSlot[] slots)
         {
             BlueprintCategory cat;
@@ -64,6 +76,7 @@ namespace UnderRailWorks
             Text.Set("ItemBlueprints", ((cwp)r.Blueprint).TechnicalName, name);
             return r;
         }
+        // Every recipe the mods added (AddRecipe), known or not. A copy.
         public static IList<ModRecipe> ModRecipes { get { return Recipes.ToList(); } }
     }
 }

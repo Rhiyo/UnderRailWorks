@@ -26,12 +26,14 @@ public sealed class UiWindow : UiPanel
     public int TitleHeight { get { var w = Control as a9t; return w == null ? 22 : (int)UiWindows.TitleField.GetValue(w); } }
     // Where content starts (below the title bar).
     public int Top { get { return TitleHeight + 4; } }
+    // It is on screen (not closed yet).
     public bool IsOpen { get { return Control.Parent != null; } }
     // On the main menu: true keeps the menu's buttons showing while this window is open (by default they're hidden, as
     // for the game's own screens). Set it right after opening; it can change any time.
     public bool KeepMainMenu { get; set; }
     // Runs once when the window closes (button, Escape, Close, or the HUD going away).
     public event Action Closed;
+    // Closes it and runs Closed; nothing if it is already closed.
     public void Close()
     {
         if (!UiWindows.Open.Remove(this)) return;
@@ -48,6 +50,9 @@ public static partial class Ui
     // window with an id already open returns that one. For a panel that stays open (a ledger, a list). To ask the player
     // something, use the game's own popups instead: Ui.Ask (text), Ui.AskNumber, Ui.Confirm (yes/no), Ui.Choose
     // (buttons). height counts a 22-high title bar; the real one follows the interface size (place content from Top).
+    // It is made at least as wide as its title and as tall as the frame's picture, and opens where the player last
+    // dragged it (kept in the mod's settings).
+    // Also null when the acting player is on another machine (co-op). Throws ArgumentNullException without a mod.
     public static UiWindow Window(WorksMod mod, string id, string title, int width, int height)
     {
         if (mod == null) throw new ArgumentNullException("mod");
@@ -81,6 +86,7 @@ public static partial class Ui
     }
     // The interface area windows go in (the HUD, or the main menu), in layout units: 0 when neither is showing.
     public static int ScreenWidth { get { var r = Hud.Root ?? (UiPopups.Screen() is a8k ? UiElement.Of(UiPopups.Screen()) : null); return r == null ? 0 : r.Width; } }
+    // Its height, in layout units: 0 when neither is showing.
     public static int ScreenHeight { get { var r = Hud.Root ?? (UiPopups.Screen() is a8k ? UiElement.Of(UiPopups.Screen()) : null); return r == null ? 0 : r.Height; } }
 
     // How tall AddButtons' rows are in a window this wide (to size the window before adding them).

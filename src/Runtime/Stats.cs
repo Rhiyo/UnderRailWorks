@@ -21,14 +21,18 @@ namespace UnderRailWorks
     // Arguments of Stats.Modify: the character whose stats are being rebuilt; Add gives it a bonus for this rebuild.
     public sealed class StatRebuild
     { internal StatRebuild() { }
+        // The character whose stats are being rebuilt (its stats as they were before this rebuild).
         public Character Character { get; internal set; }
         internal readonly List<StatBonus> Added = new List<StatBonus>();
+        // Gives the character this bonus for this rebuild only (never saved); null is ignored.
         public void Add(StatBonus bonus) { if (bonus != null) Added.Add(bonus); }
     }
 
     // How the game computes characters' stats: mods' bonuses during each rebuild (Modify), and rebuilding now.
     public static class Stats
     {
+        // A character's stats are being rebuilt (efk.bl, as the game does after any change to them): handlers add
+        // StatBonuses for it with StatRebuild.Add. Not run again for a rebuild started inside a handler.
         public static readonly Hook<Action<StatRebuild>> Modify = new Hook<Action<StatRebuild>>("Stats.Modify");
         // Rebuilds a character's stats now (after a mod's rule changed what its handler would add).
         public static void Refresh(Character c) { var d = c == null ? null : c.GameData; if (d != null) d.bl(); }

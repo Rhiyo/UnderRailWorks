@@ -10,8 +10,9 @@ namespace UnderRailWorks
     public sealed partial class Character
     {
         // Walks to tile x, y in its area (pathfinding, its speed; it may stop short if the way is blocked). False when it
-        // can't take orders (no movement, not on a map) or the tile is outside the area or not floor. In turn-based combat only on its
-        // own turn (the whole zone is turn-based: everyone with an AI is in the turn order), spending movement points then AP as the player's walk does (it stops when they run out).
+        // can't take orders (no movement, not on a map), the tile is outside the area or not floor, or the game found
+        // no path. In turn-based combat only on its own turn (the whole zone is turn-based: everyone with an AI is in
+        // the turn order), spending movement points then AP as the player's walk does (it stops when they run out).
         public bool MoveTo(int x, int y)
         {
             var c = Entity as c5x;
@@ -50,6 +51,8 @@ namespace UnderRailWorks
         }
 
         // Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes).
+        // False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked
+        // for floor.
         public bool TeleportTo(int x, int y)
         {
             if (Simulation.Refuses("TeleportTo")) return false;
@@ -71,14 +74,19 @@ namespace UnderRailWorks
     {
         readonly nw d;
         internal DefenseStats(nw defense) { d = defense; }
+        // Dodge (nw.v), what StatBonus.Dodge changes.
         public int Dodge { get { return d.v(); } }
+        // Evasion (nw.z), what StatBonus.Evasion changes.
         public int Evasion { get { return d.z(); } }
+        // Fortitude (nw.ab), what StatBonus.Fortitude changes.
         public int Fortitude { get { return d.ab(); } }
+        // Resolve (nw.ae), what StatBonus.Resolve changes.
         public int Resolve { get { return d.ae(); } }
     }
 
     public sealed partial class Character
     {
+        // Its defense values as the character sheet shows them (each read when asked); null for a non-character.
         public DefenseStats Defense { get { var g = GameData; return g == null ? null : new DefenseStats(g.Defense); } }
         // In its secondary weapon set now (the game's swap: X). SwitchWeapons() swaps as the key does.
         public bool UsingSecondaryWeapon { get { var g = GameData; return g != null && Equals(Internal.CancelHooks.CurrentWeapon.GetValue(g.Offense), TimelapseVertigo.Rules.Characters.WeaponKey.Secondary); } }

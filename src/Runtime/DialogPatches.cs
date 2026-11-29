@@ -28,10 +28,12 @@ public sealed class DialogPatch
 
     // A line of the mod's own, reached from an added option.
     public DialogLine Line(string id, string text, params Outcome[] effects) { return Builder.Line(id, text, effects); }
+    // A silent choice between lines of the patch, by condition (DialogBuilder.Branch).
     public DialogBranch Branch(string id) { return Builder.Branch(id); }
 
-    // An option on every stock NPC line whose English text contains atLine (or whose node name is atLine), after the
-    // game's own options. when: shown only while it holds.
+    // An option on every stock NPC line whose text contains atLine, ignoring case (or whose node name is atLine), after
+    // the game's own options. The text is as loaded: in the game's language when it runs translated. On a line without
+    // options that goes on to lines with them, the option goes on those. when: shown only while it holds.
     public DialogPatch AddOption(string atLine, string text, string goTo, Condition when = null, params Outcome[] effects)
     {
         Added.Add(new KeyValuePair<string, DialogOption>(atLine, new DialogOption { Text = text, GoTo = goTo, When = when, Effects = effects }));
@@ -59,7 +61,8 @@ public static partial class Dialogs
         list.Add(new KeyValuePair<string, Action<DialogPatch>>(mod, patch));
     }
 
-    // The NPC lines of a stock dialog (English text), for finding where to patch. Loads it from disk.
+    // The NPC lines of a stock dialog (in the game's language, as AddOption matches them), for finding where to patch;
+    // empty when there is no such dialog. Loads it from disk, mods' patches included.
     public static IList<string> StockLines(string dialog)
     {
         var model = bpo.GetServiceOrThrow<eve>().y3(dialog);

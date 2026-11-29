@@ -1,8 +1,14 @@
 # Drawing in the world
 
 How UnderRail draws a frame of the world, where Works lets a mod in, and which parts combine with other mods. The
-reference for each member is [API.md](API.md); runnable code is in [Cookbook.md](Cookbook.md) ("Drawing in the world")
-and the two drawing examples, `examples/Lantern` (lighting) and `examples/Hologram` (a layer drawn by a mod).
+reference for each member is in the [API reference](API.md); runnable code is in [Cookbook.md](Cookbook.md) ("Drawing
+in the world") and the two drawing examples, [`examples/Lantern`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/Lantern) (lighting) and
+[`examples/Hologram`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/Hologram) (a layer drawn by a mod).
+
+This page often names **Wall Vision** ([`mods/WallVision`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods/WallVision)), the released mod that
+shows characters hidden behind walls. Its **keyhole** effect cuts a soft hole into the scenery in front of a hidden
+character; it is the heaviest user of the drawing API, and the rules below exist so that other mods' drawing still
+shows inside that hole.
 
 **See it for yourself:** type `works.drawtrace` in the game's console. The next frame is written step by step into
 `drawtrace.txt` in the game folder: every layer in the order it was drawn, what it is, where it stands on the map,
@@ -51,9 +57,9 @@ Wall Vision's keyhole.
 | An effect over the finished world (lighting, colour grade, fog, blur) | `WorldDraw.PostProcess` |
 | The game's lighting read, turned down or off | `Lights` (`GameLighting`, `At`, `Ambient`, `Sources`) |
 
-**The world pass itself ([Preview]): built for Wall Vision.** `LayerStarting`, `RouteLayer`, `RouteTileExtras`,
-`DrawLayer`, `WorldDone`, `WorldDraw.Picture`, the shader-pass hooks, `Outlines` and the batch handles. They may change
-in any release. Their rules:
+**The world pass itself ([Preview](Versioning.md): may change in any release): built for Wall Vision.** `LayerStarting`, `RouteLayer`, `RouteTileExtras`,
+`DrawLayer`, `WorldDone` (all on `WorldDraw`), `WorldDraw.Picture`, the shader-pass hooks, `Outlines` and the batch
+handles. Their rules:
 
 - **Where a layer goes (`RouteLayer`, `RouteTileExtras`) is asked, never taken.** Every mod's handler gets the same
   `LayerRoute` and adds requests; Works carries them all out (see below), so they combine.
@@ -88,7 +94,7 @@ layers, copies and splits by mod, and `works.drawtrace` shows each request on th
 
 ## Lighting and post-processing
 
-`examples/Lantern` is a whole lighting mod in ~170 lines:
+[`examples/Lantern`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples/Lantern) is a whole lighting mod in ~170 lines:
 
 1. `Lights.GameLighting(this, () => on ? 0f : 1f)`: the game's lighting off (things drawn at full light). Requests
    from several mods multiply.

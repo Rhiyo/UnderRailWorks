@@ -38,15 +38,24 @@ namespace UnderRailWorks
         internal static void Forget(string mod) { foreach (var k in set.Where(kv => string.Equals(kv.Value.Key, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) set.Remove(k); }
 
         // A new character's unspent points (the game: 5 ability points over abilities starting at 5, 120 skill points, 2 feats).
+        // Each takes effect for characters made after it's set. AbilityPointsAtCreation: the ability points.
         public static int AbilityPointsAtCreation { get { return Get("AbilityPointsAtCreation", GameAbilityPoints); } set { Set("AbilityPointsAtCreation", value); } }
+        // A new character's skill points (the game: 120).
         public static int SkillPointsAtCreation { get { return Get("SkillPointsAtCreation", GameSkillPoints); } set { Set("SkillPointsAtCreation", value); } }
+        // A new character's feat points (the game: 2).
         public static int FeatsAtCreation { get { return Get("FeatsAtCreation", GameFeats); } set { Set("FeatsAtCreation", value); } }
-        // Each level (the game: 40 skill points, an ability point every 4 levels, a feat every 2).
+        // Each level (the game: 40 skill points, an ability point every 4 levels, a feat every 2), applied at each
+        // level-up after it's set. SkillPointsPerLevel: skill points per level-up.
         public static int SkillPointsPerLevel { get { return Get("SkillPointsPerLevel", GameSkillPerLevel); } set { Set("SkillPointsPerLevel", value); } }
+        // An ability point at every level divisible by this (the game: 4); 0 or less: none. As in the game, none at or
+        // above its ability level cap (aiy.bk).
         public static int AbilityPointEveryLevels { get { return Get("AbilityPointEveryLevels", GameAbilityEvery); } set { Set("AbilityPointEveryLevels", value); } }
+        // A feat point at every level divisible by this (the game: 2); 0 or less: none.
         public static int FeatEveryLevels { get { return Get("FeatEveryLevels", GameFeatEvery); } set { Set("FeatEveryLevels", value); } }
-        // The range of each ability on the creation screen (the game: 3 to 10).
+        // The range of each ability on the creation screen (the game: 3 to 10). AbilityMinAtCreation: the lowest a new
+        // character's ability can be lowered to (its rows are built with it).
         public static int AbilityMinAtCreation { get { return Get("AbilityMinAtCreation", GameAbilityMin); } set { Set("AbilityMinAtCreation", value); } }
+        // The highest a level-1 character's ability can be raised to on the creation screen (the game: 10).
         public static int AbilityMaxAtCreation { get { return Get("AbilityMaxAtCreation", GameAbilityMax); } set { Set("AbilityMaxAtCreation", value); } }
     }
 }

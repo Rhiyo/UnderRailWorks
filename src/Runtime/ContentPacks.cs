@@ -53,10 +53,17 @@ public sealed class PackArgs
 {
     internal readonly Dictionary<string, object> Values;
     internal PackArgs(Dictionary<string, object> values) { Values = values; }
+    // The condition's or effect's JSON object has this key (any case; the condition's or effect's own key counts too).
     public bool Has(string key) { return Values.ContainsKey(key); }
+    // The value as text (numbers and bools converted); fallback when missing or null.
     public string Text(string key, string fallback = null) { object v; return Values.TryGetValue(key, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : fallback; }
+    // The value as a number (a JSON number, or text that parses as one); fallback when missing or null. Throws
+    // FormatException for any other value (e.g. true, "abc").
     public double Number(string key, double fallback = 0) { object v; return Values.TryGetValue(key, out v) && v != null ? (v is double ? (double)v : double.Parse(Convert.ToString(v, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)) : fallback; }
+    // Number cut to an int (towards zero: 2.7 is 2); fallback when missing or null. Throws as Number.
     public int Int(string key, int fallback = 0) { return (int)Number(key, fallback); }
+    // The value as a bool: a JSON bool, or text "1" / "true" (any case) for true, anything else false; fallback when
+    // missing or null.
     public bool Bool(string key, bool fallback = false) { object v; if (!Values.TryGetValue(key, out v) || v == null) return fallback; return v is bool ? (bool)v : Text(key) == "1" || string.Equals(Text(key), "true", StringComparison.OrdinalIgnoreCase); }
 }
 

@@ -18,11 +18,13 @@ namespace UnderRailWorks
 public sealed class LightSource
 {
     internal LightSource() { }
+    // The game's id for the source (the key of its light stamps on the tiles).
     public Guid Id { get; internal set; }
     public Vector2 Centre { get; internal set; }       // map position (tiles), the light-weighted middle of what it lights
     public float Radius { get; internal set; }         // tiles from Centre to the farthest tile it lights
     public Color Colour { get; internal set; }         // its brightest stamp
     public bool Darkens { get; internal set; }         // a Decrement light (shadow zones)
+    // How many tiles its light reaches.
     public int Tiles { get; internal set; }
 }
 
@@ -32,13 +34,14 @@ public static class Lights
 {
     // How much of the game's own lighting is used for things in sight: 1 the game's, 0 none (everything at full light,
     // for a mod that lights the world itself, e.g. with LayerColour or a PostProcess effect). Every mod's request
-    // multiplies (two mods at 0.5: 0.25); checked once per frame. A mod's requests go with it.
+    // multiplies (two mods at 0.5: 0.25), each clamped to 0-1; checked once per frame. A mod's requests go with it; a
+    // strength that throws is reported and that mod's requests are dropped.
     public static void GameLighting(WorksMod mod, Func<float> strength)
     {
         if (mod == null || strength == null) throw new ArgumentNullException(mod == null ? "mod" : "strength");
         lock (requests) { requests.Add(new KeyValuePair<string, Func<float>>(mod.Id, strength)); snapshot = requests.ToArray(); }
     }
-    // The strength in use this frame.
+    // The strength in use this frame (1 without requests).
     public static float GameStrength { get { return strength; } }
 
     // The game's light on a tile of an area (the result of its sources, the colour things there are multiplied by);
@@ -49,13 +52,15 @@ public static class Lights
         var t = Areas.Tile(area.Game, x, y);
         return t == null ? (Color?)null : t.Lightning;
     }
-    // The area's light where no source reaches, and the limits the game keeps every tile's light in.
+    // The area's light where no source reaches (white for a null area).
     public static Color Ambient(Area area) { return area == null ? Color.White : area.Game.StartingLightning; }
+    // The darkest light the game lets any tile of the area have (black for a null area).
     public static Color Darkest(Area area) { return area == null ? Color.Black : area.Game.MinimalLightning; }
+    // The brightest light the game lets any tile of the area have (white for a null area).
     public static Color Brightest(Area area) { return area == null ? Color.White : area.Game.MaximalLightning; }
 
     // The light sources of an area, from the stamps on its tiles (worked out again at most every half second per area;
-    // a light switched off disappears from the list).
+    // a light switched off disappears from the list); empty for a null area.
     public static IList<LightSource> Sources(Area area)
     {
         if (area == null) return new LightSource[0];

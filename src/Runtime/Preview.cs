@@ -10,8 +10,11 @@ namespace UnderRailWorks
     [AttributeUsage(AttributeTargets.All, Inherited = false)]
     public sealed class PreviewAttribute : Attribute
     {
+        // Marks a preview part without saying why.
         public PreviewAttribute() { }
+        // Marks a preview part, with what it was built for (e.g. "multiplayer: built for Co-op so far").
         public PreviewAttribute(string why) { Why = why; }
+        // What the preview part was built for; null when not given.
         public string Why { get; private set; }
     }
 }

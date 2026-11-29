@@ -15,6 +15,7 @@ public sealed class ModSettings
 {
     static readonly Dictionary<string, ModSettings> All = new Dictionary<string, ModSettings>(StringComparer.OrdinalIgnoreCase);
 
+    // Mod: the mod's id. Path: the full path of its settings.ini (in the mod's folder).
     public readonly string Mod, Path;
     readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -70,10 +71,13 @@ public sealed class ModSettings
         }
     }
 
+    // key's value (any case) as read from the file or last Set, trimmed; null when there's no such key. Hand edits to
+    // the file while the game runs are seen after works.reload.
     public string Get(string key) { string v; return values.TryGetValue(key, out v) ? v : null; }
     // Every key in the file (e.g. to clear a mod's own saved entries).
     public IList<string> Keys { get { return values.Keys.ToList(); } }
 
+    // key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
     public bool Bool(string key, bool fallback)
     {
         string v = (Get(key) ?? "").Trim().ToLowerInvariant();
@@ -82,13 +86,16 @@ public sealed class ModSettings
         return fallback;
     }
 
+    // key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them)
+    // when missing or not a number.
     public int Int(string key, int fallback, int min, int max)
     {
         int n;
         return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
     }
 
-    // Changes the value now and in the file.
+    // Changes the value now and in the file (its key's line, or a new line at the end; other lines and comments kept).
+    // Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload.
     public void Set(string key, string value)
     {
         if (string.Equals(Get(key), value, StringComparison.OrdinalIgnoreCase)) return;

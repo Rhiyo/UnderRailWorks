@@ -16,6 +16,9 @@ namespace UnderRailWorks
 // Conversations: mods' own, patches to the game's, and starting one with a character.
 public static partial class Dialogs
 {
+    // A readable outline of one of the game's dialogs (its file under data/dialogs, e.g. "characters\\cc_jyles"):
+    // every node once, in the order reached, with conditions and effects by data tag; mods' patches included. Null
+    // when there is no such file (a mod's own conversations aren't files).
     public static string Describe(string dialog)
     {
         var model = bpo.GetServiceOrThrow<eve>().y3(dialog);
@@ -28,7 +31,8 @@ public static partial class Dialogs
         return sb.ToString();
     }
 
-    // Writes the outline into the game folder; returns the file's path.
+    // Writes the outline into the game folder (UnderRailWorks-dialog-<name>.txt); returns the file's path, null when
+    // there is no such dialog.
     public static string WriteDescription(string dialog)
     {
         var text = Describe(dialog);

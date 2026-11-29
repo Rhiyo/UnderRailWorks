@@ -18,7 +18,8 @@ namespace UnderRailWorks
         // Someone started (true) or stopped (false) watching a monitor's camera view (the player or anyone else).
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character, WorldObject, bool>> Viewing = new Hook<Action<Character, WorldObject, bool>>("Monitors.Viewing");
 
-        // The game's camera view of this monitor, for the player. False: not a monitor, or no game screen.
+        // Opens the game's camera view of this monitor for the player. False: not a monitor, no player or in-game
+        // screen, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
         public static bool Show(WorldObject monitor)
         {
             var m = monitor == null ? null : monitor.Entity.GetAspect<bim>() as akr;     // kept under its base kind (bim), as containers are
@@ -28,6 +29,8 @@ namespace UnderRailWorks
             hud.a(body, m);
             return true;
         }
+        // Closes the player's monitor view (dka.anb). Nothing without an in-game screen, or in a copy of another game
+        // outside Simulation.Apply.
         public static void Close()
         {
             var hud = bpo.GetService<ps>() as dka;

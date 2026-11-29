@@ -93,11 +93,15 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
     // While a handler runs: its mod (what it adds to the interface is its own, removed if the mod is reloaded).
     internal string OwnerAt(T[] list, int i) { string[] o; return list != null && ownersOf.TryGetValue(list, out o) && i < o.Length ? o[i] : null; }
 
+    // True if any mod has a handler on this hook (with none, the game runs as stock and the hook's work is skipped).
     public bool Any { get { return handlers.Length > 0; } }
     internal bool HasOwner(string mod) { return owners.Any(o => string.Equals(o, mod, StringComparison.OrdinalIgnoreCase)); }
 
+    // Adds your mod's handler at HookOrder.Normal: after the handlers of mods earlier in the load order. mod: your mod
+    // (the log names it if the handler fails; the handler goes when your mod is reloaded or switched off).
     public void Add(WorksMod mod, T handler) { Add(mod.Id, handler, HookOrder.Normal); }
-    // order: where among the handlers this one runs (First before the rest...); the same order keeps load order.
+    // order: where among the handlers this one runs (First: runs before the rest in a Hook, and is asked last in a
+    // ReplaceHook or RunUntil); handlers of the same order keep the load order.
     public void Add(WorksMod mod, T handler, HookOrder order) { Add(mod.Id, handler, order); }
     // mod: the mod's id, for the log if the handler fails.
     internal void Add(string mod, T handler) { Add(mod, handler, HookOrder.Normal); }
@@ -115,6 +119,8 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
 
     static int Rank(string mod) { var m = mod == null ? null : ModLoader.Find(mod); return m == null ? -1 : m.LoadIndex; }
 
+    // Removes a handler added before (the same delegate; its first place in the list, whichever mod added it).
+    // Nothing happens if it isn't there.
     public void Remove(T handler)
     {
         int i = Array.IndexOf(handlers, handler);
@@ -168,9 +174,11 @@ public sealed class Hook<T> : HookBase<T> where T : class
     internal Hook(string name) : base(name) { }
     // A hook of your mod's, for other mods to handle (an API mod's events). name: for the log ("MyLib.Something").
     public Hook(WorksMod mod, string name) : base(name, MakerId(mod)) { }
-    // Runs every handler (from your mod only: the one that made the hook). call: how to call one, e.g. h => h(value).
+    // Runs every handler, in order (from your mod only: the one that made the hook; anyone else's call runs nothing and
+    // is logged once). call: how to call one, e.g. h => h(value).
     public void Run(WorksMod mod, Action<T> call) { if (RunBy(mod)) Run(call); }
     // Handlers until one returns true, from the last in load order (the lower mod has the final say); true if one did.
+    // False too when the caller isn't the mod that made the hook (nothing runs).
     public bool RunUntil(WorksMod mod, Func<T, bool> call) { return RunBy(mod) && Each(call); }
     internal void Run(Action<T> call)
     {
@@ -194,7 +202,8 @@ public sealed class ReplaceHook<T> : HookBase<T> where T : class
     internal ReplaceHook(string name) : base(name) { }
     // A hook of your mod's where one handler can take the step (returns true) and the rest are skipped.
     public ReplaceHook(WorksMod mod, string name) : base(name, MakerId(mod)) { }
-    // True if a handler took the step (then skip your own). From your mod only: the one that made the hook.
+    // Asks the handlers from the last in load order until one returns true. True if a handler took the step (then skip
+    // your own). From your mod only, the one that made the hook: anyone else gets false and nothing runs.
     public bool Run(WorksMod mod, Func<T, bool> call) { return RunBy(mod) && Run(call); }
     internal bool Run(Func<T, bool> call) { return Each(call); }
 }

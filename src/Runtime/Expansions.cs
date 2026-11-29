@@ -31,12 +31,14 @@ namespace UnderRailWorks
 
         // Every expansion the game knows: "xpbl" (Expedition), "xphw" (Heavy Duty).
         public static IList<string> Known { get { return new List<string> { "xpbl", "xphw" }; } }
-        // Its name as the game shows it ("Expedition").
+        // Its name as the game shows it ("Expedition"); the id itself when the game has no name for it.
         public static string Name(string id) { var n = id == null ? "" : dk2.d(id.ToLowerInvariant()); return string.IsNullOrEmpty(n) ? id : n; }
 
         // In use now (installed and not switched off), by name or id: "Expedition" / "xpbl", "Heavy Duty" / "xphw".
         public static bool Has(string nameOrId) { return Active.Contains(ModLoader.ExpansionId(nameOrId)); }
+        // Expedition ("xpbl") is in use: installed and not switched off.
         public static bool Expedition { get { return Has("xpbl"); } }
+        // Heavy Duty ("xphw") is in use: installed and not switched off.
         public static bool HeavyDuty { get { return Has("xphw"); } }
         // Installed on this computer (switched off for the game being played or not).
         public static bool IsInstalled(string nameOrId) { return Installed.Contains(ModLoader.ExpansionId(nameOrId)); }
@@ -78,7 +80,7 @@ namespace UnderRailWorks
             Log.Write("expansions: " + (off.Count == 0 ? "all installed on (" + string.Join(", ", had.ToArray()) + ")" : "switched off " + string.Join(", ", off.ToArray()) + "; on " + string.Join(", ", Active.ToArray())));
             return true;
         }
-        // Every installed expansion on again.
+        // Every installed expansion on again. False as for SwitchOff: in a game, or the game's caches weren't found.
         [Preview("multiplayer: built for Co-op so far")] public static bool AllOn() { return SwitchOff(new string[0]); }
 
         // The game's caches emptied, so its next question reads the marker files again.

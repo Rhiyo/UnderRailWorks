@@ -79,7 +79,7 @@ def member(text, owner):
         return 'ctor', own, own + '(' + short(m.group(1)) + ')'
     m = re.match(r'^const field (.+) (\w+) = (.*)$', text)       # a constant: the surface gives its value
     if m:
-        return 'field', m.group(2), 'const ' + short(m.group(1)) + ' ' + m.group(2) + ' = "' + m.group(3) + '"' if m.group(1) == 'System.String' \
+        return 'field', m.group(2), 'const ' + short(m.group(1)) + ' ' + m.group(2) + ' = "' + m.group(3) + '"' if m.group(1) == 'System.String' and m.group(3) != 'null' \
             else 'const ' + short(m.group(1)) + ' ' + m.group(2) + ' = ' + m.group(3)
     m = re.match(r'^((?:readonly )?)field (.+) (\w+)$', text)
     if m:
@@ -103,6 +103,7 @@ def member(text, owner):
 
 # --- What it says: the source ------------------------------------------------------------------------------------
 docs = {}       # (type short name path, member name) -> [comment, ...] in source order (overloads)
+doc_params = {} # (type short name path, member name) -> {parameter names: comment}: overloads matched by parameters
 type_docs = {}  # type short name path -> comment
 type_file = {}  # type short name path -> file
 DECL = re.compile(r'\b(class|struct|enum|interface)\s+(\w+)|\bdelegate\s+[\w<>\[\],. ?]+?\s+(\w+)\s*[<(]')
@@ -112,6 +113,57 @@ def strip_strings(line):
     line = re.sub(r'@"(?:[^"]|"")*"', '""', line)
     line = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
     return re.sub(r"'(?:\\.|[^'\\])'", "''", line)
+
+
+def split_top(text):
+    """Splits at commas outside <>, () and []."""
+    parts, depth, cur = [], 0, ''
+    for ch in text:
+        if ch in '<([':
+            depth += 1
+        elif ch in '>)]':
+            depth -= 1
+        if ch == ',' and depth == 0:
+            parts.append(cur)
+            cur = ''
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def param_names(decl):
+    """A method declaration's parameter names, in order (None: not a method)."""
+    d = re.sub(r'^(\s*\[[^\]]*\]\s*)+', '', decl)
+    i = d.find('(')
+    if i < 0:
+        return None
+    depth, j = 0, i
+    for j in range(i, len(d)):
+        depth += {'(': 1, ')': -1}.get(d[j], 0)
+        if depth == 0:
+            break
+    inner = d[i + 1:j].strip()
+    if not inner:
+        return ()
+    names = []
+    for part in split_top(inner):
+        part = re.sub(r'\[[^\]]*\]', '', part.split('=')[0]).strip()
+        m = re.search(r'(\w+)\s*$', part)
+        names.append(m.group(1) if m else '?')
+    return tuple(names)
+
+
+def declared_names(decl):
+    """The names a field or event declaration declares (several in "public event Action Opened, Closed;")."""
+    d = re.sub(r'^(\s*\[[^\]]*\]\s*)+', '', decl)
+    if '(' in d.split('=')[0]:
+        return []
+    head = re.split(r'[=;{]', d)[0]
+    parts = split_top(head)
+    if len(parts) < 2:
+        return []
+    return [m.group(1) for m in (re.search(r'(\w+)\s*$', x) for x in parts) if m]
 
 
 def member_name(decl):
@@ -145,7 +197,7 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
     lines = open(path, encoding='utf-8').read().split('\n')
     ns = None
     depth = 0
-    stack = []      # [(name, depth inside its body, public?)]
+    stack = []      # [(name, depth inside its body, public?, interface?)]
     comment = []
     in_block = False
     pending = None  # a type declaration waiting for its '{'
@@ -183,7 +235,7 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
         delegate = bool(is_type and dm.group(3))
         if is_type and (cur is None or direct):
             name = dm.group(2) or dm.group(3)
-            public = in_api and bool(re.search(r'\bpublic\b', code[:dm.start()])) and (cur is None or cur[2])
+            public = in_api and bool(re.search(r'\b(public|protected)\b', code[:dm.start()]) or (cur is not None and cur[3])) and (cur is None or cur[2])
             path_name = '.'.join([x[0] for x in stack] + [name])
             if public:
                 type_file.setdefault(path_name, fname)
@@ -191,13 +243,20 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
                 if doc and path_name not in type_docs:
                     type_docs[path_name] = doc
                 # An enum's values on the same line or the lines below are taken from the DLL; nothing to read here.
-            pending = None if delegate else (name, public)
-        elif in_api and direct and cur[2] and re.search(r'\bpublic\b', code):
+            pending = None if delegate else (name, public, dm.group(1) == 'interface')
+        # A member: public or protected (what mods see), or any member of an interface.
+        elif in_api and direct and cur[2] and (cur[3] or re.search(r'\b(public|protected)\b', code)):
             n = member_name(code.strip())
             if n:
                 key = ('.'.join(x[0] for x in stack), n)
                 doc = ' '.join(comment) or trailing
                 docs.setdefault(key, []).append(doc)
+                ps = param_names(code.strip())
+                if ps is not None and doc:
+                    doc_params.setdefault(key, {})[ps] = doc
+                for other in declared_names(code.strip()):      # "Opened, Closed": the comment is for each
+                    if other != n:
+                        docs.setdefault((key[0], other), []).append(doc)
                 # A one-line type: its members on its own line ("{ public Character Who { get; } }").
         if is_type and not delegate and '{' in code:
             inner = code[code.index('{') + 1:]
@@ -208,7 +267,7 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
             if ch == '{':
                 depth += 1
                 if pending:
-                    stack.append((pending[0], depth, pending[1]))
+                    stack.append((pending[0], depth, pending[1], pending[2]))
                     pending = None
             elif ch == '}':
                 if stack and depth == stack[-1][1]:
@@ -218,9 +277,11 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
             pending = None
 
 
-def doc_for(tname, name, index):
+def doc_for(tname, name, index, params=None):
     path = display(tname).replace('<T>', '')
     path = re.sub(r'<[^>]*>', '', path)
+    if params is not None and params in doc_params.get((path, name), {}):
+        return doc_params[(path, name)][params]
     found = docs.get((path, name), [])
     if index < len(found) and found[index]:
         return found[index]
@@ -255,6 +316,8 @@ for tname in sorted(types, key=lambda n: display(n).lower()):
     name = display(tname)
     path = re.sub(r'<[^>]*>', '', name)
     kind = {'static class': 'class', 'abstract class': 'class', 'sealed class': 'class'}.get(t['kind'], t['kind'])
+    if t['base'].endswith('MulticastDelegate'):
+        kind = 'delegate'
     src = type_file.get(path, '?')
     out.append('## ' + name + '  _(' + kind + ', ' + src + ')_' + ('  **Preview**: may change in any Works release' if t['preview'] else ''))
     doc = type_docs.get(path, '')
@@ -267,17 +330,27 @@ for tname in sorted(types, key=lambda n: display(n).lower()):
         continue
     if not doc:
         undocumented.append(path)
+    if kind == 'delegate':      # its signature: the handler a mod writes
+        inv = next((member(x, tname) for x in t['members'] if re.match(r'^(virtual )?method .* Invoke\(', x)), None)
+        if inv:
+            out += ['Signature: `' + inv[2].replace(' Invoke(', ' ' + name.split('.')[-1] + '(', 1) + '`', '']
     seen = {}
     rows = []
     boiler = False
     for text, preview in zip(t['members'], t.get('previews', [])):
         mk, mname, sig = member(text, tname)
-        if mname in BOILER:
+        if t['base'].endswith('MulticastDelegate') and mname in ('Invoke', 'BeginInvoke', 'EndInvoke', 'AnswerLabel', 'ColourHandler', 'OffsetHandler') or (t['base'].endswith('MulticastDelegate') and mk == 'ctor'):
+            continue        # a delegate's compiler-made members: its type line says how it's called
+        if mname in BOILER and (mname != 'Equals' or re.search(r'\bEquals\([^,]*\)$', sig)):      # not Condition.Equals(a, b)
             boiler = True
             continue
         i = seen.get(mname, 0)
         seen[mname] = i + 1
-        d = doc_for(tname, mname, i)
+        ps = None
+        pm = re.search(r'\((.*)\)$', sig) if mk in ('method', 'ctor') else None
+        if pm:
+            ps = tuple(m.group(1) for m in (re.search(r'(\w+)\s*$', x.split('=')[0].strip()) for x in split_top(pm.group(1))) if m) if pm.group(1).strip() else ()
+        d = doc_for(tname, mname, i, ps)
         if mname == 'ToString' and not d:
             continue
         if not d and mk != 'ctor':

@@ -19,8 +19,11 @@ namespace UnderRailWorks
 // effect, its stacks and turns.
 public sealed class StatusChange : Cancellable
 { internal StatusChange() { }
+    // The character it is on (null if the effects' owner isn't a character in the world).
     public Character Character { get; internal set; }
+    // The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it).
     public string Code { get; internal set; }
+    // The effect's shown name (translated if the game has a translation).
     public string Name { get; internal set; }
     // Its duration in turns (5 s each outside combat; 0: permanent). In StatusEffects.Applying: set it to change how
     // long this application lasts (a longer one already on the character still wins, as in the game).
@@ -101,11 +104,13 @@ static class ProgressHooks
     internal static void Known(int level) { lastLevel = level; }
 }
 
-// The game's content, listed for modders: item paths with their codes and names, character blueprints, stores,
-// dialogs, zones. Written to UnderRailWorks-content.txt in the game folder by ContentIndex.Write (WorksTest has a key;
-// Works writes it when UnderRailWorks.ini has DumpContent=1).
+// The game's content, listed for modders: item paths with their codes and names, entity blueprints, stores, dialogs
+// and status effect codes. Written to UnderRailWorks-content.txt in the game folder by ContentIndex.Write (the console
+// command works.content calls it; WorksTest has a key).
 public static class ContentIndex
 {
+    // Writes UnderRailWorks-content.txt into the game folder (replacing it) and returns its full path. Reads the
+    // game's data folder; a write error is thrown.
     public static string Write()
     {
         var data = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");

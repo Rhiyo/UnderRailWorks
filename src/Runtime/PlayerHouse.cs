@@ -23,8 +23,11 @@ namespace UnderRailWorks
     // elements.
     public static class PlayerHouse
     {
+        // The house's zone id (as World.ZoneId and Placement.Zone take it).
         public const string Zone = "cc_ph";
+        // The house's area name (Area.Name, Placement.Area): the area FloorTiles and RoomTiles give tiles of.
         public const string Area = "cc_ph1";
+        // The item code of the house's keycard (what Owned looks for in the player's bag).
         public const string KeyCode = "key.playerHouse";
 
         // Each house element (the game's names, e.g. "MainFloor_Kitchen_Table") and its value; empty before the house.

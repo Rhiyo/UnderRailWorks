@@ -24,7 +24,8 @@ namespace UnderRailWorks
 // A character's bag: its items and money, adding, counting and taking items.
 public sealed class Inventory
 {
-    // An item went into the player's bag (any way: loot, trade, reward).
+    // An item went into the player's bag (any way: loot, trade, reward), or a party member's (World.Player is that
+    // member while the handlers run). Not raised for Works' own moves of mod-slot items.
     public static readonly Hook<Action<Item>> ItemAdded = new Hook<Action<Item>>("Inventory.ItemAdded");
 
     readonly Func<efk> owner;
@@ -47,10 +48,11 @@ public sealed class Inventory
 
     // How many of an item (by code, e.g. "currency.sc") the character has, bag and (optionally) gear.
     public int Count(string code, bool includeGear = false) { return Owner.b(code, int.MaxValue, includeGear).Sum(p => p.StackPortion); }
+    // Whether the character has at least stacks of an item (by code), in the bag and (optionally) gear.
     public bool Has(string code, int stacks = 1, bool includeGear = false) { return Count(code, includeGear) >= stacks; }
 
     // Adds stacks of an item, by path ("currency\\StygianCoin", "armor\\gasMask"), as the game's GiveItemsJob does
-    // (for the player: lootable, and the "item received" line). False if the path is unknown.
+    // (for the player: lootable, and the "item received" line). False if the path is unknown or stacks isn't above 0.
     public bool Add(string path, int stacks = 1, bool notify = true)
     {
         if (stacks <= 0 || Simulation.Refuses("Inventory.Add")) return false;     // no empty or negative stacks into a save
@@ -64,7 +66,7 @@ public sealed class Inventory
     }
 
     // Takes stacks of an item by code (bag first, then gear, as the game's RemoveItemFromPlayerAction). Returns how
-    // many were taken.
+    // many were taken: fewer than asked if the character has fewer (those are still taken).
     public int Take(string code, int stacks = 1, bool notify = true)
     {
         if (stacks <= 0 || Simulation.Refuses("Inventory.Take")) return 0;
@@ -74,15 +76,20 @@ public sealed class Inventory
         return taken.Stacks;
     }
 
-    // Charons (Stygian coins).
+    // Charons (Stygian coins) in the bag.
     public int Money { get { return Count(ItemCodes.Charons); } }
+    // Adds Charons to the bag (as Add); false for an amount not above 0.
     public bool AddMoney(int amount, bool notify = true) { return Add("currency\\StygianCoin", amount, notify); }
     // False (nothing taken) for an amount not above 0, or more than the character has.
     public bool TakeMoney(int amount, bool notify = true) { if (amount <= 0 || Money < amount) return false; return Take(ItemCodes.Charons, amount, notify) == amount; }
 }
 
 // Item codes the game uses often (Charons: the currency).
-public static class ItemCodes { public const string Charons = "currency.sc"; }
+public static class ItemCodes
+{
+    // Charons, the game's money.
+    public const string Charons = "currency.sc";
+}
 
 // Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medicine\\bandage"): the code the game
 // counts and takes items by, and the shown name.
@@ -90,8 +97,11 @@ public static partial class Items
 {
     // The game's class for an item and its quick-slot flag (for tests).
     [Preview("the game's scrambled type name")] public static string DebugKind(Item item) { return item == null ? "" : item.DebugKind; }
+    // Whether an item definition exists at path (the game's or a mod's, Items.Add).
     public static bool Exists(string path) { return RawDefinition(path) != null; }
+    // The code of the items made from path ("currency.sc" for "currency\\StygianCoin"); null: no such item.
     public static string Code(string path) { var d = RawDefinition(path); return d == null ? null : d.a5(); }
+    // The shown name of the items made from path; null if there's no such item.
     public static string Name(string path) { var d = RawDefinition(path); return d == null ? null : d.az(); }
     static readonly Dictionary<string, bk3> cache = new Dictionary<string, bk3>(StringComparer.OrdinalIgnoreCase);
     static bk3 RawDefinition(string path)
@@ -117,6 +127,7 @@ public sealed partial class Item
     public static bool operator ==(Item a, Item b) { return ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && a.Equals(b)); }
     public static bool operator !=(Item a, Item b) { return !(a == b); }
     internal Item(coh item) { Game = item; }
+    // The code the game counts and takes it by (e.g. "currency.sc"); "" without a definition.
     public string Code { get { return Game.Definition == null ? "" : Game.Definition.a5(); } }
     // Rounds loaded in a firearm (cd1.LoadedAmmo); -1 for anything else.
     [Preview("multiplayer: built for Co-op so far")] public int LoadedRounds { get { var w = Game as cd1; return w == null || w.LoadedAmmo == null ? -1 : w.LoadedAmmo.Count; } }
@@ -131,35 +142,46 @@ public sealed partial class Item
     // A quest ("plot") item: its definition's category is the one the game's own scripts keep safe (bk3.bi() == a0.c:
     // never stolen from the player's house, moved off corpses to safety, never deleted), or its code starts "plot.".
     [Preview("multiplayer: built for Co-op so far")] public bool IsQuestItem { get { var d = Game.Definition; return d != null && (d.bi() == a0.c || (d.a5() ?? "").StartsWith("plot.", StringComparison.OrdinalIgnoreCase)); } }
+    // The shown name; "" without a definition.
     public string Name { get { return Game.Definition == null ? "" : Game.Definition.az(); } }
     public int Stacks { get { return Game.Stacks; } set { Game.Stacks = Math.Max(1, value); } }     // at least 1: take an item away with Inventory.Take / Remove
-    // Base value of one item and of the stack (the game's ItemValue; merchants multiply it by their markup).
+    // Value of one item (the game's SingleItemValue; merchants multiply it by their markup): the definition's value,
+    // scaled by condition (down to 15% at no durability) unless indestructible; at least 1 then. 0 without a
+    // definition.
     public int Value { get { return Game.SingleItemValue; } }
+    // Value of the whole stack (the game's ItemValue): Value x Stacks.
     public int StackValue { get { return Game.ItemValue; } }
+    // Weight of the whole stack (the definition's weight x Stacks); 0 without a definition.
     public double Weight { get { return Game.Weight; } }
     internal string DebugKind { get { return Game.GetType().Name + (Game.Definition != null && Game.Definition.v ? " quickslot" : ""); } }
     public override string ToString() { return Name + (Stacks > 1 ? " x" + Stacks : ""); }
-    // Its use as an ability (Character.UseAbility's id), null if it has none. Its id in its owner's bag or gear.
+    // Its use as an ability (Character.UseAbility's id: its first capability's type name), null if it has none.
     [Preview("the game's scrambled type name")] public string AbilityId { get { var u = Game.Definition == null ? null : Game.Definition.a2(); return u == null || u.Count == 0 || u[0].Value == null ? null : u[0].Value.GetType().FullName; } }
+    // Its id in its owner's bag or gear (the game's item id, as text).
     public string Id { get { return Game.Id.ToString(); } }
 }
 
-// Whose side a character spawned with World.Spawn is on: neutral, hostile, hostile to the player only, or an ally.
+// Whose side a character spawned with World.Spawn is on: Neutral (neutral and passive), Hostile (to the player and the
+// player's allies), PlayerOnly (hostile to the player, neutral to everyone else), Ally (faction playerNativeAlly).
 public enum SpawnSide { Neutral, Hostile, PlayerOnly, Ally }
 
-// A character placed by a mod: re-created each time its zone loads, while When holds; never saved.
+// A character (or object: OnUse) placed by a mod with World.Place: re-created each time its zone loads, while When
+// holds; never saved.
 public sealed partial class Placement
 {
     public string Id { get; set; }                // unique (prefix with the mod id)
     public string Zone { get; set; }              // zone id (World.ZoneId shows the current one)
     public string Area { get; set; }              // area name in the zone (Area.Name)
+    // The tile's column (map units); Y its row.
     public int X { get; set; }
     public int Y { get; set; }                 // tile (X, Y)
+    // Entity blueprint path, e.g. creatures\generichumans\foundryworker (required).
     public string Blueprint { get; set; }         // entity blueprint, e.g. "creatures\\generichumans\\foundryworker"
     public string Name { get; set; }              // shown name (null: the blueprint's)
     public string Dialog { get; set; }            // Works or game dialog Talk opens (null: the blueprint's)
     public bool Friendly { get; set; } = true;     // neutral and passive towards the player (else as the blueprint's faction)
     public Condition When { get; set; }           // present only while this holds (checked when the zone loads)
+    // Makes it a merchant with this game store (data/Rules/Stores/<name>.store, e.g. bigbret); null: none.
     public string Store { get; set; }             // makes it a merchant with this game store (data/Rules/Stores, e.g. "bigbret")
     public Action<Character> Setup { get; set; }  // anything else, after it's placed
     internal bool Temporary;         // World.Spawn: once only, forgotten when the zone goes
@@ -262,6 +284,10 @@ public static partial class World
         foreach (var id in ids) placementOwners.Remove(id);
         lock (placements) placements.RemoveAll(p => ids.Contains(p.Id));
     }
+    // Adds a placement, replacing one with the same Id (prefix ids with the mod's id): placed now if the player's zone
+    // is its zone, else each time that zone loads while When holds. One already in the world stays as it is until the
+    // zone loads again. Throws ArgumentException without Id, Zone or Blueprint; does nothing in a copy of another game
+    // (Simulation.IsMirror) outside Simulation.Apply.
     public static void Place(Placement p)
     {
         if (Simulation.Refuses("World.Place")) return;
@@ -276,11 +302,14 @@ public static partial class World
     }
 
     // --- Temporary characters (arena waves, ambushes, summons) ------------------------------------------------------
+    // hostile: SpawnSide.Hostile, else Neutral.
+    internal static Character Spawn(string blueprint, int x, int y, bool hostile) { return Spawn(blueprint, x, y, hostile ? SpawnSide.Hostile : SpawnSide.Neutral); }
     // A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear). Unlike a placement it
     // is created once: never saved (taken out around saves like placements), gone when the zone is left or another
-    // game loaded, never re-created. hostile: attacks the player (else neutral and passive).
-    internal static Character Spawn(string blueprint, int x, int y, bool hostile) { return Spawn(blueprint, x, y, hostile ? SpawnSide.Hostile : SpawnSide.Neutral); }
-    // side: PlayerOnly fights the player and nobody else (a duel, an arena: a station's guards stay out of it). How:
+    // game loaded, never re-created. side: Neutral is neutral and passive; Hostile attacks the player and the player's
+    // allies; Ally takes the player's side (faction playerNativeAlly). Null: no player in a game, the blueprint or
+    // area wasn't found, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
+    // PlayerOnly fights the player and nobody else (a duel, an arena: a station's guards stay out of it). How:
     // a character's attitude to a faction is its own override (efk.an), else the faction table (oj.abu), else neutral;
     // the spawn gets a faction of its own that no table knows (everyone is neutral to it) and an override making it
     // hostile to "player". (Giving it the player's own faction instead turned the whole station on the player.)
@@ -405,9 +434,10 @@ public static partial class World
         }
     }
 
-    // Takes a character out of the world now. One a mod spawned or placed also loses its placement (it doesn't come
-    // back on the next visit); any other is removed as the game removes one (c5x.w(), an()). Never the player.
-    // False: nothing was removed (no such character in the world, the player, or refused on a copy of another game).
+    // Takes a character out of the world now. One from World.Spawn or SpawnFromCharacterFile is gone for good; one
+    // from World.Place keeps its placement (it is placed again when its zone loads while When holds). Any other is
+    // removed as the game removes one (c5x.w(), an()). Never the player. False: nothing was removed (no such
+    // character in the world, the player, or refused on a copy of another game for a character Works didn't place).
     public static bool Despawn(Character c)
     {
         if (c == null) return false;

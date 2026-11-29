@@ -21,6 +21,9 @@ namespace UnderRailWorks
         sealed class Entry { public string Mod, Text; public Action Click; }
         static readonly List<Entry> entries = new List<Entry>();
 
+        // A button in the main menu's column, above Exit, in the order mods add them (after Works' own Mods button).
+        // Once per mod and text: adding it again replaces it. It shows from the next main menu the game builds (call it
+        // from Load).
         public static void AddButton(WorksMod mod, string text, Action onClick)
         {
             // Once per mod and text (a mod adding it from MainMenuCreated would otherwise get one more each visit).
@@ -150,6 +153,7 @@ namespace UnderRailWorks
     {
         sealed class Entry { public string Text; public Action Click; }
         internal readonly string Mod;
+        // The text of its button on the main menu.
         public string Text { get; private set; }
         readonly List<Entry> entries = new List<Entry>();
         internal static MainMenuPage Current;
@@ -162,10 +166,13 @@ namespace UnderRailWorks
         {
             lock (entries) { entries.RemoveAll(e => e.Text == text); entries.Add(new Entry { Text = text, Click = onClick }); }
         }
+        // It is showing now, on the main menu that is showing.
         public bool IsOpen { get { return Current == this && menu != null && UiPopups.Screen() == menu; } }
         // After it opened / after it closed (Back, Escape, Close, or the menu going away).
         public event Action Opened, Closed;
 
+        // Shows the page in the menu's column (closing another page first), as its button does. Nothing when the main
+        // menu isn't showing, or it is open already.
         public void Open()
         {
             var m = UiPopups.Screen() as a8k;
@@ -203,6 +210,7 @@ namespace UnderRailWorks
             var h = Opened; if (h != null) try { ModScope.As(Mod, h, h); } catch (Exception ex) { ModErrors.Report(Mod, "a main menu page's Opened", ex); }
         }
 
+        // Back to the menu's own column, as Back does; raises Closed. Nothing if it isn't the page open.
         public void Close()
         {
             if (Current != this) return;

@@ -24,7 +24,9 @@ namespace UnderRailWorks
         static readonly MethodInfo StoreCurrent = typeof(cnk).Assembly.GetType("d6f") == null ? null : typeof(cnk).Assembly.GetType("d6f").GetMethod("arr", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(bool) }, null);
         static string Item(string zone, string part) { return (Path.Combine(d5x.x, zone) + part).ToLowerInvariant(); }
 
-        // Null: this game has never stored that zone (never visited).
+        // A zone's state as this game has it stored (its level, map data and pending actions, the game's own bytes), to
+        // Import in another game; the current zone is stored first. Null: this game has never stored that zone (never
+        // visited), or no id.
         [Preview("multiplayer: built for Co-op so far")] public static byte[] Export(string zoneId)
         {
             if (string.IsNullOrEmpty(zoneId)) return null;
@@ -49,7 +51,8 @@ namespace UnderRailWorks
         }
 
         // Replaces this game's stored copy of the zone in data (Export's). False: it's the current zone (live: leave it
-        // first), or the data isn't a zone.
+        // first), null, or a part in it is named for another zone (parts before it are already written). Data that
+        // isn't Export's at all throws while it's read.
         [Preview("multiplayer: built for Co-op so far")] public static bool Import(byte[] data)
         {
             if (data == null) return false;
@@ -70,13 +73,14 @@ namespace UnderRailWorks
             }
         }
 
-        // The zone id in data (Export's).
+        // The zone id in data (Export's); null for null.
         [Preview("multiplayer: built for Co-op so far")] public static string ZoneOf(byte[] data) { if (data == null) return null; using (var r = new BinaryReader(new MemoryStream(data))) return r.ReadString(); }
     }
 
     public sealed partial class Variables
     {
-        // Every variable with a plain value (bool, int, float, string), by name.
+        // Every variable with a plain value (bool, int, float, string), by name; others are left out. Empty with no
+        // game loaded.
         [Preview("multiplayer: built for Co-op so far")] public Dictionary<string, object> Snapshot()
         {
             var result = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -89,7 +93,8 @@ namespace UnderRailWorks
             }
             return result;
         }
-        // Sets a plain value (bool, int, float, string) as Snapshot gives it.
+        // Sets a plain value (bool, int, float, string) as Snapshot gives it; a value of any other type (or null) is
+        // ignored.
         [Preview("multiplayer: built for Co-op so far")] public void SetValue(string name, object value)
         {
             if (value is bool) Set(name, (bool)value); else if (value is int) Set(name, (int)value); else if (value is float) Set(name, (float)value); else if (value is string) Set(name, (string)value);

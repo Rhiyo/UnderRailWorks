@@ -29,18 +29,25 @@ public sealed class Container
     internal dbi Items_ { get { return Game.ItemContainer; } }
     // The game's id for its object (kept in saves; World.ByEntityId's kind of id).
     public string EntityId { get { return Game.a8().qe().ToString(); } }
+    // The map object the container belongs to (the crate, locker or corpse itself).
     public MapObject Entity { get { return new MapObject(Game.a8()); } }
     // A bag of items on the ground (a drop, a creature's remains): what the game made with et5 (its "IsLootbag" property).
     [Preview("multiplayer: built for Co-op so far")] public bool IsLootBag { get { var a = Game.a8().GetAspect<a3f>(); return a != null && a.a().GetPrimitivePropertyValue<bool>("IsLootbag", false).Value; } }
     // Opened before (the game's Inspected flag).
     public bool Searched { get { return Game.Inspected; } }
+    // A copy of the list of items in it now (empty if it has no item store).
     public IList<Item> Items { get { return Items_ == null ? new List<Item>() : Items_.z2().Select(i => new Item(i)).ToList(); } }
-    // Adds a stock item by path (it is saved with the container: stock items only).
+    // Adds a stock item by path (it is saved with the container: stock items only), marked lootable and stealable.
+    // False: unknown path, stacks below 1, no item store, or a copy of another game (Simulation.IsMirror) outside
+    // Simulation.Apply.
     public bool Add(string path, int stacks = 1) { if (Simulation.Refuses("Container.Add")) return false; return Containers.AddTo(Items_, path, stacks); }
+    // Takes the item out of it (gone: put it somewhere else if it should stay in the game). No theft check, no events.
+    // False: it isn't in the container, or a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
     public bool Remove(Item item) { if (Simulation.Refuses("Container.Remove")) return false; return item != null && Items_ != null && Items_.z5(item.Game); }
     // Takes an item out for who, as the game's loot window does for the player: the container's own "taken" handler
     // runs with who as the taker (an owned container's theft check: witnesses, the owner's reaction). Then Put it into
-    // who's bag. False: it isn't in the container.
+    // who's bag. False: it isn't in the container. Containers.ItemTaken runs, ItemTaking isn't asked; who null: it is
+    // only taken out.
     [Preview("multiplayer: built for Co-op so far")] public bool TakeAs(Character who, Item item)
     {
         if (Simulation.Refuses("Container.TakeAs") || item == null || Items_ == null || !Items_.z5(item.Game)) return false;
@@ -79,20 +86,25 @@ public sealed class Container
         if (Shown == this) return true;
         return ContainerWindow.Toggle(Game, (c5x)p.Entity);
     }
-    // The container the game's loot window shows now (null: none), and closing it.
+    // The container the game's loot window shows now (null: none).
     [Preview("multiplayer: built for Co-op so far")] public static Container Shown { get { var c = ContainerWindow.Current(); return c == null ? null : new Container(c); } }
+    // Closes the game's loot window, if it shows a container (nothing happens otherwise).
     [Preview("multiplayer: built for Co-op so far")] public static void CloseWindow() { if (Shown != null) { var screen = bpo.GetService<ps>(); if (screen != null) screen.am9(); } }
+    // Where it stands on the map (map coordinates, as MapObject.MapPosition).
     public Microsoft.Xna.Framework.Vector3 Position { get { return Entities.MapPosition(Game.a8()); } }
     // Its shown name (the hover label, e.g. "Locker").
     public string Name { get { return Entities.Name(Game.a8()); } }
     // The area it's in (null if not placed).
     public Area Area { get { return Area.Of(Entities.AreaOf(Game.a8())); } }
     // Opens it for the player now, as a click on it would after walking there (its lock and the game's checks
-    // are skipped; owners still notice a theft).
+    // are skipped; owners still notice a theft). Containers.Opening and Opened run. False: no player; true otherwise,
+    // even when an Opening handler cancelled it.
     public bool Open() { var p = World.Player; return p != null && Game.a((c5x)p.Entity, null, true, true); }
     // Someone owns it: taking from it (and, for some, opening it) is theft if you aren't an owner (c3g ownership,
     // c7j's protection mode).
     public bool Owned { get { return Game.ContainerProtectionMode != ctz.a && Game.a8().GetAspect<c3g>() != null; } }
+    // Whether who counts as one of its owners (c3g.a). True for anyone (even null) when it has no
+    // ownership at all (c3g); otherwise false for null.
     public bool IsOwner(Character who)
     {
         var o = Game.a8().GetAspect<c3g>();
@@ -110,11 +122,17 @@ public sealed class Container
 public sealed class LootTarget
 { internal LootTarget() { }
     internal dbi Bag;
+    // The entity's container (null: it has none). When Character is set too, the loot went into the character's bag.
     public Container Container { get; internal set; }
+    // The character whose bag was rolled for (null: not a character; the loot went into Container).
     public Character Character { get; internal set; }
+    // The items this roll put in (what wasn't there before it).
     public IList<Item> Added { get; internal set; }
+    // A copy of the list of everything in the bag or container now, rolled or not.
     public IList<Item> Items { get { return Bag.z2().Select(i => new Item(i)).ToList(); } }
+    // Adds a stock item by path, marked lootable and stealable. False: unknown path or stacks below 1.
     public bool Add(string path, int stacks = 1) { return Containers.AddTo(Bag, path, stacks); }
+    // Takes an item out of the bag or container. False: it isn't there.
     public bool Remove(Item item) { return item != null && Bag.z5(item.Game); }
 }
 
@@ -131,23 +149,29 @@ public sealed class Lock
     public static bool operator ==(Lock a, Lock b) { return ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && a.Equals(b)); }
     public static bool operator !=(Lock a, Lock b) { return !(a == b); }
     internal Lock(d2b l) { Game = l; }
+    // Locked now (false: open to anyone).
     public bool Locked { get { return Game.n(); } }
     // Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
     [Preview("multiplayer: built for Co-op so far")] public bool SetLocked(bool locked) { if (Simulation.Refuses("Lock.SetLocked")) return false; Game.e(locked); return true; }
+    // What opens it: lockpicking (Mechanical) or hacking (Electronic).
     public LockKind Kind { get { return Game.j() == LockType.Mechanical ? LockKind.Mechanical : LockKind.Electronic; } }
     // The skill it needs (lockpicking or hacking).
     public int Difficulty { get { return Game.p(); } }
     // False: only a key opens it.
     public bool Pickable { get { return Game.e(); } }
+    // The code of the key item that opens it (null or empty: no key does).
     public string KeyCode { get { return Game.g(); } }
+    // The door or container it is on.
     public MapObject Entity { get { return new MapObject(Game.a8()); } }
     // Picking or hacking it provokes its owners (its protection mode, d2b.o(), isn't none and someone owns the door
     // or container: c3g); Witnesses: who would turn hostile now.
     public bool Guarded { get { return Game.o() != d1c.a && Game.a8().GetAspect<c3g>() != null; } }
+    // Who would turn hostile if thief picked or hacked it now, by the same rule as Container.Witnesses (empty: not
+    // Guarded, or thief is an owner).
     public IList<Character> Witnesses(Character thief) { return Guarded ? Ownership.Witnesses(Game.a8(), thief) : new List<Character>(); }
     // A pick (mechanical) or hack (electronic) attempt by a character with its own skill and no tool, through the
-    // game's check (Locks.ModifyAttempt applies). True if it opened. The game's XP and messages for picking with a
-    // tool are not given; guards who see it may turn hostile, as with a real pick.
+    // game's check (Locks.ModifyAttempt applies). True if it opened, or was not locked. The game's XP and messages
+    // for picking with a tool are not given; guards who see it may turn hostile, as with a real pick.
     public bool TryPick(Character who)
     {
         if (who == null || !Locked) return !Locked;
@@ -159,15 +183,20 @@ public sealed class Lock
 // Arguments of Locks.ModifyAttempt (before a pick or hack: change the odds or decide) and Locks.Attempted.
 public sealed class LockAttempt
 { internal LockAttempt() { }
+    // The lock being picked or hacked.
     public Lock Lock { get; internal set; }
+    // Who is trying (null: the game's attempt had no character).
     public Character Character { get; internal set; }
+    // Picking (Mechanical) or hacking (Electronic): what is tried, which may not be the lock's own Kind.
     public LockKind Kind { get; internal set; }
-    // The character's lockpicking or hacking, and the tool's bonus as the game counts them.
+    // The character's lockpicking or hacking, with bonuses (Character.Skill; 0 without a character).
     public int Skill { get; internal set; }
+    // The tool's bonus as the game passes it to the check (0 for Lock.TryPick).
     public int ToolBonus { get; internal set; }
     // Added to Skill + ToolBonus for this attempt (the lock itself stays as saved).
     public int Bonus { get; set; }
-    // null: the game decides; true: it opens; false: it fails.
+    // null: the game decides; true: it passes the skill check (the game's earlier refusals still stand: a lock only a
+    // key opens, the other kind of attempt, the electronic check c9b.g); false: it fails, as for too little skill.
     public bool? Force { get; set; }
     // After the attempt (Locks.Attempted): whether it opened.
     public bool Success { get; internal set; }
@@ -190,10 +219,14 @@ public static class Containers
     // Someone is about to open a container (Cancel: it stays shut) / opened one: the container, who, and whether it's
     // the first time.
     public static readonly Hook<Action<ContainerOpen>> Opening = new Hook<Action<ContainerOpen>>("Containers.Opening");
+    // A container was opened: the container, who (null: not a character), and true the first time it is opened
+    // (it wasn't Searched before).
     public static readonly Hook<Action<Container, Character, bool>> Opened = new Hook<Action<Container, Character, bool>>("Containers.Opened");
     // An item is about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too)
     // / was taken: the container, the item, who.
     public static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("Containers.ItemTaking");
+    // An item was taken from a container (the loot window, Container.TakeAs): the container, the item, who took it
+    // (the player when the game names no character).
     public static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("Containers.ItemTaken");
     // An item was put into a container (dragged in from a bag in its loot window): container, item, who.
     [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("Containers.ItemPut");

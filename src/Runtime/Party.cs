@@ -94,14 +94,21 @@ namespace UnderRailWorks
         // window for it opens for the player, with the player's bag).
         [Preview("multiplayer: built for Co-op so far")] public static bool Safeguards { get; set; }
 
+        // Makes c a party member for mod (a character someone else plays): in Members while alive and in the zone,
+        // until Remove, a save loading, or the mod is switched off. Not saved.
         public static void Add(WorksMod mod, Character c) { if (c != null) lock (others) others[c] = mod.Id; }
 
         // A player's colour (co-op: each player's), used wherever that player shows: their Tab outline, minimap dots
         // (Character.OutlineColor), names in text. Null: none (the game's own colours).
         static readonly Dictionary<Character, Color> colours = new Dictionary<Character, Color>();
+        // Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null
+        // takes it away. Not saved.
         [Preview("multiplayer: built for Co-op so far")] public static void SetColor(WorksMod mod, Character c, Color? colour) { if (c == null) return; lock (colours) { if (colour.HasValue) colours[c] = colour.Value; else colours.Remove(c); } }
+        // c's colour from SetColor (also found through another wrapper of the same body), or null: none set.
         [Preview("multiplayer: built for Co-op so far")] public static Color? ColorOf(Character c) { if (c == null) return null; lock (colours) { Color k; if (colours.TryGetValue(c, out k)) return k; if (colours.Count == 0) return null; var hit = colours.FirstOrDefault(kv => kv.Key.Entity == c.Entity); return hit.Key == null ? (Color?)null : hit.Value; } }
+        // Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
         public static void Remove(Character c) { if (c != null) lock (others) others.Remove(c); }
+        // c is the player or a character added with Add (also when dead or in another zone, unlike Members).
         public static bool Contains(Character c) { if (c == null) return false; if (c.IsPlayer) return true; lock (others) return others.ContainsKey(c); }
 
         // That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one)
@@ -110,6 +117,8 @@ namespace UnderRailWorks
         {
             lock (rules) { rules.RemoveAll(r => r.Mod == mod.Id && r.Need == need && r.Key == key); rules.Add(new Rule { Mod = mod.Id, Need = need, Key = key, Distance = distance }); }
         }
+        // Takes back the mod's NeedTogether rule for that need and key (the same key; null only removes a null-key
+        // rule).
         public static void DontNeedTogether(WorksMod mod, PartyNeed need, string key) { lock (rules) rules.RemoveAll(r => r.Mod == mod.Id && r.Need == need && r.Key == key); }
 
         // The members farther than distance from who (empty: everyone's there).
@@ -151,8 +160,14 @@ namespace UnderRailWorks
     {
         static readonly Dictionary<string, string> off = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);     // "zone|x|y" -> mod
         static string Key(string zone, int x, int y) { return (zone ?? "") + "|" + x + "|" + y; }
+        // Switches off the exit on tile x, y of a zone (zone id as World.ZoneId shows it): a walk to that tile is
+        // refused and the walker says "That way is closed.". One tile only: an exit of several tiles needs each. Kept
+        // until Enable or the mod is switched off; not saved.
         public static void Disable(WorksMod mod, string zone, int x, int y) { lock (off) off[Key(zone, x, y)] = mod.Id; }
+        // Switches the exit on tile x, y back on (whichever mod switched it off).
         public static void Enable(string zone, int x, int y) { lock (off) off.Remove(Key(zone, x, y)); }
+        // No mod has switched off the exit on that tile (true also where there is no exit; the game's own conditions
+        // aren't checked here: Area.Exits has those).
         public static bool IsEnabled(string zone, int x, int y) { lock (off) return !off.ContainsKey(Key(zone, x, y)); }
         internal static void Forget(string mod) { lock (off) foreach (var k in off.Where(kv => kv.Value == mod).Select(kv => kv.Key).ToList()) off.Remove(k); }
     }

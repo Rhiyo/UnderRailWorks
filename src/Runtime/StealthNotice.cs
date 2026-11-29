@@ -18,12 +18,14 @@ namespace UnderRailWorks
         public double SightRange { get; internal set; }   // the observer's
         public bool Instant { get; internal set; }        // its Detection beats the player's Stealth so far it sees them at once
         public double Within { get; internal set; }       // from here in (same light and angle) it gains on the player (0: never)
+        // The observer is noticing the player now: within its sight range when Instant, otherwise within Within.
         public bool Noticing { get { return Instant ? Distance <= SightRange : Distance <= Within; } }
     }
 
     public static partial class Stealth
     {
-        // The observer's view of the player as they stand now (null: no player, or not characters).
+        // The observer's view of the player as they stand now, by the rule for a sneaking character (whether or not the
+        // player sneaks; walls between aren't checked). Null: no player, the observer is the player, or not characters.
         public static Notice Notice(Character observer)
         {
             try
@@ -50,7 +52,8 @@ namespace UnderRailWorks
 
         // Whether the observer would gain on the player if the player stood on that tile now, in the light the player
         // stands in now (the game's detection rule with that tile's distance and angle; walls between aren't checked).
-        // For drawing where an enemy would notice: one rule check per tile, no search.
+        // For drawing where an enemy would notice: one rule check per tile, no search. False also beyond its sight
+        // range, with no player, or when the observer is the player.
         public static bool NoticesAt(Character observer, Point tile)
         {
             try

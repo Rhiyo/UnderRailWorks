@@ -41,6 +41,7 @@ public static partial class Ui
     // How much bigger the interface is than Small: the game's own factor for its sizes (wj.g4: Small 1, Large 1.5,
     // Huge 1.75; Classic 1). Design a mod's layout at Small and pass its sizes through S.
     public static float Scale { get { var theme = wj.a(); return theme == null || theme.c() ? 1f : theme.g4.Y; } }
+    // A size given at Small, for the interface size in use: small * Scale, rounded.
     public static int S(int small) { return (int)Math.Round(small * Scale); }
 
     static readonly MethodInfo LabelFont = typeof(d7w).GetMethod("a", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(string) }, null);
@@ -134,6 +135,7 @@ public static partial class Ui
 
     // A canvas over the whole HUD that never takes the mouse (clicks reach the world and the windows): for labels at
     // characters (Character.ScreenBounds) and other marks over the world. Draw with the canvas's absolute coordinates.
+    // Added to the HUD at once (hidden with it); null without a HUD (main menu).
     public static UiElement Overlay(Action<UiCanvas> draw)
     {
         var root = Hud.Root;
@@ -153,6 +155,8 @@ public static partial class Ui
         return UiElement.Of(new UiCustomControl(draw) { Size = new esj(width, height) });
     }
 
+    // Puts element into parent at x, y (interface units, from the parent's top-left; see Move). It belongs to the
+    // running mod (removed if its code is reloaded); on the HUD's root it is hidden while the game's HUD is.
     public static void Add(UiElement parent, UiElement element, int x, int y)
     {
         Move(element, x, y);
@@ -161,10 +165,13 @@ public static partial class Ui
         ModScope.Own(element);     // the running mod's: removed if its code is reloaded
         if (parent.Control is ci3 && !(element is UiWindow && ((UiWindow)element).OverScreen)) Hud.Track(element);     // on the HUD: hidden with the game's HUD
     }
+    // Takes element off its parent (nothing if it has none or is null).
     // The game's removal (euz.g) leaves the child's Parent set: cleared here, or a removed element still counted as shown
     // (IsShown, IsHot: a closed window's button kept its tooltip up).
     public static void Remove(UiElement element) { if (element != null && element.Control.Parent != null) { UnderrailDropdownScroll.Remove(element.Control.Parent, element.Control); ParentSetter.Invoke(element.Control, new object[] { null }); } }
     static readonly System.Reflection.MethodInfo ParentSetter = typeof(euz).GetProperty("Parent").GetSetMethod(true);
+    // Moves element to x, y in its parent (interface units); world views inside it follow (below). The only way to move
+    // things (UI.md).
     public static void Move(UiElement element, int x, int y) { UnderrailDropdownScroll.Move(element.Control, x, y); RelayoutWorldViews(element.Control); }
 
     // A world view (a7m: the game's world, and the map window's map) works out where it is on screen only when it's
@@ -221,7 +228,8 @@ public static partial class Ui
     {
         return Axis(x, width, parentWidth, 'L', 'C', 'R') + "," + Axis(y, height, parentHeight, 'T', 'M', 'B');
     }
-    // Keeps a position for element inside its parent.
+    // The position nearest x, y that keeps element inside its parent (at 0 on an axis where it doesn't fit); x, y as
+    // they are when it has no parent. Nothing is moved.
     public static Point KeepInside(UiElement element, int x, int y)
     {
         var parent = element.Control.Parent;
@@ -229,7 +237,8 @@ public static partial class Ui
         return new Point(Clamp(x, element.Width, UnderrailDropdownScroll.W(parent.Size)), Clamp(y, element.Height, UnderrailDropdownScroll.H(parent.Size)));
     }
 
-    // Moves element to a place from Place (or an old "x,y"). False if the text isn't one.
+    // Moves element to a place from Place (or an old "x,y"), kept inside its parent. False if the text isn't one, or
+    // element has no parent.
     public static bool Restore(UiElement element, string place)
     {
         var parent = element.Control.Parent;
@@ -300,10 +309,13 @@ public static partial class Ui
         return cc != null ? cc.MouseOver && element.Bounds.Contains(Input.Mouse) : element.Bounds.Contains(Input.Mouse);
     }
 
+    // Sets element's size (interface units).
     public static void Resize(UiElement element, int width, int height) { element.Control.Size = new esj(width, height); }
+    // Shows or hides element (UiElement.Visible).
     public static void Show(UiElement element, bool visible) { element.Visible = visible; }
+    // Sets the text of a label, button or other control with text (the game's Text).
     public static void SetText(UiElement element, string text) { element.Control.Text = text; }
-    // A label's text colour.
+    // A label's text colour (Ui.Label's; nothing for other elements).
     public static void SetColor(UiElement label, Color colour) { if (label.Control is avo) ColorProperty.SetValue(label.Control, colour, null); }
 
     // Splits text into lines that fit a width (interface units) in the game's interface font (Ui.Label's), at spaces.
@@ -350,13 +362,18 @@ public class UiElement
     static readonly ConditionalWeakTable<euz, UiElement> Handles = new ConditionalWeakTable<euz, UiElement>();
     internal static UiElement Of(euz control) { return control == null ? null : Handles.GetValue(control, c => new UiElement(c)); }
 
+    // Shown (its own flag: a parent may still hide it; Ui.IsShown checks all). On the HUD while the game's HUD is
+    // hidden, setting it takes effect when the HUD comes back.
     public bool Visible { get { return Control.Visible; } set { if (!Hud.Defer(this, value)) Control.Visible = value; } }
     // False: shown greyed out and not clickable (the game's own disabled look for its buttons).
     public bool Enabled { get { return Control.Enabled; } set { Control.Enabled = value; } }
     // Its position in its parent (interface units), as Ui.Move sets it.
     public int X { get { return UnderrailDropdownScroll.X(UnderrailDropdownScroll.LocationOf(Control)); } }
+    // Its position in its parent, down (interface units).
     public int Y { get { return UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(Control)); } }
+    // Its size (interface units), as Ui.Resize sets it.
     public int Width { get { return UnderrailDropdownScroll.W(Control.Size); } }
+    // Its height (interface units).
     public int Height { get { return UnderrailDropdownScroll.H(Control.Size); } }
     // Where it is on screen (interface units).
     public Rectangle Bounds { get { return Ui.Bounds(Control); } }
@@ -368,8 +385,9 @@ public sealed class UiTextBox : UiElement
     internal static readonly List<UiTextBox> Live = new List<UiTextBox>();
     string last = "";
     internal UiTextBox(c68 box) : base(box) { }
+    // What it holds ("" when empty). Setting it doesn't raise Changed.
     public string Text { get { return Control.Text ?? ""; } set { Control.Text = value ?? ""; last = Text; } }
-    // After the text changed (checked once per update).
+    // After the player changed the text (checked once per update, while the box is on a screen).
     public event Action<string> Changed;
     // Gives it the keyboard (typing goes in at once). A click elsewhere gives the keyboard back.
     public void Focus() { Input.FocusBox(this); }
@@ -390,6 +408,7 @@ public sealed class UiTextBox : UiElement
 public sealed class UiTickBox : UiElement
 {
     internal UiTickBox(cao box) : base(box) { }
+    // It is ticked; setting it ticks or unticks it.
     public bool Checked { get { return ((cao)Control).Checked; } set { ((cao)Control).Checked = value; } }
 }
 
@@ -401,14 +420,17 @@ public sealed class UiTickBox : UiElement
 public sealed class UiDrag
 {
     readonly Point mouseStart, elementStart;
+    // The element being moved; set it to swap in another (a part rebuilt by its mod).
     public UiElement Element { get; set; }
     // Where the element may go: gets the element and the wanted position, returns the allowed one.
     public Func<UiElement, Point, Point> Keep { get; set; }
     // How far the mouse has moved since the press.
     public Point Offset { get { var m = Input.Mouse; return new Point(m.X - mouseStart.X, m.Y - mouseStart.Y); } }
+    // The element has been moved during this drag (false: a click, not a drag).
     public bool Moved { get; private set; }
 
     UiDrag(UiElement element) { Element = element; mouseStart = Input.Mouse; elementStart = new Point(element.X, element.Y); }
+    // Starts a drag of element from where it is and where the mouse is now; null for null.
     public static UiDrag Begin(UiElement element) { return element == null ? null : new UiDrag(element); }
 
     // Moves the element to follow the mouse; false once the left button is up (the element stays where it is).
@@ -451,11 +473,14 @@ public sealed class UiCanvas
     // For creating textures (the game's graphics device).
     public Microsoft.Xna.Framework.Graphics.GraphicsDevice Device { get { return DrawContexts.Device(Context); } }
 
+    // Draws texture stretched over area (interface units, screen coordinates as Bounds), tinted by colour (White: as
+    // it is).
     public void DrawTexture(Microsoft.Xna.Framework.Graphics.Texture2D texture, Rectangle area, Color colour)
     {
         Ui.DrawRectMethod.Invoke(Context.b(), new object[] { texture, area, colour });
     }
 
+    // Fills area (interface units, screen coordinates as Bounds) with a flat colour (its alpha: see-through).
     public void Fill(Rectangle area, Color colour)
     {
         var g = Device;
@@ -463,7 +488,8 @@ public sealed class UiCanvas
         DrawTexture(white, area, colour);
     }
 
-    // Text in the interface's default font, its top left at (x, y).
+    // Text in mod text's font (Ui.Label's: it follows the interface size), its top left at (x, y). Nothing for empty
+    // text.
     public void Text(string text, int x, int y, Color colour)
     {
         var font = Ui.DefaultFontFace();
@@ -526,11 +552,15 @@ sealed class UiPanelControl : euz
 
 public static partial class UiEvents
 {
+    // The in-game screen (HUD and windows) was built: a new game, a load, a resolution or interface size change. root:
+    // its top control (ci3). Add HUD elements here, each time.
     public static readonly Hook<Action<UiElement>> HudCreated = new Hook<Action<UiElement>>("HudCreated");
+    // The main menu was built (also again after Options); root: its top control (a8k).
     public static readonly Hook<Action<UiElement>> MainMenuCreated = new Hook<Action<UiElement>>("MainMenuCreated");
     // The in-game HUD is gone (back to the main menu); HudCreated follows when a game starts again. Drop references
     // to HUD elements here.
     public static readonly Hook<Action> HudDestroyed = new Hook<Action>("HudDestroyed");
+    // The Options window (t1) was built, after its tabs (and the Mods tab); the argument is the window.
     public static readonly Hook<Action<UiElement>> OptionsCreated = new Hook<Action<UiElement>>("OptionsCreated");
 }
 
@@ -596,11 +626,16 @@ public static class Input
     public static Point Mouse { get { return new Point(mouseNow.X, mouseNow.Y); } }
     // Mouse wheel notches turned since the last update (up is positive).
     public static int Wheel { get { return (mouseNow.ScrollWheelValue - mouseBefore.ScrollWheelValue) / 120; } }
+    // The mouse button is held down now.
     public static bool MouseDown(MouseButton b) { return Pressed(mouseNow, b); }
+    // The mouse button went down on this update (true for one update per press).
     public static bool MousePressed(MouseButton b) { return Pressed(mouseNow, b) && !Pressed(mouseBefore, b); }
+    // The mouse button was let go on this update.
     public static bool MouseReleased(MouseButton b) { return !Pressed(mouseNow, b) && Pressed(mouseBefore, b); }
     static bool Pressed(MouseState m, MouseButton b) { return (b == MouseButton.Left ? m.LeftButton : b == MouseButton.Right ? m.RightButton : m.MiddleButton) == ButtonState.Pressed; }
+    // The key is held down now (also while Typing: check it for shortcuts).
     public static bool Down(Keys key) { return now.IsKeyDown(key); }
+    // The key went down on this update (true for one update per press; also while Typing).
     public static bool Pressed(Keys key) { return now.IsKeyDown(key) && !before.IsKeyDown(key); }
 }
 

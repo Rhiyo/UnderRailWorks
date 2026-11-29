@@ -40,7 +40,7 @@ namespace UnderRailWorks
         // A character built from a .char file as the game builds the player (its look, sheet, inventory), standing at
         // tile x, y of the player's area, facing south. Not the player: its sheet is its own, and its AI runs unless a mod
         // takes it (CharacterControl). Like Spawn it's never saved (taken out around saves) and stays in this zone.
-        // Null: no such file, not a player sheet, or no room there.
+        // Null: no player in a game, no such file, or not a player sheet (the tile isn't checked for room).
         [Preview("multiplayer: built for Co-op so far")] public static Character SpawnFromCharacterFile(string path, int x, int y)
         {
             if (Simulation.Refuses("SpawnFromCharacterFile")) return null;
@@ -76,7 +76,8 @@ namespace UnderRailWorks
 
         // This machine's player becomes c (its HUD, inventory and character windows, quick bar, camera, fog of war); the
         // old player's body stays as a character with its own sheet. For a game shown from elsewhere (co-op): saving it
-        // here afterwards would save c as the player.
+        // here afterwards would save c as the player. True at once if c already is; false: no game, or c has no player
+        // sheet (Character.HasPlayerSheet).
         [Preview("multiplayer: built for Co-op so far")] public static bool MakePlayer(Character c)
         {
             var game = bpo.GetService<cnk>();
@@ -129,6 +130,7 @@ namespace UnderRailWorks
         // there's no game). Pair it with CharacterCreation.Accepted (BackToMainMenu = true), else Accept starts that
         // new game. False: not on the main menu.
         [Preview("multiplayer: built for Co-op so far")] public static bool OpenCharacterCreation() { return OpenCharacterCreation("Back"); }
+        // The same, with its Cancel button saying backText (null or empty: the game's own text).
         [Preview("multiplayer: built for Co-op so far")] public static bool OpenCharacterCreation(string backText)
         {
             CreationBackText = string.IsNullOrEmpty(backText) ? null : backText;
@@ -149,7 +151,7 @@ namespace UnderRailWorks
         // On the main menu: the game's own Rules screen for a new game (difficulty, XP system, custom rules, the Mods tab)
         // alone, with Back instead of Close. Accept: done gets the rules chosen (to start a game with them later:
         // StartNewGameAs(file, rules)); Back: done gets null. Either way the main menu comes back. False: not on the main
-        // menu.
+        // menu, or done is null.
         [Preview("multiplayer: built for Co-op so far")] public static bool ChooseNewGameRules(Action<NewGameRules> done) { return ChooseNewGameRules(done, null); }
         // previous: the screen opens with those rules chosen (difficulty, XP system, custom settings, the Mods tab).
         [Preview("multiplayer: built for Co-op so far")] public static bool ChooseNewGameRules(Action<NewGameRules> done, NewGameRules previous)
@@ -221,8 +223,9 @@ namespace UnderRailWorks
             return false;
         }
 
-        // A new game with these rules (no Rules screen) and the character in the .char (no creation). False: not on the
-        // main menu, or no such file.
+        // A new game with these rules (no Rules screen) and the character in the .char (no creation). rules null: as
+        // StartNewGameAs(characterFile), with the Rules screen. False: not on the main menu, no such file, or it has no
+        // player sheet.
         [Preview("multiplayer: built for Co-op so far")] public static bool StartNewGameAs(string characterFile, NewGameRules rules)
         {
             if (rules == null) return StartNewGameAs(characterFile);
@@ -280,14 +283,15 @@ namespace UnderRailWorks
             catch (Exception ex) { Log.Write("world: starting as " + file + ": " + ex.Message + "; character creation instead"); return true; }
         }
 
-        // What a character file (.char) has that a game using only these expansions wouldn't: feats and skills of another
-        // expansion (their DLC), a level above 25 or specializations without Expedition (the game's veteran levels),
-        // items this game's data doesn't have, a newer game version. Read from the file; nothing is built. Empty: it
-        // fits. Lines for a player, e.g. "the feat Last Stand (Expedition)".
         // False: character creation offers no Import (the button is hidden, and its dialog doesn't open). Co-op turns it
         // off while hosting or joined: only characters made in creation, nothing from another game or modded setup.
         [Preview("multiplayer: built for Co-op so far")] public static bool CreationImport = true;
 
+        // What a character file (.char) has that a game using only these expansions wouldn't: feats and skills of
+        // another expansion (their DLC), a level above 25 or specializations without Expedition (the game's veteran
+        // levels), items this game's data doesn't have, a newer game version. Read from the file; nothing is built.
+        // Empty: it fits. Lines for a player, e.g. "the feat Last Stand (Expedition)"; one line if the file is missing
+        // or can't be read. expansions: the expansion ids in use (any case; "xpbl" is Expedition).
         // newOnly: also refuse a character that isn't fresh from creation (level above 1, or any XP).
         [Preview("multiplayer: built for Co-op so far")] public static IList<string> CharacterFileProblems(string path, IEnumerable<string> expansions, bool newOnly = false)
         {
@@ -417,7 +421,9 @@ namespace UnderRailWorks
         internal TimelapseVertigo.Rules.Characters.ExperienceSystem X;
         internal object Custom;
         internal List<KeyValuePair<string, int>> Mods;
+        // The chosen difficulty as the game names it: "Easy", "Normal", "Hard", "Dominating" or "Custom".
         public string Difficulty { get { return D.ToString(); } }
+        // The chosen experience system: "Classic" or "Oddity".
         public string Experience { get { return X.ToString(); } }
         // The Mods tab's values, "<mod>/<key>" -> value.
         public IDictionary<string, int> ModValues { get { return (Mods ?? new List<KeyValuePair<string, int>>()).ToDictionary(kv => kv.Key, kv => kv.Value); } }

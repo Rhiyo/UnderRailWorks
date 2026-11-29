@@ -26,13 +26,16 @@ namespace UnderRailWorks
         internal static readonly List<Option> Options = new List<Option>();
         internal static readonly Dictionary<Option, oz> Shown = new Dictionary<Option, oz>();
 
-        // A slider from min to max (step: its small step), shown as a number or a percentage.
+        // A slider on the new-game screen's Mods tab, from min to max, starting at value (step: its small step, 5 x
+        // step the large one), shown as a number or a percentage. The same key again replaces it. Read the choice with
+        // Get.
         public static void AddSlider(WorksMod mod, string key, string label, int value, int min, int max, int step = 1, bool percent = false)
         {
             lock (Options) { Options.RemoveAll(o => o.Mod == mod && o.Key == key); Options.Add(new Option { Mod = mod, Key = key, Label = label, Value = value, Min = min, Max = max, Step = Math.Max(1, step), Percent = percent }); }
         }
 
-        // A choice between names (a slider over them, showing the chosen name). Its value is the index.
+        // A choice between names (a slider over them, showing the chosen name). Its value is the index. Throws
+        // ArgumentException with fewer than two names. The same key again replaces it.
         public static void AddChoice(WorksMod mod, string key, string label, string[] names, int value = 0)
         {
             if (names == null || names.Length < 2) throw new ArgumentException("a choice needs two or more names");
@@ -50,9 +53,13 @@ namespace UnderRailWorks
             var d = SaveData.Of(mod);
             return d.Has("newgame." + key) ? d.Get("newgame." + key, fallback) : fallback;
         }
+        // True when the current game holds a value for key from the new-game screen; false for a game started before
+        // the option existed.
         public static bool Chosen(WorksMod mod, string key) { return SaveData.Of(mod).Has("newgame." + key); }
 
-        // The player accepted the new-game screen: the values are in each mod's data (Get) for the new game.
+        // The player accepted the new-game screen, or a new game started with rules chosen ahead
+        // (World.StartNewGameAs): the values are in each mod's data (Get) for the new game. Not run when no mod added
+        // options.
         public static readonly Hook<Action> Applied = new Hook<Action>("NewGameOptions.Applied");
 
         // The values shown on the screen now ("<mod>/<key>" -> value), and the same put into a new game later (rules chosen

@@ -37,8 +37,11 @@ public sealed partial class Variables
     // There is a game loaded to read and write.
     public bool Available { get { return source() != null; } }
 
+    // A variable of that name exists here; false when not, or with no game loaded.
     public bool Has(string name) { var p = source(); return p != null && p.HasProperty(name); }
 
+    // The variable's value, converted to T where it can (an int read as float); fallback when it's missing, can't be
+    // converted, or no game is loaded.
     public T Get<T>(string name, T fallback = default(T))
     {
         var p = source();
@@ -49,11 +52,16 @@ public sealed partial class Variables
         catch { return fallback; }
     }
 
-    // False when there is nothing to set it on (no game loaded: the main menu).
+    // Sets a bool variable (made if missing). False when there is nothing to set it on (no game loaded: the main
+    // menu) or name is null.
     public bool Set(string name, bool value) { return Put(name, value); }
+    // Sets an int variable (made if missing). False with no game loaded or a null name.
     public bool Set(string name, int value) { return Put(name, value); }
+    // Sets a float variable (made if missing). False with no game loaded or a null name.
     public bool Set(string name, float value) { return Put(name, value); }
+    // Sets a string variable (made if missing). False with no game loaded or a null name.
     public bool Set(string name, string value) { return Put(name, value); }
+    // Removes the variable; nothing happens if it's missing or no game is loaded.
     public void Remove(string name) { var p = source(); if (p != null) p.RemoveProperty(name); }
 
     bool Put(string name, object value)
@@ -68,14 +76,21 @@ public sealed partial class Variables
 // Where a quest stands: not started, active, completed or failed.
 public enum QuestState { NotStarted, Active, Completed, Failed }
 
-// A quest as the game defines it: id, group, journal text and the XP it gives.
+// A quest as the game defines it: id, group, journal text and the XP it gives. A copy (Quests.Info, Quests.All):
+// changing it changes nothing in the game.
 public sealed class QuestInfo
 { internal QuestInfo() { }
+    // The quest's id as defined (the game's name for it).
     public string Id { get; set; }
+    // The journal heading it's listed under (the game uses area names).
     public string Group { get; set; }
+    // Its journal text (the knowledge text "quests/<id>", without $(...) tokens filled in: Quests.JournalText).
     public string Text { get; set; }
+    // The XP completing it gives (classic system).
     public int Xp { get; set; }
+    // The XP completing it gives with the oddity system.
     public int OddityXp { get; set; }
+    // A mod added it (Quests.Add).
     public bool FromMod { get; set; }
 }
 
@@ -91,7 +106,8 @@ public static class Quests
 
     // A new quest: id (unique: prefix it with the mod's id), the journal heading it's listed under (the game uses area
     // names: "South Gate Station"), its journal text, and the XP completing it gives (classic and oddity systems).
-    // Call it from Load: the game resolves quest names once per save it loads.
+    // Call it from Load: the game resolves quest names once per save it loads. Throws without an id or text, or when
+    // the id is taken (a stock quest or another mod's). The game gives no XP at all, oddity included, when xp is 0.
     public static void Add(WorksMod mod, string id, string group, string journalText, int xp = 0, int oddityXp = 0) { Define(mod.Id, id, group, journalText, xp, oddityXp); }
     static readonly Dictionary<string, string> questOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     internal static void Define(string id, string group, string journalText, int xp = 0, int oddityXp = 0) { Define(ModScope.Current, id, group, journalText, xp, oddityXp); }
@@ -112,11 +128,13 @@ public static class Quests
     static ex7 Controller { get { var game = bpo.GetService<cnk>(); return game == null || game.aqu() == null ? null : game.aqz(); } }
 
     // As the game's dialogs and scripts do: announce = the chat line ("New journal entry: ...") and, on completion,
-    // the XP. Each returns whether the quest changed state.
+    // the XP (none without announce). Each returns whether the quest changed state. Start: false for an unknown id
+    // or one already in the journal (active, completed or failed: a quest never starts twice), or no game loaded.
     public static bool Start(string id, bool announce = true) { var c = Controller; id = Canonical(id); return c != null && id != null && c.atb(id, announce); }
     // The id as the quest was defined: the game finds definitions ignoring case but journal entries by exact name
     // ("findcrate" for "findCrate" started a second entry and couldn't complete the first).
     static string Canonical(string id) { if (id == null) return null; try { var d = ao5.a(id); return d == null || string.IsNullOrEmpty(d.Name) ? id : d.Name; } catch { return id; } }
+    // Completes an active quest; false if it isn't active or no game is loaded.
     public static bool Complete(string id, bool announce = true)
     {
         id = Canonical(id);
@@ -125,6 +143,7 @@ public static class Quests
         c.atc(id, announce);     // always returns false in the game
         return State(id) == QuestState.Completed;
     }
+    // Fails an active quest; false if it isn't active or no game is loaded.
     public static bool Fail(string id, bool announce = true)
     {
         id = Canonical(id);
@@ -133,9 +152,10 @@ public static class Quests
         c.atd(id, announce);
         return State(id) == QuestState.Failed;
     }
-    // The game's way to "advance": complete one quest, start the next.
+    // The game's way to "advance": complete one quest, start the next (started even if the first wasn't active).
     public static void Advance(string fromId, string toId, bool announce = true) { Complete(fromId, announce); Start(toId, announce); }
 
+    // Where a quest stands in the loaded game's journal (id ignoring case); NotStarted with no game loaded.
     public static QuestState State(string id)
     {
         var log = Log;
@@ -146,8 +166,11 @@ public static class Quests
         return QuestState.NotStarted;
     }
 
+    // The ids of the journal's active quests, newest first (as the game inserts them); empty with no game loaded.
     public static IList<string> Active { get { return Ids(l => l.c()); } }
+    // The ids of completed quests, newest first; empty with no game loaded.
     public static IList<string> Completed { get { return Ids(l => l.a()); } }
+    // The ids of failed quests; empty with no game loaded.
     public static IList<string> Failed { get { return Ids(l => l.b()); } }
 
     // One quest's definition (null if unknown).
@@ -191,6 +214,7 @@ public static class Text
     static readonly Dictionary<string, string> added = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     // The game's text for "category/key" (e.g. "quests/jonaswatch", "ui/..."), in the player's language; "" if none.
+    // Text a mod set (Text.Set) comes first.
     public static string Get(string path) { return qv.b(path) ?? ""; }
 
     // "1 turn", "3 turns": a count with its noun, plural with an s unless given (Count(n, "enemy", "enemies")).
@@ -226,7 +250,8 @@ public static partial class Notify
     // Floating text over the player (always shown, like the game's own notices); big = enlarged.
     public static void OverPlayer(string text, Color? colour = null, bool big = false) { Over(World.Player, text, colour, big); }
 
-    // Floating text over any character.
+    // Floating text over any character. Nothing without a game screen (the main menu, a zone change), or for a
+    // character not in the world.
     public static void Over(Character who, string text, Color? colour = null, bool big = false)
     {
         // Not without a game screen (the main menu, a zone change) or for one no longer in the world.

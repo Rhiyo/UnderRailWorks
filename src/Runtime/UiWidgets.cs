@@ -24,14 +24,19 @@ namespace UnderRailWorks
     {
         readonly UiElement parent; readonly int x, y, width, height;
         readonly List<UiElement> made = new List<UiElement>();
+        // The rows added since the last Clear.
         public int Count { get; private set; }
         UiRows(UiElement parent, int x, int y, int width, int height) { this.parent = parent; this.x = x; this.y = y; this.width = width; this.height = height; }
+        // Rows in parent from x, y down, width wide (interface units), each at least rowHeight high. Nothing is added
+        // until Add.
         public static UiRows In(UiElement parent, int x, int y, int width, int rowHeight) { return new UiRows(parent, x, y, width, rowHeight); }
 
         // A button at the end of a UiRows row, made with UiRows.Button.
         public sealed class RowButton { internal RowButton() { } internal string Text; internal Action Click; }
+        // A button for Add: the game's button (Ui.Button) with that text, running click.
         public static RowButton Button(string text, Action click) { return new RowButton { Text = text, Click = click }; }
 
+        // Removes every row it added; the next row goes at the top again.
         public void Clear() { foreach (var e in made) Ui.Remove(e); made.Clear(); Count = 0; Bottom = y; }
 
         // Where the next row goes (rows are at least rowHeight high, taller when a button or the text needs it: the
@@ -74,13 +79,18 @@ namespace UnderRailWorks
     public sealed class UiList
     { internal UiList() { }
         internal UiElement Element;
+        // The list's element, to add to a panel (Ui.Add) or give a tooltip.
         public UiElement View { get { return Element; } }
+        // The rows' texts (a row too wide ends in "..."); set a new list or change this one, drawn from the next frame.
         public IList<string> Items { get; set; } = new List<string>();
         // Optional: each row's text colour (same order as Items; missing ones in the usual colour).
         public IList<Color> ItemColors { get; set; }
+        // The selected row's index, -1 for none; setting it doesn't raise Selected.
         public int Selection { get; set; } = -1;
+        // The index of the top row shown (the wheel scrolls it 3 rows a notch; kept so the last row ends the list).
         public int First { get; set; }
         internal int RowHeight;
+        // The player clicked a row: its index.
         public event Action<int> Selected;
         internal void Select(int i) { Selection = i; Widgets.Raise(Selected, i); }
     }
@@ -89,11 +99,17 @@ namespace UnderRailWorks
     public sealed class UiSlider
     { internal UiSlider() { }
         internal UiElement Element;
+        // The slider's element, to add to a panel (Ui.Add) or give a tooltip.
         public UiElement View { get { return Element; } }
+        // The lowest value.
         public double Min { get; internal set; }
+        // The highest value.
         public double Max { get; internal set; }
+        // The values the player can pick are Min + whole steps (default 1; 0: any); whole steps show no decimals.
         public double Step { get; set; } = 1;
+        // The value shown. Setting it isn't checked against Min, Max or Step and doesn't raise Changed.
         public double Value { get; set; }
+        // The player moved it to a new value (kept in Min..Max, on a step).
         public event Action<double> Changed;
         internal bool Dragging;
         internal Rectangle Track;     // where the handle moves, as last drawn (the value's text is right of it)
@@ -109,9 +125,13 @@ namespace UnderRailWorks
     public sealed class UiChoice
     { internal UiChoice() { }
         internal UiElement Element;
+        // The choice's element, to add to a panel (Ui.Add) or give a tooltip.
         public UiElement View { get { return Element; } }
+        // The options it steps through.
         public IList<string> Options { get; internal set; }
+        // The option shown; setting it doesn't raise Changed.
         public int Index { get; set; }
+        // The player clicked it to another option: the new Index.
         public event Action<int> Changed;
         internal void Next(int step) { if (Options.Count == 0) return; Index = ((Index + step) % Options.Count + Options.Count) % Options.Count; Widgets.Raise(Changed, Index); }
     }
@@ -124,7 +144,8 @@ namespace UnderRailWorks
             return Custom(width, height, c => { if (texture != null && !texture.IsDisposed) c.DrawTexture(texture, c.Bounds, Color.White); });
         }
 
-        // Text shown next to the mouse while it rests on element (half a second).
+        // Text shown next to the mouse once it has rested on element for half a second; set again to change it, null
+        // for none.
         public static void Tooltip(UiElement element, string text) { Widgets.SetTooltip(element, text); }
 
         // A scrolling list of text rows: the mouse wheel scrolls, a click selects.
@@ -197,7 +218,8 @@ namespace UnderRailWorks
             return s;
         }
 
-        // A small button of any size drawn in the game's colours (Ui.Button is the game's own, at its own sizes).
+        // A small button of any size drawn in the game's colours (Ui.Button is the game's own, at its own sizes); click
+        // runs when the left button goes down on it.
         public static UiElement SmallButton(string text, int width, int height, Action click)
         {
             UiElement e = null;

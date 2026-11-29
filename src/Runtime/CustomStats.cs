@@ -26,17 +26,22 @@ namespace UnderRailWorks
     public abstract class CustomStat
     { internal CustomStat() { }
         internal WorksMod Owner;
+        // Its id: "<mod id>.<id given to AddBaseAbility / AddSkill>".
         public string Id { get; internal set; }
+        // Its shown name (the character screen's Other tab).
         public string Name { get; internal set; }
+        // Its description, as given when it was added.
         public string Description { get; internal set; }
         internal abstract string Key { get; }
         internal abstract int Default { get; }
-        // The player's points in it (what was spent).
+        // The player's base value in it (an ability: its start value plus what was spent; a skill: the points spent),
+        // kept in the mod's SaveData for the character. Setting it raises CustomStats.Changed.
         public int Base
         {
             get { var v = SaveData.CharacterOf(Owner).Get<object>(Key, null); return v == null ? Default : Convert.ToInt32(v); }
             set { SaveData.CharacterOf(Owner).Set(Key, value); CustomStats.Raise(); }
         }
+        // Its value for the player: an ability's is Base; a skill's grows with its abilities (ModSkill.Value).
         public abstract int Value { get; }
     }
 
@@ -46,6 +51,7 @@ namespace UnderRailWorks
         internal int Start;
         internal override string Key { get { return "works_ability_" + Id; } }
         internal override int Default { get { return Start; } }
+        // The same as Base (nothing adds to a mod ability).
         public override int Value { get { return Base; } }
     }
 
@@ -55,7 +61,8 @@ namespace UnderRailWorks
         internal Dictionary<string, float> Abilities;
         internal override string Key { get { return "works_skill_" + Id; } }
         internal override int Default { get { return 0; } }
-        // Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills.
+        // Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills,
+        // rounded down, for World.Player (its abilities; Base alone when there is no player).
         public override int Value { get { var p = World.Player; return ValueFor(p == null ? null : p.GameData); } }
         // For a character's data (the creation screen's character isn't World.Player yet).
         internal int ValueFor(efk data)
@@ -73,7 +80,9 @@ namespace UnderRailWorks
     {
         internal static readonly List<ModBaseAbility> AbilityList = new List<ModBaseAbility>();
         internal static readonly List<ModSkill> SkillList = new List<ModSkill>();
+        // The base abilities mods added (AddBaseAbility), in the order added.
         public static IList<ModBaseAbility> Abilities { get { return AbilityList.ToList(); } }
+        // The skills mods added (AddSkill), in the order added.
         public static IList<ModSkill> SkillsAdded { get { return SkillList.ToList(); } }
         // A new base ability (start: its value for a new character; the game's start at 5).
         public static ModBaseAbility AddBaseAbility(WorksMod mod, string id, string name, string description, int start = 5)

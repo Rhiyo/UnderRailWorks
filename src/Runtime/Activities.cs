@@ -25,6 +25,7 @@ namespace UnderRailWorks
         public static TimeSpan WorldTime { get { var s = State; return s == null ? TimeSpan.Zero : s.p(); } }
         // Turn time: stands still in turn-based combat except 5 s per player turn; out of combat a turn is 5 s of it.
         public static TimeSpan TurnTime { get { var s = State; return s == null ? TimeSpan.Zero : s.o(); } }
+        // TurnTime counted in turns (5 s each; fractional between turns); 0 with no game.
         public static double Turns { get { return TurnTime.TotalSeconds / 5.0; } }
         // The game is paused (a dialog, the menu, the character sheet...); nothing in the world moves.
         public static bool Paused { get { var p = bpo.GetService<ps>(); return p != null && p.ak4(); } }
@@ -35,11 +36,14 @@ namespace UnderRailWorks
     // Arguments of Items.Using (Cancel stops it) and Items.Used: who uses which item, how, and on what.
     public sealed class ItemUse : Cancellable
     { internal ItemUse() { }
+        // Who uses it (any character: the player, NPCs, their AI).
         public Character Character { get; internal set; }
+        // The item being used.
         public Item Item { get; internal set; }
         // The capability's name ("Use", "Throw", ...).
         public string Action { get; internal set; }
-        // What it is used on: a Character, an Item, or null (a tile, itself).
+        // What it is used on: a Character (the user itself when Items.Use is given no target), an Item (ammo on a
+        // weapon...), or null for anything else (e.g. a tile).
         public object Target { get; internal set; }
         // Items.Using: true stops the use (nothing happens, no AP spent).
         // Cancel: Cancellable
@@ -47,8 +51,10 @@ namespace UnderRailWorks
 
     public static partial class Items
     {
-        // An item is about to be used (set Cancel to stop it), was used (consumed: the stack already taken).
+        // An item is about to be used by any character (set Cancel to stop it: nothing is queued): every use of an
+        // item's capability (cp.a), Items.Use too.
         public static readonly Hook<Action<ItemUse>> Using = new Hook<Action<ItemUse>>("Items.Using");
+        // An item was used: only consumable uses (the game's a62 action), when committed, the stack already taken.
         public static readonly Hook<Action<ItemUse>> Used = new Hook<Action<ItemUse>>("Items.Used");
         // The player is about to drop an item on the ground (see ItemDrop; Cancel: it goes back).
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemDrop>> Dropping = new Hook<Action<ItemDrop>>("Items.Dropping");
@@ -56,8 +62,8 @@ namespace UnderRailWorks
         // A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's
         // treatment; a grenade is thrown at target), as the game's own AI does: queued as the character's next action,
         // with the AP cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user
-        // itself). False if the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in
-        // combat).
+        // itself). Uses the item's first capability. False if user isn't a character, the item has no use or the game
+        // refuses it now (e.g. a bandage below 40 % health, in combat).
         public static bool Use(Character user, Item item, Character target = null) { return UseWith(user, item, target == null ? null : target.Entity); }
 
         // The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an
@@ -83,6 +89,7 @@ namespace UnderRailWorks
     { internal Blueprint() { }
         public string Id { get; internal set; }         // the game's technical name, e.g. "throwingNet"
         public string Name { get; internal set; }       // as the crafting window shows it
+        // The game's crafting category, as its enum's name.
         public string Category { get; internal set; }
         internal Type Type;
     }
@@ -90,9 +97,10 @@ namespace UnderRailWorks
     // Crafting: every blueprint, the ones the player knows, mods' own recipes, and learning a blueprint.
     public static partial class Crafting
     {
-        // Something was crafted: the blueprint's name and the items made.
+        // Something was crafted in the crafting window (ahu.i; not CraftAs): the blueprint's name and the items made.
         public static readonly Hook<Action<Crafted>> Crafted = new Hook<Action<Crafted>>("Crafting.Crafted");
-        // A blueprint is about to be crafted, with its components (Cancel: nothing is made).
+        // A blueprint is about to be crafted in the crafting window (not CraftAs), with its components (Cancel: nothing
+        // is made).
         public static readonly Hook<Action<CraftAttempt>> Attempting = new Hook<Action<CraftAttempt>>("Crafting.Attempting");
 
         // Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's
@@ -149,7 +157,7 @@ namespace UnderRailWorks
         }
 
         static List<Blueprint> all;
-        // Every blueprint in the game (its blueprint classes).
+        // Every blueprint in the game (its blueprint classes; not mods' recipes, see ModRecipes), sorted by name.
         public static IList<Blueprint> All
         {
             get
@@ -166,7 +174,7 @@ namespace UnderRailWorks
             }
         }
 
-        // The blueprints the player knows (e3q.d()).
+        // The game blueprints the player knows (e3q.d()); empty without a player. Mods' recipes: ModRecipe.Known.
         public static IList<Blueprint> Known
         {
             get
@@ -179,7 +187,7 @@ namespace UnderRailWorks
         }
 
         // The player learns a stock blueprint (by id or name), as reading its blueprint item does. Saved with the game
-        // (the stock game knows every stock blueprint). False if there's no such blueprint.
+        // (the stock game knows every stock blueprint). False if there's no such blueprint or no player.
         public static bool Learn(string idOrName)
         {
             var p = World.Player == null ? null : World.Player.PlayerData;
@@ -194,6 +202,7 @@ namespace UnderRailWorks
     public sealed class Crafted
     { internal Crafted() { }
         public string Blueprint { get; internal set; }       // its name as the game shows it
+        // The items made.
         public IList<Item> Items { get; internal set; }
     }
 
@@ -201,10 +210,14 @@ namespace UnderRailWorks
     // suspicion.
     public sealed class Theft
     { internal Theft() { }
+        // The pickpocket.
         public Character Thief { get; internal set; }
+        // The character stolen from.
         public Character Victim { get; internal set; }
+        // The item taken, or about to be (null for Stealing.Caught).
         public Item Item { get; internal set; }
-        // Stealing.ModifySuspicion: how much suspicion taking it adds (the victim notices at 1.5 in all).
+        // Stealing.ModifySuspicion: how much suspicion taking it adds (the victim notices at 1.5 in all); below 0
+        // counts as 0. Always 0 in Stolen and Caught.
         public double Suspicion { get; set; }
     }
 
@@ -214,6 +227,7 @@ namespace UnderRailWorks
     {
         // A pickpocket took an item (Thief, Victim, Item) / was caught at it (Thief, Victim; no Item).
         public static readonly Hook<Action<Theft>> Stolen = new Hook<Action<Theft>>("Stealing.Stolen");
+        // A pickpocket was caught at it: Thief and Victim, no Item.
         public static readonly Hook<Action<Theft>> Caught = new Hook<Action<Theft>>("Stealing.Caught");
 
         // thief tries to pickpocket victim the game's way (its Pickpocket ability: the window opens for the player,

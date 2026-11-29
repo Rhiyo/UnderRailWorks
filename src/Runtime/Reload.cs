@@ -11,9 +11,12 @@ namespace UnderRailWorks
     // Arguments of Combat.Reloading (Cancel: no reload) and Reloaded: who reloads which weapon with what ammo.
     public sealed class Reload : Cancellable
     { internal Reload() { }
+        // Who reloads (the player or an NPC).
         public Character Character { get; internal set; }
-        public Item Weapon { get; internal set; }     // null if it couldn't be told
-        public Item Ammo { get; internal set; }       // null: unloading, or not known
+        // The weapon being loaded: the one in hand, or the item the action names (null if it couldn't be told).
+        public Item Weapon { get; internal set; }
+        // The ammo item loaded from (null: unloading, or not known).
+        public Item Ammo { get; internal set; }
     }
 
 }

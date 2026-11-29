@@ -22,14 +22,19 @@ namespace UnderRailWorks
     {
         internal readonly c5x Entity;
         internal WorldObject(c5x e) { Entity = e; }
+        // The game's own id for the object (kept in saves), as World.ObjectById and Character.UseObject take it.
         public string EntityId { get { return Entity.qe().ToString(); } }
+        // Its name, as the game holds it for the entity (y8).
         public string Name { get { return Entity.y8(); } }
+        // Its map position (tiles, with its height).
         public Vector3 Position { get { return Entity.aj(); } }
 
-        // A switch (light switches, power switches...): on or off, and powered (on and its grid powered).
+        // It has a switch (light switches, power switches...).
         public bool HasSwitch { get { return Entity.GetAspect<axh>() != null; } }
+        // The switch is on (its own setting, whether its grid is powered or not; axh.i). False without a switch.
         public bool SwitchOn { get { var s = Entity.GetAspect<axh>(); return s != null && s.i(); } }
-        // Turns it on or off as the game's own toggle does (what it switches follows). False: no switch.
+        // Turns it on or off as the game's own toggle does (what it switches follows); already so: nothing changes.
+        // False: no switch, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
         public bool SetSwitch(bool on)
         {
             var s = Entity.GetAspect<axh>();
@@ -41,7 +46,8 @@ namespace UnderRailWorks
         // Its lock (doors and containers), null if none.
         public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
 
-        // Takes it off the map (a copy following its original: destroyed or set off there).
+        // Takes it off the map (a copy following its original: destroyed or set off there). False: already off the map,
+        // or in a copy of another game outside Simulation.Apply.
         public bool Remove()
         {
             if (Simulation.Refuses("WorldObject.Remove") || Entity.Area == null) return false;
@@ -91,7 +97,7 @@ namespace UnderRailWorks
             }
         }
 
-        // An object of the current zone by id (any non-character), or null.
+        // An object of the current zone by id (any non-character), or null (none, not an id, or no player in a game).
         [Preview("multiplayer: built for Co-op so far")]
         public static WorldObject ObjectById(string id)
         {

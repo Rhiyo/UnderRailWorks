@@ -18,13 +18,15 @@ namespace UnderRailWorks
 public sealed class PassPicture
 {
     internal PassPicture() { }
-    // Its render target; null for the world's own picture (which may be the back buffer).
+    // Its render target; null for the world's own picture (which may be the back buffer), and for a mod's or split's
+    // picture until it is first drawn into.
     public RenderTarget2D Target { get; internal set; }
     // A split's: the picture the world went into before it (Works puts the split's picture onto it after WorldDone).
     // Null for the world's own picture and for mods' pictures.
     public PassPicture Below { get; internal set; }
     // The mod that split the world into it, or that owns it; null for the world's own picture.
     public string Owner { get; internal set; }
+    // It is a split's picture (it has a Below).
     public bool IsSplit { get { return Below != null; } }
     // Something was drawn into it this frame (a mod's picture is cleared at its first drawing in a frame).
     public bool DrawnThisFrame { get { return frame == Passes.Frame; } }
@@ -72,7 +74,8 @@ public sealed class LayerRoute
 
     // From this layer on, the world goes into a new picture of your mod's (cleared, screen-sized); the picture before it
     // is its Below. After WorldDone's handlers (change your picture there, e.g. cut holes into it) Works draws it onto
-    // Below. Once per mod per frame: a second call returns the same picture. Null in the save screenshot's pass.
+    // Below. Once per mod per frame: a second call returns the same picture. Null in the save screenshot's pass, and
+    // after a routing error (the world then stays in its own picture until the game restarts).
     // Splits of several mods nest (each goes onto the one before), so they all show.
     public PassPicture SplitHere() { return Passes.SplitFor(this, mod); }
 }

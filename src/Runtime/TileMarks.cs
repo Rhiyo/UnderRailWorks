@@ -23,6 +23,7 @@ public sealed class TileMarks
     bool shown = true;
     TileMarkStyle style;
 
+    // A new, empty, shown set of marks for this mod (Fill style).
     public TileMarks(WorksMod mod)
     {
         if (mod == null) throw new ArgumentNullException("mod");
@@ -32,19 +33,24 @@ public sealed class TileMarks
 
     // A colour per tile; its alpha is the mark's strength (Color * 0.5f: half). Set replaces that tile's mark.
     public void Set(Point tile, Color colour) { Change(d => d[tile] = colour); }
+    // The same colour on each of these tiles (null: nothing changes).
     public void Set(IEnumerable<Point> tiles, Color colour) { if (tiles == null) return; Change(d => { foreach (var t in tiles) d[t] = colour; }); }
-    // All marks replaced by these at once.
+    // All marks replaced by these at once (null: no marks left).
     public void Replace(IEnumerable<Point> tiles, Color colour)
     {
         var d = new Dictionary<Point, Color>();
         if (tiles != null) foreach (var t in tiles) d[t] = colour;
         this.tiles = d;
     }
+    // That tile's mark taken away (nothing happens when it has none).
     public void Remove(Point tile) { Change(d => d.Remove(tile)); }
+    // Every mark taken away.
     public void Clear() { tiles = new Dictionary<Point, Color>(); }
+    // How many tiles are marked (hidden or not).
     public int Count { get { return tiles.Count; } }
+    // The tile has a mark in this set (hidden or not).
     public bool Has(Point tile) { return tiles.ContainsKey(tile); }
-    // Hidden marks are kept, not drawn.
+    // Drawn while true (the default); hidden marks are kept, not drawn.
     public bool Shown { get { return shown; } set { shown = value; } }
     // Fill: a soft fill with a bright edge; Outline: the edge only.
     public TileMarkStyle Style { get { return style; } set { style = value; } }

@@ -17,24 +17,27 @@ namespace UnderRailWorks
     // Arguments of Ai.ChooseTarget: the NPC and the character the game chose to fight.
     public sealed class TargetChoice
     { internal TargetChoice() { }
+        // The NPC choosing whom to fight.
         public Character Npc { get; internal set; }
-        // What the game chose (null: nothing to fight).
+        // What the game chose: the NPC's current target after the game's choice (null: nothing to fight).
         public Character Chosen { get; internal set; }
     }
 
     // Arguments of Ai.Acting: an NPC about to use an ability or item (Cancel stops it), with its target.
     public sealed class NpcAction : Cancellable
     { internal NpcAction() { }
+        // The character about to act (any but the player: party followers too).
         public Character Npc { get; internal set; }
         public string Action { get; internal set; }     // the capability's name (a special attack, psi ability, item use...)
         public Item Item { get; internal set; }         // for item uses
         public object Target { get; internal set; }     // a Character, an Item or null
-        // Cancel (Cancellable): the NPC doesn't do it (its tree tries something else)
+        // Cancel (Cancellable): the NPC doesn't do it (the game gets no action back, as when the use isn't possible)
     }
 
     // Arguments of Ai.ShouldFlee: the NPC and whether the game would have it flee.
     public sealed class NpcFlight
     { internal NpcFlight() { }
+        // The NPC whose combat tactic is choosing a branch.
         public Character Npc { get; internal set; }
         public bool Fleeing { get; internal set; }     // the game's choice
     }
@@ -42,6 +45,7 @@ namespace UnderRailWorks
     // Arguments of Ai.TakingTurn: the NPC whose combat turn it is; EndTurn ends it.
     public sealed class NpcTurn
     { internal NpcTurn() { }
+        // The NPC whose combat turn is being stepped.
         public Character Npc { get; internal set; }
         // True: the NPC's turn ends now, before it acts further.
         public bool EndTurn { get; set; }
@@ -51,8 +55,14 @@ namespace UnderRailWorks
     public static class Ai
     {
         // A handler may return another character to fight (null: keep the game's choice). The lowest mod in the load order that answers wins.
+        // Not taken: a character that isn't one (no character data) or one Works placed (World.Place: never a saved
+        // target).
         public static readonly Hook<Func<TargetChoice, Character>> ChooseTarget = new Hook<Func<TargetChoice, Character>>("Ai.ChooseTarget");
+        // An NPC (any character but the player) is about to use a special attack, psi ability, item or consumable
+        // (cp.b). Cancel: it doesn't.
         public static readonly Hook<Action<NpcAction>> Acting = new Hook<Action<NpcAction>>("Ai.Acting");
+        // Every step of an NPC's combat turn (e1k.avi: the turn is stepped one node at a time, once per frame while it
+        // acts), not once per turn. EndTurn true: the turn ends at that step.
         public static readonly Hook<Action<NpcTurn>> TakingTurn = new Hook<Action<NpcTurn>>("Ai.TakingTurn");
         // Whether an NPC flees this step (the game's reasons: fear, civilians in danger, Scrambled Cortex). A handler
         // returns true (flee), false (don't: it fights or acts normally) or null (the game's choice). The lowest mod in the load order that answers wins.
@@ -63,13 +73,16 @@ namespace UnderRailWorks
         // what it does with no enemy. Example: a co-op mod leaves out players who are down.
         [Preview("new")] public static readonly Hook<Func<Character, Character, bool>> IgnoresTarget = new Hook<Func<Character, Character, bool>>("Ai.IgnoresTarget");
 
-        // The character an NPC's AI is after now (its memory's current target), or null. Set null: it chooses again.
+        // The character an NPC's AI is after now (its memory's current target), or null (none, or npc has no AI).
+        // SetCurrentTarget(npc, null): it chooses again.
         [Preview("new")] public static Character CurrentTarget(Character npc)
         {
             var ai = npc == null ? null : (npc.Entity as c5x)?.GetAspect<bm6>();
             var t = ai == null ? null : new bzv(ai.y6()).g();
             return t == null ? null : Character.Of(t.a8());
         }
+        // Sets the character npc's AI is after (its memory's current target); null or a non-character clears it, and it
+        // chooses again. Does nothing when npc has no AI. Unlike ChooseTarget, Works-placed characters are taken.
         [Preview("new")] public static void SetCurrentTarget(Character npc, Character target)
         {
             var ai = npc == null ? null : (npc.Entity as c5x)?.GetAspect<bm6>();

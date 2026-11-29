@@ -48,9 +48,11 @@ namespace UnderRailWorks
     public sealed class TradeDeal
     {
         internal TradeDeal() { }
+        // The merchant in the barter window (Trade.Merchant; null: none found).
         public Character Merchant { get; internal set; }
         public IList<Item> Buying { get; internal set; }     // the merchant's offer
         public IList<Item> Selling { get; internal set; }    // the player's offer
+        // Set true: the Trade button does nothing this time (no deal, Trade.Dealt doesn't run, the offers stay).
         public bool Cancel { get; set; }
     }
 
@@ -86,6 +88,7 @@ namespace UnderRailWorks
 
         // The merchant in the open barter window, or null.
         static readonly FieldInfo MerchantField = typeof(b6o).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).FirstOrDefault(f => f.FieldType != typeof(object) && f.FieldType.IsAssignableFrom(typeof(dvp)));     // declared as the merchant interface (eg)
+        // The merchant in the open barter window (null: no window open).
         [Preview("multiplayer: built for Co-op so far")] public static Character Merchant
         {
             get { var w = OpenWindow; var m = w == null || MerchantField == null ? null : MerchantField.GetValue(w) as dvp; return m == null ? null : Character.Of(m.a8()); }

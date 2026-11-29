@@ -10,7 +10,7 @@
 //   stats), and keeps the path, so reinstalling the mod brings the item back.
 // - Tooltips: cq4.a(item, viewer, ...) builds every item tooltip (inventory, trade, loot, crafting preview) as lines of
 //   coloured sections (ecs / dl6); Items.ModifyTooltip adds lines.
-//   Items.EditDefinition("weapons\\pistols\\...", d => { d.CritChance += 0.05; d.Name = "Lucky Pistol"; });
+//   Items.EditDefinition(this, "weapons\\pistols\\...", d => { d.CritChance += 0.05; d.Name = "Lucky Pistol"; });
 //   var path = Items.Add(this, "stimpack", "consumables\\medicine\\healthhypo", d => { d.Name = "Stim"; d.Value = 300; });
 //   Items.ModifyTooltip(this, (item, tip) => tip.AddLine("Sells for " + item.Value, Color.Gold));
 using System;
@@ -27,7 +27,9 @@ namespace UnderRailWorks
     public struct DamageRange
     {
         public string Type { get; set; }     // Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio
+        // The lowest damage of this type.
         public int Min { get; set; }
+        // The highest damage of this type.
         public int Max { get; set; }
     }
 
@@ -41,18 +43,28 @@ namespace UnderRailWorks
         public static bool operator ==(ItemDefinition a, ItemDefinition b) { return ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && a.Equals(b)); }
         public static bool operator !=(ItemDefinition a, ItemDefinition b) { return !(a == b); }
         internal ItemDefinition(bk3 d) { Game = d; }
+        // The code the game counts and takes items by (e.g. "currency.sc"; Inventory.Count, Inventory.Take).
         public string Code { get { return Game.a5(); } set { Game.k(value); } }
+        // The shown name ("Unknown" when the file has none).
         public string Name { get { return Game.az(); } set { Game.g(value); } }
+        // The description text shown in its tooltip.
         public string Description { get { return Game.a0(); } set { Game.i(value); } }
         // The icon's name ("Atlas.cell" or an Icons.Add name).
         public string Icon { get { return Game.a3(); } set { Game.f(value); } }
+        // The value of one item in full condition (Item.Value scales it by condition). Null: the game works it out from
+        // the definition instead (its value calculation, bk3.a6 / tj).
         public double? Value { get { return Game.bf(); } set { Game.b(value); } }
+        // The weight of one item (rounded to 2 decimals when set).
         public double Weight { get { return Game.a4(); } set { Game.h(value); } }
+        // How many fit in one stack.
         public int MaxStack { get { return Game.be(); } set { Game.f(value); } }
+        // Whether it's a weapon definition (bke): the weapon stats below apply.
         public bool IsWeapon { get { return Game is bke; } }
+        // Whether it's an armour definition (eya): Resistances, SetResistance and ArmorPenalty apply.
         public bool IsArmor { get { return Game is eya; } }
 
-        // Weapons (0 / empty otherwise).
+        // Weapons (0 / empty otherwise): the damage ranges, one per damage type. Setting it on another kind of item
+        // does nothing; a Type that isn't a damage type name becomes Mechanical.
         public IList<DamageRange> Damage
         {
             get { var w = Game as bke; return w == null ? new List<DamageRange>() : w.l().Select(a => new DamageRange { Type = a.DamageType.ToString(), Min = a.LowerBoundary, Max = a.UpperBoundary }).ToList(); }
@@ -63,12 +75,18 @@ namespace UnderRailWorks
                 foreach (var r in value) { DamageType t; Enum.TryParse(r.Type, out t); list.Add(new a1q { DamageType = t, LowerBoundary = r.Min, UpperBoundary = r.Max }); }
             }
         }
+        // Weapons (0 otherwise; setting does nothing): action points per attack.
         public int ActionPoints { get { var w = Game as bke; return w == null ? 0 : w.v(); } set { var w = Game as bke; if (w != null) w.a(value); } }
+        // Weapons (0 otherwise; setting does nothing): critical hit chance as a fraction (0.05 = 5%).
         public double CritChance { get { var w = Game as bke; return w == null ? 0 : w.ai(); } set { var w = Game as bke; if (w != null) w.f(value); } }
+        // Weapons (0 otherwise; setting does nothing): the critical damage bonus as the game stores it (WI:CDB, a
+        // fraction; 1.0 when the file sets none).
         public double CritDamage { get { var w = Game as bke; return w == null ? 0 : w.y(); } set { var w = Game as bke; if (w != null) w.c(value); } }
+        // Weapons (0 otherwise; setting does nothing): the strength it asks for (WI:MS).
         public int MinStrength { get { var w = Game as bke; return w == null ? 0 : w.i(); } set { var w = Game as bke; if (w != null) w.b(value); } }
 
-        // Armour: threshold and resistance (percent) per damage type, and the armour penalty (percent).
+        // Armour: threshold and resistance (percent) per damage type name (empty for other items). A copy: change it
+        // with SetResistance.
         public IDictionary<string, Resistance> Resistances
         {
             get
@@ -78,6 +96,8 @@ namespace UnderRailWorks
                 return r;
             }
         }
+        // Armour: sets (or adds) the threshold and resistance (percent) for one damage type ("Heat"...). Does nothing
+        // on other items; throws ArgumentException for an unknown damage type name.
         public void SetResistance(string type, int threshold, int percent)
         {
             var a = Game as eya; if (a == null) return;
@@ -88,6 +108,7 @@ namespace UnderRailWorks
             v.a(t); ResistanceThreshold.Invoke(v, threshold, out v); v.a(percent / 100.0);
             if (i >= 0) list[i] = v; else list.Add(v);
         }
+        // Armour: the armour penalty (percent; the game's encumbrance). 0 for other items, where setting does nothing.
         public double ArmorPenalty { get { var a = Game as eya; return a == null ? 0 : a.h() * 100; } set { var a = Game as eya; if (a != null) a.b(value / 100.0); } }
     }
 
@@ -99,19 +120,26 @@ namespace UnderRailWorks
         static readonly FieldInfo LinesField = typeof(ecs).GetField("a");
         static readonly FieldInfo SectionsField = typeof(dl6).GetField("a");
         List<dl6> Lines { get { return (List<dl6>)LinesField.GetValue(Game); } }
-        // Whether it is shown for a merchant's goods.
+        // Whether it is built while a trade is open (the game passes the merchant): then true for every item's tooltip,
+        // the player's own too, not only the merchant's goods.
         public bool InTrade { get; internal set; }
+        // How many lines it has so far (separators count).
         public int LineCount { get { return Lines.Count; } }
         // The text of a line (its sections joined).
         public string Line(int index) { var s = SectionsField.GetValue(Lines[index]) as System.Collections.IEnumerable; return s == null ? "" : string.Concat(s.Cast<bph>().Select(x => x.b)); }
-        // In the game's light grey (its tooltip text colour), or a colour of the mod's.
+        // Adds a line at the end, in the game's light grey (its tooltip text colour).
         public void AddLine(string text) { AddLine(text, Color.LightGray); }
+        // Inserts a line before index (clamped to 0..LineCount), in the game's light grey.
         public void InsertLine(int index, string text) { InsertLine(index, text, Color.LightGray); }
+        // Adds a line at the end in a colour of the mod's.
         public void AddLine(string text, Color colour) { Lines.Add(cq4.a(text, colour, null)); }
+        // Inserts a line before index (clamped to 0..LineCount) in a colour of the mod's.
         public void InsertLine(int index, string text, Color colour) { var l = Lines; l.Insert(Math.Max(0, Math.Min(index, l.Count)), cq4.a(text, colour, null)); }
         // "label: value" in the game's two colours (grey label, white value).
         public void AddValue(string label, string value) { Lines.Add(cq4.a(label + ": ", Color.LightGray, value, Color.White)); }
+        // Adds an empty line at the end (a gap between lines).
         public void AddSeparator() { Lines.Add(new dl6()); }
+        // Removes the line at index; does nothing for an index out of range.
         public void RemoveLine(int index) { var l = Lines; if (index >= 0 && index < l.Count) l.RemoveAt(index); }
         // The first line containing text (-1: none), e.g. to insert after the value line.
         public int Find(string text) { for (int i = 0; i < Lines.Count; i++) if (Line(i).IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) return i; return -1; }
@@ -119,8 +147,8 @@ namespace UnderRailWorks
 
     public static partial class Items
     {
-        // The shared definition of the items made from path (loaded if needed). Edits here reach every such item and
-        // last until the game closes; use EditDefinition to apply them every start.
+        // The shared definition of the items made from path (loaded if needed); null if there's no such item. Edits
+        // here reach every such item and last until the game closes; use EditDefinition to apply them every start.
         public static ItemDefinition Definition(string path) { var d = ez2.b(path); return d == null ? null : new ItemDefinition(d); }
 
         // Edits path's shared definition whenever the game loads it (and now, if it has). Never saved.
@@ -134,7 +162,8 @@ namespace UnderRailWorks
         public static void ModifyTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
 
         // Every item path (as Inventory.Add takes them, e.g. "oddities\\abominationbrain"): the game's data, sorted,
-        // then the mods' defined ones (Items.Added); optionally only one kind. A copy: changing it changes nothing.
+        // then the mods' defined ones (Items.Added); optionally only one kind (paths whose definition doesn't load are
+        // then left out). A copy: changing it changes nothing.
         public static IList<string> All(ItemKind? kind = null)
         {
             var paths = GamePaths.Concat(ItemHooks.Defined.Keys);
@@ -170,8 +199,10 @@ namespace UnderRailWorks
                 return ItemKind.Other;
             }
         }
-        // Quality tier 0 (junk) .. 5 (the game's cr1), and how worn it is (0..1; 1 for items without durability).
+        // Quality tier 0 (junk) .. 5 (the game's cr1); 0 without a definition.
         public int Tier { get { return Game.Definition == null ? 0 : (int)Game.Definition.bc(); } }
+        // How worn it is: durability / max durability (0..1). 1 for anything but weapons, armour and shields, and for
+        // indestructible gear.
         public double Condition
         {
             get
@@ -195,10 +226,11 @@ namespace UnderRailWorks
                 return list == null ? new List<string>() : list.Where(kv => kv.Value != null).Select(kv => kv.Value.Name).ToList();
             }
         }
-        // A plain value kept on this one item (saved with it; the stock game keeps and ignores it). Primitive values.
+        // A plain value kept on this one item (saved with it; the stock game keeps and ignores it); null if not set.
         public object GetValue(string key) { var p = Game.CustomProperties; return p == null || !p.HasProperty(key) ? null : p[key]; }
-        // Saved inside the item (II:CP), so the stock game reads it back: only plain values (a number, bool, string,
-        // DateTime, Guid); anything else would make the save unloadable without the mod.
+        // Keeps a value on this item (null removes it). Saved inside the item (II:CP), so the stock game reads it back:
+        // only plain values (a number, bool, string, DateTime, Guid); anything else throws ArgumentException (it would
+        // make the save unloadable without the mod).
         public void SetValue(string key, object value)
         {
             if (value == null) { Game.CustomProperties.RemoveProperty(key); return; }
@@ -207,6 +239,7 @@ namespace UnderRailWorks
                 throw new ArgumentException("Item.SetValue: only plain values (numbers, bool, string, DateTime, Guid), not " + t.FullName);
             Game.CustomProperties[key] = value;
         }
+        // Its definition: the shared library one, or its own copy (crafted or MakeUnique). Null if it has none.
         public ItemDefinition Definition { get { return Game.Definition == null ? null : new ItemDefinition(Game.Definition); } }
         // This one item gets its own copy of the definition (as crafted items have), to edit without touching others.
         // Saved whole, with stock types only: the stock game shows it as edited.

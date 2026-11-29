@@ -26,10 +26,10 @@ public sealed partial class Coop
 
         Combat.Dying.Add(this, d =>
         {
-            if (listener == null || d.Who == null || !Party.Contains(d.Who)) return;
-            if (deathRule == 2) { Notify.Log("Co-op: " + d.Who.Name + " died", Bad); return; }
+            if (listener == null || d.Character == null || !Party.Contains(d.Character)) return;
+            if (deathRule == 2) { Notify.Log("Co-op: " + d.Character.Name + " died", Bad); return; }
             d.Cancel = true;
-            Down(d.Who);
+            Down(d.Character);
         }, HookOrder.First);
         Combat.CharacterDying.Add(this, (dead, killer) =>
         {

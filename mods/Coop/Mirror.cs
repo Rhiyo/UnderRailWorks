@@ -538,7 +538,7 @@ public sealed partial class Coop
         {
             var c = w[i] == myKey ? World.Player : Local(w[i]);
             int ap, mp; int.TryParse(w[i + 1], out ap); int.TryParse(w[i + 2], out mp);
-            v.Fighters.Add(new CombatFighter { Who = c, ActionPoints = ap, MovementPoints = mp });
+            v.Fighters.Add(new CombatFighter { Character = c, ActionPoints = ap, MovementPoints = mp });
         }
         Simulation.ShowCombat(v);
     }
@@ -575,7 +575,7 @@ public sealed partial class Coop
             if (listener == null || !seats.Values.Any(x => x.InWorld && x.Peer != null)) { lastCombat = null; return; }
             var v = Combat.View();
             var words = new List<object> { "COMBAT", v.Active ? 1 : 0, v.Current, v.Round };
-            foreach (var f in v.Fighters) { words.Add(KeyOf(f.Who)); words.Add(f.ActionPoints); words.Add(f.MovementPoints); }
+            foreach (var f in v.Fighters) { words.Add(KeyOf(f.Character)); words.Add(f.ActionPoints); words.Add(f.MovementPoints); }
             var sign = string.Join(" ", words.Select(x => x.ToString()).ToArray());
             combatResend -= dt;
             if (sign == lastCombat && combatResend > 0) return;     // again every 2 s: a joiner who just arrived gets it too

@@ -21,15 +21,25 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
     // One answer in a TalkLine: its index, text and whether it can be chosen.
-    [Preview("multiplayer: built for Co-op so far")] public sealed class TalkChoice { public int Index { get; internal set; } public string Text { get; internal set; } public bool Enabled { get; internal set; } }
+    [Preview("multiplayer: built for Co-op so far")] public sealed class TalkChoice
+    {
+        // Its place among the line's answers.
+        public int Index { get; internal set; }
+        // The answer's text.
+        public string Text { get; internal set; }
+        // It can be chosen now.
+        public bool Enabled { get; internal set; }
+    }
     // A line of a conversation (Dialogs.LineShown, TalkAs): who speaks, the text and the answers.
     [Preview("multiplayer: built for Co-op so far")] public sealed class TalkLine
     {
         // Who holds the conversation (the player, or TalkAs's speaker).
         public Character Talker { get; internal set; }
+        // The speaker's name as the game shows it ("" when the line has no speaker).
         public string Speaker { get; internal set; }
         // The character speaking the line (its entity in the world), or null (narration, a speaker not in the area).
         public Character SpeakerCharacter { get; internal set; }
+        // The line's text as the game shows it (tokens filled in), or RawText when the game has none ready.
         public string Text { get; internal set; }
         // The line as the dialog has it, before the game made it ready to show (its tokens, its markup): to show it in
         // another game's window, which makes it ready the same way.
@@ -41,7 +51,10 @@ namespace UnderRailWorks
     // A conversation held by a character other than the player (a co-op partner), followed and answered from elsewhere.
     [Preview("multiplayer: built for Co-op so far")] public static class TalkAs
     {
-        // False: no such characters, the speaker has no player sheet, or a conversation is already going.
+        // The speaker walks to the NPC (when more than 2.5 tiles away) and holds the conversation; onLine gets every
+        // line, onEnd runs once it's over, also when the game refuses it (combat, another conversation) or the walk
+        // gives up (30 s). False: no such characters, the speaker has no player sheet, a TalkAs conversation is
+        // already going (IsOpen), or no free tile near the NPC to walk to (or the walk was refused).
         public static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd) { return Talk(speaker, npc, onLine, onEnd, false); }
         // pause: the game pauses while it runs, as for the player's own conversations (else it goes on).
         public static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd, bool pause)
@@ -65,10 +78,12 @@ namespace UnderRailWorks
             TalkHooks.Start(run);
             return true;
         }
+        // A TalkAs conversation is under way: its speaker walking to the NPC, starting, or talking.
         public static bool IsOpen { get { return TalkHooks.Active != null || TalkHooks.Walking != null || TalkHooks.Pending != null; } }
-        // Answers with choice index (as listed in the last line), or -1 to go on / end when it has none.
+        // Answers with choice index (as listed in the last line), or -1 to go on / end when it has none. False: no
+        // TalkAs conversation talking now, no such answer, or a disabled one.
         public static bool Choose(int index) { return TalkHooks.Choose(index); }
-        // Ends the conversation now.
+        // Ends the TalkAs conversation now (not one whose speaker is still walking to the NPC).
         public static void Close() { var a = TalkHooks.Active; if (a != null && a.Controller != null) a.Controller.ad(); }
         // Ends whatever conversation the game's window shows now (any: the player's own, a mod's). False: none open.
         public static bool CloseShown() { var c = TalkHooks.ShownController; if (c == null) return false; c.ad(); return true; }
@@ -77,13 +92,16 @@ namespace UnderRailWorks
         // narration, "*" bold); Works splits the marked part into its own run (cm3.a).
         public static string Colored(string text, Microsoft.Xna.Framework.Color colour) { return "\u0002" + colour.R.ToString("X2") + colour.G.ToString("X2") + colour.B.ToString("X2") + (text ?? "") + "\u0003"; }
 
-        // A conversation is in the game's window now (any).
+        // A conversation has shown a line and isn't closed (any: the player's own, or a TalkAs one, whose window is
+        // hidden).
         public static bool IsShown { get { return TalkHooks.ShownController != null; } }
 
         // The player's own conversation window: each answer's text as shown (index from 0, the text as the dialog has
         // it), changed by every handler in turn, e.g. a mark after an answer others would pick. The answer itself and
-        // what TalkLine reports are unchanged. RefreshAnswers() shows changed marks at once.
+        // what TalkLine reports are unchanged. RefreshAnswers() shows changed marks at once. Return null to leave it.
         public delegate string AnswerLabel(int index, string text);
+        // Every answer row the conversation window builds goes through these handlers (see AnswerLabel); the game's own
+        // "Continue." row doesn't.
         public static readonly Hook<AnswerLabel> AnswerText = new Hook<AnswerLabel>("TalkAs.AnswerText");
         // The open conversation window's answers built again (AnswerText asked again). False: no window open.
         public static bool RefreshAnswers() { return TalkHooks.Refresh(); }

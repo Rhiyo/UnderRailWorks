@@ -24,17 +24,20 @@ namespace UnderRailWorks
     // The game's music: its songs, mods' new or replaced songs, and choosing what plays.
     public static class Music
     {
-        // The game's song ids (from its audio bank), and the one playing now.
+        // The game's song ids (from its audio bank; mods' added ones too once applied); empty before the bank is built.
         public static IList<string> Songs { get { var b = AudioHooks.Bank; return b == null ? new List<string>() : AudioHooks.SongTable(b).Keys.OrderBy(k => k).ToList(); } }
+        // The song id chosen to play now (the game's, or an Override's answer); null before the first choice or when
+        // nothing is chosen.
         public static string Current { get { return AudioHooks.Playing; } }
 
-        // The song id plays the mod's .ogg instead (every place the game plays it).
+        // The song id plays the mod's .ogg instead (every place the game plays it). Throws ArgumentException for no
+        // file or one outside the mod's folder; a missing file is logged.
         public static void Replace(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs[id.ToLowerInvariant()] = new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), false); AudioHooks.Reapply(); }
-        // A new song id (to play with Override, Play, or an area's "Music" property set by a mod).
+        // A new song id (to play with Override, or an area's "Music" property set by a mod). Throws as Replace.
         public static void Add(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs[id.ToLowerInvariant()] = new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), true); AudioHooks.Reapply(); }
 
-        // Asked every frame: a song id to play instead of the game's choice, or null for the game's. The first mod (in
-        // hook order) with an answer wins.
+        // Asked every frame: a song id to play instead of the game's choice, or null for the game's. Asked from the
+        // mod lowest in the load order up; the first non-null answer wins and the rest aren't asked.
         public static void Override(WorksMod mod, Func<string> choose) { AudioHooks.Choosers.Add(mod, choose); }
     }
 
@@ -43,11 +46,12 @@ namespace UnderRailWorks
     {
         // Every sound id the game has (e.g. "Interface.ButtonClick").
         public static IList<string> Ids { get { var b = AudioHooks.Bank; return b == null ? new List<string>() : AudioHooks.SoundTable(b).Keys.OrderBy(k => k).ToList(); } }
-        // The sound id plays the mod's WAV (16-bit PCM) instead.
+        // The sound id plays the mod's WAV (16-bit PCM) instead. Throws ArgumentException for no file or one outside
+        // the mod's folder; a missing file is logged.
         public static void Replace(WorksMod mod, string id, string wavFile) { ModScope.Leaves(mod.Id, "sounds"); AudioHooks.Sounds[id] = ModFiles.Resolve(mod, wavFile, "sound " + id); AudioHooks.Reapply(); }
-        // A new sound id the game's id-based paths (and Play) can use.
+        // A new sound id the game's id-based paths (and Play) can use (the same call as Replace).
         public static void Add(WorksMod mod, string id, string wavFile) { Replace(mod, id, wavFile); }
-        // Plays a sound by id at volume 0..1 (as an interface sound).
+        // Plays a sound by id at volume 0..1 (as an interface sound); nothing before the game's audio is up.
         public static void Play(string id, float volume = 1f) { var a = bpo.GetService<dd7>(); if (a != null) a.aeb(id, volume, false, c9z.e); }
         // Wherever the game plays oldId, newId plays instead.
         public static void Remap(WorksMod mod, string oldId, string newId) { AudioHooks.Remaps[oldId] = newId; remappedBy[oldId] = mod.Id; }

@@ -13,13 +13,21 @@ namespace UnderRailWorks
     // A mod's map marker: a place in a zone with a label and a colour.
     public sealed class MapMarker
     { internal MapMarker() { }
+        // The id of the mod whose marker it is.
         public string Mod { get; internal set; }
+        // Its id within that mod (Markers.Add / Remove).
         public string Id { get; internal set; }
+        // The zone it is in (as World.ZoneId shows it).
         public string Zone { get; internal set; }
-        public string Area { get; internal set; }      // null: the zone's area the player is in
+        // The area it is in (Area.Name); null: any area of the zone (shown in whichever the player is in).
+        public string Area { get; internal set; }
+        // Its tile, across (map units).
         public int X { get; internal set; }
+        // Its tile, down (map units).
         public int Y { get; internal set; }
+        // The text a map shows for it.
         public string Label { get; internal set; }
+        // The colour a map draws it in.
         public Color Color { get; internal set; }
     }
 
@@ -27,7 +35,8 @@ namespace UnderRailWorks
     public static class Markers
     {
         const string Key = "works_markers";
-        // Adds (or moves) the mod's marker id. colour: null = a light blue.
+        // Adds (or moves) the mod's marker id, kept in the mod's save data for this game. colour: null = a light blue;
+        // area: null = any area of the zone. Raises Changed.
         public static void Add(WorksMod mod, string id, string zone, int x, int y, string label, Color? colour = null, string area = null)
         {
             var list = Raw(mod);
@@ -37,6 +46,7 @@ namespace UnderRailWorks
             SaveData.Of(mod).Set(Key, list.Cast<object>().ToList());
             Raise();
         }
+        // Removes the mod's marker id (nothing if it has none by that id). Raises Changed when one went.
         public static void Remove(WorksMod mod, string id)
         {
             var list = Raw(mod);
@@ -44,6 +54,7 @@ namespace UnderRailWorks
             SaveData.Of(mod).Set(Key, list.Cast<object>().ToList());
             Raise();
         }
+        // The mod's own markers in this game.
         public static IList<MapMarker> Of(WorksMod mod) { return Raw(mod).Select(o => Read(mod.Id, o)).Where(m => m != null).ToList(); }
         // Every loaded mod's markers in this game.
         public static IList<MapMarker> All
@@ -59,7 +70,7 @@ namespace UnderRailWorks
                 return All.Where(m => string.Equals(m.Zone, zone, StringComparison.OrdinalIgnoreCase) && (m.Area == null || string.Equals(m.Area, area, StringComparison.OrdinalIgnoreCase))).ToList();
             }
         }
-        // After a mod added or removed one (and after a load, when the game's markers are new).
+        // After a mod added or removed one, and after a load (the loaded game's markers).
         public static readonly Hook<Action> Changed = new Hook<Action>("MarkersChanged");
         internal static void Raise() { if (Changed.Any) Changed.Run(h => h()); }
 

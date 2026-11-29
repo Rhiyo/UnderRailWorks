@@ -29,6 +29,7 @@ namespace UnderRailWorks
     {
         static List<string> paths;
         internal static List<string> GamePaths { get { return paths ?? (paths = DataFiles.Under(Path.Combine("rules", "items"), ".item")); } }
+        // Old name: the game's item paths only (sorted, a copy); Items.All() also has the mods' items.
         [Obsolete("Use Items.All(), which also has the mods' items")] public static IList<string> Paths { get { return GamePaths.ToList(); } }
     }
 
@@ -68,10 +69,13 @@ namespace UnderRailWorks
     }
 
     // A character in the world (the player, NPCs, creatures): its stats, feats, bag, gear, status effects and actions.
+    // Members that read its character data (Level, Health, Skill...) throw InvalidOperationException for a placed
+    // object that isn't a character (IsCharacter false).
     public sealed partial class Character
     {
-        // Its blueprint path, matched by name among the creature blueprints (null: no match). See World.BlueprintFor.
-        // A character Works spawned or placed: the blueprint it was made from.
+        // Its blueprint path: for a character Works spawned or placed from a blueprint path, that one; otherwise a
+        // guess, the creature blueprint whose file name matches its name (the game's characters don't keep theirs).
+        // Null: no match.
         public string Blueprint { get { var p = World.PlacementOf(Entity); if (p != null && p.Blueprint != null && p.Blueprint.Contains("\\")) return p.Blueprint; return World.BlueprintFor(Name); } }
     }
 }

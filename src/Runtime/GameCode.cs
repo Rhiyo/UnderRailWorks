@@ -25,9 +25,12 @@ namespace UnderRailWorks
     {
         // The map is there and made for the game running.
         public static bool Available { get { Load(); return types != null; } }
-        // The game version the map was made for (null: no map).
+        // The game version the map was made for (null: no map). Read even when it isn't the running game's (then
+        // Available is false and every lookup returns null).
         public static string MapVersion { get { Load(); return mapVersion; } }
 
+        // A game type by its stable name ("ZoneTransitionTrigger", "T01234"); null (logged once) when the name isn't in
+        // the map, the type isn't in the running game, or there's no map for this game.
         public static Type Type(string name)
         {
             Load();
@@ -37,6 +40,8 @@ namespace UnderRailWorks
             return t ?? Missing(name, null);
         }
 
+        // A field of a game type by stable names (type, then its field's: "F1"...); null (logged once) as for Type, or
+        // when the map has no such field.
         public static FieldInfo Field(string type, string field)
         {
             var t = Type(type);
@@ -47,7 +52,8 @@ namespace UnderRailWorks
             return f1;
         }
 
-        // A method or constructor (MethodInfo or ConstructorInfo).
+        // A method or constructor (MethodInfo or ConstructorInfo) of a game type by stable names (type, then its
+        // method's: "M3"...); null (logged once) as for Type, or when the map has no such method.
         public static MethodBase Method(string type, string method)
         {
             var t = Type(type);
@@ -58,13 +64,15 @@ namespace UnderRailWorks
             return m1;
         }
 
-        // The stable name of a game type ("ZoneTransitionTrigger", "T01234"), or of a member ("T01234.M3"); null if
-        // it isn't the game's or there's no map.
+        // The stable name of a game type ("ZoneTransitionTrigger", "T01234"); null if it isn't the game's, isn't in the
+        // map, or there's no map. NameOf(MemberInfo) names members.
         public static string NameOf(Type t)
         {
             Load();
             string n; return t == null || byScrambled == null || t.Assembly != Game || !byScrambled.TryGetValue(t.FullName, out n) ? null : n;
         }
+        // The stable name of a game member as "<type>.<member>" (e.g. "T01234.M3"; a Type gives its type name); null if
+        // it isn't the game's, isn't in the map, or there's no map.
         public static string NameOf(MemberInfo m)
         {
             if (m == null) return null;

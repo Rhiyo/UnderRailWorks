@@ -23,22 +23,31 @@ namespace UnderRailWorks
     // What a feat needs on the level-up screen: abilities, skills and a level.
     public sealed class FeatRequirements
     {
+        // Base abilities it needs: name (Strength, Dexterity...) -> minimum. Names the game doesn't know are left out.
         public Dictionary<string, int> Abilities { get; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);     // e.g. Strength, Dexterity
+        // Skills it needs: name (Guns, Stealth...) -> minimum. Names the game doesn't know are left out.
         public Dictionary<string, int> Skills { get; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);        // e.g. Guns, Stealth
+        // The level it needs (0: none).
         public int Level { get; set; }
     }
 
     // A feat a mod added with Feats.Add: its key, name, description, requirements and bonuses.
     public sealed class ModFeat
     { internal ModFeat() { }
+        // The id of the mod that added it.
         public string Mod { get; internal set; }
+        // The id the mod gave it in Feats.Add (Key is the game's name for it).
         public string Id { get; internal set; }
+        // Its shown name (the level-up screen, the character sheet).
         public string Name { get; internal set; }
+        // Its description, as given to Feats.Add.
         public string Description { get; internal set; }
         // The key the game (and a save) knows it by, for Character.HasFeat.
         // Letters, digits and '_' only: it is also a type name ('.' in a mod id made the game see only the part after it).
         public string Key { get { return new string(("mod_" + Mod + "_" + Id).ToLowerInvariant().Select(ch => ch < 128 && char.IsLetterOrDigit(ch) ? ch : '_').ToArray()); } }
+        // What it needs on the level-up screen (empty when none were given). Changes to it apply from then on.
         public FeatRequirements Requires { get; internal set; }
+        // The stat bonuses it gives while held (empty when none were given).
         public StatBonus[] Bonuses { get; internal set; }
         // A character in the world gained or lost it. Taken on the creation screen: OnGain runs once that character is
         // the player in the new game (unticked there: never).
@@ -72,16 +81,17 @@ namespace UnderRailWorks
         // --- The game's own feats (by key, as Character.Feats lists them; mod feats work too) ----------------------
         internal static readonly Dictionary<string, FeatRequirements> Requirements = new Dictionary<string, FeatRequirements>(StringComparer.OrdinalIgnoreCase);
         internal static readonly Dictionary<string, List<StatBonus>> Bonuses = new Dictionary<string, List<StatBonus>>(StringComparer.OrdinalIgnoreCase);
-        // Replaces a feat's requirements (abilities, skills, level) on the level-up screen.
+        // Replaces a feat's requirements (abilities, skills, level) on the level-up screen; key as Character.HasFeat
+        // takes it. Ability and skill names the game doesn't know are left out; an unknown key is only logged.
         public static void SetRequirements(WorksMod mod, string key, FeatRequirements requires) { Requirements[key] = requires ?? new FeatRequirements(); FeatRegistry.Ensure(key, true); }
-        // Adds stat bonuses to what a feat gives while held.
+        // Adds stat bonuses to what a feat (by key) gives while held; an unknown key is only logged.
         public static void AddBonuses(WorksMod mod, string key, params StatBonus[] bonuses)
         {
             List<StatBonus> l; if (!Bonuses.TryGetValue(key, out l)) Bonuses[key] = l = new List<StatBonus>();
             l.AddRange(bonuses ?? new StatBonus[0]);
             FeatRegistry.Ensure(key, false);
         }
-        // Its description (the level-up screen and the character sheet).
+        // Replaces a feat's description (by key; the level-up screen and the character sheet). False: no such feat.
         public static bool SetDescription(WorksMod mod, string key, string text)
         {
             var feat = ck.a(key);
@@ -90,7 +100,8 @@ namespace UnderRailWorks
             return true;
         }
 
-        // Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent).
+        // Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent), and
+        // rebuilds its stats. False: no such feat, or not a character.
         public static bool Give(Character who, string key)
         {
             var feat = ck.a(key);

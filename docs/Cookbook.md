@@ -85,12 +85,17 @@ React to the game (all handlers are isolated: one failing doesn't stop the other
 ```csharp
 void Events()
 {
+    // The game as a whole is in GameEvents: a new game, a load, zones, saving, each update.
     GameEvents.GameLoaded.Add(this, () => Log.Info("loaded, zone " + World.ZoneId));
     GameEvents.GameStarted.Add(this, () => Log.Info("another game: reset per-game state"));     // new game or load
     GameEvents.ZoneLoaded.Add(this, (zone, firstVisit) => { if (firstVisit) Notify.Log("New place: " + zone); });
+    // Everything else is in its area's class: Items.Used, Trade.Opened, Combat.Started, Dialogs.Started...
+    Items.Used.Add(this, use => { if (use.Character.IsPlayer) Log.Info("used " + use.Item.Name); });
+    Combat.Started.Add(this, () => Log.Info("a fight started"));
     Combat.ModifyIncomingDamage.Add(this, d => { if (!d.Target.IsPlayer) d.Scale(1 + config.Bonus / 100f); });
-// The attacker and the weapon: +20% for the player's pistols (an NPC's weapon may have no item code: match by name or kind).
-Combat.ModifyIncomingDamage.Add(this, d => { if (d.Attacker != null && d.Attacker.IsPlayer && d.Weapon != null && d.Weapon.Name.Contains("Pistol")) d.Scale(1.2f); });
+    // The attacker and the weapon: +20% for the player's pistols (an NPC's weapon may have no item code: match by
+    // name or kind).
+    Combat.ModifyIncomingDamage.Add(this, d => { if (d.Attacker != null && d.Attacker.IsPlayer && d.Weapon != null && d.Weapon.Name.Contains("Pistol")) d.Scale(1.2f); });
 }
 ```
 
@@ -293,9 +298,9 @@ Bonuses during the game's stat rebuild, skill weights, the game's feats.
 void StatFormulas()
 {
     Stats.Modify.Add(this, r => { if (r.Character.IsPlayer && r.Character.Ability("Strength") >= 8) r.Add(StatBonus.CarryCapacity(25)); });
-// A bonus while a marked item is worn (the game rebuilds stats on every equip and unequip, so this follows the gear).
-// The mark is kept in the item itself (Item.SetValue: saved with it, the stock game ignores it).
-Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue("MyMod.blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
+    // A bonus while a marked item is worn (the game rebuilds stats on every equip and unequip, so this follows the
+    // gear). The mark is kept in the item itself (Item.SetValue: saved with it, the stock game ignores it).
+    Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue("MyMod.blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
     Skills.SetAbilities(this, "Throwing", new System.Collections.Generic.Dictionary<string, float> { { "Dexterity", 1f }, { "Strength", 0.5f } });
     Feats.AddBonuses(this, "nimble", StatBonus.Skill("Stealth", 5));
     Feats.SetRequirements(this, "nimble", new FeatRequirements { Level = 4, Abilities = { ["Agility"] = 8 } });

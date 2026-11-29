@@ -20,9 +20,10 @@ namespace UnderRailWorks
     // Items mods add to merchants' stores: once per game, or at every restock.
     public static class Stores
     {
-        // Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret").
+        // Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret"; any case).
+        // count below 1 counts as 1; an unknown item path is logged and skipped at the restock.
         public static void AddRestock(WorksMod mod, string store, string itemPath, int count = 1) { StoreHooks.Add(mod.Id, store, itemPath, count, false); }
-        // Delivered once per game, kept through restocks.
+        // Delivered once per game, kept through restocks; otherwise as AddRestock.
         public static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1) { StoreHooks.Add(mod.Id, store, itemPath, count, true); }
     }
 
@@ -34,9 +35,11 @@ namespace UnderRailWorks
 
         // When loot is rolled for a character or a container (once each, at its first appearance) and where holds,
         // add count of the item with chance (0..1). where gets the character (null for containers) and the container
-        // (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were.
+        // (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where
+        // the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped.
         public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1) { LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, Chance = chance, Count = count }); }
-        // The chance worked out per roll (e.g. from a skill): 0..1, for the dead character or the container.
+        // The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container
+        // (rolled at its first appearance, not at its death).
         public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1) { LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, ChanceOf = chance, Count = count }); }
     }
 }

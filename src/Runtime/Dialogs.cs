@@ -30,14 +30,21 @@ public sealed class Condition
     internal readonly Func<bool> Test;
     Condition(Func<bool> test) { Test = test; }
 
+    // Your own test, run each time the game checks it. If it throws, it counts as false (logged).
     public static Condition Code(Func<bool> test) { return new Condition(test); }
-    // A global variable: a flag is set (true), an int compares, a string equals.
+    // A global variable (Variables.Global) has this bool value; an unset one counts as false.
     public static Condition Flag(string variable, bool value = true) { return new Condition(() => Variables.Global.Get(variable, false) == value); }
+    // A global int variable is at least value; an unset one counts as 0.
     public static Condition AtLeast(string variable, int value) { return new Condition(() => Variables.Global.Get(variable, 0) >= value); }
+    // A global string variable equals value (case matters); an unset one counts as null.
     public static Condition Equals(string variable, string value) { return new Condition(() => Variables.Global.Get<string>(variable, null) == value); }
+    // A quest is in this state (Quests.State).
     public static Condition Quest(string id, QuestState state) { return new Condition(() => Quests.State(id) == state); }
+    // Holds when c doesn't.
     public static Condition Not(Condition c) { return new Condition(() => !c.Test()); }
+    // Holds when every one of c holds (none given: holds).
     public static Condition All(params Condition[] c) { return new Condition(() => c.All(x => x.Test())); }
+    // Holds when at least one of c holds (none given: doesn't).
     public static Condition Any(params Condition[] c) { return new Condition(() => c.Any(x => x.Test())); }
 }
 
@@ -47,14 +54,23 @@ public sealed class Outcome
     internal readonly Action Run;
     Outcome(Action run) { Run = run; }
 
+    // Your own code. If it throws, the conversation goes on (logged).
     public static Outcome Code(Action run) { return new Outcome(run); }
+    // Sets a global bool variable (Variables.Global).
     public static Outcome SetFlag(string variable, bool value = true) { return new Outcome(() => Variables.Global.Set(variable, value)); }
+    // Sets a global int variable.
     public static Outcome SetInt(string variable, int value) { return new Outcome(() => Variables.Global.Set(variable, value)); }
+    // Adds amount to a global int variable (an unset one counts as 0).
     public static Outcome AddInt(string variable, int amount) { return new Outcome(() => Variables.Global.Set(variable, Variables.Global.Get(variable, 0) + amount)); }
+    // Sets a global string variable.
     public static Outcome SetString(string variable, string value) { return new Outcome(() => Variables.Global.Set(variable, value)); }
+    // Starts a quest, announced (Quests.Start).
     public static Outcome StartQuest(string id) { return new Outcome(() => Quests.Start(id)); }
+    // Completes an active quest, announced and with its XP (Quests.Complete).
     public static Outcome CompleteQuest(string id) { return new Outcome(() => Quests.Complete(id)); }
+    // Fails an active quest, announced (Quests.Fail).
     public static Outcome FailQuest(string id) { return new Outcome(() => Quests.Fail(id)); }
+    // A line in the game's log (Notify.Log).
     public static Outcome Log(string text) { return new Outcome(() => Notify.Log(text)); }
 }
 
@@ -75,8 +91,11 @@ public sealed class DialogLine
     internal bool HasNext;
     internal DialogLine(string id, string text, Outcome[] effects) { Id = id; Text = text; Effects = effects; }
 
-    // A player option. goTo: the line or branch it leads to, Dialog.End to close. when: shown only while it holds.
+    // A player option. goTo: the line or branch it leads to, Dialog.End to close. then: run when it is chosen. A goTo
+    // naming no line or branch fails the dialog (or the patch) as it is built (logged).
     public DialogLine Option(string text, string goTo, params Outcome[] then) { return Option(text, goTo, null, then); }
+    // A player option shown only while when holds (null: always). goTo: the line or branch it leads to, Dialog.End to
+    // close. then: run when it is chosen.
     public DialogLine Option(string text, string goTo, Condition when, params Outcome[] then)
     {
         Options.Add(new DialogOption { Text = text, GoTo = goTo, When = when, Effects = then }); return this;
@@ -105,6 +124,7 @@ public sealed class DialogBranch
     internal DialogBranch(string id) { Id = id; }
     // The first case that holds is taken.
     public DialogBranch If(Condition when, string goTo) { Cases.Add(new KeyValuePair<Condition, string>(when, goTo)); return this; }
+    // A case that always holds: put it last.
     public DialogBranch Else(string goTo) { Cases.Add(new KeyValuePair<Condition, string>(null, goTo)); return this; }
 }
 
@@ -115,7 +135,8 @@ public sealed class DialogBuilder
     internal string StartId;
     internal bool CanCancel = true;
 
-    // An NPC line (the first one added is where the conversation starts, unless Start says otherwise).
+    // An NPC line (the first one added is where the conversation starts, unless Start says otherwise). effects run
+    // when it is shown. Ids are unique, ignoring case: a second one with the same id throws.
     public DialogLine Line(string id, string text, params Outcome[] effects)
     {
         var line = new DialogLine(id, text, effects);
@@ -123,7 +144,8 @@ public sealed class DialogBuilder
         return line;
     }
 
-    // A silent choice between lines, by condition (e.g. greet differently the second time).
+    // A silent choice between lines, by condition (e.g. greet differently the second time). Its id shares the lines'
+    // names (unique, ignoring case).
     public DialogBranch Branch(string id)
     {
         var branch = new DialogBranch(id);
@@ -131,6 +153,7 @@ public sealed class DialogBuilder
         return branch;
     }
 
+    // Where the conversation starts (default: the first line or branch added).
     public DialogBuilder Start(string id) { StartId = id; return this; }
     // Escape closes the conversation (default true).
     public DialogBuilder Cancellable(bool value) { CanCancel = value; return this; }
@@ -147,8 +170,9 @@ public static partial class Dialogs
 {
     // A conversation about to open (Cancel, or change Name to open another). Not combat barks.
     public static readonly Hook<Action<DialogStart>> Starting = new Hook<Action<DialogStart>>("Dialogs.Starting");
-    // A conversation opened (its name, and the character talked to) / closed (its name).
+    // A conversation opened: its name, and the character talked to.
     public static readonly Hook<Action<string, Character>> Started = new Hook<Action<string, Character>>("Dialogs.Started");
+    // A conversation closed: the name it opened with.
     public static readonly Hook<Action<string>> Ended = new Hook<Action<string>>("Dialogs.Ended");
     // Every line any conversation shows (the player's own, or one held through TalkAs): who holds it, the line, the
     // answers. For showing it elsewhere (co-op players listening, a log). Dialogs.Ended when it closes.
@@ -171,17 +195,17 @@ public static partial class Dialogs
     }
     internal static void ForgetDefined(string mod) { foreach (var k in definedBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { defined.Remove(k); definedBy.Remove(k); } }
 
+    // A mod's conversation by this name exists (Dialogs.Add; the game's own dialogs don't count).
     public static bool Exists(string name) { return name != null && defined.ContainsKey(name); }
 
     // Talking to this character opens the named conversation (Works' or the game's). Kept in memory only: the
-    // character's own dialog stays as saved.
+    // character's own dialog stays as saved. null: its own again.
     public static void Override(Character npc, string name)
     {
         overrides.Remove(npc.Entity);
         if (name != null) overrides.Add(npc.Entity, name);
     }
 
-    // Opens a conversation between the player and npc now (false if the game refuses: combat, hostile, one is open).
     // The character's own conversation with the player, now and from where they stand (no walking over first, unlike a
     // click): its dialog as the game's Talk action takes it (j7.fd()), Works' overrides included. False: it has none, or
     // the game refuses (combat, hostile, one already open).
@@ -194,6 +218,9 @@ public static partial class Dialogs
         return !string.IsNullOrEmpty(name) && Start(npc, name);
     }
 
+    // Opens the named conversation (a mod's or the game's) between the player and npc now. False: no game, the game
+    // refuses (combat, hostile, one already open), a Party rule or Dialogs.Starting stops it, or a mod's dialog fails
+    // to build (logged).
     public static bool Start(Character npc, string name)
     {
         var player = World.Player;

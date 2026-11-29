@@ -59,7 +59,8 @@ public static class WorldDraw
         lock (stopped) stopped.Remove(mod);     // a reloaded copy may add handlers again
     }
 
-    // Step 2, first for each world layer (not the shader pass's outlines): its colour, see ColourHandler. Composes across mods.
+    // Step 2, first for each world layer that has a sprite (not the shader pass's outlines): its colour, see
+    // ColourHandler. Composes across mods. The change holds for this drawing only; the layer's tint is put back after.
     public static readonly Hook<ColourHandler> LayerColour = new Hook<ColourHandler>("LayerColour");
 
     // Step 3, after WorldDone: the finished world (Wall Vision's keyhole included) as a picture; draw the next one into
@@ -105,6 +106,7 @@ public static class WorldDraw
     // view.ShaderLayers["Outline"]; outlines built only for mods are already taken out (Outlines.IsHidden).
     [Preview("the world pass, built for Wall Vision")]
     public static readonly Hook<Action<WorldView>> ShaderPassStarting = new Hook<Action<WorldView>>("ShaderPassStarting");
+    // Step 4, its end: the shader pass has drawn its layers; Outlines.All still answers for this frame here.
     [Preview("the world pass, built for Wall Vision")]
     public static readonly Hook<Action<WorldView, DrawContext>> ShaderPassDone = new Hook<Action<WorldView, DrawContext>>("ShaderPassDone");
     // The interface is being drawn into an off-screen picture placed at from (screen pixels): the handler that
@@ -187,13 +189,15 @@ public static class Outlines
     static bool Requested() { return Requests.Any(); }
     internal static void Forget(string mod) { Requests.RemoveOwner(mod); PickRequests.RemoveOwner(mod); }
 
-    // The game's Character Outlines option is "Never" (no outlines at all, as with Tab).
+    // The game's Character Outlines option is "Never" (no outlines at all, as with Tab); false without a game running.
     public static bool GameOff
     {
         get { var game = bpo.GetService<cnk>(); return game != null && game.aq1().b().k() == TimelapseVertigo.Common.Settings.OutlinesOption.Never; }
     }
 
-    // wanted: checked each frame (e.g. "my effect is on").
+    // Asks for outlines on every creature Tab would outline, all the time and during zone transitions, while wanted
+    // returns true (checked each frame, e.g. "my effect is on"); the extra ones are hidden (IsHidden). A wanted that
+    // throws is reported, and that mod's Request and PickThrough questions are dropped.
     public static void Request(WorksMod mod, Func<bool> wanted) { Requests.Add(mod, wanted); }
 
     // Hidden outlines still pick their creature, as Tab's outlines do: the game checks outline layers before the world's
@@ -216,7 +220,7 @@ public static class Outlines
     internal static bool Has(bym layers) { object m; return layers != null && HasSet.TryGetValue(layers, out m); }
 
     // This frame's outlines in the game's pass order, with whether each is hidden (taken out of the pass); valid from
-    // ShaderPassStarting to ShaderPassDone.
+    // ShaderPassStarting to ShaderPassDone (empty otherwise).
     public static IList<KeyValuePair<Layer, bool>> All(WorldView view)
     {
         List<KeyValuePair<a2f, bool>> list;

@@ -26,7 +26,9 @@ namespace UnderRailWorks
 // Dialogs.Started, StatusEffects.Applied... (the old GameEvents names of those still work; the reference lists them).
 public static partial class GameEvents
 {
-    // A new game was created (before character creation).
+    // A new game was created (before character creation). Not for the game made behind World.OpenCharacterCreation
+    // or World.ChooseNewGameRules (not a game yet): after OpenCharacterCreation, NewGame comes when its creation is
+    // accepted without BackToMainMenu.
     public static readonly Hook<Action> NewGame = new Hook<Action>("NewGame");
     // A save was loaded (the game state, the current zone and the player are there).
     public static readonly Hook<Action> GameLoaded = new Hook<Action>("GameLoaded");
@@ -39,8 +41,10 @@ public static partial class GameEvents
     // The player is about to leave the zone (an exit, a door between maps, a script, World.Travel): From, To, Entry.
     // Cancel: they stay. (Zones.CharacterLeaving for anyone else taking an exit.)
     public static readonly Hook<Action<ZoneLeave>> ZoneLeaving = new Hook<Action<ZoneLeave>>("ZoneLeaving");
-    // Before and after the game writes a save; the argument is the save's folder name ("quicksave", "autosave"...).
+    // Before the game writes a save; the argument is the save's folder name ("quicksave", "autosave"...).
     public static readonly Hook<Action<string>> Saving = new Hook<Action<string>>("Saving");
+    // After the game wrote a save and Works wrote the mods' save data; the argument is the save's folder name. Not
+    // when the game didn't write it (its SaveError file): no mod data is written then either.
     public static readonly Hook<Action<string>> Saved = new Hook<Action<string>>("Saved");
     // A zone the player arrived in (a new game, a transition, a loaded save) has had its first game update: what the
     // zone starts on arrival has started (triggers on the player's entry, a new game's intro). The earliest point a

@@ -130,12 +130,12 @@ checked by loading the saves it writes in the stock game.
 Works until you run the patcher again. If the update moved code Works patches, the patcher says so and changes nothing
 until Works is updated. Mods built on Works' API don't need updating.
 
-**Can I go back?** Run the patcher with `--uninstall` (below).
+**Can I go back?** Run the patcher with `--uninstall` (see Uninstall above).
 
 ## Reporting a problem
 
 1. Set `Log=1` in `UnderRailWorks.ini` (in the game folder) and play until it happens again.
-2. In the game, open the console (the ` key) and type `works.health`: it lists the versions, any part of Works that
+2. In the game, open the console (the `` ` `` key) and type `works.health`: it lists the versions, any part of Works that
    didn't start, and mods with problems.
 3. [Open an issue](https://github.com/Rhiyo/UnderRailWorks/issues) with `UnderRailWorks.log` (in the game folder) and
    what you did. The Mods screen shows which mod had errors; problems in someone else's mod go to its author.
@@ -184,7 +184,7 @@ public sealed class MyMod : WorksMod
 }
 ```
 
-A character, a conversation and a quest (the whole of `examples/TheStranger`):
+A character, a conversation and a quest (shortened from [`examples/TheStranger`](examples/TheStranger)):
 
 ```csharp
 Quests.Add(this, "stranger_debt", "South Gate Station", "A stranger says I owe him 10 charons.", xp: 75);

@@ -112,8 +112,10 @@ public static class Hud
 
     // Adds a mod's element to the HUD as a named part (e.g. "Minimap") at its default place, and announces it
     // (PartAdded), so a layout mod can move it where the player put it. Call it again when the element is rebuilt.
+    // x, y: interface units from the HUD's top-left (not stacked with other parts). Nothing without a HUD or element.
     public static void AddPart(WorksMod mod, string name, UiElement element, int x, int y) { AddPart(mod, name, element, null, x, y); }
-    // Anchored: (dx, dy) from anchor (see At), so it sits right on any HUD size and layout mods know its anchor.
+    // Anchored: (dx, dy) from anchor (see At), so it sits right on any HUD size and layout mods know its anchor. Mod
+    // parts on the same anchor stack instead of covering each other or the game's parts (below).
     public static void AddPart(WorksMod mod, string name, UiElement element, HudAnchor anchor, int dx, int dy)
     {
         var at = At(anchor, element, dx, dy);
@@ -260,6 +262,7 @@ public static class Hud
     // The mod parts on the HUD now.
     public static IList<HudModPart> ModParts { get { modParts.RemoveAll(p => p.Element.Control.Parent == null); return modParts.ToList(); } }
 
+    // A mod added (or re-added) a HUD part with AddPart: a layout mod can move it where the player put it.
     public static readonly Hook<Action<HudModPart>> PartAdded = new Hook<Action<HudModPart>>("HudPartAdded");
 
     internal static void Created(ci3 screen) { DeathHooks.NewWorld(); UiWindows.HudGone(); Current = screen; modParts.Clear(); tracked.Clear(); }
@@ -306,8 +309,11 @@ public sealed class HudModPart
     public string Mod { get; internal set; }        // the mod's id
     // Unique across mods ("Minimap/Minimap", "BountyHunter/Abilities"): two mods may use the same part name.
     public string Key { get { return Mod + "/" + Name; } }
+    // The part's element on the HUD.
     public UiElement Element { get; internal set; }
-    public int DefaultX { get; internal set; }      // where the mod put it
+    // Where the mod put it, across (interface units; for an anchored part, after stacking).
+    public int DefaultX { get; internal set; }
+    // Where the mod put it, down (interface units; for an anchored part, after stacking).
     public int DefaultY { get; internal set; }
     // The anchor the mod gave (null: added at a pixel position).
     public HudAnchor? Anchor { get; internal set; }
@@ -318,9 +324,13 @@ public sealed class HudModPart
 public sealed class HudLines
 {
     internal readonly List<KeyValuePair<string, Color>> Items = new List<KeyValuePair<string, Color>>();
+    // The usual text colour (light grey), for lines added without one.
     public static readonly Color Body = new Color(215, 215, 205);
+    // Adds a line in the Body colour; returns these lines (to chain Adds).
     public HudLines Add(string text) { return Add(text, Body); }
+    // Adds a line in colour (null text: nothing added); returns these lines.
     public HudLines Add(string text, Color colour) { if (text != null) Items.Add(new KeyValuePair<string, Color>(text, colour)); return this; }
+    // How many lines there are.
     public int Count { get { return Items.Count; } }
 }
 
@@ -334,14 +344,19 @@ public sealed class HudText
 {
     readonly WorksMod mod; readonly string name; readonly HudAnchor anchor; readonly int dx, dy;
     UiPanel panel; string shown; HudLines last;
+    // The panel's narrowest width, in Small's units (Ui.S scales it); default 160. Applies from the next change shown.
     public int MinWidth { get; set; } = 160;
+    // The panel's fill (default near-black, 80% opaque). Applies from the next change shown.
     public Color Background { get; set; } = new Color(8, 8, 8) * 0.8f;
+    // The panel's frame colour; null: the panel's own (orange). Applies from the next change shown.
     public Color? Border { get; set; }
     // A line's height: the mod text font's (Ui.LineHeight), so it follows the interface size.
     internal static int LineHeight { get { return Ui.LineHeight; } }
 
     HudText(WorksMod mod, string name, HudAnchor anchor, int dx, int dy) { this.mod = mod; this.name = name; this.anchor = anchor; this.dx = dx; this.dy = dy; }
 
+    // A text part named name for the mod, at (dx, dy) from anchor (Hud.AddPart's anchored form). Nothing shows until
+    // Show; then it follows every HUD the game builds.
     public static HudText Add(WorksMod mod, string name, HudAnchor anchor, int dx, int dy)
     {
         var t = new HudText(mod, name, anchor, dx, dy);
@@ -350,8 +365,11 @@ public sealed class HudText
         return t;
     }
 
+    // It is on the HUD now (it has lines, and there is a HUD).
     public bool Visible { get { return panel != null; } }
 
+    // Shows these lines (rebuilt only if they changed); null or none: removed. Without a HUD they are kept and shown
+    // when one is built.
     public void Show(HudLines lines)
     {
         last = lines;
@@ -376,6 +394,7 @@ public sealed class HudText
         Hud.AddPart(mod, name, panel, anchor, dx, dy);
     }
 
+    // Removes it from the HUD until the next Show (it doesn't come back with a rebuilt HUD either).
     public void Hide() { Show(null); }
 }
 
@@ -385,7 +404,9 @@ public enum Window { Inventory, CharacterSheet, CombatStats, Crafting, Notes, Od
 // An open window of the game with a title bar (a9t: the title, the close button at the right): inventory, notes...
 public sealed class OpenWindow
 { internal OpenWindow() { }
+    // Which window it is.
     public Window Kind { get; internal set; }
+    // The window itself: add a mod's elements to it (Ui.Add), below TitleHeight.
     public UiElement Element { get; internal set; }
     // The title bar's height (interface units): the strip at the top, the close button at its right end.
     public int TitleHeight { get; internal set; }
@@ -448,6 +469,7 @@ public static class Windows
     static readonly FieldInfo TitleHeightField = typeof(a9t).GetField("i", BindingFlags.Instance | BindingFlags.Public);     // a9t.i: also a method name
 
     // Opens a window as its HUD button would; false while the game is busy with something modal, or without a game.
+    // False for Barter and Container: they open by their own actions (Trade.Open, a container's use).
     public static bool Open(Window w)
     {
         var screen = bpo.GetService<ps>();
@@ -456,6 +478,7 @@ public static class Windows
         return true;
     }
 
+    // Closes a window as its HUD button or key would (nothing without a game, or for Barter and Container).
     public static void Close(Window w)
     {
         var screen = bpo.GetService<ps>();
@@ -565,9 +588,11 @@ public static partial class Trade
 {
     // The barter screen is about to open with a merchant (Cancel: it doesn't) / opened.
     public static readonly Hook<Action<TradeStart>> Opening = new Hook<Action<TradeStart>>("Trade.Opening");
+    // The barter screen opened (not after a cancelled Opening): the merchant.
     public static readonly Hook<Action<Character>> Opened = new Hook<Action<Character>>("Trade.Opened");
 
-    // Opens barter between the player and a merchant (a character with a store); false otherwise.
+    // Opens barter between the player and a merchant (a character with a store), through the game's own opening
+    // (Trade.Opening may cancel it). False: no player or screen, not a merchant, or the game didn't open it.
     public static bool Open(Character merchant)
     {
         var screen = bpo.GetService<ps>();
@@ -578,17 +603,31 @@ public static partial class Trade
 }
 
 // What a merchant charges: Markup is the multiplier so far (the game's: about 1.15-3.5, lower with Mercantile).
-public sealed class BuyPrice { internal BuyPrice() { } public Character Merchant { get; internal set; } public float Markup { get; set; } }
+public sealed class BuyPrice
+{
+    internal BuyPrice() { }
+    // The merchant the player is buying from.
+    public Character Merchant { get; internal set; }
+    // The price multiplier on an item's value so far (set it to change what the merchant charges).
+    public float Markup { get; set; }
+}
 // What the player gets for selling: Factor is the multiplier so far (the difficulty's sold item value).
-public sealed class SellPrice { internal SellPrice() { } public float Factor { get; set; } }
+public sealed class SellPrice
+{
+    internal SellPrice() { }
+    // The multiplier on an item's value the player gets so far (set it to change it).
+    public float Factor { get; set; }
+}
 
 // Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySelling).
 public static class Prices
 {
-    // Change what merchants charge (each handler sees the markup the earlier ones left). Read when the barter window opens.
+    // Change what merchants charge (each handler sees the markup the earlier ones left; below 0.01 counts as
+    // 0.01). Read when the barter window opens.
     //   Prices.ModifyBuying.Add(this, p => p.Markup *= 0.9f);
     public static readonly Hook<Action<BuyPrice>> ModifyBuying = new Hook<Action<BuyPrice>>("Prices.ModifyBuying");
-    // Change what the player gets for selling.
+    // Change what the player gets for selling (each handler sees the factor the earlier ones left; below 0 counts
+    // as 0).
     public static readonly Hook<Action<SellPrice>> ModifySelling = new Hook<Action<SellPrice>>("Prices.ModifySelling");
 
     internal static float Buy(dvp merchant, float markup)
@@ -608,7 +647,9 @@ public static class Prices
     }
 }
 
-// What StatusEffects.Apply did: applied, refused, kept a stronger one, at the stack limit, or an unknown code.
+// What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied,
+// stacks capped at the effect's maximum); Refused (a dead character, or the effect is on already and can't be
+// refreshed); UnknownCode (no such code, or not a character).
 public enum ApplyResult { Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode }
 
 // A status effect on a character: its code, name, stacks and turns left.
@@ -617,22 +658,31 @@ public sealed class StatusEffect
     internal readonly els Game;
     readonly br5 owner;
     internal StatusEffect(els e, br5 owner) { Game = e; this.owner = owner; }
+    // Its code (as StatusEffects.Apply and Character.HasStatusEffect take it; "mod:<mod>:<id>" for a ModStatus).
     public string Code { get { return Game.Code; } }
+    // Its shown name (translated if the game has a translation).
     public string Name { get { return Game.LocalizedName ?? Game.Name; } }
+    // How many stacks of it are on.
     public int Stacks { get { return Game.Stacks; } }
     // Turns left (a turn is 5 s outside combat); 0 for permanent effects.
     public double TurnsLeft { get { return Game.Duration == 0 ? 0 : Game.TimeLeft / 5000.0; } }
+    // It has no duration (it stays until removed).
     public bool Permanent { get { return Game.Duration == 0; } }
+    // Takes it off the character, as the game removes one (StatusEffects.Removed runs).
     public void Remove() { owner.d(Game); }
+    // Name, " xN" for stacks, and the turns left rounded up ("Poisoned x2 (3)").
     public override string ToString() { return Name + (Stacks > 1 ? " x" + Stacks : "") + (Permanent ? "" : " (" + Math.Ceiling(TurnsLeft) + ")"); }
 }
 
 // Status effects: every code, mods' own effects, and applying one to a character.
 public static class StatusEffects
 {
-    // A status effect is about to be applied (set Cancel to refuse it), was applied, or was removed (also on expiry).
+    // A status effect is about to be applied (br5.a: the game's own and StatusEffects.Apply). Cancel refuses it
+    // (Refused); Turns and Stacks change this application.
     public static readonly Hook<Action<StatusChange>> Applying = new Hook<Action<StatusChange>>("StatusEffects.Applying");
+    // A status effect was applied (also capped at its maximum stacks); not when refused or kept out by a stronger one.
     public static readonly Hook<Action<StatusChange>> Applied = new Hook<Action<StatusChange>>("StatusEffects.Applied");
+    // A status effect came off a character: removed, expired, or replaced by a new application of it (br5.c).
     public static readonly Hook<Action<StatusChange>> Removed = new Hook<Action<StatusChange>>("StatusEffects.Removed");
 
     // A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows
@@ -649,10 +699,12 @@ public static class StatusEffects
 
     // Every status effect code Works can create (built on first use, from the game's effect types).
     public static IList<string> Codes { get { return Registry.Keys.OrderBy(c => c).ToList(); } }
+    // Works can create an effect with this code (one of Codes; any case).
     public static bool Exists(string code) { return code != null && Registry.ContainsKey(code); }
 
     // Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a). turns: its
-    // duration (0: the effect's own). Only stock effect types: they are saved with the character.
+    // duration (0: the effect's own). refresh: also re-apply over one already on that the game wouldn't refresh. Only
+    // stock effect types (a ModStatus has its own Apply): they are saved with the character.
     public static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false)
     {
         ConstructorInfo ctor;

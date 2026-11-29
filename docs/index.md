@@ -5,16 +5,20 @@ UnderRailWorks is an engine upgrade and mod framework for [UnderRail](https://st
 game's `Mods` folder, switched on and off from the main menu's **Mods** screen, with their settings in
 **Options -> Works**.
 
-Mods use Works' API (namespace `UnderRailWorks`): events, readable names for the game's scrambled classes, settings,
-the game's own popups and windows, drawing in the world, content (items, dialogs, quests, placements), and saves that
-stay loadable by the stock game. Dependencies and load order work like tModLoader's. The API is a **preview (0.9)**:
-see [Versions & API stability](Versioning.md).
+Mods use Works' API (namespace `UnderRailWorks`): events, readable wrappers for the game's code (which is obfuscated:
+its classes have scrambled names like `c5x` that change with every game update), settings, the game's own popups and
+windows, drawing in the world, content (items, dialogs, quests, characters and objects placed in the world), and saves
+that stay loadable by the stock game. Dependencies and load order work like tModLoader's. The API is at version 0.9, a
+preview before 1.0: it may still change, and parts marked **[Preview]** may change in any release. See
+[Versions & API stability](Versioning.md).
 
 ## Start here
 
 1. Install UnderRailWorks into the game (the patcher) and the .NET SDK 8 or newer.
 2. Copy the mod template, [`sdk/template`](https://github.com/Rhiyo/UnderRailWorks/tree/main/sdk/template), together
-   with `sdk/UnderRailWorks.Mod.targets`, and rename `MyMod`.
+   with `sdk/UnderRailWorks.Mod.targets` (the project imports it from the folder above: keep that layout or fix the
+   `Import` path), and rename `MyMod` where it appears (folder, `.cs`, `.csproj` and its `<AssemblyName>`, the id in
+   `mod.json`).
 3. `dotnet build` builds the mod and copies it into the game's `Mods/MyMod`; `dotnet build -t:PackMod` makes a zip to
    share. Set `UnderRailPath` if the game isn't in Steam's default folder.
 
@@ -28,5 +32,6 @@ Then read, in this order:
 - [Multiplayer](Multiplayer.md) and [Versions & API stability](Versioning.md).
 - [API reference](api/index.md): every public type and member, generated from the code's comments.
 
-Small example mods are in [`examples/`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples), full ones (Wall
-Vision, Minimap, Quest Tracker...) in [`mods/`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods).
+Example mods, one or more per API area (Minimap, Quest Tracker, House Pets, Hunger...), are in
+[`examples/`](https://github.com/Rhiyo/UnderRailWorks/tree/main/examples); the released ones (Wall Vision, HUD Layout,
+Movable Windows) in [`mods/`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods).

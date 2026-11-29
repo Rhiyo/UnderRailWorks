@@ -29,6 +29,7 @@ namespace UnderRailWorks
         readonly string mod;     // the section's key in UnderRailWorks.json: the mod id, or "character:<id>" (CharacterData)
         SaveData(string mod) { this.mod = mod; }
         static readonly Dictionary<string, SaveData> stores = new Dictionary<string, SaveData>(StringComparer.OrdinalIgnoreCase);
+        // The mod's data for the current game (the same object every call; WorksMod.SaveData is the same).
         public static SaveData Of(WorksMod mod) { return Store(mod.Id); }
         // The mod's data about the player character: saved with the game like SaveData, and carried into an exported
         // character (a side file next to the .char) and back into the game that imports it.
@@ -46,7 +47,8 @@ namespace UnderRailWorks
         }
 
         // A value: string, bool, a number, a List<object> or a Dictionary<string, object> of those (as Json reads them;
-        // numbers come back as double, converted to T where it can).
+        // numbers come back as double, converted to T where it can). Fallback when the key is missing, null, or can't
+        // be converted to T.
         public T Get<T>(string key, T fallback = default(T))
         {
             object v;
@@ -54,7 +56,12 @@ namespace UnderRailWorks
             if (v is T) return (T)v;
             try { return (T)Convert.ChangeType(v, typeof(T), CultureInfo.InvariantCulture); } catch { return fallback; }
         }
+        // The stored value as it is (double for numbers, List<object>, Dictionary<string, object>...); null: missing.
         public object Get(string key) { object v; return Section.TryGetValue(key, out v) ? v : null; }
+        // Stores a value under key (replacing any): null, string, bool, a finite number, or lists and string-keyed
+        // dictionaries of those. Numbers are kept as double, lists and dictionaries as their JSON copies (later changes
+        // to the passed object aren't seen). Throws ArgumentNullException for a null key, ArgumentException for any
+        // other value (with where in it the bad part is).
         public void Set(string key, object value)
         {
             if (key == null) throw new ArgumentNullException("key");
@@ -88,8 +95,11 @@ namespace UnderRailWorks
             if (v is System.Collections.IEnumerable) { int i = 0; foreach (var e in (System.Collections.IEnumerable)v) Check(e, where + "[" + i++ + "]"); return; }
             throw new ArgumentException("save data: " + where + ": holds strings, bools, numbers, lists and dictionaries, not " + v.GetType().Name);
         }
+        // The key is stored (even with a null value).
         public bool Has(string key) { return Section.ContainsKey(key); }
+        // Removes the key; nothing happens if it isn't there.
         public void Remove(string key) { Section.Remove(key); }
+        // Every stored key (a copy).
         public IList<string> Keys { get { return Section.Keys.ToList(); } }
         // Everything, e.g. to migrate an older layout.
         public void Clear() { Section.Clear(); }
@@ -99,7 +109,7 @@ namespace UnderRailWorks
         public Version WrittenBy { get { string v; return SaveFiles.Versions.TryGetValue(mod, out v) ? ModInfo.ParseVersion(v) : null; } }
     }
 
-    // Translations: the game's language.
+    // The game's language, which mods' own texts (WorksMod.T, from i18n/<language>.json) follow.
     public static class Translations
     {
         // The game's language: "english", or its Localization folder name (e.g. "srpski").
@@ -177,7 +187,9 @@ namespace UnderRailWorks
         }
 
         // Calls a public method of another mod's API by name, without referencing its DLL (tModLoader's Mod.Call).
-        // Returns its result, or null if the mod, its API or the method is missing.
+        // Returns its result, or null if the mod, its API or the method is missing, no overload takes these arguments
+        // (numbers are converted to a number or enum parameter), or the method throws (both logged); null for a void
+        // method.
         public static object Call(string modId, string method, params object[] args)
         {
             object o;
@@ -206,13 +218,16 @@ namespace UnderRailWorks
         static bool Numeric(object v) { return v != null && (Numeric(v.GetType()) || v.GetType().IsEnum); }
         static bool Numeric(Type t) { return t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double) || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(decimal); }
 
-        // A named event any mod can raise and handle (e.g. "Bounties.Completed"), with one object of data.
+        // A named event any mod can raise and handle (e.g. "Bounties.Completed"; names ignore case), with one object of
+        // data. Handle it with Add; raise it with Mods.Raise (the hook's own Run(mod, ...) refuses every mod: none made
+        // it).
         public static Hook<Action<object>> Event(string name)
         {
             Hook<Action<object>> h;
             if (!events.TryGetValue(name, out h)) events[name] = h = new Hook<Action<object>>("event " + name);
             return h;
         }
+        // Runs every handler of the named event (Event(name)) with data; nothing happens if it has none.
         public static void Raise(string name, object data = null) { var h = Event(name); if (h.Any) h.Run(x => x(data)); }
 
         // The mods running now, as "id@version" in load order, for comparing with another game (a save's list, another
@@ -246,7 +261,8 @@ namespace UnderRailWorks
         // mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods
         // stay as they are. A mod here at another version is left as it is and listed as missing. Before anything
         // changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching
-        // twice keeps the player's own set); RestoreProfile switches back to it.
+        // twice keeps the player's own set; null: no backup); RestoreProfile switches back to it. In a game nothing
+        // changes (Failed says why).
         [Preview("multiplayer: built for Co-op so far")]
         public static ModMatch Match(IEnumerable<string> theirs, string backupProfile)
         {
@@ -281,7 +297,8 @@ namespace UnderRailWorks
         }
 
         // On the main menu: the mods switched to that profile now (each mod it names on or off as it says, then its
-        // order), and the profile deleted: going back after Match. False: no such profile, or a mod couldn't switch.
+        // order), and the profile deleted: going back after Match. False: in a game, no such profile, or a mod couldn't
+        // switch (the profile is kept then).
         [Preview("multiplayer: built for Co-op so far")]
         public static bool RestoreProfile(string name)
         {
@@ -321,10 +338,15 @@ namespace UnderRailWorks
     {
         internal ModMatch() { }
         internal readonly List<string> on = new List<string>(), off = new List<string>(), missing = new List<string>(), failed = new List<string>();
+        // Names of the mods Match switched on.
         public IList<string> SwitchedOn { get { return on.AsReadOnly(); } }
+        // Names of the mods Match switched off (running here, not in their list, not "client" mods).
         public IList<string> SwitchedOff { get { return off.AsReadOnly(); } }
+        // Their mods not installed here, or here at another version, as "id@version" (left as they are).
         public IList<string> Missing { get { return missing.AsReadOnly(); } }
+        // Mods that couldn't switch, as "Name: why"; also one line when called in a game (only from the main menu).
         public IList<string> Failed { get { return failed.AsReadOnly(); } }
+        // True when nothing is missing and nothing failed: this player's mods now match theirs.
         public bool Matched { get { return missing.Count == 0 && failed.Count == 0; } }
     }
 
