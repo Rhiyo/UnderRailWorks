@@ -50,15 +50,49 @@ scrolls above Accept/Cancel (TabScroll); long or low dropdowns open upwards (Und
 - Any option that can be set in game can appear in the Fixes tab, under its group's heading; the group is only shown
   while its switch is on. The switches themselves stay ini-only.
 
-### Why a patcher (alternatives that were tried and fail)
+### Why 1.x was a patcher (alternatives that were tried then)
 
-Goal was "drop in, no launch options, delete to remove". Under Proton every no-patch route fails:
-- Proxy DLLs (version/dinput8/winmm): need `WINEDLLOVERRIDES`. The exe only imports mscoree.
+Goal was "drop in, no launch options, delete to remove". These no-patch routes failed under Proton in 1.x; Works
+found one that works (the Mod Installation Method below):
+- Proxy DLLs (version/dinput8/winmm): need `WINEDLLOVERRIDES`. The exe only imports mscoree. **Not true for
+  `mscoree.dll` itself**: Wine loads the game folder's copy with no override (measured Nov 30 2026).
 - `underrail.exe.config` `appDomainManager*` and `APPDOMAIN_MANAGER_*` env vars: ignored by Mono and by Wine Mono (tested).
 - Image File Execution Options `Debugger`: ignored by Wine (tested).
 - `dllmap` on the game's native `SteamHelper.dll`: Steam-only, and first called after the loading screen is up.
 - A launcher exe that patches in memory worked (an earlier version) but needs a Steam launch option.
 - Shipping a patched exe = redistributing the game. Don't.
+
+## The Mod Installation Method (how Works starts)
+
+The name for how Works is installed and started (since Nov 30 2026; UnderRailWorks.md has the decision). Use this
+name for it in docs, code comments and talk, so it isn't confused with installing a mod into `Mods/`.
+
+- **Installing is copying files into the game folder.** The same on Windows, Linux and Steam Deck, for GitHub,
+  Thunderstore and mod managers. No launch options, no installer needed, and **`underrail.exe` is never changed**
+  (it stays the stock exe, so Steam's file check, VaultVox's hash check and the stock game all see the original).
+- **The start files** (src/Start) are the three files that start Works when Steam starts `underrail.exe`:
+  - `underrail.exe.config` + `UnderRailWorks.Start.dll` (an AppDomainManager): Windows, .NET Framework.
+  - `mscoree.dll` (a 32-bit stand-in exporting `_CorExeMain`, built with MinGW): Wine/Proton. Wine prefers the game
+    folder's copy over its builtin one without any `WINEDLLOVERRIDES` (measured on GE-Proton 11, Valve Proton 10.0
+    and 11.0). For other programs (the Steam helper) it hands over to Wine's builtin mscoree.
+  - Both start `UnderRailLauncher.exe` (.NET 10), passing the game folder as `UNDERRAILWORKS_GAME_DIR`
+    (`--works-root`, `--mods-path` for mod managers).
+- **The launcher** builds the patched game into `UnderRailWorks.cache` (`EnsureCache`/`BuildInto`, Cecil) at the
+  first start and whenever the game or Works changes (`stamp.txt` starts with the MD5 of `underrail.exe`), in ~1 s.
+- **A game version it can't patch:** a message saying a Works update is needed and how to play without Works (move
+  the three start files out), and the game doesn't start, as SMAPI does. Never the last patched game against new
+  game files, and never "start the stock game instead": under Wine Mono calling the builtin mscoree from the stand-in
+  fails ("mscorlib.dll not found") and relaunching the game loads the stand-in again, looping (measured; that loop
+  once outlived a test run and was heard). `UNDERRAILWORKS_TEST_UNPATCHABLE=1` fakes it and skips the message box.
+- **A leftover `mscoree.dll` without the launcher** shows a message saying to delete it.
+- **The patcher** (`UnderRailWorks-Patcher`) is only the cleanup of older installs (UnderRailFixes 1.x, or a Works
+  install from before Nov 30 that replaced the exe): it puts the original exe back and does the same copy.
+  `--uninstall` removes the start files and the cache.
+- **Uninstalling or playing without Works:** remove the three start files.
+- **A mod must never ship `underrail.exe.config` or `mscoree.dll`**: they're Works' start files (docs/FromBepInEx.md).
+- Checked by `tools/check-release.sh` (layout, switching older installs, uninstall) and the smoke tests `nomods.sh`
+  (copy-only install) and `unpatchable.sh`. Not tested yet: real Windows, the Steam Deck, a launch inside Steam's
+  Linux runtime container (TODO.md).
 
 ## Interface work
 
@@ -461,10 +495,10 @@ the code changed, the bad tile moved by exactly one tile.
   `launch.sh` ... `stop.sh`, or the tools/smoketest scripts, which use it). That's a throwaway copy and prefix,
   headless, **muted** (scripts/mute.sh; the player must never hear a test), and not connected to Steam. Never run
   Proton, Wine or the game directly, and never leave a run without its `stop.sh`. Ask before test batches while the
-  player is playing. Code that starts game processes itself (the start files, the launcher) can outlive a run: check
+  player is playing. Code that starts game processes itself (the start files, the launcher: the Mod Installation Method) can outlive a run: check
   that `stop.sh` leaves nothing behind (it warns when processes of the run are still alive).
-- Offline: build, then run the patcher on a **copy** of the game folder (install / re-run / game update / uninstall
-  -> byte-identical). Runtime rules without XNA (ScaleRules, ResolutionStore, settings migration) can be called by
+- Offline: `tools/check-release.sh` installs on a **copy** of the game folder (the Mod Installation Method: copy,
+  older installs switched, game update, uninstall -> the original byte-identical). Runtime rules without XNA (ScaleRules, ResolutionStore, settings migration) can be called by
   reflection from a tiny mono program in that folder. Hide Mono (`bwrap --tmpfs /usr/lib/mono --tmpfs /etc/mono`)
   to prove the Linux patcher is self-contained.
 - In game, with `Log=1` in the ini (off by default; `Log.Always` is only used for the version-mismatch exit):

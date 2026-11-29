@@ -118,14 +118,15 @@ also delete `UnderRailWorks*`, `underrailworks-patcher`, `UnderRailLauncher*`, `
 `README.md`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `linux`, `x64`, `dotnet` and, if you don't want them any more,
 `Mods` and `UnderRailWorks.ini`. Your saves are untouched and load in the unmodded game.
 
-<details><summary>How Works starts</summary>
+<details><summary>How Works starts (the Mod Installation Method)</summary>
 
-The game's own `underrail.exe` is never changed. When Steam starts it, `underrail.exe.config` (Windows) or
-`mscoree.dll` (Linux / Steam Deck, under Proton) starts Works' launcher instead, which runs the game 64-bit on .NET 10
-(the runtime is in `dotnet`). The launcher builds the patched game into `UnderRailWorks.cache` from your
-`underrail.exe` and keeps it up to date: when Works or the game changes, it builds it again at the next start. Every
-place it changes is checked first; on an unknown game version it stops before writing anything, and the game doesn't
-start with Works until Works is updated.
+Works installs the same way everywhere, by copying files: this is its Mod Installation Method. The game's own
+`underrail.exe` is never changed. When Steam starts it, `underrail.exe.config` (Windows) or `mscoree.dll` (Linux /
+Steam Deck, under Proton) starts Works' launcher instead, which runs the game 64-bit on .NET 10 (the runtime is in
+`dotnet`). The launcher builds the patched game into `UnderRailWorks.cache` from your `underrail.exe` and keeps it up
+to date: when Works or the game changes, it builds it again at the next start. Every place it changes is checked
+first; on an unknown game version it stops before writing anything, and the game doesn't start with Works until Works
+is updated.
 </details>
 
 ## Questions

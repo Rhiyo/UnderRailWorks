@@ -94,8 +94,9 @@ bug only showed with several keyhole characters on a 5120-wide screen; the defau
 5. **The same spot and moment**: go where their screenshot was taken (not just the save's start) and do what they did
    (walking, standing, a fight). Compare the same spot with the fix's switch off **before** calling a difference a
    bug: the game has its own darkening (shadow rectangles, lighting) that looks like an artifact in a crop.
-6. **The same build**: compare `md5sum` of `UnderrailFix*.dll` in `$STEAM_GAME` and `$TEST_GAME`; install the
-   player's build into the test copy if they differ. A game started before an install still runs the old build.
+6. **The same build**: compare `md5sum` of `UnderRailWorks.dll` (and the mod's DLL) in `$STEAM_GAME` and
+   `$TEST_GAME`; install the player's build into the test copy if they differ. A game started before an install
+   still runs the old build.
 
 **Comparing two builds (or fix on/off) while walking**: run the same script on both: launch, Resume, wait ~25 s
 for the save to finish loading (clicks during the load or the fade-in are dropped: the character never moves and
@@ -103,7 +104,7 @@ every frame "matches"), then the same clicks and a burst of `shot.sh` right afte
 character actually moved before comparing. Frames then line up within a few hundred ms; diff them
 (`magick compare -fuzz 5% A B -compose src -highlight-color red -lowlight-color none D`, composite D over a dimmed
 copy) and crop the red spots at full size. To compare with the last release, build its tag in a worktree
-(`git worktree add DIR vX.Y.Z`, copy `lib/`, `./build.sh`) and patch a copy of the test folder with it.
+(`git worktree add DIR vX.Y.Z`, copy `lib/`, `./build.sh`) and install it into a copy of the test folder.
 
 Then narrow it down **one setting at a time** (e.g. one effect back to its default) until it goes away, and check it
 is ours at all: the same save with the fix's switch off (`ShowCovered=0`, ...) shows what the stock game draws there.
@@ -273,18 +274,23 @@ seams between floor-tile rows in other areas, like Vulkan; D3D11 doesn't. Before
 
 ## Testing another build (stock game, an experiment)
 
-The default test copy is whatever the Steam folder holds at `setup.sh` time. Check what that is before testing
-(the patched exe leaves `underrail.exe.backup`; the 64-bit patch adds `FNA.dll`, `x64/` and `UnderrailFix64.dll`):
-the player or Steam may have changed it since. For anything else, make your own folder and pass
-`TEST_GAME=<folder>` to **every** script call (the game is found by its run's prefix, so any folder name works):
+The default test copy is whatever the Steam folder holds at `setup.sh` time. Check what that is before testing:
+Works is installed by the **Mod Installation Method** (AGENTS.md): `underrail.exe` stays stock, the three start files
+(`underrail.exe.config`, `UnderRailWorks.Start.dll`, `mscoree.dll`) sit next to it and start the launcher, which
+builds the patched game into `UnderRailWorks.cache`. An `underrail.exe.backup` means an older install (1.x, or Works
+before Nov 30 2026) that the patcher hasn't switched yet. The player or Steam may have changed it since. For
+anything else, make your own folder and pass `TEST_GAME=<folder>` to **every** script call (the game is found by
+its run's prefix, so any folder name works):
 
 - **Stock game** (e.g. "is this a mod bug or the game's?"): copy the Steam folder's files except `data`, which you
-  symlink. If it's patched, put the `.backup` files back over `underrail.exe` and the `sfmlnet-*.dll`s, and leave
-  out the mod's files. Check the exe's MD5 against the stock one in AGENTS.md. Stock under Proton runs on Wine
-  Mono's own 32-bit FNA/FNA3D, not the mod's.
-- **Your own build** (e.g. from a worktree): start from a stock copy as above, copy `dist/UnderrailFix/` or
-  `dist/UnderrailFix-64bit/` into it, and run its Linux patcher there (`./underrailfix-patcher[-64bit]`). Never
-  `./build.sh install` for an experiment: that patches the player's Steam copy.
+  symlink. **Leave out the start files** (`mscoree.dll` alone would start Works, or show "isn't installed" without
+  the launcher) and Works' own files. If there are `.backup` files, put them back over `underrail.exe` and the
+  `sfmlnet-*.dll`s. Check the exe's MD5 against the stock one in AGENTS.md. Stock under Proton runs on Wine Mono's
+  own 32-bit FNA/FNA3D, not Works'.
+- **Your own build** (e.g. from a worktree): `tools/smoketest/gamecopy.sh` makes one (source it as smoke.sh does,
+  with `GAME`/`DIST`/`MODS` set; `gamecopy <folder>`: a stock copy, `dist/` copied in, the patcher run to build the
+  cache now; `NOPATCHER=1` copies only, as a player installs). Never `./build.sh install` for an experiment:
+  that installs into the player's Steam copy.
 - **Swapping a native** (e.g. a patched or tracing `FNA3D.dll` in a 64-bit copy's `x64/`): back up the original
   first and put it back when done.
 
@@ -333,5 +339,5 @@ When the question is "why does FNA3D draw this differently", two tools beat star
   running in your run's prefix.
 - Saves and config.dat go to the throwaway prefix, never the real one, and `stop.sh` deletes them.
   `setup.sh --refresh-prefix` remakes the base from the real prefix (e.g. after a Proton change).
-- The test copy runs what the Steam folder had at `setup.sh` time (standard or 64-bit patch). Re-run
+- The test copy runs what the Steam folder had at `setup.sh` time (the build installed there). Re-run
   `setup.sh --refresh-game` after installing another build.
