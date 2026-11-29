@@ -30,6 +30,11 @@ public static class FixSettings
 [UnderRailWorks]
 SettingsVersion=3
 
+; 1 = check (at most every 12 hours, in the background) whether Works or a mod has a newer release: GitHub or Nexus,
+;     where the mod says it's published (mod.json updateKeys). The Mods screen and the log say what's newer. Nothing
+;     about you is sent. 0 = never.
+UpdateChecks=1
+
 ; 1 = resolution list built from the modes the monitor reports, long dropdowns scroll, and the resolution is
 ; kept below instead of in config.dat (config.dat is left untouched). 0 = the game's own list and config.dat.
 ResolutionFix=1
@@ -184,6 +189,7 @@ Log=0
     public static bool ResolutionFix => Flag("ResolutionFix");
     public static bool ZoomFix => Flag("ZoomFix");
     public static bool SaveScreenshots => Flag("SaveScreenshots");
+    public static bool UpdateChecks => Flag("UpdateChecks");
     public static int? Width => Number("Width");
     public static int? Height => Number("Height");
     // 25 % at least: far below it the game would draw so many tiles it would nearly freeze.

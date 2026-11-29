@@ -3,7 +3,7 @@
 //   { "id": "WallVision", "name": "Wall Vision", "version": "1.0.0", "author": "...", "description": "...",
 //     "works": "0.9", "requires": ["OtherMod >= 1.2"], "optional": ["SomeMod"], "sortAfter": [], "sortBefore": [],
 //     "incompatible": ["Rival@2.0"], "homepage": "https://...", "issues": "https://...", "license": "MIT", "game": "1.3.1.2",
-//     "multiplayer": "both", "expansions": ["Expedition"] }
+//     "multiplayer": "both", "expansions": ["Expedition"], "updateKeys": ["GitHub:owner/repo", "Nexus:123"] }
 // icon.png in the folder is shown in the Mods tab.
 // works: the Works API version the mod was built for (WorksApi.Version: same major, at least that minor).
 // As tModLoader's build.txt: requires = modReferences (must be present, on and at least that version, and is loaded
@@ -73,6 +73,9 @@ public sealed class ModInfo
     public string Issues { get; internal set; }
     public string License { get; internal set; }
     public string Game { get; internal set; }
+    // mod.json "updateKeys": where it's published, for update checks ("GitHub:owner/repo", "GitHub:owner/repo@Prefix",
+    // "Nexus:123"; UpdateCheck.cs).
+    public IReadOnlyList<string> UpdateKeys { get; internal set; } = new List<string>();
     // mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
     public IReadOnlyList<string> Expansions { get; internal set; } = new List<string>();
     // mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players
@@ -234,6 +237,7 @@ public static class ModLoader
             if (failed != null) { mod.Error = "needs " + failed.Name + " (it failed to load)"; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); continue; }
             LoadCode(mod, FixSettings.HotReload);
         }
+        try { UpdateCheck.Start(); } catch (Exception ex) { Log.Write("updates: " + ex.Message); }
         // Their data folders over the game's (loaded mods, load order), before the game reads any of its data.
         try { DataOverlayFiles.Use(order.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
         Log.Write("mods: checked " + ModCheck.Count + " DLLs against this Works in " + (int)ModCheck.Time + " ms");
@@ -269,7 +273,7 @@ public static class ModLoader
         foreach (var mod in All.Where(m => !m.Loaded)) mod.LoadIndex = -1;
     }
 
-    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "startsOff", "multiplayer" };
+    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "updateKeys", "startsOff", "multiplayer" };
 
     static ModInfo Read(string folder)
     {
@@ -304,6 +308,7 @@ public static class ModLoader
             var mp = (str("multiplayer") ?? "both").Trim().ToLowerInvariant();
             if (mp != "both" && mp != "client") Log.Write("mods: " + m.Id + "/mod.json: multiplayer \"" + mp + "\" isn't both or client (taken as both)");
             m.ClientOnly = mp == "client";
+            m.UpdateKeys = list("updateKeys");
             m.Expansions = list("expansions").Select(ExpansionId).ToList();
             foreach (var x in m.Expansions.Where(x => !UnderRailWorks.Expansions.Known.Contains(x))) Log.Write("mods: " + m.Id + "/mod.json: expansion \"" + x + "\" isn't one the game knows (Expedition, Heavy Duty)");
             m.Game = str("game");     // the game versions it was made for, e.g. "1.3.1.2" (shown, not enforced)

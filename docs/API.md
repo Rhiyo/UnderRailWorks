@@ -1295,6 +1295,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `string Issues`
 - `string License`
 - `string Game`
+- `IReadOnlyList<string> UpdateKeys` — mod.json "updateKeys": where it's published, for update checks ("GitHub:owner/repo", "GitHub:owner/repo@Prefix", "Nexus:123"; UpdateCheck.cs).
 - `IReadOnlyList<string> Expansions` — mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
 - `bool ClientOnly` — mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
 - `int LoadIndex` — Where it is in the load order (0 first); -1 not loaded.
@@ -2193,6 +2194,10 @@ Rows of text with buttons at their right end, in an area of a panel or window (a
 ## UiWorldView  _(class, UiWorldView.cs)_
 
 - `Vector2 Center` — The map position it is centred on (tiles). Setting it looks there.
+
+## Updates  _(class, UpdateCheck.cs)_
+
+- `static IReadOnlyDictionary<string, KeyValuePair<string, string>> Available` — Mod id ("UnderRailWorks" for Works) -> the newer version found and where to get it; empty until checked.
 
 ## Variables  _(class, Content.cs)_
 

@@ -37,6 +37,21 @@ world files) list a mod's added files too.
 - **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
   which mod serves it.
 
+## Update checks
+
+Say where your mod is published, and players are told when a newer version is out (on the Mods screen and in the
+log), as SMAPI does:
+
+```json
+"updateKeys": ["GitHub:you/YourRepo"]            // releases tagged v1.2.0
+"updateKeys": ["GitHub:you/YourRepo@YourMod"]    // several mods in one repo: tags YourMod-v1.2.0
+"updateKeys": ["Nexus:123"]                       // your mod's page in UnderRail's Nexus section
+```
+
+Works checks at most every 12 hours, in the background (the answers are kept in `Mods\updates.json`), and only asks
+the named place for its newest version. Nothing about the player is sent. Players can switch it off with
+`UpdateChecks=0` in `UnderRailWorks.ini`.
+
 ## Mod managers
 
 A mod manager can keep mods outside the game folder (r2modman's profiles do) and start the game with

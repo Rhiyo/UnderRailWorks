@@ -142,7 +142,7 @@ static class ModManager
         int pending = ModLoader.Mods.Count(Changed);
         if (shown.Count == 0) Ui.SetText(note, "No mods installed: each mod is a folder in the game's Mods folder.");
         else if (pending > 0 || orderChanged) Ui.SetText(note, (pending > 0 ? pending + (pending == 1 ? " mod" : " mods") + " to switch" : "Load order changed") + ": Accept makes the changes" + (orderChanged ? " (the order from the next start)" : "") + ".");
-        else Ui.SetText(note, "Mods switch on and off when you accept, without a restart. Their settings: Options -> Works.");
+        else { KeyValuePair<string, string> w; Ui.SetText(note, Updates.Available.TryGetValue("UnderRailWorks", out w) ? "UnderRailWorks " + w.Key + " is out: " + w.Value : "Mods switch on and off when you accept, without a restart. Their settings: Options -> Works."); }
         ShowDetails();
     }
 
@@ -171,6 +171,8 @@ static class ModManager
                 var late = m.Requires.Select(d => ModLoader.Find(d.Id)).Where(d => d != null && order.IndexOf(d) > order.IndexOf(m)).ToList();
                 if (late.Count > 0) add("Above " + string.Join(", ", late.Select(d => d.Name).ToArray()) + ", which it needs: it will still load after it.", Bad);
             }
+            KeyValuePair<string, string> upd;
+            if (Updates.Available.TryGetValue(m.Id, out upd)) add("Update: " + upd.Key + " is out (this is " + m.Version + "): " + upd.Value, Good);
             if (m.Loaded)
             {
                 if (m.Warning != null) add("Note: " + m.Warning, Quiet);
