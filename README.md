@@ -142,7 +142,8 @@ until Works is updated. Mods built on Works' API don't need updating.
 
 ## For modders
 
-The guides and the API reference are in [`docs/`](docs) (also built as a website, see `mkdocs.yml`):
+The guides and the API reference are on the website, **https://rhiyo.github.io/UnderRailWorks/** (sources in
+[`docs/`](docs)):
 
 - [Modding guide](docs/ModdingGuide.md): setup, the rules, what to do when Works lacks something, making an API mod.
 - [Coming from BepInEx](docs/FromBepInEx.md): a plugin mapped onto a Works mod, line for line.

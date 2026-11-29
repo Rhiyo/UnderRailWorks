@@ -3,6 +3,7 @@
 # tools/site/hooks.py splits docs/API.md into a page per type and adds UI.md at build time.
 site_name: UnderRailWorks
 site_description: Engine upgrade and mod framework for UnderRail - modding API and guides
+site_url: https://rhiyo.github.io/UnderRailWorks/
 repo_url: https://github.com/Rhiyo/UnderRailWorks
 repo_name: Rhiyo/UnderRailWorks
 edit_uri: ""
