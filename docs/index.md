@@ -28,6 +28,7 @@ Then read, in this order:
   making an API mod that other mods build on.
 - [mod.json](ModJson.md): every key of a mod's manifest, and what goes in its folder.
 - [Cookbook](Cookbook.md): an example per API area, compiled on every build.
+- [Console commands](Console.md): Works' commands in the game's console (reloading a mod, its settings, patches...).
 - [Drawing](Drawing.md): how a frame is drawn, lighting and effects, and how mods share the world's drawing.
 - [UI rules](UI.md): anything the player sees must work at every resolution and interface size.
 - [Multiplayer](Multiplayer.md) and [Versions & API stability](Versioning.md).

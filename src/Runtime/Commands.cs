@@ -79,7 +79,7 @@ namespace UnderRailWorks
 
         internal static void Builtins()
         {
-            Add("UnderRailWorks", "works", "works: the commands mods added", a => string.Join("\n", all.Values.OrderBy(x => x.Name).Select(x => "[cmd]" + x.Name + "[/cmd]  " + x.Help + "  (" + x.Mod + ")")));
+            Add("UnderRailWorks", "works", "works: every console command Works and the mods added", a => string.Join("\n", all.Values.OrderBy(x => x.Name).Select(x => "[cmd]" + x.Name + "[/cmd]  " + x.Help + "  (" + x.Mod + ")")));
             Add("UnderRailWorks", "works.give", "works.give <item path> [count]: into the player's bag", a =>
             {
                 if (a.Length == 0) return "[error]works.give <item path> [count]";
@@ -285,8 +285,8 @@ namespace UnderRailWorks
                 var r = "charcheck " + System.IO.Path.GetFileName(a[0]) + ": " + (p.Count == 0 ? "fits" : string.Join("; ", p.ToArray()));
                 Log.Write(r); return r;
             });
-            Add("UnderRailWorks", "works.reactions", "works.reactions: NPC AI steps that look at the player, and how often they reacted to another party member", a => PartyHooks.ReactionReport());
-            Add("UnderRailWorks", "works.armorcheck", "works.armorcheck: the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the player alone", a => PartyHooks.ArmorReport());
+            Add("UnderRailWorks", "works.reactions", "works.reactions: (tests) NPC AI steps that look at the player, and how often they reacted to another party member", a => PartyHooks.ReactionReport());
+            Add("UnderRailWorks", "works.armorcheck", "works.armorcheck: (tests) the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the player alone", a => PartyHooks.ArmorReport());
             Add("UnderRailWorks", "works.online", "works.online [info|host <n>|members|friends|self <text>|leave]: Steam / GOG play-together (testing)", a =>
             {
                 var what = a.Length > 0 ? a[0] : "info";
@@ -344,7 +344,7 @@ namespace UnderRailWorks
                 return text.Length == 0 ? "none" : text;
             });
             Add("UnderRailWorks", "works.dialog", "works.dialog <name>: writes an outline of a game dialog (lines, conditions, effects), e.g. works.dialog characters\\cc_jyles", a => a.Length == 0 ? "which dialog?" : "written: " + (Dialogs.WriteDescription(a[0]) ?? "no such dialog"));
-            Add("UnderRailWorks", "works.split", "works.split: the game's own split-stack popup (for comparing Ui.AskNumber)", a => { CloseConsole(); UiPopups.RawSplit(10); return "split"; });
+            Add("UnderRailWorks", "works.split", "works.split: (tests) the game's own split-stack popup (for comparing Ui.AskNumber)", a => { CloseConsole(); UiPopups.RawSplit(10); return "split"; });
             Add("UnderRailWorks", "works.saveconfig", "works.saveconfig <hotkey> <key>: (tests) binds one of the game's actions to a key and saves the game's settings (config.dat) with the game's own writer, as Accept in its options does", a =>
             {
                 var game = bpo.GetService<cnk>();

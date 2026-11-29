@@ -58,6 +58,7 @@ nav:
   - mod.json: ModJson.md
   - Coming from BepInEx or Harmony: FromBepInEx.md
   - Cookbook: Cookbook.md
+  - Console commands: Console.md
   - Drawing: Drawing.md
   - Multiplayer: Multiplayer.md
   - Versions & API stability: Versioning.md

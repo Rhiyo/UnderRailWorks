@@ -375,6 +375,31 @@ open(os.path.join(root, 'docs', 'API.md'), 'w', encoding='utf-8').write('\n'.joi
 print('docs/API.md:', sum(1 for t in types.values() if t['kind']), 'types,', count_members, 'members')
 
 
+# --- docs/Console.md: Works' console commands, from their own help texts (Commands.Add in src/Runtime) -------------
+commands = {}
+for path in glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs')):
+    text = open(path, encoding='utf-8').read()
+    for m in re.finditer(r'Add\("UnderRailWorks", "(works(?:\.[a-z.]+)?)", "((?:[^"\\]|\\.)*)"', text):
+        commands[m.group(1)] = m.group(2).encode('utf-8').decode('unicode_escape')
+def command_rows(tests):
+    rows = []
+    for name in sorted(commands):
+        help_text = commands[name]
+        if ('(tests)' in help_text or '(testing)' in help_text or 'debugging' in help_text) != tests:
+            continue
+        usage, _, what = help_text.partition(': ')
+        rows.append('| `' + usage.replace('|', '\\|') + '` | ' + what.replace('|', '\\|').replace('(tests) ', '') + ' |')
+    return rows
+console_md = ['# Console commands', '',
+              'The game\'s console opens with the `` ` `` key (the one left of 1). Works adds these commands; mods add their own with '
+              '`Commands.Add` (see the [Cookbook](Cookbook.md)). `works` in the console lists every command Works and the mods added, with its help. Generated from the commands\' own '
+              'help texts by `tools/apidoc/apidoc.py`.', '',
+              '## For players and modders', '', '| Command | What it does |', '|---|---|'] + command_rows(False) + \
+             ['', '## For testing and debugging', '', 'Used by Works\' own tests, or to look into a problem.', '',
+              '| Command | What it does |', '|---|---|'] + command_rows(True) + ['']
+open(os.path.join(root, 'docs', 'Console.md'), 'w', encoding='utf-8').write('\n'.join(console_md))
+
+
 # --- The API rules (API-RULES.md), checked on every build -----------------------------------------------------------
 # Things that were already there before a rule are listed in tools/apidoc/exceptions.txt; anything new must keep to it,
 # so build.sh fails (exit 3) on a new break. Fixing an old one: take it off the list (the check says which are fixed).
@@ -432,3 +457,4 @@ for k in found:
         print('API rules: fixed, take off tools/apidoc/exceptions.txt [' + k + ']: ' + ', '.join(gone), file=sys.stderr)
 if bad:
     sys.exit(3)
+
