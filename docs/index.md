@@ -26,6 +26,7 @@ Then read, in this order:
 
 - [Modding guide](ModdingGuide.md): setup, the rules every mod keeps, what to do when Works lacks something, and
   making an API mod that other mods build on.
+- [mod.json](ModJson.md): every key of a mod's manifest, and what goes in its folder.
 - [Cookbook](Cookbook.md): an example per API area, compiled on every build.
 - [Drawing](Drawing.md): how a frame is drawn, lighting and effects, and how mods share the world's drawing.
 - [UI rules](UI.md): anything the player sees must work at every resolution and interface size.

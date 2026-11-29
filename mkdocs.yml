@@ -55,6 +55,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Modding guide: ModdingGuide.md
+  - mod.json: ModJson.md
   - Coming from BepInEx or Harmony: FromBepInEx.md
   - Cookbook: Cookbook.md
   - Drawing: Drawing.md

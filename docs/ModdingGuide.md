@@ -105,7 +105,7 @@ In this order:
    (`new HarmonyLib.Harmony("YourMod")`, with `<UseHarmony>true</UseHarmony>` in the project); the Mods screen notes that
    the mod may break with a game update.
 
-Load order and multiplayer, in `mod.json`: `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
+Load order and multiplayer, in `mod.json` (every key: [mod.json](ModJson.md)): `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
 minimum version); `sortAfter` / `sortBefore` only order; `incompatible` (`"Rival >= 2.0"`) keeps your mod from loading
 while that one is on. Otherwise the order is the player's: the main menu's Mods screen lists loaded mods in load order
 with Up / Down buttons (the new order applies from the next start; it's saved as `@order=` in `Mods/mods.ini`, and
