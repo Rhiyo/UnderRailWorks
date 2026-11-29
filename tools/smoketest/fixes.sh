@@ -3,7 +3,8 @@
 # - Containers.Opened isn't raised for an open a Containers.Opening handler cancelled (it was: a postfix runs even
 #   when a prefix skipped the game's method);
 # - a World.Place character taken out with World.Despawn stays out when another placement is made in the zone (it
-#   came straight back: SpawnPlacements re-placed everything not in the world), and comes back on World.Place for it.
+#   came straight back: SpawnPlacements re-placed everything not in the world), and comes back on World.Place for it;
+# - a quick slot asks Equipment.Equipping (ItemMoves.MoveAs into slot:0 while WorksTest blocks, then not).
 # Usage: tools/smoketest/fixes.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -40,6 +41,10 @@ run 'wt.placed wt_pet_3_0_a'; sleep 1
 AFTER_OTHER="$(grep -E 'console: wt.placed wt_pet_3_0_a -> ' "$LOG" | tail -1)"
 run 'wt.petplace 3 0 a'; sleep 2
 run 'wt.placed wt_pet_3_0_a'; sleep 1
+# Quick slots ask Equipment.Equipping too (they didn't: the check wanted the generic gear slot type itself).
+run 'wt.giveto asd consumables\\medicine\\bandage 2'; sleep 2
+run 'wt.block' 'wt.moveas asd bag:med.bandage|75|2 slot:0'; sleep 2
+run 'wt.unblock' 'wt.moveas asd bag:med.bandage|75|2 slot:0'; sleep 2
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -53,5 +58,7 @@ check "the cat was placed"                        "console: wt.placed wt_pet_3_0
 check "despawned"                                 "console: wt.despawnplaced wt_pet_3_0_a -> despawn: True"
 echo "$AFTER_OTHER" | grep -q ": False" && ok || bad "still away after another placement in the zone ($AFTER_OTHER)"
 [ "$(grep -cE 'console: wt.placed wt_pet_3_0_a -> placed wt_pet_3_0_a: True' "$LOG")" -ge 2 ] && ok || bad "back after World.Place for it"
+check "a quick slot refused while Equipping cancels"  "blocked equipping Bandage"
+check "... and filled once it doesn't"           "moveas asd bag:med.bandage\\|75\\|2 -> slot:0: done"
 echo "fixes test: $pass passed, $fail failed (log: $LOG)"
 [ $fail = 0 ]
