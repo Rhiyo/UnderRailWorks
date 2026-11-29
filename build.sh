@@ -73,15 +73,16 @@ cp "$CECIL" "$OUT/"
 # Harmony next to the game (its .NET 10 build). The examples (HelloWorks, HelloItems, BrokenMod: throws on load) are
 # built into build/Mods for testing, not shipped.
 cp "$HERE/build/harmony/lib/net10.0/0Harmony.dll" "$OUT/"
-# Starting Works without replacing underrail.exe, for mod managers later (src/Start): a stand-in mscoree.dll for
-# Wine/Proton (32-bit, MinGW) and underrail.exe.config + UnderRailWorks.Start.dll for Windows. Not shipped yet: built
-# into build/start for tools/smoketest/profile.sh.
+# The start files: how Works starts with the game's own underrail.exe left as it is (src/Start). Windows:
+# underrail.exe.config + UnderRailWorks.Start.dll. Wine/Proton (which doesn't read the config): a stand-in mscoree.dll
+# (32-bit, MinGW), used with the launch option WINEDLLOVERRIDES="mscoree=n,b" %command%. Shipped in dist, and kept in
+# build/start for tools/smoketest/profile.sh.
 START="$HERE/build/start"; rm -rf "$START"; mkdir -p "$START"
 mcs -nologo -target:library -sdk:4 -out:"$START/UnderRailWorks.Start.dll" "$HERE/src/Start/Start.cs"
 cp "$HERE/src/Start/underrail.exe.config" "$START/underrail.exe.config"
-if command -v i686-w64-mingw32-gcc >/dev/null; then
-    i686-w64-mingw32-gcc -O2 -shared -municode -s -Wl,--kill-at -o "$START/mscoree.dll" "$HERE/src/Start/mscoree.c" "$HERE/src/Start/mscoree.def"
-else echo "warning: no i686-w64-mingw32-gcc: mscoree.dll (the Proton start for mod managers) not built" >&2; fi
+command -v i686-w64-mingw32-gcc >/dev/null || { echo "build.sh: i686-w64-mingw32-gcc is needed for mscoree.dll (the start file for Linux / Steam Deck)" >&2; exit 1; }
+i686-w64-mingw32-gcc -O2 -shared -municode -s -Wl,--kill-at -o "$START/mscoree.dll" "$HERE/src/Start/mscoree.c" "$HERE/src/Start/mscoree.def"
+cp "$START/mscoree.dll" "$START/UnderRailWorks.Start.dll" "$START/underrail.exe.config" "$OUT/"
 
 # The game name map (stable names for the game's code: GameCode; made by tools/names, Remap --map) for the game build
 # it compiles against, found by the exe's MD5. None: GameCode returns nothing until one is made (tools/names/README.md).

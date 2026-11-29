@@ -18,10 +18,9 @@ says how). **One-click installs from r2modman / Gale / the Thunderstore Mod Mana
 `packageLoader` decides how a manager launches the game, and none of its values (bepinex, melonloader, ..., `none`)
 passes Works its folders. Resonite's BepisLoader got its own value (`bepisloader`) plus launcher support in r2modman.
 UnderRail would need the same: a loader value whose launch passes `--works-root <profile>/UnderRailWorks --mods-path
-<profile>/mods` and sets `WINEDLLOVERRIDES="mscoree=n,b"` under Proton, with the start files in the game folder (`mscoree.dll`,
-`underrail.exe.config`, `UnderRailWorks.Start.dll`: src/Start, built into build/start, not shipped yet; tested by
-tools/smoketest/profile.sh). That's a later step, with the r2modman and Gale
-maintainers.
+<profile>/mods`, with the start files in the game folder (`mscoree.dll`, `underrail.exe.config`,
+`UnderRailWorks.Start.dll`: src/Start; every Works install has them since Nov 30 2026, and Proton needs no override
+for them; tested by tools/smoketest/profile.sh). That's a later step, with the r2modman and Gale maintainers.
 
 Icons: `make-icons.py` draws lettered placeholders; a real 256x256 PNG in `icons/<Name>.png` replaces one.
 
@@ -35,7 +34,8 @@ Icons: `make-icons.py` draws lettered placeholders; a real 256x256 PNG in `icons
 > HUD Layout, Movable Windows). We'd publish Works and its mods on Thunderstore, with more from other authors as the
 > API grows.
 >
-> **Install layout:** Works installs into the game folder (a patcher, or start files with launch arguments); mods are
+> **Install layout:** Works installs by copying its files into the game folder (small start files start it; the game's
+> own files are never changed); mods are
 > folders, `Mods/<Name>/` with a `mod.json`. Works already reads `--mods-path <folder>` and `--works-root <folder>`
 > so a manager can keep profiles outside the game folder. For a start, a site-only community is enough (manual
 > downloads); mod manager support would need its own loader entry, which we can help with.

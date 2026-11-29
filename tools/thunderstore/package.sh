@@ -74,11 +74,10 @@ if mod is None:
 
 ## Install (manual download)
 1. Close the game. Extract this zip and copy everything in it into the UnderRail folder (Steam: right-click UnderRail -> Manage -> Browse local files).
-2. Run the patcher: **Windows** `UnderRailWorks-Patcher.exe`; **Linux / Steam Deck** `./underrailworks-patcher`.
-3. Start the game from Steam as usual: the main menu has a **Mods** button.
+2. Start the game from Steam as usual (Windows, Linux and Steam Deck alike; no launch options): the main menu has a **Mods** button.
 
 Mods: extract each mod's zip into its own folder in the game's `Mods` folder (`Mods/<Mod name>/`).
-Uninstall: run the patcher with `--uninstall`. Saves always stay loadable by the unmodded game.
+Play without Works: move `underrail.exe.config`, `UnderRailWorks.Start.dll` and `mscoree.dll` out of the game folder. No game file is changed, and saves always stay loadable by the unmodded game.
 
 ---
 

@@ -6,7 +6,8 @@ the game is in Works' design notes, [UnderRailWorks.md](https://github.com/Rhiyo
 
 ## 1. Set up
 
-1. Install UnderRailWorks into the game (the patcher), and the .NET SDK 8 or newer.
+1. Install UnderRailWorks into the game: copy the release's files into the game folder
+   ([Install](https://github.com/Rhiyo/UnderRailWorks#install)). For building mods, also the .NET SDK 8 or newer.
 2. Copy [`sdk/template`](https://github.com/Rhiyo/UnderRailWorks/tree/main/sdk/template) with
    `sdk/UnderRailWorks.Mod.targets` (the project imports it from the folder above: keep that layout or fix the
    `Import` path), and rename `MyMod` where it appears (folder, `.cs`, `.csproj` and its `<AssemblyName>`, the id

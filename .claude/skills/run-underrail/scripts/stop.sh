@@ -6,7 +6,6 @@
 . "$(dirname "$0")/common.sh"
 [ -d "$RUN_DIR" ] || { echo "no run $RUN (nothing to stop)"; exit 0; }
 pgid=$(cat "$RUN_DIR/pgid" 2>/dev/null || true)
-m=$(cat "$RUN_DIR/muter" 2>/dev/null || true); [ -n "$m" ] && kill "$m" 2>/dev/null     # after the game below would do too; first is fine: the game is stopping
 if [ "${GRACEFUL:-0}" = 1 ]; then
     # GRACEFUL=1: ask first (the game ignores SIGTERM under Wine, so this mostly waits), then force.
     pid=$(game_pid) && kill "$pid"
@@ -24,7 +23,11 @@ else
     pid=$(game_pid) && kill -9 "$pid" 2>/dev/null
     [ -n "$pgid" ] && kill -KILL -- "-$pgid" 2>/dev/null
 fi
-for i in $(seq 5); do ps=$(prefix_pids); [ -z "$ps" ] && break; for p in $ps; do kill -9 "$p" 2>/dev/null; done; timeout 0.5 tail -f /dev/null; done
+# Until the prefix is empty (a process may start another while we kill: a relaunching start file did, Nov 30 2026).
+for i in $(seq 40); do ps=$(prefix_pids); [ -z "$ps" ] && break; for p in $ps; do kill -9 "$p" 2>/dev/null; done; timeout 0.25 tail -f /dev/null; done
+[ -n "$(prefix_pids)" ] && echo "warning: processes of run $RUN still alive: $(prefix_pids)" >&2
+# The muter last: whatever of this run still makes a sound until here stays muted.
+m=$(cat "$RUN_DIR/muter" 2>/dev/null || true); [ -n "$m" ] && kill "$m" 2>/dev/null
 m=$(cat "$RUN_DIR/sink_module" 2>/dev/null || true)
 [ -n "$m" ] && pactl unload-module "$m" 2>/dev/null
 if [ "${KEEP_PREFIX:-0}" = 1 ]; then echo "stopped run $RUN; kept $RUN_DIR"; else rm -rf "$RUN_DIR"; echo "stopped run $RUN"; fi

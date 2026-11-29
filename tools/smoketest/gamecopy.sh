@@ -13,7 +13,9 @@ gamecopy() {
     for f in "$GAME"/sfmlnet-*.dll.backup; do [ -f "$f" ] && cp "$f" "$dir/$(basename "$f" .backup)"; done
     ln -s "$GAME/data" "$dir/data"
     cp -r "$DIST"/. "$dir/"
-    "$dir/underrailworks-patcher" "$dir" >/dev/null || { echo "patcher failed in $dir" >&2; return 1; }
+    # NOPATCHER=1: installed as a player does, by copying the files only (the launcher makes the patched game at the
+    # first start); otherwise the patcher makes it now (the same result, faster test starts).
+    [ "${NOPATCHER:-0}" = 1 ] || "$dir/underrailworks-patcher" "$dir" >/dev/null || { echo "patcher failed in $dir" >&2; return 1; }
     mkdir -p "$dir/Mods"; cp -r "$DIST/../mods"/. "$dir/Mods/"
     local extra="WorksTest ${EXTRA_MODS:-}"
     [ "${MODSET:-}" = all ] && extra="$extra $(cat "$MODS/../example-mods.txt") HalfBroken NeedsNewer OldButFine GoneOverride NeedsGoneCode HelloWorks GameText GameTextUser"

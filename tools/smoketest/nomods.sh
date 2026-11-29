@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Works with no mods at all (a fresh install: Works ships none): its own interface and features still start (the
-# main menu's Mods button and screen, the config defaults, save hooks), and it makes the Mods folder. Until Nov 30
-# 2026 the mod loader returned before installing any of that when it found no mods.
+# A fresh install as a player makes it: Works' files copied into the game folder (no patcher run; the start files
+# start it, the launcher makes the patched game at the first start), and no mods at all (Works ships none). Works'
+# own interface and features still start (the main menu's Mods button and screen, the config defaults, save hooks),
+# and it makes the Mods folder. Until Nov 30 2026 the mod loader returned before installing any of that when it found
+# no mods.
 # The Mods button itself: see menu.png.
 # Usage: tools/smoketest/nomods.sh   (after ./build.sh)
 set -uo pipefail
@@ -15,7 +17,7 @@ export TEST_GAME="$WORK/game" RUN=nomods
 . "$HERE/gamecopy.sh"
 . "$SKILL/common.sh" >/dev/null 2>&1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-gamecopy "$TEST_GAME" || exit 1
+NOPATCHER=1 gamecopy "$TEST_GAME" || exit 1
 rm -rf "$TEST_GAME/Mods"
 LOG="$TEST_GAME/UnderRailWorks.log"
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
@@ -27,6 +29,7 @@ timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 pass=0; fail=0
 check() { if grep -qE "$2" "$LOG" 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $2)"; fi; }
 check "no mods, said"                       "mods: none installed"
+[ ! -e "$TEST_GAME/underrail.exe.backup" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: underrail.exe was replaced"; }
 check "Works' interface hooks in place"     "ui: hooks in place"
 check "the config defaults ran"             "config: "
 [ -d "$TEST_GAME/Mods" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the Mods folder made"; }

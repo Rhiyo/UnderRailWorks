@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Works kept outside the game (a mod manager's profile): the game folder has only the original underrail.exe, the
-# game's own files and the start files (build/start: mscoree.dll, underrail.exe.config, UnderRailWorks.Start.dll; not
-# shipped yet, for mod managers later); Works and the
+# game's own files and the start files (mscoree.dll, underrail.exe.config, UnderRailWorks.Start.dll); Works and the
 # mods are in a profile folder, given with --works-root and --mods-path (as r2modman would pass them: Linux paths).
-# The Wine setting the patcher writes is given here as WINEDLLOVERRIDES (a test prefix is made fresh each launch).
+# The override r2modman passes for its loaders is given too (WINEDLLOVERRIDES; plain installs need none).
 # Usage: tools/smoketest/profile.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"

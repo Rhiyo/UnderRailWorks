@@ -17,6 +17,35 @@ static class Launcher
         try { File.AppendAllText(Path.Combine(dir, "UnderRailLauncher.log"), DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine); } catch { }
     }
 
+    // The cache's stamp (Patcher.Stamp) starts with the MD5 of the underrail.exe it was made from.
+    static bool SameGame(string cache, string dir)
+    {
+        try
+        {
+            var stamp = File.ReadAllText(Path.Combine(cache, "stamp.txt")).Split(' ');
+            using (var h = System.Security.Cryptography.MD5.Create()) using (var f = File.OpenRead(Path.Combine(dir, "underrail.exe")))
+                return stamp.Length > 0 && stamp[0] == BitConverter.ToString(h.ComputeHash(f)).Replace("-", "");
+        }
+        catch { return false; }
+    }
+
+    // A game version Works can't patch (after a game update, until Works is updated): the player is told, and how to
+    // play without Works meanwhile; the game doesn't start (as SMAPI does). Never the last patched game: that's the
+    // old game version, which mustn't run on the new game's data.
+    static int CantPatch(string why)
+    {
+        Note("not starting: this game version can't be patched");
+        try
+        {
+            if (Environment.GetEnvironmentVariable("UNDERRAILWORKS_TEST_UNPATCHABLE") != "1")     // tests: no one to press OK
+                System.Windows.Forms.MessageBox.Show("UnderRailWorks doesn't support this version of UnderRail yet (" + why + "): a Works update is needed. Your saves are fine.\n\n"
+                    + "To play without Works until then, move underrail.exe.config, UnderRailWorks.Start.dll and mscoree.dll out of the game folder (put them back to play with Works again).",
+                    "UnderRailWorks", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+        }
+        catch { }
+        return 1;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -62,9 +91,12 @@ static class Launcher
         }
         catch (Exception ex)
         {
-            Note("couldn't patch the game: " + (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException.Message : ex.Message));
-            if (!File.Exists(Path.Combine(cache, "UnderRail.Game.exe"))) return 1;
-            Note("running the last patched game");
+            string why = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+            Note("couldn't patch the game: " + why);
+            // The last patched game is only right for the same game: after a game update it's the old version, which
+            // mustn't run on the new game's data. Then the original game runs, without Works, until Works is updated.
+            if (File.Exists(Path.Combine(cache, "UnderRail.Game.exe")) && SameGame(cache, dir)) Note("running the last patched game (the game itself hasn't changed)");
+            else return CantPatch(why);
         }
         try
         {

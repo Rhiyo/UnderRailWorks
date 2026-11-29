@@ -25,12 +25,11 @@ All of it can be switched in game: Options -> Works.
 [size=4][b]Install[/b][/size]
 [list=1]
 [*]Close the game. Copy everything inside the zip's folder into the UnderRail folder (Steam: right-click UnderRail -> Manage -> Browse local files).
-[*]Run the patcher: [b]Windows[/b] UnderRailWorks-Patcher.exe, [b]Linux / Steam Deck[/b] ./underrailworks-patcher
 [*]Start the game as usual. The main menu has a [b]Mods[/b] button.
 [/list]
 [b]Adding a mod:[/b] unzip it into the game's Mods folder (you get Mods\<Mod name>\).
-[b]After a game update:[/b] run the patcher again.
-[b]Uninstall:[/b] run the patcher with --uninstall (or Steam's "Verify integrity of game files"). Your saves are untouched.
+[b]After a game update:[/b] nothing to do; if Works doesn't support the new version yet, it says so when the game starts.
+[b]Play without Works / uninstall:[/b] move underrail.exe.config, UnderRailWorks.Start.dll and mscoree.dll out of the game folder (no game file is changed). Your saves are untouched.
 
 [size=4][b]Does it use BepInEx?[/b][/size]
 No. UnderRailWorks is its own framework, built for UnderRail the way SMAPI is for Stardew Valley. BepInEx plugins don't run alongside it yet; porting one is usually simple.

@@ -457,6 +457,12 @@ the code changed, the bad tile moved by exactly one tile.
 
 ## Testing
 
+- **Starting the game for a test: only through the `run-underrail` skill** (`.claude/skills/run-underrail`:
+  `launch.sh` ... `stop.sh`, or the tools/smoketest scripts, which use it). That's a throwaway copy and prefix,
+  headless, **muted** (scripts/mute.sh; the player must never hear a test), and not connected to Steam. Never run
+  Proton, Wine or the game directly, and never leave a run without its `stop.sh`. Ask before test batches while the
+  player is playing. Code that starts game processes itself (the start files, the launcher) can outlive a run: check
+  that `stop.sh` leaves nothing behind (it warns when processes of the run are still alive).
 - Offline: build, then run the patcher on a **copy** of the game folder (install / re-run / game update / uninstall
   -> byte-identical). Runtime rules without XNA (ScaleRules, ResolutionStore, settings migration) can be called by
   reflection from a tiny mono program in that folder. Hide Mono (`bwrap --tmpfs /usr/lib/mono --tmpfs /etc/mono`)

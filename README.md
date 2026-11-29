@@ -7,8 +7,8 @@ An engine upgrade and mod framework for [UnderRail](https://store.steampowered.c
   menu, and configure in Options. They use Works' API instead of the game's scrambled names, so a game patch doesn't
   break them.
 - **Three mods to start:** see characters behind walls, a movable HUD and movable windows.
-- **Safe to try:** saves stay loadable by the unmodded game (checked before every release), and the patcher puts the
-  original game back.
+- **Safe to try:** saves stay loadable by the unmodded game (checked before every release), and no game file is changed:
+  removing three files gives you the plain game back.
 
 > **Version 0.0.1, the first release.** Tested mainly on Linux (Steam / Proton). Windows, the Steam Deck and the GOG
 > version haven't been tried on real systems yet: reports welcome.
@@ -23,8 +23,9 @@ install: the .NET runtime comes with it.
 - **64-bit on modern .NET.** The game runs as a 64-bit program on .NET 10 (bundled: nothing to install) with
   [FNA](https://fna-xna.github.io/) instead of the 32-bit .NET Framework and XNA it was built for. Music, Steam and
   saving go through Works' replacements for the 32-bit parts.
-- **Your own game files.** Nothing of the game is shipped: the patcher changes your own copy, keeps the original
-  (`underrail.exe.backup`) and can put it back.
+- **Your own game files, untouched.** Nothing of the game is shipped, and nothing of yours is changed: Works builds
+  its patched copy of the game from your own `underrail.exe` into `UnderRailWorks.cache`, and starts it from small
+  start files next to the game.
 
 ### Engine fixes
 
@@ -91,30 +92,40 @@ settings, a merchants' ledger, a respec NPC, an arena...). They aren't released 
 1. Close the game. Extract `UnderRailWorks-X.Y.Z.zip` from the
    [Releases page](https://github.com/Rhiyo/UnderRailWorks/releases) and copy what's inside its folder into the
    UnderRail folder (Steam: right-click UnderRail -> Manage -> Browse local files).
-2. Run the patcher: **Windows** `UnderRailWorks-Patcher.exe`; **Linux / Steam Deck** `./underrailworks-patcher`.
-3. Start the game from Steam as usual. The main menu has a **Mods** button, and **Options -> Works** shows Works' version.
+2. Start the game from Steam as usual. The first start takes a few seconds longer (Works builds its patched copy of
+   the game). The main menu has a **Mods** button, and **Options -> Works** shows Works' version.
+
+The same on Windows, Linux and the Steam Deck: no launch options, nothing to run.
 
 **Adding a mod:** extract its zip into the game's `Mods` folder (you get `Mods/<Mod name>/`), then switch it on from
 the main menu's Mods button if it isn't. Updating a mod the same way keeps its settings.
 
-**After a game update** (Steam puts the original `underrail.exe` back): run the patcher again. If the game's code moved
-in a way Works doesn't know, the patcher says so and changes nothing.
+**Updating Works:** extract the new release over the old one.
 
-**Coming from UnderRailFixes 1.x:** install Works over it; it replaces the 1.x patch and takes over its settings.
+**After a game update:** nothing to do: Works builds its patched copy again from the updated game at the next start.
+If the update changed the game in a way Works doesn't know yet, Works says so when you start the game, and how to play
+without it until a Works update.
 
-**Uninstall:** run the patcher with `--uninstall` (or Steam's "Verify integrity of game files"). Then delete
-`UnderRailWorks*`, `underrailworks-patcher`, `UnderRailLauncher*`, `FNA.dll`, `NVorbis.dll`, `0Harmony.dll`,
-`System.Runtime.Serialization.Formatters.dll`, `UnderrailSteamHost.exe`, `Mono.Cecil.dll`, `README.md`, `LICENSE.txt`,
-`THIRD-PARTY-NOTICES.txt`, `linux`, `x64`, `dotnet` and, if you don't want them any more, `Mods` and
-`UnderRailWorks.ini`. Your saves are untouched and load in the unmodded game.
+**Coming from UnderRailFixes 1.x, or an earlier Works that replaced `underrail.exe`:** run
+`UnderRailWorks-Patcher.exe` (Windows) or `./underrailworks-patcher` (Linux) once after copying the files in: it puts
+the original `underrail.exe` back. (Steam's "Verify integrity of game files" does the same.) Works takes over
+UnderRailFixes' settings.
 
-<details><summary>What the patcher changes</summary>
+**Playing without Works, or uninstalling:** move `underrail.exe.config`, `UnderRailWorks.Start.dll` and `mscoree.dll`
+out of the game folder (these three start Works; put them back to play with it again). To remove Works completely,
+also delete `UnderRailWorks*`, `underrailworks-patcher`, `UnderRailLauncher*`, `FNA.dll`, `NVorbis.dll`,
+`0Harmony.dll`, `System.Runtime.Serialization.Formatters.dll`, `UnderrailSteamHost.exe`, `Mono.Cecil.dll`,
+`README.md`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `linux`, `x64`, `dotnet` and, if you don't want them any more,
+`Mods` and `UnderRailWorks.ini`. Your saves are untouched and load in the unmodded game.
 
-It backs up `underrail.exe` as `underrail.exe.backup` and puts a small .NET 10 launcher in its place, so Steam starts
-it as usual (the runtime is in `dotnet`). The patched game is built into `UnderRailWorks.cache`, from your original
-game, and the launcher keeps it up to date: when Works or the game changes, it builds it again at the next start.
-The game's own files stay as they are. Every place it changes is checked first; on an unknown game version it stops
-before writing anything.
+<details><summary>How Works starts</summary>
+
+The game's own `underrail.exe` is never changed. When Steam starts it, `underrail.exe.config` (Windows) or
+`mscoree.dll` (Linux / Steam Deck, under Proton) starts Works' launcher instead, which runs the game 64-bit on .NET 10
+(the runtime is in `dotnet`). The launcher builds the patched game into `UnderRailWorks.cache` from your
+`underrail.exe` and keeps it up to date: when Works or the game changes, it builds it again at the next start. Every
+place it changes is checked first; on an unknown game version it stops before writing anything, and the game doesn't
+start with Works until Works is updated.
 </details>
 
 ## Questions
@@ -126,11 +137,12 @@ game Works has moved to 64-bit .NET 10. BepInEx plugins port over almost line fo
 **Will it break my saves?** No. Saves made with Works (and its mods) load in the unmodded game; every release is
 checked by loading the saves it writes in the stock game.
 
-**What happens when UnderRail updates?** Steam puts the original `underrail.exe` back, so the game starts without
-Works until you run the patcher again. If the update moved code Works patches, the patcher says so and changes nothing
-until Works is updated. Mods built on Works' API don't need updating.
+**What happens when UnderRail updates?** Nothing for you to do: Works rebuilds its patched copy from the updated game
+at the next start. If the update moved code Works patches, Works says so when the game starts, and how to play without
+it until Works is updated. Mods built on Works' API don't need updating.
 
-**Can I go back?** Run the patcher with `--uninstall` (see Uninstall above).
+**Can I go back?** Move the three start files out of the game folder (see Install above): the game is the plain game
+again, and your saves load in it.
 
 ## Reporting a problem
 

@@ -21,7 +21,7 @@ carry over; two things change.
 | `[HarmonyPatch(typeof(c58), nameof(c58.wx))]` | `GameCode.Method("T01234", "M7")`: a stable name (`works.gamecode of c58` in the game's console gives it; `GameCode` is [Preview](Versioning.md)) |
 | `BepInEx/plugins/YourPlugin.dll` | `Mods/YourMod/YourMod.dll` + `mod.json` |
 | `BepInEx/config/guid.cfg` | `Mods/YourMod/settings.ini` |
-| started from `BepInEx.NET.Framework.Launcher.exe` | started from Steam as usual (the patcher installs Works once) |
+| started from `BepInEx.NET.Framework.Launcher.exe` | started from Steam as usual (Works' start files, copied into the game folder, start it) |
 | a whole replaced game file | the mod's `data` folder: `Mods/YourMod/data/<path>` is read instead of the game's `data/<path>` |
 
 ## A small port
@@ -77,7 +77,9 @@ mod before the game's Main, and they use Harmony on the game's scrambled names t
 Most of that code runs on Works unchanged. Measured with VaultVox: every one of its patches installed, and dialogue
 capture worked. What has to change:
 
-- **The entry point.** .NET 10 ignores `underrail.exe.config`, so the mod needs a `mod.json` and a public class with
+- **The entry point, and no `underrail.exe.config`.** Works runs the game on .NET 10, which doesn't read that file, and
+  Works uses `underrail.exe.config` itself: it's one of its start files on Windows. A mod's zip that brings its own
+  replaces Works' (Works then doesn't start). So the mod needs a `mod.json` and a public class with
   `public static void OnLoad(HarmonyLib.Harmony harmony)`, or a `WorksMod`, in `Mods/YourMod/`. Start your existing
   bootstrap from there.
 - **Your files go in your folder,** not the game folder: `Path.GetDirectoryName(typeof(YourMod).Assembly.Location)`,
@@ -88,9 +90,10 @@ capture worked. What has to change:
   `UnderRailWorks.cache`.
 - **64-bit only.** Native DLLs you load (a speech engine, a hook library) need 64-bit builds; a 32-bit one fails with
   error 193.
-- **Don't identify the game by hashing `underrail.exe`.** Under Works that's the launcher, and the patched game's
-  metadata tokens differ from the stock exe's. Under Works the stock exe is kept unchanged as `underrail.exe.backup`.
-  Better still, check that the members you patch exist (as `GameCode` does).
+- **Don't identify the game by metadata tokens.** `underrail.exe` stays the stock exe under Works (its hash is the
+  stock game's), but the code that runs is Works' patched copy (`UnderRailWorks.cache\UnderRail.Game.exe`), whose
+  metadata tokens differ from the stock exe's. Better still, check that the members you patch exist (as `GameCode`
+  does).
 - **XNA lives in `FNA`.** XNA types such as `Microsoft.Xna.Framework.Game` and `GameTime` are in the assembly `FNA`, not
   `Microsoft.Xna.Framework.Game` / `Microsoft.Xna.Framework`. Find them with `typeof` (compile against FNA) or by
   searching every loaded assembly for the type's full name, never by assembly name.
