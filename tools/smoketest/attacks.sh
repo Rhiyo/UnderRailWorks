@@ -24,6 +24,7 @@ run 'wt.gunner'; sleep 4
 run 'wt.endturn'; sleep 8
 run 'wt.hurt Ironhead 3'; sleep 3
 run 'wt.blessed'; sleep 2
+run 'wt.longer'; sleep 2
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -32,5 +33,6 @@ check "a shot names its attacker, weapon and ammo"     "incoming to asd from Iro
 check "... after it, too (AttackResolved)"             "resolved: asd lost .*; attacker Ironhead Gunner, weapon [^-].* Weapon, ammo [A-Za-z]"
 check "damage without an attacker has none"            "incoming to Ironhead Gunner from : .*; attacker -, weapon -, ammo -"
 check "a marked worn item's bonus follows the gear (Stats.Modify)" "blessed: stealth ([0-9]+), marked and worn ([0-9]+), taken off \\1, worn again \\(True\\) \\2"
+check "StatusApplying changes the duration (crippled: 3 turns asked, 6 given)" "longer: Applied, now .*crippled (5\\.[5-9]|6\\.0)"
 echo "attacks test: $pass passed, $fail failed (log: $LOG)"
 [ $fail = 0 ]

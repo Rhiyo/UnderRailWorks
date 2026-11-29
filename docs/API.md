@@ -1849,6 +1849,8 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 - `Character Character`
 - `string Code`
 - `string Name`
+- `double Turns` — Its duration in turns (5 s each outside combat; 0: permanent). In StatusApplying: set it to change how long this application lasts (a longer one already on the character still wins, as in the game).
+- `int Stacks` — Its stacks. In StatusApplying: the stacks this application adds (the game caps the total at the effect's maximum).
 
 ## StatusEffect  _(class, Hud.cs)_
 

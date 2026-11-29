@@ -20,6 +20,12 @@ public sealed class StatusChange : Cancellable
     public Character Character { get; internal set; }
     public string Code { get; internal set; }
     public string Name { get; internal set; }
+    // Its duration in turns (5 s each outside combat; 0: permanent). In StatusApplying: set it to change how long this
+    // application lasts (a longer one already on the character still wins, as in the game).
+    public double Turns { get { return turns; } set { turns = Math.Max(0, value); } }
+    // Its stacks. In StatusApplying: the stacks this application adds (the game caps the total at the effect's maximum).
+    public int Stacks { get { return stacks; } set { stacks = Math.Max(1, value); } }
+    internal double turns; internal int stacks;
     // On StatusEffects.Applying: true stops the effect (it isn't applied).
     // Cancel: Cancellable
 }
@@ -49,7 +55,7 @@ static class ProgressHooks
 
     static StatusChange Change(br5 effects, els e)
     {
-        return new StatusChange { Character = Combat.OfData(Owner.GetValue(effects) as efk), Code = e.Code, Name = e.LocalizedName ?? e.Name };
+        return new StatusChange { Character = Combat.OfData(Owner.GetValue(effects) as efk), Code = e.Code, Name = e.LocalizedName ?? e.Name, turns = e.Duration / 5000.0, stacks = e.Stacks };
     }
 
     static bool Applying(br5 __instance, els __0, ref ea4 __result)
@@ -60,6 +66,10 @@ static class ProgressHooks
             var c = Change(__instance, __0);
             GameEvents.StatusApplying.Run(h => h(c));
             if (c.Cancel) { __result = ea4.d; return false; }     // refused, as the game reports one it won't take
+            // A handler's duration and stacks for this application (els.Duration in ms, as its TimeLeft starts from it).
+            int ms = (int)Math.Round(c.turns * 5000);
+            if (ms != __0.Duration) __0.Duration = ms;
+            if (c.stacks != __0.Stacks) __0.Stacks = c.stacks;
         }
         catch (Exception ex) { Log.Write("effects: " + ex.Message); }
         return true;

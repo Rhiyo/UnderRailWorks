@@ -118,6 +118,16 @@ public sealed partial class WorksTest : WorksMod
             var line = "blessed: stealth " + before + ", marked and worn " + worn + ", taken off " + taken + ", worn again (" + again + ") " + back;
             Log.Info(line); return line;
         });
+        // StatusChange.Turns set in StatusApplying: the duration doubled for one effect, applied for 3 turns.
+        GameEvents.StatusApplying.Add(this, c => { if (c.Code == longerCode) { Log.Info("longer: " + c.Code + " asked for " + c.Turns + " turns, doubled"); c.Turns *= 2; } });
+        Commands.Add(this, "wt.longer", "wt.longer: a crippled effect on the player for 3 turns with its duration doubled in StatusApplying", a =>
+        {
+            var p = World.Player; if (p == null) return "no player";
+            longerCode = "crippled";
+            var r = StatusEffects.Apply(p, longerCode, 3); longerCode = null;
+            var line = "longer: " + r + ", now " + string.Join(", ", p.StatusEffects.Select(x => x.Code + " " + x.TurnsLeft.ToString("0.0")));
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });
@@ -129,6 +139,7 @@ public sealed partial class WorksTest : WorksMod
     static string WithWhat(Character attacker, Item weapon, string ammo)
     { return "; attacker " + (attacker == null ? "-" : attacker.Name) + ", weapon " + (weapon == null ? "-" : weapon.Name + " [" + weapon.Code + "] " + weapon.Kind) + ", ammo " + (ammo ?? "-"); }
 
+    static string longerCode;
     public override void Load()
     {
         Me = this;
