@@ -19,6 +19,7 @@ static class Remap
     static int Main(string[] args)
     {
         if (args[0] == "--scramble") return Scramble(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 1);
+        if (args[0] == "--all" || args[0] == "--holdout") return WholeGame(args[0] == "--holdout", args[1], args[2], args.Length > 3 ? args[3] : null);
         var oldModule = ModuleDefinition.ReadModule(args[0]);
         var newModule = ModuleDefinition.ReadModule(args[1]);
         var works = ModuleDefinition.ReadModule(args[2]);
@@ -102,9 +103,14 @@ static class Remap
                 if (ib.TryGetValue(g.Key, out m)) { map[g.First()] = m; taken.Add(m); }
             }
         };
-        byKey(t => GameMap.Scrambled(t.Name) && !t.IsNested ? null : t.FullName);      // kept names
-        byKey(t => Tag(t) == null ? null : "tag:" + Tag(t));
-        byKey(t => SaveName(t));
+        // Kept names: only when no part of the path is scrambled (a nested "a" in a scrambled "b2n" is scrambled too:
+        // matching it by name paired unrelated types whose scrambled names happened to repeat across builds).
+        byKey(t => { for (var x = t; x != null; x = x.DeclaringType) if (GameMap.Scrambled(x.Name)) return null; return t.FullName; });
+        if (!HideKeys)
+        {
+            byKey(t => Tag(t) == null ? null : "tag:" + Tag(t));
+            byKey(t => SaveName(t));
+        }
         byKey(t => Strings(t));
         // Shape: base type, interfaces, generic arity, field types and method signatures in terms of already matched
         // types; each round lets more types be named, until nothing changes.
@@ -121,6 +127,46 @@ static class Remap
     }
 
     static readonly HashSet<TypeDefinition> Taken = new HashSet<TypeDefinition>();     // the new module's matched types
+    static bool HideKeys;     // --holdout: match without save tags and save names (they are the truth it's scored on)
+
+    // --all: how much of the whole game matches between two builds (types, then their fields and methods).
+    // --holdout: the same without save tags and save names, scored against the tag truth (types with the same unique
+    // tag in both builds: the game must keep tags, old saves store them). Lists go to <out> if given.
+    static int WholeGame(bool holdout, string oldPath, string newPath, string outPath)
+    {
+        var a = ModuleDefinition.ReadModule(oldPath); var b = ModuleDefinition.ReadModule(newPath);
+        HideKeys = holdout;
+        var map = MatchTypes(a, b);
+        var ta = a.GetTypes().Where(t => GameMap.Scrambled(t.Name)).ToList();
+        var lines = new List<string>();
+        if (holdout)
+        {
+            var tb = b.GetTypes().Where(t => Tag(t) != null).GroupBy(Tag).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
+            int ok = 0, wrong = 0, none = 0;
+            foreach (var t in ta.Where(t => Tag(t) != null).GroupBy(Tag).Where(g => g.Count() == 1).Select(g => g.First()))
+            {
+                TypeDefinition truth; if (!tb.TryGetValue(Tag(t), out truth)) continue;
+                TypeDefinition got; if (!map.TryGetValue(t, out got)) { none++; lines.Add("NONE  " + t.FullName + " (" + Tag(t) + ") should be " + truth.FullName); }
+                else if (got == truth) ok++;
+                else { wrong++; lines.Add("WRONG " + t.FullName + " (" + Tag(t) + ") -> " + got.FullName + ", should be " + truth.FullName); }
+            }
+            Console.WriteLine("holdout (no tags, no save names), scored on tagged types: " + ok + " right, " + wrong + " wrong, " + none + " unmatched, of " + (ok + wrong + none));
+        }
+        int types = 0, typesHit = 0, fields = 0, fieldsHit = 0, methods = 0, methodsHit = 0;
+        foreach (var t in ta)
+        {
+            types++;
+            TypeDefinition nt; if (!map.TryGetValue(t, out nt)) { lines.Add("TYPE? " + t.FullName); continue; }
+            typesHit++;
+            foreach (var f in t.Fields) { fields++; if (MatchField(f, nt, map) != null) fieldsHit++; }
+            foreach (var m in t.Methods) { methods++; if (MatchMethod(m, nt, map) != null) methodsHit++; }
+        }
+        Console.WriteLine("scrambled types in the old build: " + types + "; matched " + typesHit + " (" + (100 * typesHit / Math.Max(1, types)) + "%)");
+        Console.WriteLine("in matched types: fields " + fieldsHit + "/" + fields + " (" + (100 * fieldsHit / Math.Max(1, fields)) + "%), methods " + methodsHit + "/" + methods + " (" + (100 * methodsHit / Math.Max(1, methods)) + "%)");
+        Console.WriteLine("new build: " + b.GetTypes().Count(t => GameMap.Scrambled(t.Name)) + " scrambled types");
+        if (outPath != null) System.IO.File.WriteAllLines(outPath, lines);
+        return 0;
+    }
 
     static string Tag(TypeDefinition t)
     {

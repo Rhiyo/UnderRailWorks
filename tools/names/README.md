@@ -13,6 +13,27 @@ UnderRail's types and members have scrambled names that change with each game bu
   (base types, signatures and field types in terms of types matched so far, repeated until nothing changes), then
   members by kept name, save name, signature and body (opcodes, strings, framework calls).
 - `test-remap.sh [seeds]`: scrambles a copy of the game (every scrambled name replaced at random, as a new build
-  would) and checks Remap's answers against the scrambler's record. Nov 2026: 324 of 324 right (after the content API), 162 of 162 before. A real
+  would) and checks Remap's answers against the scrambler's record. Nov 2026: 514 of 514 right (Nov 29), 324 of 324 after the content API, 162 of 162 before. A real
   update also changes code, which this doesn't simulate: changed members come out UNMATCHED (fix by hand), and
   `GameNames.Check` at startup catches anything else.
+
+## Whole game, across a real update (measured Nov 29 2026)
+
+`mono Remap.exe --all old.exe new.exe [list]` matches every scrambled type of the old build, then their fields and
+methods. `--holdout` does the same without save tags and save names, then scores the answers on the tagged types
+(the game must keep tags: old saves store them). The old build came from Steam's public `v1.2.0.23` branch (depot
+250521, manifest 2191525044638884374; `underrail.exe` MD5 24bd10676c43c4620c17afa877b906d3), downloaded with
+DepotDownloader `-filelist` (needs the owner's login) or the Steam console's `download_depot`. A `legacy` branch has
+1.1.1.6.
+
+1.2.0.23 -> 1.3.1.2 (the anniversary update, real code changes):
+- `--all`: 7,180 of 8,598 scrambled types matched (83%). In the matched types: fields 99% (15,608/15,716), methods
+  99% (46,326/46,410).
+- `--holdout`: 3,275 right, **0 wrong**, 633 unmatched, of 3,908 tagged types. The shape matching answers 84% of the
+  time and was never wrong.
+- Unmatched (1,418): 503 compiler-generated nested types (closures, iterators: nobody targets them by name), 892
+  top-level (330 of them tagged), holding 4,941 of 51,738 methods (10%). Some were removed in 1.3 (the console
+  classes went in 1.3.0.15).
+- Found and fixed by this run: nested types were matched by name as if their names were kept (`b2n/a` paired with
+  whatever was `b2n/a` in the new build; 314 tagged types keep their scrambled name across these builds by chance).
+  The scramble test never repeats names, so it couldn't see it.
