@@ -86,10 +86,10 @@ namespace UnderRailWorks
 
     public static partial class GameEvents
     {
-        // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
-        // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
         // The player accepted the character screen after a level-up (the points they spent are in their character).
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("LevelUpAccepted");
+        // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
+        // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
         [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened");
     }
 }

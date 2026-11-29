@@ -195,8 +195,8 @@ public sealed partial class Character
     internal bool HasGear(acd gear) { var d = Data; return d != null && ReferenceEquals(d.Gear, gear); }
     Inventory inventory;
 
-    // Its personal attitude to the player (overrides its faction's), as the game's scripts set it.
     public override string ToString() { try { return Name ?? "?"; } catch { return "?"; } }
+    // Its personal attitude to the player (overrides its faction's), as the game's scripts set it.
     public Attitude AttitudeToPlayer { get { return Attitude; } }
     // How it stands towards another character (its own override for the other's faction, else the faction table),
     // e.g. whether an enemy would fight the player's ally. None for non-characters.

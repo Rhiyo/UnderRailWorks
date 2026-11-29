@@ -45,6 +45,15 @@ static class ApiSurface
     static bool Preview(ICustomAttributeProvider p) { return p != null && p.HasCustomAttributes && p.CustomAttributes.Any(a => a.AttributeType.Name == "PreviewAttribute"); }
     static bool PreviewType(TypeDefinition t) { for (; t != null; t = t.DeclaringType) if (Preview(t)) return true; return false; }
     static readonly List<string> Previews = new List<string>();
+    static bool Docs;
+    static string Mark(bool preview) { return Docs && preview ? " [preview]" : ""; }
+    static string DocName(TypeDefinition t)
+    {
+        var name = t.Name.Split('`')[0];
+        var own = t.GenericParameters.Where(g => t.DeclaringType == null || !t.DeclaringType.GenericParameters.Any(d => d.Name == g.Name)).Select(g => g.Name).ToList();
+        if (own.Count > 0) name += "<" + string.Join(", ", own) + ">";
+        return (t.DeclaringType != null ? DocName(t.DeclaringType) : t.Namespace) + "." + name;
+    }
 
     static bool Api(TypeDefinition t) { var ns = t; while (ns.DeclaringType != null) ns = ns.DeclaringType; return ns.Namespace == "UnderRailWorks"; }
 
@@ -59,6 +68,9 @@ static class ApiSurface
     static int Main(string[] args)
     {
         if (args[0] == "--check") return Check(args[1], args[2], args.Contains("--release"));
+        // --docs <dll> <out>: everything public for the reference (tools/apidoc), Preview parts too (marked " [preview]"),
+        // generic types written as in C# (Hook<T>); not the versioned surface.
+        if (args[0] == "--docs") { Docs = true; File.WriteAllLines(args[2], Surface(args[1])); return 0; }
         var lines = Surface(args[0]);
         File.WriteAllLines(args[1], lines);
         if (args.Length > 2) File.WriteAllLines(args[2], Leaks.OrderBy(x => x));
@@ -99,30 +111,31 @@ static class ApiSurface
         var lines = new List<string>();
         foreach (var t in asm.MainModule.GetTypes().Where(t => Visible(t) && Api(t)))
         {
-            if (PreviewType(t)) { Previews.Add(t.FullName.Replace("/", ".")); continue; }
-            var tn = t.FullName.Replace("/", ".");
+            bool typePreview = PreviewType(t);
+            if (typePreview && !Docs) { Previews.Add(t.FullName.Replace("/", ".")); continue; }
+            var tn = Docs ? DocName(t) : t.FullName.Replace("/", ".");
             string kind = t.IsEnum ? "enum" : t.IsInterface ? "interface" : t.IsValueType ? "struct" : t.IsAbstract && t.IsSealed ? "static class" : t.IsAbstract ? "abstract class" : t.IsSealed ? "sealed class" : "class";
             lines.Add(tn + " :: " + kind + (t.BaseType != null && t.BaseType.FullName != "System.Object" && !t.IsEnum && !t.IsValueType ? " : " + N(t.BaseType, tn) : "")
-                + (t.Interfaces.Count > 0 ? " (" + string.Join(", ", t.Interfaces.Select(i => N(i.InterfaceType, tn)).OrderBy(x => x)) + ")" : ""));
+                + (t.Interfaces.Count > 0 ? " (" + string.Join(", ", t.Interfaces.Select(i => N(i.InterfaceType, tn)).OrderBy(x => x)) + ")" : "") + Mark(typePreview));
             if (t.IsEnum) { foreach (var f in t.Fields.Where(f => f.IsStatic && f.IsPublic)) lines.Add(tn + " :: " + f.Name + " = " + f.Constant); continue; }
-            foreach (var f in t.Fields.Where(f => Visible(f) && !Preview(f))) lines.Add(tn + " :: " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name + (f.HasConstant ? " = " + f.Constant : ""));
+            foreach (var f in t.Fields.Where(f => Visible(f) && (Docs || !Preview(f)))) lines.Add(Mark(Preview(f)).Length > 0 ? tn + " :: [preview] " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name : tn + " :: " + (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : f.HasConstant ? "const " : "") + "field " + N(f.FieldType, tn + "." + f.Name) + " " + f.Name + (f.HasConstant ? " = " + f.Constant : ""));
             foreach (var p in t.Properties)
             {
                 var g = p.GetMethod != null && Visible(p.GetMethod); var s = p.SetMethod != null && Visible(p.SetMethod);
                 if (!g && !s) continue;
-                if (Preview(p)) { Previews.Add(tn + "." + p.Name); continue; }
-                var st = (p.GetMethod ?? p.SetMethod).IsStatic ? "static " : "";
+                if (Preview(p) && !Docs) { Previews.Add(tn + "." + p.Name); continue; }
+                var st = (Docs && Preview(p) ? "[preview] " : "") + ((p.GetMethod ?? p.SetMethod).IsStatic ? "static " : "");
                 lines.Add(tn + " :: " + st + "property " + N(p.PropertyType, tn + "." + p.Name) + " " + p.Name + (p.HasParameters ? "[" + string.Join(", ", p.Parameters.Select(x => N(x.ParameterType, tn + "." + p.Name))) + "]" : "") + " {" + (g ? " get;" : "") + (s ? " set;" : "") + " }");
             }
-            foreach (var e in t.Events) { if (e.AddMethod == null || !Visible(e.AddMethod)) continue; if (Preview(e)) { Previews.Add(tn + "." + e.Name); continue; } lines.Add(tn + " :: " + (e.AddMethod.IsStatic ? "static " : "") + "event " + N(e.EventType, tn + "." + e.Name) + " " + e.Name); }
+            foreach (var e in t.Events) { if (e.AddMethod == null || !Visible(e.AddMethod)) continue; if (Preview(e) && !Docs) { Previews.Add(tn + "." + e.Name); continue; } lines.Add(tn + " :: " + (Docs && Preview(e) ? "[preview] " : "") + (e.AddMethod.IsStatic ? "static " : "") + "event " + N(e.EventType, tn + "." + e.Name) + " " + e.Name); }
             foreach (var m in t.Methods.Where(Visible))
             {
                 if (m.IsGetter || m.IsSetter || m.IsAddOn || m.IsRemoveOn) continue;
-                if (Preview(m)) { Previews.Add(tn + "." + m.Name); continue; }
+                if (Preview(m) && !Docs) { Previews.Add(tn + "." + m.Name); continue; }
                 var where = tn + "." + m.Name;
-                var ps = string.Join(", ", m.Parameters.Select(x => (x.IsOut ? "out " : "") + N(x.ParameterType, where) + (x.HasDefault ? " = " + (x.Constant ?? "null") : "")));
+                var ps = string.Join(", ", m.Parameters.Select(x => (x.IsOut ? "out " : "") + (Docs && x.CustomAttributes.Any(c => c.AttributeType.Name == "ParamArrayAttribute") ? "params " : "") + N(x.ParameterType, where) + (Docs ? " " + x.Name : "") + (x.HasDefault ? " = " + (x.Constant == null ? "null" : Docs && x.Constant is string ? "\"" + x.Constant + "\"" : x.Constant) : "")));
                 var gen = m.HasGenericParameters ? "<" + string.Join(", ", m.GenericParameters.Select(x => x.Name)) + ">" : "";
-                lines.Add(tn + " :: " + (m.IsStatic ? "static " : "") + (m.IsAbstract ? "abstract " : m.IsVirtual && !m.IsFinal && !t.IsSealed ? "virtual " : "") + (m.IsConstructor ? "ctor" : "method " + N(m.ReturnType, where) + " " + m.Name) + gen + "(" + ps + ")");
+                lines.Add(tn + " :: " + (Docs && Preview(m) ? "[preview] " : "") + (m.IsStatic ? "static " : "") + (m.IsAbstract ? "abstract " : m.IsVirtual && !m.IsFinal && !t.IsSealed ? "virtual " : "") + (m.IsConstructor ? "ctor" : "method " + N(m.ReturnType, where) + " " + m.Name) + gen + "(" + ps + ")");
             }
         }
         // A stable member can't use a preview type (it would freeze it through the back door).

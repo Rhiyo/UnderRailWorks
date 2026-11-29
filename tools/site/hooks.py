@@ -1,19 +1,43 @@
 # MkDocs hook for the documentation site (mkdocs.yml, .github/workflows/docs.yml).
 # At build time, in memory (nothing is written into docs/ or committed):
-# - docs/API.md is split into one page per type (api/<Type>.md) plus api/index.md (the "which to use" table and
-#   every type grouped by first letter); the API reference nav section lists them all. API.md itself isn't published.
+# - docs/API.md is split into one page per type (api/<Type>.md) plus api/index.md (the "which to use" table and every
+#   type grouped by area, from tools/site/areas.txt); the API reference nav has a section per area. API.md itself isn't
+#   published. A type in no area, or an area naming a type that doesn't exist, is a warning (an error with --strict, as
+#   the Docs workflow builds): new API gets filed.
 # - UI.md (repo root) is published as UI.md.
 # - Links to API.md and ../UI.md in the other pages are pointed at those pages.
+import logging
 import os
 import re
 
 from mkdocs.structure.files import File
 
+log = logging.getLogger('mkdocs.plugins.underrailworks')
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-HEADING = re.compile(r'^## (.+?)(?:  _\((\w+), ([\w.]+)\)_)?(  \*\*Preview\*\*.*)?$')
+HEADING = re.compile(r'^## (.+?)(?:  _\((\w+), ([^)]+)\)_)?(  \*\*Preview\*\*.*)?$')
 
 _pages = {}  # src_uri -> markdown
 _types = []  # (name, kind, file, preview, summary, src_uri)
+_areas = []  # (title, description, [type names]) from tools/site/areas.txt, in its order
+
+
+def _read_areas():
+    # tools/site/areas.txt: "[Area title] One-line description." then the area's types, comma-separated, on the lines
+    # below; "#" starts a comment.
+    _areas.clear()
+    path = os.path.join(ROOT, 'tools', 'site', 'areas.txt')
+    if not os.path.exists(path):
+        return
+    for raw in open(path, encoding='utf-8'):
+        line = raw.split('#', 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r'^\[(.+?)\]\s*(.*)$', line)
+        if m:
+            _areas.append((m.group(1).strip(), m.group(2).strip(), []))
+        elif _areas:
+            _areas[-1][2].extend(t.strip() for t in line.split(',') if t.strip())
 
 
 def _file_name(name):
@@ -22,6 +46,13 @@ def _file_name(name):
 
 def _html(name):
     return name.replace('<', '&lt;').replace('>', '&gt;')
+
+
+_groups = []  # (title, description, [type tuples]) as shown
+
+
+def _anchor(title):
+    return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
 
 
 def _summary(text):
@@ -59,18 +90,32 @@ def _split_api():
         page = head + body + ['', '[All types](index.md)', '']
         _pages[uri] = '\n'.join(page)
     intro_text = '\n'.join(intro).strip().replace('docs/Versioning.md', '[Versioning](../Versioning.md)')
-    out = ['# API reference', '', intro_text, ''] + extra + ['## All types', '']
-    letters = sorted(set(n[0].upper() for n, *_ in _types))
-    out.append(' '.join('[' + l + '](#' + l.lower() + ')' for l in letters))
+    _read_areas()
+    by_name = {t[0]: t for t in _types}
+    filed = set()
+    for title, _, names in _areas:
+        for n in names:
+            if n not in by_name:
+                log.warning('tools/site/areas.txt: [%s] names %s, which is not a type in docs/API.md', title, n)
+            filed.add(n)
+    unfiled = sorted((n for n in by_name if n not in filed), key=str.lower)
+    for n in unfiled:
+        log.warning('API type %s is in no area of tools/site/areas.txt: add it to one', n)
+    groups = [(t, d, [by_name[n] for n in names if n in by_name]) for t, d, names in _areas]
+    if unfiled:
+        groups.append(('Other', 'Not filed under an area yet.', [by_name[n] for n in unfiled]))
+    _groups[:] = groups
+    out = ['# API reference', '', intro_text, ''] + extra + ['## By area', '']
+    out.append(' · '.join('[' + t + '](#' + _anchor(t) + ')' for t, _, _ in groups))
     out.append('')
-    for l in letters:
-        out += ['### ' + l, '', '| Type | Kind | Source | |', '|---|---|---|---|']
-        for name, kind, src, preview, summary, uri in sorted(_types, key=lambda t: t[0].lower()):
-            if name[0].upper() != l:
-                continue
+    for title, desc, types in groups:
+        out += ['### ' + title, '']
+        if desc:
+            out += [desc, '']
+        out += ['| Type | Kind | |', '|---|---|---|']
+        for name, kind, src, preview, summary, uri in types:
             note = ('**Preview** ' if preview else '') + summary.replace('|', '\\|')
-            out.append('| [' + _html(name) + '](' + uri[4:] + ') | ' + kind
-                       + ' | `' + src + '` | ' + note + ' |')
+            out.append('| [' + _html(name) + '](' + uri[4:] + ') | ' + kind + ' | ' + note + ' |')
         out.append('')
     _pages['api/index.md'] = '\n'.join(out)
     _pages['UI.md'] = open(os.path.join(ROOT, 'UI.md'), encoding='utf-8').read()
@@ -82,7 +127,7 @@ def on_config(config, **kwargs):
     for i, item in enumerate(nav):
         if isinstance(item, dict) and list(item.values()) == ['api/index.md']:
             title = list(item.keys())[0]
-            children = ['api/index.md'] + [{n: uri} for n, _, _, _, _, uri in sorted(_types, key=lambda t: t[0].lower())]
+            children = ['api/index.md'] + [{t: [{n: uri} for n, _, _, _, _, uri in types]} for t, _, types in _groups]
             nav[i] = {title: children}
     return config
 

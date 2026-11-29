@@ -231,6 +231,7 @@ mod Cookbook "$HERE/build/Mods" "$HERE/tools/cookbook/Cookbook.cs"
 python3 "$HERE/tools/cookbook/cookbook.py" >/dev/null || echo "docs/Cookbook.md not written" >&2
 # The API reference (docs/API.md) from the source comments.
 MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/ApiSurface.exe" "$WORKS" "$HERE/build/api-now.txt" >/dev/null || echo "build/api-now.txt not written" >&2
+MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/ApiSurface.exe" --docs "$WORKS" "$HERE/build/api-docs.txt" >/dev/null || echo "build/api-docs.txt not written" >&2
 # Which stable API members the tests exercise (the test mods smoke.sh and drawing.sh load), which only shipped mods use, which nothing
 # (docs/Versioning.md "Behaviour"): build/api-coverage.txt.
 mcs -nologo -out:"$HERE/build/ApiUse.exe" -r:"$CECIL" "$HERE/tools/apicheck/ApiUse.cs" || { echo "ApiUse didn't build" >&2; exit 1; }

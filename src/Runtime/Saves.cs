@@ -53,7 +53,6 @@ public static partial class GameEvents
     public static readonly Hook<Action<string, QuestState>> QuestChanged = new Hook<Action<string, QuestState>>("QuestChanged");
     // The barter screen opened with a merchant.
     public static readonly Hook<Action<Character>> TradeOpened = new Hook<Action<Character>>("TradeOpened");
-    // A character died.
     // The player character is about to be exported (path: the .char being written): write what should travel with it
     // into CharacterData. And a new game started with an imported character: its CharacterData is there now.
     public static readonly Hook<Action<string>> CharacterExporting = new Hook<Action<string>>("CharacterExporting");
