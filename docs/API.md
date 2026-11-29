@@ -638,6 +638,16 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static bool Paused` — The game is paused (a dialog, the menu, the character sheet...); nothing in the world moves.
 - `static bool InTurnBasedCombat`
 
+## GameCode  _(class, GameCode.cs)_
+
+- `static bool Available` — The map is there and made for the game running.
+- `static string MapVersion` — The game version the map was made for (null: no map).
+- `static Type Type(string name)`
+- `static FieldInfo Field(string type, string field)`
+- `static MethodBase Method(string type, string method)` — A method or constructor (MethodInfo or ConstructorInfo).
+- `static string NameOf(Type t)` — The stable name of a game type ("ZoneTransitionTrigger", "T01234"), or of a member ("T01234.M3"); null if it isn't the game's or there's no map.
+- `static string NameOf(MemberInfo m)`
+
 ## GameEvents  _(class, Activities.cs)_
 
 - `static readonly Hook<Action<TimeSpan>> GameTimeAdvanced = new Hook<Action<TimeSpan>>("GameTimeAdvanced")` — Game time passed this frame (not while paused): the scaled delta.

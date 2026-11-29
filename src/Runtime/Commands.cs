@@ -341,6 +341,14 @@ namespace UnderRailWorks
             });
             Add("UnderRailWorks", "works.dialog", "works.dialog <name>: writes an outline of a game dialog (lines, conditions, effects), e.g. works.dialog characters\\cc_jyles", a => a.Length == 0 ? "which dialog?" : "written: " + (Dialogs.WriteDescription(a[0]) ?? "no such dialog"));
             Add("UnderRailWorks", "works.split", "works.split: the game's own split-stack popup (for comparing Ui.AskNumber)", a => { CloseConsole(); UiPopups.RawSplit(10); return "split"; });
+            Add("UnderRailWorks", "works.gamecode", "works.gamecode <name> [member] | of <scrambled type> | check: the game's code under stable names (GameCode)", a =>
+            {
+                if (a.Length == 0) return "map " + (GameCode.MapVersion ?? "none") + (GameCode.Available ? "" : " (unavailable)");
+                if (a[0] == "check") return GameCode.CheckAll();
+                if (a[0] == "of" && a.Length > 1) { var t = typeof(cnk).Assembly.GetType(a[1].Replace('/', '+'), false); return t == null ? "no such type" : a[1] + " = " + (GameCode.NameOf(t) ?? "?"); }
+                if (a.Length > 1) { var m = (System.Reflection.MemberInfo)GameCode.Field(a[0], a[1]) ?? GameCode.Method(a[0], a[1]); return m == null ? "not found" : a[0] + "." + a[1] + " = " + m.DeclaringType.FullName + "." + m.Name + " " + m; }
+                var ty = GameCode.Type(a[0]); return ty == null ? "not found" : a[0] + " = " + ty.FullName;
+            });
             Add("UnderRailWorks", "works.content", "works.content: writes UnderRailWorks-content.txt (item paths, blueprints, stores...)", a => "written: " + ContentIndex.Write());
         }
     }

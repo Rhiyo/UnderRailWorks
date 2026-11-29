@@ -19,6 +19,8 @@ static class Remap
     static int Main(string[] args)
     {
         if (args[0] == "--scramble") return Scramble(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 1);
+        if (args[0] == "--check-map") return CheckMap(args[1], args[2], args[3], args[4], args[5]);
+        if (args[0] == "--map") return NameMap.Run(args[1], args[2], args[3], args.Length > 6 && args[4] == "--from" ? args[5] : null, args.Length > 6 ? args[6] : null);
         if (args[0] == "--all" || args[0] == "--holdout") return WholeGame(args[0] == "--holdout", args[1], args[2], args.Length > 3 ? args[3] : null);
         var oldModule = ModuleDefinition.ReadModule(args[0]);
         var newModule = ModuleDefinition.ReadModule(args[1]);
@@ -105,6 +107,25 @@ static class Remap
         };
         // Kept names: only when no part of the path is scrambled (a nested "a" in a scrambled "b2n" is scrambled too:
         // matching it by name paired unrelated types whose scrambled names happened to repeat across builds).
+        Action<Func<TypeDefinition, string>, Func<TypeDefinition, string>> byKey2 = (keyA, keyB) =>
+        {
+            var ib = tb.Where(t => !taken.Contains(t)).GroupBy(keyB).Where(g => g.Key != null && g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
+            foreach (var g in ta.Where(t => !map.ContainsKey(t)).GroupBy(keyA).Where(g => g.Key != null && g.Count() == 1))
+            {
+                TypeDefinition m;
+                if (ib.TryGetValue(g.Key, out m)) { map[g.First()] = m; taken.Add(m); }
+            }
+        };
+        Action<Func<TypeDefinition, string>> byOrder = key =>
+        {
+            var gb = tb.Where(t => !taken.Contains(t)).GroupBy(key).Where(g => g.Key != null).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var g in ta.Where(t => !map.ContainsKey(t)).GroupBy(key).Where(g => g.Key != null && g.Count() > 1))
+            {
+                List<TypeDefinition> other; if (!gb.TryGetValue(g.Key, out other) || other.Count != g.Count()) continue;
+                var mine = g.ToList();
+                for (int i = 0; i < mine.Count; i++) { map[mine[i]] = other[i]; taken.Add(other[i]); }
+            }
+        };
         byKey(t => { for (var x = t; x != null; x = x.DeclaringType) if (GameMap.Scrambled(x.Name)) return null; return t.FullName; });
         if (!HideKeys)
         {
@@ -121,12 +142,86 @@ static class Remap
             byKey(t => Shape(t, map, false));
             byKey(t => OneString(t, map));
             byKey(t => t.DeclaringType != null && map.ContainsKey(t.DeclaringType) ? "nested:" + map[t.DeclaringType].FullName + ":" + Shape(t, map, false) : null);
-            if (map.Count == before) break;
+            if (map.Count == before)
+            {
+                // Look-alikes (the same shape, e.g. compiler-made closures): when a shape has as many unmatched types
+                // in both builds, they pair in declaration order (the obfuscator keeps it). Then the rounds go on.
+                byKey2(Users(ta, map, false), Users(tb, map, true));
+                if (map.Count == before) byOrder(t => Shape(t, map, true));
+                if (map.Count == before) byOrder(t => t.DeclaringType != null && map.ContainsKey(t.DeclaringType) ? "nested:" + map[t.DeclaringType].FullName + ":" + Shape(t, map, false) : null);
+                if (map.Count == before) break;
+            }
         }
         return map;
     }
 
     static readonly HashSet<TypeDefinition> Taken = new HashSet<TypeDefinition>();     // the new module's matched types
+    // A type known by who uses it (tiny types and interfaces say little themselves): the matched types that derive
+    // from or implement it, hold a field of it, or take or return it in a method, as "user:member", in terms of the
+    // match. Built per module (one pass over its types); the key function looks a type up.
+    static Func<TypeDefinition, string> Users(List<TypeDefinition> all, Dictionary<TypeDefinition, TypeDefinition> map, bool forB)
+    {
+        var inv = forB ? map.ToDictionary(kv => kv.Value, kv => kv.Key) : null;
+        Func<TypeDefinition, string> id = t => { if (t == null) return null; TypeDefinition k = forB ? (inv.TryGetValue(t, out k) ? k : null) : (map.ContainsKey(t) ? t : null); return k == null ? null : k.FullName; };
+        var uses = new Dictionary<TypeDefinition, List<string>>();
+        Action<TypeReference, string> note = (r, how) =>
+        {
+            if (r == null) return; var e = r.GetElementType(); var d = e as TypeDefinition ?? (e.Scope is ModuleDefinition ? e.Resolve() : null);     // the game's own types only
+            if (d == null || d.Module != all[0].Module) return;
+            List<string> l; if (!uses.TryGetValue(d, out l)) uses[d] = l = new List<string>(); l.Add(how);
+        };
+        foreach (var t in all)
+        {
+            var me = id(t); if (me == null) continue;
+            note(t.BaseType, me + ":base");
+            foreach (var i in t.Interfaces) note(i.InterfaceType, me + ":impl");
+            int n = 0; foreach (var f in t.Fields) note(f.FieldType, me + ":f" + (n++));
+            n = 0; foreach (var m in t.Methods) { note(m.ReturnType, me + ":r" + n); int k = 0; foreach (var p in m.Parameters) note(p.ParameterType, me + ":m" + n + "p" + (k++)); n++; }
+        }
+        return t => { List<string> l; return uses.TryGetValue(t, out l) && l.Count > 0 ? "users:" + string.Join("|", l.OrderBy(x => x, StringComparer.Ordinal)) : null; };
+    }
+
+    // For NameMap: the whole type match, and a member's partner in its matched type.
+    internal static Dictionary<TypeDefinition, TypeDefinition> MatchAll(ModuleDefinition a, ModuleDefinition b) { Taken.Clear(); return MatchTypes(a, b); }
+    internal static FieldDefinition MatchFieldIn(FieldDefinition f, TypeDefinition nt, Dictionary<TypeDefinition, TypeDefinition> map) { return MatchField(f, nt, map); }
+    internal static MethodDefinition MatchMethodIn(MethodDefinition m, TypeDefinition nt, Dictionary<TypeDefinition, TypeDefinition> map) { return MatchMethod(m, nt, map); }
+
+    // --check-map old.exe old.tsv new.exe new.tsv truth: a map carried to a scrambled copy (Remap --scramble writes
+    // the truth) checked: every carried name must point at what the scrambler made of the old thing.
+    static int CheckMap(string oldExe, string oldMap, string newExe, string newMap, string truthPath)
+    {
+        var a = ModuleDefinition.ReadModule(oldExe); var b = ModuleDefinition.ReadModule(newExe);
+        var truth = new Dictionary<string, string>();
+        foreach (var l in System.IO.File.ReadLines(truthPath)) { var i = l.LastIndexOf(' '); truth[l.Substring(0, i)] = l.Substring(i + 1); }
+        Func<string, Dictionary<string, string[]>> read = p => System.IO.File.ReadLines(p).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'))
+            .GroupBy(c => c[0] + "\n" + c[1] + "\n" + c[2]).ToDictionary(g => g.Key, g => g.First());
+        var om = read(oldMap); var nm = read(newMap);
+        var ta = a.GetTypes().ToDictionary(t => NameMap.Scrambled(t)); var tb = b.GetTypes().ToDictionary(t => NameMap.Scrambled(t));
+        // A type's expected new full name: its own rename, else its name under its outer type's (nested kept names).
+        Func<TypeDefinition, string> expectType = null;
+        expectType = t => { string r; if (truth.TryGetValue("type " + t.FullName, out r)) return r; return t.DeclaringType == null ? t.FullName : expectType(t.DeclaringType) + "/" + t.Name; };
+        int ok = 0, wrong = 0, lost = 0; var bad = new List<string>();
+        foreach (var kv in om)
+        {
+            var o = kv.Value; string[] n;
+            if (!nm.TryGetValue(kv.Key, out n) || n[6] != "carried") { lost++; continue; }
+            TypeDefinition ot, nt; ta.TryGetValue(o[0] == "type" ? o[3] : om["type\n" + o[1] + "\n"][3], out ot); tb.TryGetValue(o[0] == "type" ? n[3] : nm["type\n" + n[1] + "\n"][3], out nt);
+            string expect, got;
+            if (o[0] == "type") { expect = expectType(ot); got = nt == null ? "?" : nt.FullName; }
+            else if (o[0] == "field") { string r; expect = truth.TryGetValue("field " + ot.FullName + "." + o[3], out r) ? r : o[3]; got = n[3]; }
+            else
+            {
+                var m = ot.Methods.FirstOrDefault(x => x.Name == o[3] && NameMap.Sig(x) == o[4]);
+                string r; expect = m != null && truth.TryGetValue("method " + ot.FullName + "." + Exact(m), out r) ? r : o[3]; got = n[3];
+            }
+            if (o[0] != "type") { var et = expectType(ot); if (nt == null || nt.FullName != et) { expect += " in " + et; got += " in " + (nt == null ? "?" : nt.FullName); } }
+            if (expect == got) ok++; else { wrong++; if (bad.Count < 15) bad.Add(kv.Key.Replace("\n", " ") + ": " + got + ", should be " + expect); }
+        }
+        Console.WriteLine("carried names checked: " + ok + " right, " + wrong + " wrong, " + lost + " not carried, of " + om.Count);
+        foreach (var x in bad) Console.WriteLine("  WRONG " + x);
+        return wrong == 0 ? 0 : 1;
+    }
+
     static bool HideKeys;     // --holdout: match without save tags and save names (they are the truth it's scored on)
 
     // --all: how much of the whole game matches between two builds (types, then their fields and methods).
@@ -262,7 +357,8 @@ static class Remap
         var byName = nt.Fields.FirstOrDefault(x => x.Name == f.Name && !GameMap.Scrambled(Bare(f.Name)));
         if (byName != null) return byName;
         string save = FieldSaveName(f);
-        if (save != null) { var s = nt.Fields.FirstOrDefault(x => FieldSaveName(x) == save); if (s != null) return s; }
+        // Only when the save name is the field's alone on both sides (the save code's reading can give two fields one name).
+        if (save != null && f.DeclaringType.Fields.Count(x => FieldSaveName(x) == save) == 1) { var s = nt.Fields.Where(x => FieldSaveName(x) == save).ToList(); if (s.Count == 1) return s[0]; }
         Func<FieldDefinition, bool, string> key = (x, b) => (x.IsStatic ? "s" : "") + Name(x.FieldType, map, b) + (x.HasConstant ? "=" + x.Constant : "");
         var same = f.DeclaringType.Fields.Where(x => key(x, false) == key(f, false)).ToList();
         var cands = nt.Fields.Where(x => key(x, true) == key(f, false)).ToList();

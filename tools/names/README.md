@@ -37,3 +37,33 @@ DepotDownloader `-filelist` (needs the owner's login) or the Steam console's `do
 - Found and fixed by this run: nested types were matched by name as if their names were kept (`b2n/a` paired with
   whatever was `b2n/a` in the new build; 314 tagged types keep their scrambled name across these builds by chance).
   The scramble test never repeats names, so it couldn't see it.
+
+## Stable names for the whole game: the name map (Nov 29 2026)
+
+As Fabric's "intermediary" names for Minecraft: every type, field and method of the game gets a name that stays the
+same across builds; Works' `GameCode` resolves them at run time (`src/Runtime/GameCode.cs`), so mods' Harmony
+patches on stable names survive updates.
+
+- `mono Remap.exe --map <underrail.exe> <version> <out.tsv> [--from <old.exe> <old.tsv>]` (`NameMap.cs`): a map;
+  with `--from`, carried from the old build's map (matched things keep their names, new ones get new names). Names:
+  the real name where the exe keeps it or its save code shows it, else `T00001`-style ids; members `F1`/`M1` per type
+  (kept names stay, overloads `#2`). Text (TSV): `type`/`field`/`method`, stable name, scrambled name, field type or
+  signature, source, `first`/`carried`/`new`.
+- `maps/names-<version>.tsv`: the committed maps, one per game build, each carried from the one before (names only,
+  no game code). `build.sh` ships the one whose MD5 matches the game it builds against as
+  `UnderRailWorks-names.tsv`; none: a warning, and GameCode returns nothing.
+- **After a game update:** `mono Remap.exe --map <new underrail.exe> <new version> maps/names-<new version>.tsv
+  --from <old underrail.exe> maps/names-<old version>.tsv`, then `works.gamecode check` in a game run: every name
+  must resolve.
+- Tests:
+  - `test-namemap.sh [seeds]` carries the map to a scrambled copy and checks every carried name against the
+    scrambler's record (`--check-map`).
+  - Nov 29: 76,474 right, **0 wrong**, 3,603 not carried, of 80,077 (seeds 1-3).
+  - Real update 1.2.0.23 -> 1.3.1.2: all 3,477 tagged types kept their stable name (0 different, 0 lost);
+    948/948 fields with save names.
+  - `works.gamecode check` in game (1.3.1.2, 64-bit FNA): 8,756/8,756 types, 71,321/71,321 members resolve.
+- The matcher grew three clues for this, all checked by the real-update holdout (0 wrong; 3,765 of 3,908 tagged
+  types answered, 96%):
+  - look-alike types paired in declaration order when a shape has as many unmatched types on both sides;
+  - types known by who uses them (matched types deriving from, implementing, holding or passing them);
+  - save names used only when unique. A non-unique one paired the wrong bool field once.

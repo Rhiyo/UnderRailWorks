@@ -8,7 +8,7 @@ EXE=${GAME_EXE:-$HOME/.local/share/Steam/steamapps/common/Underrail/underrail.ex
 WORKS=$HERE/build/xna/UnderRailWorks.dll
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export MONO_PATH="$(dirname "$CECIL")"
-mcs -nologo -out:"$T/Remap.exe" -r:"$CECIL" "$HERE/tools/names/Remap.cs" "$HERE/tools/names/GameMap.cs" -main:Remap 2>&1 | grep -v warning || true
+mcs -nologo -out:"$T/Remap.exe" -r:"$CECIL" "$HERE/tools/names/Remap.cs" "$HERE/tools/names/GameMap.cs" "$HERE/tools/names/NameMap.cs" -main:Remap 2>&1 | grep -v warning || true
 fail=0
 for seed in ${@:-1 2 3}; do
   mono "$T/Remap.exe" --scramble "$EXE" "$T/s.exe" "$seed"

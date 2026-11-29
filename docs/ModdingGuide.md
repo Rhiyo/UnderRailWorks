@@ -69,9 +69,23 @@ In this order:
    patch instead of each making its own, clashing ones. Ask for it in Works too (2): an API mod that several mods use
    has proved its shape, and is the best candidate to move into Works.
 
-   Harmony on the game's types (by reflection, or by referencing the game yourself) breaks when the game updates and
-   you're on your own: keep it in one class, check every lookup for null and switch the feature off with a log line
-   when one is missing, and never touch saves this way. Make your own Harmony instance
+   **Find the game's code by stable name (`GameCode`), never by scrambled name.** The game's types and members are
+   scrambled (`cnk`, `tb.a`) and renamed in every game build, so a patch on scrambled names breaks with each update.
+   Works ships a name map that gives every type, field and method a name that stays the same: the real name where the
+   game shows it (`ZoneTransitionTrigger`), else an id (`T08069`, members `F1`, `M12`). When the game updates, Works
+   ships the map carried to the new build, and the same names find the moved code.
+
+   ```csharp
+   var draw = GameCode.Method("T08069", "Draw");     // the game's main class's Draw (tb.Draw in 1.3.1.2)
+   if (draw != null) harmony.Patch(draw, postfix: new HarmonyMethod(typeof(MyMod), nameof(AfterDraw)));
+   ```
+
+   Look names up in the game's console: `works.gamecode of tb` gives a scrambled type's stable name,
+   `works.gamecode T08069 Draw` what a stable name finds in this build. The map is `UnderRailWorks-names.tsv` (text,
+   one line per type or member, with its scrambled name and signature). Example: `examples/StableNames`.
+   A stable name can still go missing when the game removes or rewrites that code: check every lookup for null and
+   switch the feature off with a log line when one is missing (GameCode logs the name too), keep the patches in one
+   class, and never touch saves this way. Make your own Harmony instance
    (`new HarmonyLib.Harmony("YourMod")`, with `<UseHarmony>true</UseHarmony>` in the project); the Mods screen notes that
    the mod may break with a game update.
 

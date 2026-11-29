@@ -18,9 +18,18 @@ static class GameMap
 {
     static readonly Regex Prefixed = new Regex(@"^([A-Z][A-Za-z0-9]+)\+_?([A-Za-z0-9_]+)$"), Plain = new Regex(@"^_([A-Za-z][A-Za-z0-9_]*)$");
 
+    // The save-tag attribute ([eiz("ZTT")] in 1.3.1.2; its own name is scrambled too, so it changes per build): the
+    // scrambled attribute with one string argument that the most types carry.
+    public static string TagAttribute(ModuleDefinition module)
+    {
+        return module.GetTypes().SelectMany(t => t.CustomAttributes)
+            .Where(a => Scrambled(a.AttributeType.Name) && a.ConstructorArguments.Count == 1 && a.ConstructorArguments[0].Value is string)
+            .GroupBy(a => a.AttributeType.FullName).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+    }
+
     public static bool Scrambled(string name) { return name.Length <= 4 && Regex.IsMatch(name, @"^[a-z][a-z0-9]{0,3}$"); }
 
-    sealed class Info
+    public sealed class Info
     {
         public TypeDefinition Type;
         public readonly Dictionary<string, int> Votes = new Dictionary<string, int>();
@@ -31,13 +40,22 @@ static class GameMap
     static int Main(string[] args)
     {
         var module = ModuleDefinition.ReadModule(args[0]);
+        var infos = Analyse(module);
+        Write(infos, args[1]);
+        return 0;
+    }
+
+    // Every type with what the exe tells of its original name (kept names, the save code's prefixes) and fields.
+    public static Dictionary<TypeDefinition, Info> Analyse(ModuleDefinition module)
+    {
         var infos = new Dictionary<TypeDefinition, Info>();
         foreach (var t in module.GetTypes()) infos[t] = new Info { Type = t };
+        var tagType = TagAttribute(module);
 
         foreach (var info in infos.Values)
         {
             var t = info.Type;
-            var tag = t.CustomAttributes.FirstOrDefault(a => a.AttributeType.Name == "eiz" && a.ConstructorArguments.Count == 1);
+            var tag = t.CustomAttributes.FirstOrDefault(a => a.AttributeType.FullName == tagType && a.ConstructorArguments.Count == 1);
             if (tag != null) info.Tag = tag.ConstructorArguments[0].Value as string;
             foreach (var m in t.Methods.Where(m => m.HasBody))
             {
@@ -85,7 +103,12 @@ static class GameMap
             }
         }
 
-        using (var w = new StreamWriter(args[1]))
+        return infos;
+    }
+
+    static void Write(Dictionary<TypeDefinition, Info> infos, string path)
+    {
+        using (var w = new StreamWriter(path))
         {
             w.WriteLine("# scrambled\toriginal\tsource\ttag\tbase\tfields (scrambled=original)\tkept members");
             foreach (var info in infos.Values.OrderBy(i => i.Type.FullName, StringComparer.Ordinal))
@@ -105,7 +128,6 @@ static class GameMap
         Console.WriteLine("types " + all.Count + ", scrambled " + scrambled + ", named from save code " + all.Count(i => i.Source == "save")
             + ", with a save tag " + all.Count(i => i.Tag != null) + ", tag but no name " + all.Count(i => i.Tag != null && i.Source != "save" && Scrambled(i.Type.Name))
             + ", fields named " + all.Sum(i => i.Fields.Count));
-        return 0;
     }
 
     static void Vote(Info info, string name) { int n; info.Votes.TryGetValue(name, out n); info.Votes[name] = n + 1; }

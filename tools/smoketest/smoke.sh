@@ -31,6 +31,8 @@ printf 'wait 8\nworks.mod off GameText\nworks.mod on GameTextUser\nwt.load %s\n'
 cat > "$AUTO" <<'STEPS'
 wait 3
 works.health
+works.gamecode check
+works.gamecode of tb
 wt.money 50
 wt.bag
 wt.gear
@@ -83,6 +85,8 @@ check "a failed mod's registrations go"   "HalfBroken: what it registered before
 never "nothing of a failed mod runs"      "must never appear"
 check "Harmony use noted"                 "HelloWorks: patches code with Harmony"
 check "works.health"                      "console: works.health -> UnderRailWorks .*API"
+check "every stable name in the map resolves"  "console: works.gamecode check -> types ([0-9]+)/\\1, members ([0-9]+)/\\2, not found 0"
+check "a scrambled type's stable name"     "console: works.gamecode of tb -> tb = T08069"
 check "translations"                      "translation: Hello, player!"
 check "cross-mod calls"                   "cross-mod call: echo hi"
 check "a mod's own hook runs"             "mod hook: ran 3, until True"

@@ -1,0 +1,169 @@
+// UnderRailWorks: the game's code under stable names. The game's types and members have scrambled names (cnk, dka.a)
+// that change with every game build; a mod that patches them directly breaks on each update. Works ships a name map
+// (UnderRailWorks-names.tsv, made by tools/names: Remap --map) that gives every type, field and method of the game a
+// name that stays the same across builds: the real name where the game shows it (ZoneTransitionTrigger,
+// TimelapseVertigo.Common.Settings.DisplayResolution), else an id (T01234; members F1.., M1..). When the game updates,
+// the map is carried forward to the new build and the same names find the moved code.
+//   var t = GameCode.Type("ZoneTransitionTrigger");
+//   harmony.Patch(GameCode.Method("T01234", "M3"), postfix: new HarmonyMethod(typeof(MyMod), "After"));
+//   Log.Info(GameCode.NameOf(someType));     // a type's stable name, to find what to ask for
+// Prefer Works' API where it has what you need: it keeps working across updates by itself. GameCode is for the rest,
+// instead of scrambled names. A lookup that finds nothing returns null and is logged once with its name.
+// The map is made for one game build: on another build (until Works ships its map) everything returns null.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnderRailWorks.Internal;
+
+namespace UnderRailWorks
+{
+    [Preview("new: stable names for the game's code")]
+    public static class GameCode
+    {
+        // The map is there and made for the game running.
+        public static bool Available { get { Load(); return types != null; } }
+        // The game version the map was made for (null: no map).
+        public static string MapVersion { get { Load(); return mapVersion; } }
+
+        public static Type Type(string name)
+        {
+            Load();
+            if (types == null || name == null) return Missing(name, null);
+            string scrambled; if (!types.TryGetValue(name, out scrambled)) return Missing(name, null);
+            var t = Game.GetType(scrambled, false);
+            return t ?? Missing(name, null);
+        }
+
+        public static FieldInfo Field(string type, string field)
+        {
+            var t = Type(type);
+            Entry e; if (t == null || !members.TryGetValue(type + "\n" + field, out e) || e.Kind != 'f') { if (t != null) Missing(type + "." + field, null); return null; }
+            var all = t.GetFields(Every).Where(f => f.Name == e.Scrambled).ToList();
+            var f1 = all.FirstOrDefault(f => Key(f.FieldType) == e.Extra) ?? (all.Count == 1 ? all[0] : null);     // the patcher may retype a field
+            if (f1 == null) Missing(type + "." + field, null);
+            return f1;
+        }
+
+        // A method or constructor (MethodInfo or ConstructorInfo).
+        public static MethodBase Method(string type, string method)
+        {
+            var t = Type(type);
+            Entry e; if (t == null || !members.TryGetValue(type + "\n" + method, out e) || e.Kind != 'm') { if (t != null) Missing(type + "." + method, null); return null; }
+            var all = t.GetMethods(Every).Cast<MethodBase>().Concat(t.GetConstructors(Every)).Where(m => m.Name == e.Scrambled).ToList();
+            var m1 = all.FirstOrDefault(m => Sig(m) == e.Extra) ?? (all.Count == 1 ? all[0] : null);
+            if (m1 == null) Missing(type + "." + method, null);
+            return m1;
+        }
+
+        // The stable name of a game type ("ZoneTransitionTrigger", "T01234"), or of a member ("T01234.M3"); null if
+        // it isn't the game's or there's no map.
+        public static string NameOf(Type t)
+        {
+            Load();
+            string n; return t == null || byScrambled == null || t.Assembly != Game || !byScrambled.TryGetValue(t.FullName, out n) ? null : n;
+        }
+        public static string NameOf(MemberInfo m)
+        {
+            if (m == null) return null;
+            if (m is Type) return NameOf((Type)m);
+            var tn = NameOf(m.DeclaringType);
+            if (tn == null) return null;
+            var key = m is FieldInfo ? "f\n" + m.Name + "\n" + Key(((FieldInfo)m).FieldType) : m is MethodBase ? "m\n" + m.Name + "\n" + Sig((MethodBase)m) : null;
+            string n; return key != null && memberNames.TryGetValue(tn + "\n" + key, out n) ? tn + "." + n : null;
+        }
+
+        // Every name in the map resolved in the running game: (types, members, failures with the first few names).
+        internal static string CheckAll()
+        {
+            Load();
+            if (types == null) return "no map for this game";
+            int tOk = 0, mOk = 0; var bad = new List<string>();
+            foreach (var n in types.Keys) { if (Game.GetType(types[n], false) != null) tOk++; else bad.Add(n); }
+            lock (told)
+            {
+                foreach (var kv in members)
+                {
+                    var p = kv.Key.Split('\n');
+                    object r = kv.Value.Kind == 'f' ? (object)Field(p[0], p[1]) : Method(p[0], p[1]);
+                    if (r != null) mOk++; else bad.Add(p[0] + "." + p[1] + " (" + kv.Value.Scrambled + " " + kv.Value.Extra + ")");
+                }
+            }
+            if (bad.Count > 0) Log.Write("gamecode: not found: " + string.Join("; ", bad.Take(40).ToArray()));
+            return "types " + tOk + "/" + types.Count + ", members " + mOk + "/" + members.Count + ", not found " + bad.Count;
+        }
+
+        // --- the map ------------------------------------------------------------------------------------------
+        sealed class Entry { public char Kind; public string Scrambled, Extra; }
+        static Dictionary<string, string> types, byScrambled;
+        static Dictionary<string, Entry> members;
+        static Dictionary<string, string> memberNames;
+        static string mapVersion;
+        static bool loaded;
+        static readonly object gate = new object();
+        static readonly HashSet<string> told = new HashSet<string>();
+        const BindingFlags Every = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        static Assembly Game { get { return typeof(cnk).Assembly; } }
+
+        static void Load()
+        {
+            if (loaded) return;
+            lock (gate)
+            {
+                if (loaded) return;
+                loaded = true;
+                var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderRailWorks-names.tsv");
+                try
+                {
+                    if (!File.Exists(path)) { Log.Write("gamecode: no name map (" + Path.GetFileName(path) + ")"); return; }
+                    var t = new Dictionary<string, string>(); var back = new Dictionary<string, string>();
+                    var m = new Dictionary<string, Entry>(); var mn = new Dictionary<string, string>();
+                    foreach (var line in File.ReadLines(path))
+                    {
+                        if (line.StartsWith("# UnderRailWorks game names")) { var h = line.Split('\t'); mapVersion = h.Length > 1 ? h[1] : "?"; continue; }
+                        if (line.Length == 0 || line[0] == '#') continue;
+                        var c = line.Split('\t');
+                        if (c.Length < 5) continue;
+                        if (c[0] == "type") { t[c[1]] = c[3]; back[c[3]] = c[1]; }
+                        else
+                        {
+                            char k = c[0] == "field" ? 'f' : 'm';
+                            m[c[1] + "\n" + c[2]] = new Entry { Kind = k, Scrambled = c[3], Extra = c[4] };
+                            mn[c[1] + "\n" + k + "\n" + c[3] + "\n" + c[4]] = c[2];
+                        }
+                    }
+                    var game = WorksApi.GameVersion;
+                    if (mapVersion != game) { Log.Write("gamecode: the name map is for game " + mapVersion + ", this is " + game + ": names unavailable until Works has this game's map"); return; }
+                    types = t; byScrambled = back; members = m; memberNames = mn;
+                    Log.Write("gamecode: name map for " + mapVersion + ", " + t.Count + " types, " + m.Count + " members");
+                }
+                catch (Exception ex) { Log.Write("gamecode: name map unreadable: " + ex.Message); types = null; }
+            }
+        }
+
+        static Type Missing(string name, Type none)
+        {
+            lock (told) if (told.Add(name ?? "(null)")) Log.Write("gamecode: no '" + name + "' in this game's map" + (types == null ? " (no map for this game)" : ""));
+            return none;
+        }
+
+        // The same text tools/names/NameMap.cs writes for a type in a signature.
+        internal static string Key(Type t)
+        {
+            if (t == null) return "?";
+            if (t.IsByRef) return Key(t.GetElementType()) + "&";
+            if (t.IsPointer) return Key(t.GetElementType()) + "*";
+            if (t.IsArray) return Key(t.GetElementType()) + "[" + new string(',', t.GetArrayRank() - 1) + "]";
+            if (t.IsGenericParameter) return (t.DeclaringMethod != null ? "!!" : "!") + t.GenericParameterPosition;
+            if (t.IsGenericType && !t.IsGenericTypeDefinition) return Key(t.GetGenericTypeDefinition()) + "<" + string.Join(",", t.GetGenericArguments().Select(Key).ToArray()) + ">";
+            return t.FullName ?? ((t.Namespace == null ? "" : t.Namespace + ".") + t.Name);
+        }
+        internal static string Sig(MethodBase m)
+        {
+            var ret = m is MethodInfo ? Key(((MethodInfo)m).ReturnType) : "System.Void";
+            var gen = m.IsGenericMethodDefinition ? "`" + m.GetGenericArguments().Length : "";
+            return ret + "(" + string.Join(",", m.GetParameters().Select(p => Key(p.ParameterType)).ToArray()) + ")" + gen;
+        }
+    }
+}

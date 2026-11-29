@@ -73,8 +73,17 @@ cp "$CECIL" "$OUT/"
 # Harmony next to the game (its .NET 10 build). The examples (HelloWorks, HelloItems, BrokenMod: throws on load) are
 # built into build/Mods for testing, not shipped.
 cp "$HERE/build/harmony/lib/net10.0/0Harmony.dll" "$OUT/"
+# The game name map (stable names for the game's code: GameCode; made by tools/names, Remap --map) for the game build
+# it compiles against, found by the exe's MD5. None: GameCode returns nothing until one is made (tools/names/README.md).
+REFMD5=$(md5sum "$REF" | cut -d' ' -f1); rm -f "$OUT/UnderRailWorks-names.tsv"
+for m in "$HERE"/tools/names/maps/names-*.tsv; do head -1 "$m" | grep -q "md5 $REFMD5" && cp "$m" "$OUT/UnderRailWorks-names.tsv"; done
+[ -f "$OUT/UnderRailWorks-names.tsv" ] || echo "warning: no game name map for this game build (md5 $REFMD5): GameCode will be unavailable (tools/names/README.md)" >&2
 mkdir -p "$HERE/build/Mods/HelloWorks" "$HERE/build/Mods/BrokenMod"
 mcs -nologo -optimize+ -target:library -out:"$HERE/build/Mods/HelloWorks/HelloWorks.dll" -r:"$GAMEREF" -r:"$HARMONY" "$HERE/examples/HelloWorks/HelloWorks.cs"
+# StableNames (GameCode example: a Harmony patch by stable name) into build/ only.
+mkdir -p "$HERE/build/Mods/StableNames"
+mcs -nologo -optimize+ -target:library -out:"$HERE/build/Mods/StableNames/StableNames.dll" -r:"$HARMONY" -r:"$FNA" -r:"$WORKS" "$HERE/examples/StableNames/StableNames.cs"
+cp "$HERE/examples/StableNames/mod.json" "$HERE/build/Mods/StableNames/"
 # HelloItems (the item overlay spike) also into build/ only: its item file is made from the player's own game data.
 mkdir -p "$HERE/build/Mods/HelloItems"
 mcs -nologo -optimize+ -target:library -out:"$HERE/build/Mods/HelloItems/HelloItems.dll" -r:"$GAMEREF" -r:"$HARMONY" "$HERE/examples/HelloItems/HelloItems.cs"
