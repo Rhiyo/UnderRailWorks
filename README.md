@@ -1,11 +1,20 @@
 # UnderRailWorks
 
 An engine upgrade and mod framework for [UnderRail](https://store.steampowered.com/app/250520/UnderRail/) (Styg).
-Install it once; then add the mods you want, each one a folder in the game's `Mods` folder.
 
-> **Version 0.0.1: the first release.** Tested mainly on Linux (Steam / Proton). Windows and the GOG version haven't
-> been tried on real systems yet. Saves always stay loadable by the unmodded game (checked before every release), so
-> you can uninstall at any time.
+- **The game, modernised:** 64-bit, any resolution your monitor has, zoom and interface scale that work on big screens.
+- **Mods that survive game updates:** one install, then mods are folders you drop in, switch on and off from the main
+  menu, and configure in Options. They use Works' API instead of the game's scrambled names, so a game patch doesn't
+  break them.
+- **Four mods to start:** see characters behind walls, **co-op for 2-4 players**, a movable HUD and movable windows.
+- **Safe to try:** saves stay loadable by the unmodded game (checked before every release), and the patcher puts the
+  original game back.
+
+> **Version 0.0.1, the first release.** Tested mainly on Linux (Steam / Proton). Windows, the Steam Deck and the GOG
+> version haven't been tried on real systems yet: reports welcome.
+
+**Needs:** UnderRail 1.3.1 (Steam or GOG; built against 1.3.1.2), on Windows, Linux or Steam Deck. Nothing else to
+install: the .NET runtime comes with it.
 
 ## What it does
 
@@ -40,7 +49,9 @@ All switchable in game (**Options -> Works**) or in `UnderRailWorks.ini`; with a
 - **Mods are folders** in the game's `Mods` folder: a `mod.json` and a .NET DLL, a JSON content pack, or both.
 - **Replace or add the game's own files** without touching the game folder: a mod's `data` folder is laid over the
   game's (items, characters, dialogs, maps, textures, sounds...), and switching the mod off brings the originals back.
-- **A Mods screen** on the main menu: switch mods on and off, set their order, see their errors.
+  New zones join the world map, so a mod can add places to travel to.
+- **A Mods screen** on the main menu: switch mods on and off, set their order, see their errors. Code mods switch on and
+  off without restarting the game (a mod's game files are fully in use after a restart).
 - **Mod settings** in **Options -> Works**, one section per mod, kept in the mod's own `settings.ini`.
 - **Dependencies and load order** as in [tModLoader](https://github.com/tModLoader/tModLoader): a mod can need or work
   with another, and Works sorts them and says what's missing.
@@ -51,6 +62,10 @@ All switchable in game (**Options -> Works**) or in `UnderRailWorks.ini`; with a
   mod written against them breaks on each update. Works keeps the mapping to them in one place, behind its API: after
   a game update only Works is updated, and mods built on its API keep working unchanged.
 - **Mods' data in saves** without changing the save: a save made with mods still loads in the unmodded game.
+- **More for mods:** equipment slots of their own, buttons in the Escape menu, keybinds in the game's Controls tab,
+  console commands, and update checks (players see when a mod has a newer version).
+- **Mod managers welcome:** Works reads `--mods-path` and `--works-root`, so a manager can keep profiles outside the
+  game folder. Thunderstore support is in the works.
 - **Harmony** ([pardeike/Harmony](https://github.com/pardeike/Harmony)) is bundled for mods that need something the
   API doesn't have yet.
 
@@ -99,6 +114,21 @@ game, and the launcher keeps it up to date: when Works or the game changes, it b
 The game's own files stay as they are. Every place it changes is checked first; on an unknown game version it stops
 before writing anything.
 </details>
+
+## Questions
+
+**Does it use BepInEx?** No. Works is its own loader, like SMAPI for Stardew Valley: BepInEx's .NET builds don't fit a
+game Works has moved to 64-bit .NET 10. BepInEx plugins port over almost line for line
+([Coming from BepInEx](docs/FromBepInEx.md)), and Works mods keep working after game updates where plugins break.
+
+**Will it break my saves?** No. Saves made with Works (and its mods) load in the unmodded game; every release is
+checked by loading the saves it writes in the stock game.
+
+**What happens when UnderRail updates?** Steam puts the original `underrail.exe` back, so the game starts without
+Works until you run the patcher again. If the update moved code Works patches, the patcher says so and changes nothing
+until Works is updated. Mods built on Works' API don't need updating.
+
+**Can I go back?** Run the patcher with `--uninstall` (below).
 
 ## Reporting a problem
 
