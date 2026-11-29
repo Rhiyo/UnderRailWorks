@@ -119,7 +119,7 @@ public sealed partial class WorksTest : WorksMod
             Log.Info(line); return line;
         });
         // StatusChange.Turns set in StatusApplying: the duration doubled for one effect, applied for 3 turns.
-        GameEvents.StatusApplying.Add(this, c => { if (c.Code == longerCode) { Log.Info("longer: " + c.Code + " asked for " + c.Turns + " turns, doubled"); c.Turns *= 2; } });
+        GameEvents.StatusApplying.Add(this, c => { if (c.Code == longerCode) { Log.Info("longer: " + c.Code + " asked for " + c.Turns + " turns (" + c.Stacks + " stack), doubled"); c.Turns *= 2; } });
         Commands.Add(this, "wt.longer", "wt.longer: a crippled effect on the player for 3 turns with its duration doubled in StatusApplying", a =>
         {
             var p = World.Player; if (p == null) return "no player";
@@ -161,6 +161,8 @@ public sealed partial class WorksTest : WorksMod
             else if (a.Length > 0 && a[0] == "take") Log.Info("charm take: " + charm.Take(p));
             else if (a.Length > 0 && a[0] == "coin") { var coin = p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency); Log.Info("charm put coin: " + (coin != null && charm.Put(p, coin))); }
             var now = charm.Get(p);
+            Log.Info("charm type: " + charm.Mod + "/" + charm.Id + " \"" + charm.Name + "\", fits a coin " + charm.Fits(p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency))
+                + ", slot types " + EquipmentSlots.All.Count + ", managed mods folder " + ModLoader.Managed + ", off in a manager " + ModLoader.Mods.Count(m => m.ManagedOff) + ", updates known " + Updates.Available.Count);
             var line = "charm: " + (now == null ? "empty" : now.Name) + ", worn list has it " + (now != null && p.Equipment.Worn.Contains(now)) + ", in bag " + (now != null && p.Inventory.Items.Contains(now))
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
