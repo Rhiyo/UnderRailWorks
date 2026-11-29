@@ -178,6 +178,9 @@ public sealed partial class WorksTest : WorksMod
             var q = Quests.Info(a[0]); var line = "questinfo " + a[0] + ": " + (q == null ? "unknown" : "known, " + Quests.State(a[0]) + ", journal: " + Quests.JournalText(a[0]));
             Log.Info(line); return line;
         });
+        // A second Escape menu button, shown only while wt.escbutton has turned it on (the menu grows by a row).
+        EscapeMenu.AddModAction(this, "Test button", () => Log.Info("escape menu: test button clicked"), "WorksTest", () => Variables.Global.Get("wt_escbutton", false));
+        Commands.Add(this, "wt.escbutton", "wt.escbutton: shows WorksTest's Escape menu button", a => { Variables.Global.Set("wt_escbutton", true); return "escape button on"; });
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });
