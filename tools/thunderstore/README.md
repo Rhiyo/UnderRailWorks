@@ -31,7 +31,7 @@ Icons: `make-icons.py` draws lettered placeholders; a real 256x256 PNG in `icons
 >
 > **Modding today:** data-file mods on Nexus (about 45), a few BepInEx 6 plugins, and UnderRailWorks
 > (<https://github.com/Rhiyo/UnderRailWorks>, MIT): an engine upgrade (64-bit .NET 10 + FNA, any resolution) and a
-> mod framework with its own loader, API, Mods screen and settings, released with four mods (Wall Vision, Co-op,
+> mod framework with its own loader, API, Mods screen and settings, released with three mods (Wall Vision,
 > HUD Layout, Movable Windows). We'd publish Works and its mods on Thunderstore, with more from other authors as the
 > API grows.
 >

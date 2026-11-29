@@ -6,7 +6,7 @@ An engine upgrade and mod framework for [UnderRail](https://store.steampowered.c
 - **Mods that survive game updates:** one install, then mods are folders you drop in, switch on and off from the main
   menu, and configure in Options. They use Works' API instead of the game's scrambled names, so a game patch doesn't
   break them.
-- **Four mods to start:** see characters behind walls, **co-op for 2-4 players**, a movable HUD and movable windows.
+- **Three mods to start:** see characters behind walls, a movable HUD and movable windows.
 - **Safe to try:** saves stay loadable by the unmodded game (checked before every release), and the patcher puts the
   original game back.
 
@@ -77,9 +77,11 @@ Works comes with **no mods installed**. Each mod is its own download on the
 | Mod | What it does |
 |---|---|
 | **Wall Vision** | See and select characters behind walls and scenery: a keyhole, lines, dots, a fill or an outline where they're hidden, set per kind of character (you, hostiles, others). |
-| **Co-op** | Play together (2-4 players): the host opens a lobby from the main menu for a new game or a saved one, the others join it with their own characters, and the game starts when everyone is there. Walking, fighting, looting, trading, conversations, travelling as a group, and everyone gets all the XP. Friends join through Steam from Join a Game or their friends list, no addresses needed. Joining by address (LAN, port forwarding or a VPN) works too, and is how GOG players join. |
 | **HUD Layout** | Drag the game's HUD parts and mods' panels where you want them; saved per HUD size. |
 | **Movable Windows** | Drag the game's windows (inventory, notes, crafting, map...) by their title bar; a window you moved stays open when another opens beside it. |
+
+**In development:** Co-op (2-4 players, a lobby from the main menu, everyone with their own character). It's in
+[`mods/Coop`](mods/Coop) but not released yet.
 
 More mods live in [`examples/`](examples) as code to learn from (a minimap, a quest tracker, difficulty and pacing
 settings, a merchants' ledger, a respec NPC, an arena...). They aren't released and may not be finished.
