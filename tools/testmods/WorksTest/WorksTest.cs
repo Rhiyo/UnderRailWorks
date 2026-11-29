@@ -102,6 +102,22 @@ public sealed partial class WorksTest : WorksMod
             return t == null ? "nobody" : "attack " + t.Name + ": " + p.Attack(t);
         });
         Commands.Add(this, "wt.endturn", "wt.endturn: the player's combat turn ends", a => World.Player == null ? "no player" : "end turn: " + World.Player.EndTurn());
+        // A bonus from a marked worn item (Stats.Modify + Item.SetValue): Stealth with it on, off, on again.
+        Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue("WorksTest.blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
+        Commands.Add(this, "wt.blessed", "wt.blessed: marks the player's armour, then Stealth worn / taken off / worn again", a =>
+        {
+            var p = World.Player; var armor = p == null ? null : p.Equipment[EquipSlot.Armor];
+            if (armor == null) return "no armour";
+            int before = p.Skill("Stealth");
+            armor.SetValue("WorksTest.blessed", true); Stats.Refresh(p);
+            int worn = p.Skill("Stealth");
+            var off = p.Equipment.Unequip(EquipSlot.Armor);
+            int taken = p.Skill("Stealth");
+            bool again = off != null && p.Equipment.Equip(off);
+            int back = p.Skill("Stealth");
+            var line = "blessed: stealth " + before + ", marked and worn " + worn + ", taken off " + taken + ", worn again (" + again + ") " + back;
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });

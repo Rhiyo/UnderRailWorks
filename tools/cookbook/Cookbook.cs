@@ -232,6 +232,9 @@ public sealed class Cookbook : WorksMod
     void StatFormulas()
     {
         Stats.Modify.Add(this, r => { if (r.Character.IsPlayer && r.Character.Ability("Strength") >= 8) r.Add(StatBonus.CarryCapacity(25)); });
+    // A bonus while a marked item is worn (the game rebuilds stats on every equip and unequip, so this follows the gear).
+    // The mark is kept in the item itself (Item.SetValue: saved with it, the stock game ignores it).
+    Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue("MyMod.blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
         Skills.SetAbilities(this, "Throwing", new System.Collections.Generic.Dictionary<string, float> { { "Dexterity", 1f }, { "Strength", 0.5f } });
         Feats.AddBonuses(this, "nimble", StatBonus.Skill("Stealth", 5));
         Feats.SetRequirements(this, "nimble", new FeatRequirements { Level = 4, Abilities = { ["Agility"] = 8 } });
