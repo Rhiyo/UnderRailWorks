@@ -66,7 +66,7 @@ mod() {
     mcs -nologo -optimize+ -target:library -out:"$into/$name/$name.dll" -r:"$FNA" -r:"$WORKS" -r:System.Core.dll "$@"
     local dir="$src"; [ -d "$dir" ] || dir="$(dirname "$src")"
     # mod.json and everything else the mod ships (sounds, pictures, i18n/, content/...): all but the source.
-    if [ -d "$src" ]; then (cd "$src" && find . -type f ! -name '*.cs' ! -name 'settings.ini' -exec cp --parents {} "$into/$name/" \;); else cp "$dir/mod.json" "$into/$name/"; fi
+    if [ -d "$src" ]; then (cd "$src" && find . -type f ! -name '*.cs' ! -name 'settings.ini' ! -name 'NOTES.md' ! -name 'TODO.md' -exec cp --parents {} "$into/$name/" \;); else cp "$dir/mod.json" "$into/$name/"; fi
 }
 cp "$CECIL" "$OUT/"
 

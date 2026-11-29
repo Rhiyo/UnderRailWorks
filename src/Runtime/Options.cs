@@ -115,13 +115,6 @@ public static class UnderrailOptions
                     HeadingRow(options, title);
                     first = false;
                 };
-                if (FixSettings.ResolutionFix)
-                try
-                {
-                    group("Resolution");
-                    rows.Screenshots = TickBox(options, "1080p save screenshots", FixSettings.SaveScreenshots);
-                }
-                catch (Exception ex) { Failed("Resolution", ex); }
                 if (FixSettings.UiScaleFix)
                 try
                 {
@@ -152,6 +145,15 @@ public static class UnderrailOptions
                     rows.MaxFps = Add(options, "Frame rate cap", caps, CurrentFps(), caps[0]);
                 }
                 catch (Exception ex) { Failed("Frame rate", ex); }
+                // The rest, last: the save screenshot option belongs to the Resolution group (its switch), which has no
+                // other rows in game.
+                if (FixSettings.ResolutionFix)
+                try
+                {
+                    group("Misc");
+                    rows.Screenshots = TickBox(options, "1080p save screenshots", FixSettings.SaveScreenshots);
+                }
+                catch (Exception ex) { Failed("Misc", ex); }
                 };
                 ModOptions.ListView(options, page, fixRows);
                 return null;
@@ -503,6 +505,7 @@ static class TabScroll
     static readonly PropertyInfo Location = typeof(euz).GetProperty("Location");
     static readonly MethodInfo Close = typeof(aw9).GetMethod("b", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);     // aw9.b() (private) closes the list
     static int Top(euz c) { return UnderrailDropdownScroll.Y(Location.GetValue(c, null)); }
+    const int TopPad = 14;
 
     public static void Attach(t1 options, cvh page, List<int> starts)
     {
@@ -514,7 +517,9 @@ static class TabScroll
             if (tabs != null && accept != null) room = Math.Min(room, Top(accept) - Top(tabs) - Top(page) - Gap);
             var items = page.Controls.Cast<euz>().Select(c => Tuple.Create(c, Top(c), UnderrailDropdownScroll.H(c.Size))).ToList();
             if (items.Count == 0) return;
-            if (starts == null || starts.Count == 0) starts = new List<int> { items.Min(i => i.Item2) };
+            // A view shows from its start: by default the first control, less a margin so it sits clear of the tab row,
+            // where the game's own tabs start their first row (at the page's very top it nearly touched the tabs).
+            if (starts == null || starts.Count == 0) starts = new List<int> { items.Min(i => i.Item2) - TopPad };
 
             wj theme = wj.a();
             int barWidth = theme.c() ? 26 : UnderrailDropdownScroll.W((esj)BarSize.GetValue(theme));
