@@ -115,8 +115,9 @@ static class Patcher
     static readonly string[] Folders = { "dotnet", "Mods" };     // copied whole (Mods: only if a download brings one; Works itself ships none)
 
     // --keep-exe: underrail.exe stays the original game; Works starts through underrail.exe.config +
-    // UnderRailWorks.Start.dll (Windows) and a stand-in mscoree.dll switched on for underrail.exe in UnderRail's Wine
-    // prefix (Proton) instead (src/Start). Game updates and "Verify files" leave it working.
+    // UnderRailWorks.Start.dll (Windows) or a stand-in mscoree.dll that a Steam launch option switches on (Proton:
+    // WINEDLLOVERRIDES="mscoree=n,b" %command%; a mod manager sets that itself). Game updates and "Verify files" leave it
+    // working. Wine's prefix isn't written to (WineStart only takes out what an earlier preview build wrote).
     static bool keepExe;
     const string StartConfig = "underrail.exe.config", StartConfigSource = "UnderRailWorks.Start.config", StartMarker = "UnderRailWorks.Start";
 
@@ -171,7 +172,9 @@ static class Patcher
                 Console.WriteLine("Warning: another mod's " + StartConfig + " was there (kept as " + StartConfig + ".backup); that mod won't load with Works.");
             }
             File.Copy(Path.Combine(dir, StartConfigSource), config, true);
-            if (Environment.OSVersion.Platform == PlatformID.Unix) Console.WriteLine(WineStart(dir, true));
+            // Proton: the standard way, a launch option the player sets in Steam (nothing written into Wine's prefix).
+            if (Environment.OSVersion.Platform == PlatformID.Unix)
+                Console.WriteLine("Under Proton, set this once in Steam (UnderRail -> Properties -> Launch Options):\n    WINEDLLOVERRIDES=\"mscoree=n,b\" %command%\n(Without it the game starts without Works.)");
         }
         else
         {
@@ -240,16 +243,21 @@ static class Patcher
         return Path.GetFileName(source);
     }
 
+    static bool keepExeWasUsed(string dir) { var c = Path.Combine(dir, StartConfig); return File.Exists(c) && File.ReadAllText(c).Contains(StartMarker); }
+
     // The --keep-exe start taken away: our underrail.exe.config (another mod's put back), the Wine setting (Linux).
     static void RemoveStart(string dir)
     {
+        bool was = keepExeWasUsed(dir);
         string config = Path.Combine(dir, StartConfig);
         if (File.Exists(config) && File.ReadAllText(config).Contains(StartMarker))
         {
             File.Delete(config);
             if (File.Exists(config + ".backup")) { File.Move(config + ".backup", config); Console.WriteLine("Put the other mod's " + StartConfig + " back."); }
         }
+        // A Wine setting an earlier preview build wrote into the prefix: taken out. The launch option is the player's.
         if (Environment.OSVersion.Platform == PlatformID.Unix) { var r = WineStart(dir, false); if (r.StartsWith("Removed")) Console.WriteLine(r); }
+        if (was && Environment.OSVersion.Platform == PlatformID.Unix) Console.WriteLine("If you set WINEDLLOVERRIDES=\"mscoree=n,b\" in UnderRail's Steam launch options for Works, you can remove it.");
     }
 
     // UnderRail's Proton prefix (Steam app 250520): its user.reg, or null. UNDERRAILWORKS_WINE_PREFIX overrides (tests).
