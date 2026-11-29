@@ -264,9 +264,11 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
   ctool bindings 21/21 on a Works game folder), and it writes quests as content\quests.json in Works' format (read by
   Works' JSON reader as written); campaigns are packaged as Works mods (mod.json) and its installers put them in Mods\
   on a Works game. Works has `Scripts` (named scripts, [Preview]; UnderRailWorks.md, "Named scripts"), checked outside
-  the game. Still to do: build Works with it and add a WorksTest check (pexecjoblet); the campaign-runtime mod (the
-  plugin's Campaign.Buff / Mount / weapon abilities on Works' API); status effects' *action* names (dpo path); in-game
-  tests of a campaign on Works.
+  the game, built with build.sh, with a WorksTest check in smoke.sh (not run yet). The editor's CampaignRuntime mod
+  (src/Underrail.Campaign.Works there: Campaign.Buff / Mount / weapon abilities / icons / loot, through Scripts,
+  Character.GameObject, DataOverlay.Folders and its own Harmony patches, incl. status effects' action names) passes its
+  ctool works-test against this build outside the game. Still to do: in-game tests of a campaign on Works (the stim, the
+  bike, the flamer, saving in a campaign zone and the stock loader); campaign zips and installers bringing CampaignRuntime.
   Measured Nov 29 (~/UnderRailWorks-research/campaign/FINDINGS.md): its campaigns run as plain Works mods (data
   overlay + ModWorldMap) except quests and its item scripts. Asks for klowd92: quests written as a Works content pack
   (content/quests.json, which their plugin reads too), find the original exe via underrail.exe.backup on a Works
