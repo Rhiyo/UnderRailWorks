@@ -125,6 +125,9 @@ In this order:
    Look names up in the game's console: `works.gamecode of tb` gives a scrambled type's stable name,
    `works.gamecode T08069 Draw` what a stable name finds in this build. The map is `UnderRailWorks-names.tsv` (text,
    one line per type or member, with its scrambled name and signature). Example: `examples/StableNames`.
+   Works reads the stable names written in your code (`GameCode.Method("T08069", "Draw")`) before your mod loads: if
+   this game's map doesn't have one, your mod isn't loaded, and the Mods screen names what's missing. Names you build
+   at run time can't be checked that way.
    A stable name can still go missing when the game removes or rewrites that code: check every lookup for null and
    switch the feature off with a log line when one is missing (GameCode logs the name too), keep the patches in one
    class, and never touch saves this way. Make your own Harmony instance

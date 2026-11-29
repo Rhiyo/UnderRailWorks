@@ -32,6 +32,27 @@ static class ModCheck
     static readonly string WorksName = typeof(ModCheck).Assembly.GetName().Name;
     static readonly string GameName = typeof(cnk).Assembly.GetName().Name;
 
+    // "Type" / "Type\nMember" (types may have dots) for each GameCode.Type / Field / Method call whose names are string constants.
+    static List<string> StableNames(ModuleDefinition module)
+    {
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var t in module.GetTypes())
+            foreach (var m in t.Methods)
+            {
+                if (!m.HasBody) continue;
+                var code = m.Body.Instructions;
+                for (int i = 0; i < code.Count; i++)
+                {
+                    var r = code[i].Operand as MethodReference;
+                    if (r == null || r.DeclaringType.FullName != "UnderRailWorks.GameCode" || !FromWorks(r.DeclaringType)) continue;
+                    Func<int, string> str = k => k >= 0 && code[k].OpCode == Mono.Cecil.Cil.OpCodes.Ldstr ? (string)code[k].Operand : null;
+                    if (r.Name == "Type" && r.Parameters.Count == 1) { var a = str(i - 1); if (a != null) found.Add(a); }
+                    else if ((r.Name == "Field" || r.Name == "Method") && r.Parameters.Count == 2) { var a = str(i - 2); var b = str(i - 1); if (a != null && b != null) found.Add(a + "\n" + b); }
+                }
+            }
+        return found.ToList();
+    }
+
     internal static Result Scan(ModInfo mod, string dll)
     {
         var r = new Result();
@@ -67,6 +88,17 @@ static class ModCheck
                     else if (IsObsolete(def as ICustomAttributeProvider) || AccessorObsolete(def as MethodDefinition)) retired.Add(Plain(def));
                 }
                 foreach (var t in module.GetTypes()) Inherited(t, missing);
+                // The game's code by stable name (GameCode.Type / Field / Method with the names written in the code):
+                // a name this game's map doesn't have refuses the mod by name; no map for this game: a note.
+                var asked = StableNames(module);
+                if (asked.Count > 0)
+                {
+                    var known = asked.Select(n => { var cut = n.IndexOf('\n'); return new { n = n.Replace('\n', '.'), has = cut < 0 ? GameCode.Has(n, null) : GameCode.Has(n.Substring(0, cut), n.Substring(cut + 1)) }; }).ToList();
+                    if (known.Any(k => k.has == null)) r.Warnings.Add("uses the game's code by stable name, and this game version has no name map yet: those parts may not work until Works has one");
+                    var gone = known.Where(k => k.has == false).Select(k => k.n).ToList();
+                    if (gone.Count > 0 && missing.Count == 0)
+                        r.Error = "needs game code this game version doesn't have (stable names: " + string.Join(", ", gone.Take(5).ToArray()) + (gone.Count > 5 ? "..." : "") + "): the mod needs an update";
+                }
                 if (missing.Count > 0)
                     r.Error = "uses parts of UnderRailWorks this version doesn't have (API " + WorksApi.Version.ToString(2) + "; the mod needs an update, or a newer Works): " + string.Join(", ", missing.Take(5).ToArray()) + (missing.Count > 5 ? " and " + (missing.Count - 5) + " more" : "");
                 if (retired.Count > 0) r.Warnings.Add("uses retired API (still works; removed at the next major Works version): " + string.Join(", ", retired.Take(3).ToArray()) + (retired.Count > 3 ? "..." : ""));

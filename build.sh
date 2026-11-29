@@ -135,6 +135,7 @@ mod Hologram "$HERE/build/Mods" "$HERE/examples/Hologram"
 # WorksTest (test keys, never shipped): into build/Mods.
 mod WorksTest "$HERE/build/Mods" "$HERE/tools/testmods/WorksTest"
 mod HalfBroken "$HERE/build/Mods" "$HERE/tools/testmods/HalfBroken"
+mod NeedsGoneCode "$HERE/build/Mods" "$HERE/tools/testmods/NeedsGoneCode"
 mkdir -p "$HERE/build/stub" "$HERE/build/Mods/NeedsNewer"     # built against a stand-in for a newer Works (tools/testmods/NeedsNewer)
 mcs -nologo -target:library -out:"$HERE/build/stub/UnderRailWorks.dll" "$HERE/tools/testmods/NeedsNewer/FutureWorks.cs"
 mcs -nologo -target:library -out:"$HERE/build/Mods/NeedsNewer/NeedsNewer.dll" -r:"$HERE/build/stub/UnderRailWorks.dll" "$HERE/tools/testmods/NeedsNewer/NeedsNewer.cs"

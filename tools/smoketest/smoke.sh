@@ -99,6 +99,7 @@ check "Harmony use noted"                 "HelloWorks: patches code with Harmony
 check "works.health"                      "console: works.health -> UnderRailWorks .*API"
 check "every stable name in the map resolves"  "console: works.gamecode check -> types ([0-9]+)/\\1, members ([0-9]+)/\\2, not found 0"
 check "a scrambled type's stable name"     "console: works.gamecode of tb -> tb = T08069"
+check "a mod asking for game code the map doesn't have is refused by name" "NeedsGoneCode not loaded .*needs game code this game version doesn't have \\(stable names: T08069.NoSuchMethod\\)"
 check "every game method that reads files rewritten" "data: ([0-9]+) of \\1 game methods that read files rewritten"
 check "two mods with one file: told, the later used" "data: DataOverlayA and DataOverlayB both have data.rules.items.currency.usd.item: DataOverlayB's is used"
 check "a replaced item file is read from the mod"  "data: data.Rules.Items.currency.usd.item from DataOverlayB"

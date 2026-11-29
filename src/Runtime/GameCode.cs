@@ -74,6 +74,15 @@ namespace UnderRailWorks
             string n; return key != null && memberNames.TryGetValue(tn + "\n" + key, out n) ? tn + "." + n : null;
         }
 
+        // Whether the map has this name (member null: a type): null when there's no map for this game.
+        internal static bool? Has(string type, string member)
+        {
+            Load();
+            if (types == null) return null;
+            if (type == null || !types.ContainsKey(type)) return false;
+            return member == null || members.ContainsKey(type + "\n" + member);
+        }
+
         // Every name in the map resolved in the running game: (types, members, failures with the first few names).
         internal static string CheckAll()
         {

@@ -16,7 +16,7 @@ gamecopy() {
     "$dir/underrailworks-patcher" "$dir" >/dev/null || { echo "patcher failed in $dir" >&2; return 1; }
     mkdir -p "$dir/Mods"; cp -r "$DIST/../mods"/. "$dir/Mods/"
     local extra="WorksTest ${EXTRA_MODS:-}"
-    [ "${MODSET:-}" = all ] && extra="$extra $(cat "$MODS/../example-mods.txt") HalfBroken NeedsNewer OldButFine GoneOverride HelloWorks GameText GameTextUser"
+    [ "${MODSET:-}" = all ] && extra="$extra $(cat "$MODS/../example-mods.txt") HalfBroken NeedsNewer OldButFine GoneOverride NeedsGoneCode HelloWorks GameText GameTextUser"
     for f in $extra; do rm -rf "$dir/Mods/$f"; cp -r "$MODS/$f" "$dir/Mods/"; done
     printf '[UnderRailWorks]\nSettingsVersion=3\nLog=1\n' > "$dir/UnderRailWorks.ini"
 }
