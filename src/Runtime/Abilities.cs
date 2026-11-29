@@ -18,8 +18,10 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // What a mod ability is used on: the user itself, or a character the player picks.
     public enum AbilityTarget { Self, Character }
 
+    // An ability a mod added with Abilities.Add: its cost, cooldown, key and when it is available.
     public sealed class ModAbility
     { internal ModAbility() { }
         internal WorksMod Owner;
@@ -82,6 +84,7 @@ namespace UnderRailWorks
         internal bool IsAvailable(Character p) { try { return Available == null || Available(p); } catch (Exception ex) { ModErrors.Report(Mod, "ability " + Id, ex); return false; } }
     }
 
+    // Active abilities of mods' own: an icon on the mod's ability bar, used with a click or its key.
     public static class Abilities
     {
         internal static readonly List<ModAbility> All = new List<ModAbility>();

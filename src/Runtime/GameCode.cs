@@ -19,6 +19,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The game's code under stable names (from Works' name map), for mods that need its types and members directly.
     [Preview("new: stable names for the game's code")]
     public static class GameCode
     {

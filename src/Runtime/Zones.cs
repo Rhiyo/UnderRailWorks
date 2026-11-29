@@ -66,6 +66,7 @@ namespace UnderRailWorks
                 World.Travel(toZone, toWaypoint);
             }, null);
         }
+        // A mod's exit at the edge of a zone (Zones.AddEdgeExit): its tiles and the zone it leads to.
         public sealed class EdgeExit { internal EdgeExit() { } public string Id { get; internal set; } public string Zone { get; internal set; } public string Area { get; internal set; } public Rectangle Tiles { get; internal set; } public string ToZone { get; internal set; } }
         static readonly List<EdgeExit> edge = new List<EdgeExit>();
         // Mods' edge exits in the current zone (a map draws them like the game's exits).

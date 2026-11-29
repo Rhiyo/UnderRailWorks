@@ -11,13 +11,18 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The base of event arguments with a veto: a handler sets Cancel and the game's step doesn't happen.
     public class Cancellable { internal Cancellable() { } public bool Cancel { get; set; } }
+    // Arguments of GameEvents.TradeOpening: the merchant whose barter window is about to open (Cancel: it doesn't).
     public sealed class TradeStart : Cancellable { internal TradeStart() { } public Character Merchant { get; internal set; } }
+    // Arguments of GameEvents.ContainerOpening: who is about to open which container (Cancel: it stays shut).
     public sealed class ContainerOpen : Cancellable { internal ContainerOpen() { } public Container Container { get; internal set; } public Character Character { get; internal set; } }
     // The player dropping an item on the ground (dragged out of a window onto the world). Cancel: it goes back where
     // it came from.
     [Preview("multiplayer: built for Co-op so far")] public sealed class ItemDrop : Cancellable { internal ItemDrop() { } public Item Item { get; internal set; } public Character Character { get; internal set; } }
+    // Arguments of GameEvents.ItemTaking: who is about to take which item from which container (Cancel: it stays).
     public sealed class ItemTake : Cancellable { internal ItemTake() { } public Container Container { get; internal set; } public Item Item { get; internal set; } public Character Character { get; internal set; } }
+    // Arguments of GameEvents.DialogStarting: the conversation about to start and with whom; Name can be changed.
     public sealed class DialogStart : Cancellable { internal DialogStart() { } public string Name { get; set; } public Character With { get; internal set; } }
     // The player putting an item into a gear or quick slot (Cancel: it stays where it was). The game's own scripted
     // equips (NPC loadouts, Items.ToQuickSlot) aren't asked.
@@ -27,6 +32,7 @@ namespace UnderRailWorks
     public sealed class ZoneLeave : Cancellable { internal ZoneLeave() { } public string From { get; internal set; } public string To { get; internal set; } public string Entry { get; internal set; } public Character Character { get; internal set; } }
     // A character (the player or an NPC's AI) about to switch between its primary and secondary weapon.
     public sealed class WeaponSwitch : Cancellable { internal WeaponSwitch() { } public Character Character { get; internal set; } public bool ToSecondary { get; internal set; } }
+    // Arguments of GameEvents.Crafting: the blueprint about to be crafted and its components (Cancel: nothing is made).
     public sealed class CraftAttempt : Cancellable
     {
         internal CraftAttempt() { }

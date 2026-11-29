@@ -13,6 +13,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The game's developer console: mods' own commands, running a line and printing to it.
     public static class Commands
     {
         static string lastTestLobby;     // works.online join: the lobby works.online host made

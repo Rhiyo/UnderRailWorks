@@ -20,6 +20,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // What a feat needs on the level-up screen: abilities, skills and a level.
     public sealed class FeatRequirements
     {
         public Dictionary<string, int> Abilities { get; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);     // e.g. Strength, Dexterity
@@ -27,6 +28,7 @@ namespace UnderRailWorks
         public int Level { get; set; }
     }
 
+    // A feat a mod added with Feats.Add: its key, name, description, requirements and bonuses.
     public sealed class ModFeat
     { internal ModFeat() { }
         public string Mod { get; internal set; }
@@ -46,6 +48,7 @@ namespace UnderRailWorks
         internal Type Type;
     }
 
+    // Feats: mods' new feats, bonuses and requirements, and giving a feat to a character.
     public static class Feats
     {
         internal static readonly Dictionary<string, ModFeat> All = new Dictionary<string, ModFeat>(StringComparer.OrdinalIgnoreCase);

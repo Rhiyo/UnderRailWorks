@@ -65,8 +65,10 @@ public sealed partial class Variables
     }
 }
 
+// Where a quest stands: not started, active, completed or failed.
 public enum QuestState { NotStarted, Active, Completed, Failed }
 
+// A quest as the game defines it: id, group, journal text and the XP it gives.
 public sealed class QuestInfo
 { internal QuestInfo() { }
     public string Id { get; set; }
@@ -77,6 +79,7 @@ public sealed class QuestInfo
     public bool FromMod { get; set; }
 }
 
+// Quests: every quest the game knows, mods' new ones, and starting, completing and failing them.
 public static class Quests
 {
     static readonly HashSet<string> modQuests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -179,6 +182,7 @@ public static class Quests
     static IList<string> Ids(Func<bmw, List<eza>> list) { var log = Log; return log == null ? new string[0] : list(log).Select(e => e.Name).ToArray(); }
 }
 
+// The game's texts by "category/key" in the player's language, mods' own texts, and counts with nouns.
 public static class Text
 {
     static readonly Dictionary<string, string> added = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -200,6 +204,7 @@ public static class Text
     internal static bool Lookup(string path, out string text) { return added.TryGetValue(path ?? "", out text); }
 }
 
+// Messages for the player: lines in the game's log and feeds, and floating text over characters.
 public static partial class Notify
 {
     static readonly ConstructorInfo PenCtor = typeof(d22).GetConstructors().First(c => c.GetParameters().Length == 2);

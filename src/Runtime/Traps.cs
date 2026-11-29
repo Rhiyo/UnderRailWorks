@@ -15,6 +15,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // How disarming a trap went: disarmed, disarmed and recovered, failed, or set off.
     public enum DisarmOutcome { Disarmed, Recovered, Failed, CriticalFailure }
 
     // A disarm attempt about to be decided: change Difficulty for this attempt only (the trap keeps its own), or Cancel
@@ -38,6 +39,7 @@ namespace UnderRailWorks
         public Trap Trap { get; internal set; }
     }
 
+    // Arguments of GameEvents.TrapDisarmed: who tried, the skill against the difficulty, and the outcome.
     public sealed class TrapDisarmResult
     { internal TrapDisarmResult() { }
         public Character Character { get; internal set; }
@@ -80,6 +82,7 @@ namespace UnderRailWorks
     // A character's trap detection score (the game's: Perception and Traps skill), against each trap's difficulty.
     public sealed class TrapScore { internal TrapScore() { } public Character Character { get; internal set; } public int Score { get; set; } }
 
+    // Traps: the traps in the current zone, and characters' trap detection.
     public static class Traps
     {
         // The traps in the current zone (all its areas).

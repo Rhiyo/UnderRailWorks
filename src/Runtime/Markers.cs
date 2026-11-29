@@ -10,6 +10,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A mod's map marker: a place in a zone with a label and a colour.
     public sealed class MapMarker
     { internal MapMarker() { }
         public string Mod { get; internal set; }
@@ -22,6 +23,7 @@ namespace UnderRailWorks
         public Color Color { get; internal set; }
     }
 
+    // Map markers from mods (quest targets, notes, caches), kept per save; map mods draw Markers.Here.
     public static class Markers
     {
         const string Key = "works_markers";

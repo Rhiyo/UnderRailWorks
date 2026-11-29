@@ -58,12 +58,14 @@ public sealed class Outcome
     public static Outcome Log(string text) { return new Outcome(() => Notify.Log(text)); }
 }
 
+// Dialog constants: End, the goTo target that closes the conversation.
 public static class Dialog
 {
     // goTo target that ends the conversation.
     public const string End = null;
 }
 
+// An NPC line in a mod's conversation, with the player's options or the line that follows.
 public sealed class DialogLine
 {
     internal readonly string Id, Text;
@@ -95,6 +97,7 @@ sealed class DialogOption
     public Outcome[] Effects;
 }
 
+// A silent choice between dialog lines by condition, made with DialogBuilder.Branch.
 public sealed class DialogBranch
 {
     internal readonly string Id;
@@ -105,6 +108,7 @@ public sealed class DialogBranch
     public DialogBranch Else(string goTo) { Cases.Add(new KeyValuePair<Condition, string>(null, goTo)); return this; }
 }
 
+// Builds a mod's conversation (Dialogs.Add): its NPC lines, branches and where it starts.
 public sealed class DialogBuilder
 { internal DialogBuilder() { }
     internal readonly Dictionary<string, object> Nodes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);     // as JSON keys: case doesn't matter

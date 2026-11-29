@@ -11,8 +11,10 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Which popup a RemotePopup is: Ask (text), AskNumber or Choose.
     [Preview("multiplayer: built for Co-op so far")] public enum PopupKind { Ask, AskNumber, Choose }
 
+    // A popup meant for another player's screen: its kind, text, buttons and limits.
     [Preview("multiplayer: built for Co-op so far")] public sealed class RemotePopup
     {
         public PopupKind Kind { get; internal set; }
@@ -25,6 +27,7 @@ namespace UnderRailWorks
         public string AlsoAllow { get; internal set; }   // Ask
     }
 
+    // What a co-op mod provides so popups and messages meant for another player reach that player's screen.
     [Preview("multiplayer: built for Co-op so far")] public interface IPlayerScreens
     {
         // A popup on who's screen: true if it's shown there (the answer comes later: Ask text, AskNumber the number as
@@ -36,6 +39,7 @@ namespace UnderRailWorks
         bool IsRemote(Character who);
     }
 
+    // Where popups and messages for other players go: a co-op mod sets Provider.
     [Preview("multiplayer: built for Co-op so far")] public static class PlayerScreens
     {
         public static IPlayerScreens Provider { get; set; }

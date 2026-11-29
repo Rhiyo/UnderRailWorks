@@ -21,6 +21,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A character's bag: its items and money, adding, counting and taking items.
 public sealed class Inventory
 {
     readonly Func<efk> owner;
@@ -77,6 +78,7 @@ public sealed class Inventory
     public bool TakeMoney(int amount, bool notify = true) { if (amount <= 0 || Money < amount) return false; return Take(ItemCodes.Charons, amount, notify) == amount; }
 }
 
+// Item codes the game uses often (Charons: the currency).
 public static class ItemCodes { public const string Charons = "currency.sc"; }
 
 // Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medicine\\bandage"): the code the game
@@ -102,6 +104,7 @@ public static partial class Items
     }
 }
 
+// An item in a bag, gear or container: its code, kind, condition, stacks and definition.
 public sealed partial class Item
 {
     internal readonly coh Game;
@@ -138,6 +141,7 @@ public sealed partial class Item
     public string Id { get { return Game.Id.ToString(); } }
 }
 
+// Whose side a character spawned with World.Spawn is on: neutral, hostile, hostile to the player only, or an ally.
 public enum SpawnSide { Neutral, Hostile, PlayerOnly, Ally }
 
 // A character placed by a mod: re-created each time its zone loads, while When holds; never saved.

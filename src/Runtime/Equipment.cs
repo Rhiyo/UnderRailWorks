@@ -19,8 +19,10 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// The game's gear slots: helmet, armour, belt, boots, shield and the two weapon slots.
 public enum EquipSlot { Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon }
 
+// Arguments of GameEvents.Equipped and Unequipped: the character and the item.
 public sealed class EquipChange
 { internal EquipChange() { }
     public Character Character { get; internal set; }
@@ -34,6 +36,7 @@ public static partial class GameEvents
     public static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Unequipped");
 }
 
+// What a character wears and wields, by slot and in its quick slots, and equipping from code.
 public sealed partial class Equipment
 {
     readonly Func<efk> owner;

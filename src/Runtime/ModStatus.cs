@@ -20,6 +20,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A status effect a mod added with StatusEffects.Add: its code, name, icon and bonuses.
     public sealed class ModStatus
     { internal ModStatus() { }
         public string Mod { get; internal set; }

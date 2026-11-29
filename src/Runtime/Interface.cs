@@ -4,6 +4,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The interface's scale and mapping: interface units to screen pixels, and whether a save screenshot is being
+    // drawn.
     public static class Interface
     {
         // Screen pixels per interface unit (Works' interface scale; 1 without it). Not Ui.Scale: that is the game's size tier
@@ -15,6 +17,7 @@ namespace UnderRailWorks
         public static bool CapturingSaveScreenshot(Microsoft.Xna.Framework.Graphics.GraphicsDevice g) { return SaveScreenshot.Capturing(g); }
     }
 
+    // Works' own settings (UnderRailWorks.ini), read by key.
     public static class WorksSettings
     {
         // A value from UnderRailWorks.ini (or, for keys that moved, the old UnderrailFix.ini); null if unset.

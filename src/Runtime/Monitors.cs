@@ -10,6 +10,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Surveillance monitors: showing the player a monitor's camera view, and closing it.
     [Preview("multiplayer: built for Co-op so far")]
     public static class Monitors
     {

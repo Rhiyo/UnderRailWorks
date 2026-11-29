@@ -27,6 +27,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Mods' own pictures and sounds, loaded from their folders, and replacing the game's textures.
     public static class Assets
     {
         // A picture from the mod's folder (PNG or JPEG), loaded once; null before the game's graphics are up (use the
@@ -53,6 +54,7 @@ namespace UnderRailWorks
         public static IList<string> GameTextures { get { return AssetStore.GameNames().ToList(); } }
     }
 
+    // Icons from pictures in a mod's folder: new icon names, and item icons by item code.
     public static class Icons
     {
         // A new icon name for a picture in the mod's folder (drawn scaled into the icon's square): use it wherever the
@@ -68,6 +70,7 @@ namespace UnderRailWorks
         public static void SetItemIcon(WorksMod mod, string itemCode, string file) { AssetStore.ItemIcon(itemCode, Add(mod, "item." + itemCode, file)); }
     }
 
+    // The main menu: mods' buttons and pages on it, and its background picture.
     public static partial class MainMenu
     {
         // The picture behind the main menu (and the other full-screen menus that use the same art: options, loading a

@@ -16,6 +16,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Mods' options on the game's new-game screen (a Mods tab), and the values chosen for the current game.
     public static class NewGameOptions
     {
         internal sealed class Option

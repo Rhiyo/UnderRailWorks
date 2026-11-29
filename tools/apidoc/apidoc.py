@@ -155,6 +155,8 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
         if not s:
             comment = []
             continue
+        if re.match(r'^\[[^\]]*\]$', s):     # an attribute on its own line: the comment above is the next declaration's
+            continue
         code = strip_strings(raw)
         trailing = ''
         if '//' in code:

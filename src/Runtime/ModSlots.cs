@@ -21,6 +21,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A mod's equipment slot type: what fits, and the item in it on a character.
 public sealed class ModSlot
 { internal ModSlot() { }
     public string Mod { get; internal set; }
@@ -56,6 +57,7 @@ public sealed class ModSlot
     public override string ToString() { return Key; }
 }
 
+// Equipment slots of mods' own (an implant, a charm): adding a slot type and listing them.
 public static class EquipmentSlots
 {
     // A slot type of the mod's own. accepts: which items fit (null: any). The type stays until the game restarts.
@@ -76,6 +78,8 @@ public sealed partial class Equipment
     public IList<Item> Worn { get { return ModSlots.WornList(Owner.Gear).Select(i => new Item(i)).ToList(); } }
 }
 
+// The UI toolkit for mods: the game's own controls (labels, buttons, panels, windows, popups), laid out at any
+// interface size.
 public static partial class Ui
 {
     // A slot element for a mod's slot on a character: the game's gear slot (its look at the interface size, drag and
@@ -89,6 +93,7 @@ public static partial class Ui
     }
 }
 
+// Interface events: the HUD, the main menu, the options screen or one of the game's windows was just made.
 public static partial class UiEvents
 {
     // One of the game's windows opened (inventory, notes...): add to it (w.Element) here. Each opening builds a new window.

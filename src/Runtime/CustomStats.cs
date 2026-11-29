@@ -22,6 +22,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A base ability or skill of a mod's own, for the player character: its name, points spent and value.
     public abstract class CustomStat
     { internal CustomStat() { }
         internal WorksMod Owner;
@@ -39,6 +40,7 @@ namespace UnderRailWorks
         public abstract int Value { get; }
     }
 
+    // A base ability a mod added with CustomStats.AddBaseAbility.
     public sealed class ModBaseAbility : CustomStat
     { internal ModBaseAbility() { }
         internal int Start;
@@ -47,6 +49,7 @@ namespace UnderRailWorks
         public override int Value { get { return Base; } }
     }
 
+    // A skill a mod added with CustomStats.AddSkill; its value grows with the abilities it is tied to.
     public sealed class ModSkill : CustomStat
     { internal ModSkill() { }
         internal Dictionary<string, float> Abilities;
@@ -65,6 +68,7 @@ namespace UnderRailWorks
         }
     }
 
+    // Mods' new base abilities and skills for the player character.
     public static class CustomStats
     {
         internal static readonly List<ModBaseAbility> AbilityList = new List<ModBaseAbility>();

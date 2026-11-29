@@ -51,6 +51,8 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving");
     }
 
+    // Places in a character's inventory window (gear and quick slots, bag items), and moving or splitting items between
+    // them.
     public static class ItemMoves
     {
         // The key a place names a bag item by (the same items are interchangeable).

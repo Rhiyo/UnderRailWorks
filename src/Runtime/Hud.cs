@@ -21,6 +21,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// The game's own HUD parts (portraits, action bar, feed, combat panel...), for Hud.Get and moving them.
 public enum HudPart
 {
     PlayerPortrait, TargetPortrait, SystemBar, ZoneSecurity, ActionBar, ExperienceBar, AmmoBar, Feed, Alert,
@@ -30,6 +31,7 @@ public enum HudPart
 // Which edge or corner (or the centre) of the HUD a part keeps its distance from when the HUD changes size.
 public enum HudAnchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight }
 
+// The in-game HUD: its parts, mods' own parts, and showing or hiding it.
 public static class Hud
 {
     // Where the game itself anchors each of its parts (ci3's layout: the portrait at 10,10, the system bar 10 from the
@@ -297,6 +299,7 @@ public static class Hud
     }
 }
 
+// A mod's element on the HUD as a named part (Hud.AddPart), passed by Hud.PartAdded.
 public sealed class HudModPart
 { internal HudModPart() { }
     public string Name { get; internal set; }       // e.g. "Minimap"
@@ -376,6 +379,7 @@ public sealed class HudText
     public void Hide() { Show(null); }
 }
 
+// The game's windows Windows.Open and Close take (inventory, character sheet, map...).
 public enum Window { Inventory, CharacterSheet, CombatStats, Crafting, Notes, Oddities, Psi, Map, QuickInvoker, GameMenu, Barter, Container }
 
 // An open window of the game with a title bar (a9t: the title, the close button at the right): inventory, notes...
@@ -395,6 +399,7 @@ public sealed class OpenWindow
     }
 }
 
+// The game's windows: which are open, opening and closing them.
 public static class Windows
 {
     // ps open / close methods per window (the HUD's buttons and hotkeys call these).
@@ -555,6 +560,7 @@ static class WindowSideHooks
     }
 }
 
+// The barter window: whether it is open, its merchant and offers, and the deal events.
 public static partial class Trade
 {
     // Opens barter between the player and a merchant (a character with a store); false otherwise.
@@ -572,6 +578,7 @@ public sealed class BuyPrice { internal BuyPrice() { } public Character Merchant
 // What the player gets for selling: Factor is the multiplier so far (the difficulty's sold item value).
 public sealed class SellPrice { internal SellPrice() { } public float Factor { get; set; } }
 
+// Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySelling).
 public static class Prices
 {
     // Change what merchants charge (each handler sees the markup the earlier ones left). Read when the barter window opens.
@@ -597,8 +604,10 @@ public static class Prices
     }
 }
 
+// What StatusEffects.Apply did: applied, refused, kept a stronger one, at the stack limit, or an unknown code.
 public enum ApplyResult { Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode }
 
+// A status effect on a character: its code, name, stacks and turns left.
 public sealed class StatusEffect
 {
     internal readonly els Game;
@@ -614,6 +623,7 @@ public sealed class StatusEffect
     public override string ToString() { return Name + (Stacks > 1 ? " x" + Stacks : "") + (Permanent ? "" : " (" + Math.Ceiling(TurnsLeft) + ")"); }
 }
 
+// Status effects: every code, mods' own effects, and applying one to a character.
 public static class StatusEffects
 {
     // A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows

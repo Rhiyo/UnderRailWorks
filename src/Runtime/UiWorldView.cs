@@ -46,6 +46,7 @@ namespace UnderRailWorks.Internal
 
 namespace UnderRailWorks
 {
+    // A live view of the world in a mod's window or panel, centred on a map position.
     public sealed class UiWorldView : UiElement
     {
         readonly mv view;

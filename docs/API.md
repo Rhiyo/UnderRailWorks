@@ -19,14 +19,20 @@ Use the game's own windows where one fits: they are right at every resolution an
 
 ## Abilities  _(class, Abilities.cs)_
 
+Active abilities of mods' own: an icon on the mod's ability bar, used with a click or its key.
+
 - `static ModAbility Add(WorksMod mod, string id, string name, string description, string icon, int apCost = 0, int cooldown = 0, AbilityTarget target = 0, Keys key = 0)` — icon: a PNG in the mod's folder (40 x 40 looks right); key: its default key (players change it in Controls).
 - `static IList<ModAbility> Of(WorksMod mod)`
 
 ## AbilityTarget  _(enum, Abilities.cs)_
 
+What a mod ability is used on: the user itself, or a character the player picks.
+
 Values: `Self, Character`
 
 ## Ai  _(class, Ai.cs)_
+
+NPC decisions in combat: whom to fight, whether to flee, their actions and turns.
 
 - `static readonly Hook<Action<NpcAction>> Acting`
 - `static readonly Hook<Func<TargetChoice, Character>> ChooseTarget` — A handler may return another character to fight (null: keep the game's choice). The lowest mod in the load order that answers wins.
@@ -38,9 +44,13 @@ Values: `Self, Character`
 
 ## ApplyResult  _(enum, Hud.cs)_
 
+What StatusEffects.Apply did: applied, refused, kept a stronger one, at the stack limit, or an unknown code.
+
 Values: `Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode`
 
 ## Area  _(class, World.cs)_
+
+An area of the current zone: its name, size, open exits and what each tile holds.
 
 - `IList<Exit> Exits { get; }` — The exits the game currently allows (their condition holds).
 - `int Height { get; }`
@@ -50,6 +60,8 @@ Values: `Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode`
 
 ## AreaTrigger  _(class, Interactions.cs)_
 
+A mod's rectangle of tiles in an area that runs code when characters enter or leave it (never saved).
+
 - `string Area { get; }`
 - `string Mod { get; }`
 - `bool PlayerOnly { get; set; }` — Only the player (default), or every character.
@@ -58,6 +70,8 @@ Values: `Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode`
 - `void Remove()`
 
 ## Assets  _(class, Assets.cs)_
+
+Mods' own pictures and sounds, loaded from their folders, and replacing the game's textures.
 
 - `static IList<string> GameTextures { get; }` — Every texture the game has, by name (from data's .xnb files).
 - `static IList<string> Loaded { get; }` — What the game has loaded now, by name (to find the texture behind something on screen).
@@ -69,9 +83,13 @@ Values: `Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode`
 
 ## AttackKind  _(enum, Combat.cs)_
 
+What sort of attack a hit chance is for: melee, ranged or thrown.
+
 Values: `Melee, Ranged, Thrown`
 
 ## AttackOutcome  _(class, Combat.cs)_
+
+Arguments of Combat.AttackResolved: who attacked whom, whether it hit or was critical, and the health lost.
 
 - `string Ammo { get; }` — The ammunition's type as the game names it (null: not made with a weapon).
 - `Character Attacker { get; }` — Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
@@ -93,6 +111,8 @@ Values: `None, Hostile, Unfriendly, Neutral, Friendly, Ally`
 
 ## Blueprint  _(class, Activities.cs)_
 
+A crafting blueprint of the game: its id, its name in the crafting window and its category.
+
 - `string Category { get; }`
 - `string Id { get; }` — the game's technical name, e.g. ""
 - `string Name { get; }` — as the crafting window shows it
@@ -106,6 +126,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 
 ## Camera  _(class, Camera.cs)_
 
+The world view's camera: where it looks, its zoom and how big a tile is on screen.
+
 - `static Vector2? Center { get; set; }` — The map position the view is centred on (tiles), or null (no world view). Setting it moves the view there.
 - `static float Height { get; }` — The camera's height (the floor level it looks at).
 - `static Vector3? Position { get; set; }` — The camera's place in the world (map x, y and height): read it, or set it to look there (as CenterOn does).
@@ -118,9 +140,13 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 
 ## Cancellable  _(class, Cancellable.cs)_
 
+The base of event arguments with a veto: a handler sets Cancel and the game's step doesn't happen.
+
 - `bool Cancel { get; set; }`
 
 ## Character  _(class, Catalogue.cs)_
+
+A character in the world (the player, NPCs, creatures): its stats, feats, bag, gear, status effects and actions.
 
 - `IList<string> AbilityNames { get; }` — The names of its base abilities (as Ability/RaiseAbility take them).
 - `int AbilityPoints { get; set; }`
@@ -221,12 +247,16 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 
 ## CharacterControl  _(class, Control.cs)_  **Preview**: may change in any Works release
 
+Characters controlled from code instead of their AI (a co-op player, a possessed NPC): taking and releasing them.
+
 - `static IList<Character> All { get; }` — The controlled characters in the current zone.
 - `static bool IsControlled(Character c)`
 - `static void Release(Character c)`
 - `static bool Take(WorksMod mod, Character c)` — Its AI stops (see the file's header). False: not a character (or the player, who is the player's already).
 
 ## CharacterCreation  _(class, CharacterCreation.cs)_  **Preview**: may change in any Works release
+
+The character creation screen while it makes a new character: its unspent points, abilities and feats.
 
 - `IList<string> AbilityNames { get; }`
 - `int AbilityPoints { get; }`
@@ -236,7 +266,7 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `IList<string> FeatsAvailable { get; }` — Feats the list would let it take now (display names), and taking one.
 - `bool IsLevelUp { get; }`
 - `int Level { get; }`
-- `static CharacterCreation LevelUpScreen { get; }`
+- `static CharacterCreation LevelUpScreen { get; }` — The same screen after a level-up (the player spending new points), or null. Its values start where the character is; Accept needs every point spent, as the game's.
 - `string Name { get; set; }`
 - `int SkillCap { get; }` — The highest base a skill can have at this level.
 - `IList<string> SkillNames { get; }` — The skills its page shows (an expansion's only while that expansion is on in this game).
@@ -252,6 +282,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 
 ## CharacterRules  _(class, CharacterRules.cs)_
 
+The character-building rules mods can change: points at creation and per level, and the ability range at creation.
+
 - `static int AbilityMaxAtCreation { get; set; }`
 - `static int AbilityMinAtCreation { get; set; }` — The range of each ability on the creation screen (the game: 3 to 10).
 - `static int AbilityPointEveryLevels { get; set; }`
@@ -262,6 +294,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `static int SkillPointsPerLevel { get; set; }` — Each level (the game: 40 skill points, an ability point every 4 levels, a feat every 2).
 
 ## Combat  _(class, Combat.cs)_
+
+Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and round events.
 
 - `static readonly Hook<Action<AttackOutcome>> AttackResolved` — After an attack or any damage was applied.
 - `static readonly Hook<Action<HitChance>> ModifyHitChance` — Change a hit chance (also what the game's targeting preview shows).
@@ -287,12 +321,16 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 
 ## CombatFighter  _(class, CombatView.cs)_  **Preview**: may change in any Works release
 
+One fighter in a CombatView: who it is and its AP and MP.
+
 - `CombatFighter()`
 - `int ActionPoints`
 - `int MovementPoints`
 - `Character Who`
 
 ## CombatView  _(class, CombatView.cs)_  **Preview**: may change in any Works release
+
+A fight as the HUD shows it (fighters in turn order, whose turn, the round), to take from one game and show in another.
 
 - `CombatView()`
 - `bool Active`
@@ -301,6 +339,8 @@ What a merchant charges: Markup is the multiplier so far (the game's: about 1.15
 - `int Round` — Combat.Round
 
 ## Commands  _(class, Commands.cs)_
+
+The game's developer console: mods' own commands, running a line and printing to it.
 
 - `static void Add(WorksMod mod, string name, string help, Func<string[], string> run)` — A console command: run gets the words after the name (quotes keep spaces) and returns a line to print (or null). Name it after the mod ("mymod.heal"): mods' commands are tried before the game's, so a plain name could hide one of the game's; a name another mod already uses replaces it (logged).
 - `static void CloseConsole()`
@@ -322,6 +362,8 @@ A condition on game state, for options, branches and lines.
 - `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).
 
 ## Container  _(class, Containers.cs)_
+
+A container in the world (crate, locker, corpse, loot bag): its items, lock, name and place.
 
 - `Area Area { get; }` — The area it's in (null if not placed).
 - `MapObject Entity { get; }`
@@ -348,10 +390,14 @@ A condition on game state, for options, branches and lines.
 
 ## ContainerOpen  _(class, Cancellable.cs)_
 
+Arguments of GameEvents.ContainerOpening: who is about to open which container (Cancel: it stays shut).
+
 - `Character Character { get; }`
 - `Container Container { get; }`
 
 ## Containers  _(class, Containers.cs)_
+
+Loot bags on the ground: dropping an item where a character stands, and a bag on a tile with a given id.
 
 - `static Container DropOnGround(Character who, Item item)` **(preview)** — Drops an item on the ground where who stands, as dragging it out of the inventory does (b3g.yb -> et5.a): into the tile's loot bag, made if there's none ("DroppedItem"; a flotsam crate on water, without its waves). Take it out of the bag first. Null: no place for it (who isn't in an area).
 - `static Container LootBagAt(int x, int y, string entityId)` **(preview)** — A loot bag on a tile of the player's area with that id: a copy of another game's (Simulation.Apply). One already there is given that id. It looks as a drop there does (a bag; a flotsam crate on water), whatever made the original.
@@ -364,10 +410,14 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## ContentPack  _(class, ContentPacks.cs)_
 
+Conditions and effects a code mod adds for content packs (mods written as data in content/*.json) to use.
+
 - `static void AddCondition(WorksMod mod, string key, Func<PackArgs, Func<bool>> make)` — A condition packs can use as { "key": ... }: make reads the arguments once (at load) and returns the check. Not a built-in key (Works' own come first, so it would never be reached); another mod's key: replaced, logged.
 - `static void AddEffect(WorksMod mod, string key, Func<PackArgs, Action> make)` — An effect packs can use in "do" lists: make reads the arguments and returns what to do.
 
 ## CraftAttempt  _(class, Cancellable.cs)_
+
+Arguments of GameEvents.Crafting: the blueprint about to be crafted and its components (Cancel: nothing is made).
 
 - `string Blueprint { get; }`
 - `string BlueprintId { get; }` **(preview)** — The blueprint's id (Crafting's Blueprint.Id) and the components in the window's slots by slot name.
@@ -375,21 +425,27 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## Crafted  _(class, Activities.cs)_
 
+Arguments of GameEvents.ItemCrafted: the blueprint's name and the items made.
+
 - `string Blueprint { get; }` — its name as the game shows it
 - `IList<Item> Items { get; }`
 
 ## Crafting  _(class, Activities.cs)_
 
+Crafting: every blueprint, the ones the player knows, mods' own recipes, and learning a blueprint.
+
 - `static IList<Blueprint> All { get; }` — Every blueprint in the game (its blueprint classes).
 - `static IList<Blueprint> Known { get; }` — The blueprints the player knows (e3q.d()).
 - `static IList<ModRecipe> ModRecipes { get; }`
 - `static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, string result, params RecipeSlot[] slots)` — category: Weapons, Armor, Grenades, Ammo, Medicine, Traps, Devices, Processing. result: an item path.
-- `static void ClearSlots()` **(preview)**
-- `static string CraftAs(Character who, string blueprintId, IDictionary<string, string> components)` **(preview)**
+- `static void ClearSlots()` **(preview)** — The open crafting window's component slots emptied without giving their items back (a copy whose real crafting was done elsewhere: its slots held copies of what the other game used up).
+- `static string CraftAs(Character who, string blueprintId, IDictionary<string, string> components)` **(preview)** — Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's ItemMoves.KeyOf) taken from who's bag, the blueprint's own result (cwp.a: the product, the skills it needs, what's left of each component), checked against who's skills; then what's left goes back into the bag, the products in, and the game's "crafted" event (erv) for who. Null: crafted; else why not (nothing changed).
 - `static bool Learn(string idOrName)` — The player learns a stock blueprint (by id or name), as reading its blueprint item does. Saved with the game (the stock game knows every stock blueprint). False if there's no such blueprint.
 - `static IList<CraftPlan> Plans(Character crafter)` — Plans for every blueprint the character knows (the game's and mods' recipes), sorted by name.
 
 ## CraftPlan  _(class, CraftPlan.cs)_
+
+What a character can craft now from a blueprint: the components it would use, the skills they need and what is missing.
 
 - `bool CanCraft { get; }` — Every required slot filled and the skills enough.
 - `string Category { get; }`
@@ -401,6 +457,8 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## CustomStat  _(class, CustomStats.cs)_
 
+A base ability or skill of a mod's own, for the player character: its name, points spent and value.
+
 - `int Base { get; set; }` — The player's points in it (what was spent).
 - `string Description { get; }`
 - `string Id { get; }`
@@ -408,6 +466,8 @@ The game's content, listed for modders: item paths with their codes and names, c
 - `int Value { get; }`
 
 ## CustomStats  _(class, CustomStats.cs)_
+
+Mods' new base abilities and skills for the player character.
 
 - `static readonly Hook<Action> Changed` — After a value changed (the character screen, a mod).
 - `static IList<ModBaseAbility> Abilities { get; }`
@@ -417,10 +477,14 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## DamagePart  _(class, Combat.cs)_
 
+One part of an attack's damage (its type and amount), in IncomingDamage.Parts.
+
 - `int Amount { get; set; }` — In ModifyIncomingDamage: set it (0 takes the part away). Parts added to the list, or removed from it, change nothing but that: a removed part counts as 0.
 - `string Type { get; }` — the game's damage type name: Mechanical, Heat, Cold, Electricity, Acid, Bio, Energy, Psionic...
 
 ## DamageRange  _(struct, ItemDefinitions.cs)_
+
+A weapon's damage of one type, from Min to Max.
 
 - `int Max { get; set; }`
 - `int Min { get; set; }`
@@ -428,10 +492,14 @@ The game's content, listed for modders: item paths with their codes and names, c
 
 ## DataOverlay  _(class, DataOverlay.cs)_
 
+Mods' data folders laid over the game's: which file a game data path is read from, and which mod serves it.
+
 - `static string Resolve(string path)` — The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game folder or full); paths outside the game's data folder come back unchanged.
 - `static string ServedBy(string path)` — Which mod serves it (null: the game's own file).
 
 ## DeathAttempt  _(class, Death.cs)_  **Preview**: may change in any Works release
+
+Arguments of GameEvents.Dying: the character about to die (Cancel: it lives on).
 
 - `DeathAttempt()`
 - `Character Who { get; }`
@@ -447,6 +515,8 @@ The defense values the character sheet's Defense tab shows (what StatBonus.Dodge
 
 ## Detection  _(class, Stealth.cs)_
 
+Arguments of Stealth.ModifyDetection: one scan of an observer against a sneaking character; Rate can be changed.
+
 - `double Angle { get; }`
 - `bool Darkvision { get; }`
 - `double Distance { get; }`
@@ -459,14 +529,20 @@ The defense values the character sheet's Defense tab shows (what StatBonus.Dodge
 
 ## Dialog  _(class, Dialogs.cs)_
 
+Dialog constants: End, the goTo target that closes the conversation.
+
 - `const field string End = `
 
 ## DialogBranch  _(class, Dialogs.cs)_
+
+A silent choice between dialog lines by condition, made with DialogBuilder.Branch.
 
 - `DialogBranch Else(string goTo)`
 - `DialogBranch If(Condition when, string goTo)` — The first case that holds is taken.
 
 ## DialogBuilder  _(class, Dialogs.cs)_
+
+Builds a mod's conversation (Dialogs.Add): its NPC lines, branches and where it starts.
 
 - `DialogBranch Branch(string id)` — A silent choice between lines, by condition (e.g. greet differently the second time).
 - `DialogBuilder Cancellable(bool value)` — Escape closes the conversation (default true).
@@ -475,12 +551,16 @@ The defense values the character sheet's Defense tab shows (what StatBonus.Dodge
 
 ## DialogLine  _(class, Dialogs.cs)_
 
+An NPC line in a mod's conversation, with the player's options or the line that follows.
+
 - `DialogLine Next(string goTo)` — No options: the game shows Continue and goes on to this line (Dialog.End: closes).
 - `DialogLine Option(string text, string goTo, Condition when, params Outcome[] then)` — A player option. goTo: the line or branch it leads to, Dialog.End to close. when: shown only while it holds.
 - `DialogLine Option(string text, string goTo, params Outcome[] then)` — A player option. goTo: the line or branch it leads to, Dialog.End to close. when: shown only while it holds.
 - `DialogLine OptionGreyed(string text, string goTo, Condition enabledWhen, params Outcome[] then)` — The same, but shown greyed out (not hidden) while the condition fails, as the game shows failed checks.
 
 ## DialogPatch  _(class, DialogPatches.cs)_
+
+What a mod adds to one of the game's dialogs (Dialogs.Patch): options on its NPC lines and lines of the mod's own.
 
 - `DialogPatch AddOption(string atLine, string text, string goTo, Condition when = null, params Outcome[] effects)` — An option on every stock NPC line whose English text contains atLine (or whose node name is atLine), after the game's own options. when: shown only while it holds.
 - `DialogPatch AddOptionGreyed(string atLine, string text, string goTo, Condition enabledWhen, params Outcome[] effects)` — The same, greyed out unless enabledWhen holds (the game's skill-check look).
@@ -489,22 +569,28 @@ The defense values the character sheet's Defense tab shows (what StatBonus.Dodge
 
 ## Dialogs  _(class, DialogDescribe.cs)_
 
+Conversations: mods' own, patches to the game's, and starting one with a character.
+
 - `static void Add(WorksMod mod, string name, Action<DialogBuilder> build)` — A conversation, by name (prefix it with the mod's id). The builder runs each time it is opened, so it may read game state (but conditions are the cleaner way).
 - `static string Describe(string dialog)`
 - `static bool Exists(string name)`
 - `static void Override(Character npc, string name)` — Talking to this character opens the named conversation (Works' or the game's). Kept in memory only: the character's own dialog stays as saved.
 - `static void Patch(WorksMod mod, string dialog, Action<DialogPatch> patch)` — Adds to a stock dialog each time it opens. Several mods may patch the same dialog (in load order).
 - `static bool Start(Character npc, string name)`
-- `static bool StartOwn(Character npc)` **(preview)**
+- `static bool StartOwn(Character npc)` **(preview)** — Opens a conversation between the player and npc now (false if the game refuses: combat, hostile, one is open). The character's own conversation with the player, now and from where they stand (no walking over first, unlike a click): its dialog as the game's Talk action takes it (j7.fd()), Works' overrides included. False: it has none, or the game refuses (combat, hostile, one already open).
 - `static IList<string> StockLines(string dialog)` — The NPC lines of a stock dialog (English text), for finding where to patch. Loads it from disk.
 - `static string WriteDescription(string dialog)` — Writes the outline into the game folder; returns the file's path.
 
 ## DialogStart  _(class, Cancellable.cs)_
 
+Arguments of GameEvents.DialogStarting: the conversation about to start and with whom; Name can be changed.
+
 - `string Name { get; set; }`
 - `Character With { get; }`
 
 ## DisarmOutcome  _(enum, Traps.cs)_
+
+How disarming a trap went: disarmed, disarmed and recovered, failed, or set off.
 
 Values: `Disarmed, Recovered, Failed, CriticalFailure`
 
@@ -520,6 +606,8 @@ A door in the player's area. IsOpen set: opens or closes it at once (passability
 - `void Toggle()`
 
 ## DrawContext  _(struct, DrawApi.cs)_  **Preview**: may change in any Works release
+
+The game's draw context (cp9) for the frame.
 
 - `GameBatch Batch { get; }` — The batch the context draws with now (the world's while one is set).
 - `GraphicsDevice Device { get; }`
@@ -538,6 +626,8 @@ Settings that depend on others, applied live on the Options page while the playe
 
 ## EnabledIfModAttribute  _(class, ModConfig.cs)_
 
+ModConfig: the row is greyed out unless the named mod is loaded.
+
 - `EnabledIfModAttribute(string mod)`
 - `readonly string Mod`
 
@@ -550,10 +640,14 @@ The player putting an item into a gear or quick slot (Cancel: it stays where it 
 
 ## EquipChange  _(class, Equipment.cs)_
 
+Arguments of GameEvents.Equipped and Unequipped: the character and the item.
+
 - `Character Character { get; }`
 - `Item Item { get; }`
 
 ## Equipment  _(class, Equipment.cs)_
+
+What a character wears and wields, by slot and in its quick slots, and equipping from code.
 
 - `IDictionary<EquipSlot, Item> All { get; }` — Everything worn or wielded, by slot.
 - `Item this[EquipSlot] { get; }` — The item in a slot (null: empty).
@@ -566,23 +660,33 @@ The player putting an item into a gear or quick slot (Cancel: it stays where it 
 
 ## EquipmentSlots  _(class, ModSlots.cs)_
 
+Equipment slots of mods' own (an implant, a charm): adding a slot type and listing them.
+
 - `static IList<ModSlot> All { get; }`
 - `static ModSlot Add(WorksMod mod, string id, string name, Func<Item, bool> accepts = null)` — A slot type of the mod's own. accepts: which items fit (null: any). The type stays until the game restarts.
 
 ## EquipSlot  _(enum, Equipment.cs)_
 
+The game's gear slots: helmet, armour, belt, boots, shield and the two weapon slots.
+
 Values: `Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon`
 
 ## EscapeMenu  _(class, EscapeMenu.cs)_
+
+Mods' own buttons in the game's Escape menu, between Options and Quit.
 
 - `static EscapeMenu.ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)`
 
 ## EscapeMenu.ModAction  _(class, EscapeMenu.cs)_
 
+A mod's button in the Escape menu (EscapeMenu.AddModAction): its text and tooltip.
+
 - `string Text { get; set; }`
 - `string Tooltip { get; set; }`
 
 ## Exit  _(struct, World.cs)_
+
+An exit of an area: its tiles, and whether it leads to another zone or another area.
 
 - `Color GameColor { get; }` — The colour the game draws its tiles in (a23): blue to another area, red to another map.
 - `Rectangle Tiles { get; set; }` — the transition's tiles (map units)
@@ -614,12 +718,16 @@ Mods ask it to switch features on or off with the player's expansions: if (Expan
 
 ## FeatRequirements  _(class, Feats.cs)_
 
+What a feat needs on the level-up screen: abilities, skills and a level.
+
 - `FeatRequirements()`
 - `Dictionary<string, int> Abilities { get; }` — e.g. Strength, Dexterity
 - `int Level { get; set; }`
 - `Dictionary<string, int> Skills { get; }` — e.g. Guns, Stealth
 
 ## Feats  _(class, Feats.cs)_
+
+Feats: mods' new feats, bonuses and requirements, and giving a feat to a character.
 
 - `static ModFeat Add(WorksMod mod, string id, string name, string description, FeatRequirements requires = null, string icon = null, StatBonus[] bonuses = null)` — A new feat on the level-up screen (call in Load). icon: a PNG in the mod's folder (optional).
 - `static void AddBonuses(WorksMod mod, string key, params StatBonus[] bonuses)` — Adds stat bonuses to what a feat gives while held.
@@ -642,17 +750,23 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 
 ## FeedRun  _(struct, Feeds.cs)_  **Preview**: may change in any Works release
 
+A run of text in one colour, part of a line in the game's feeds.
+
 - `FeedRun(string text, Color color)`
 - `Color Color`
 - `string Text`
 
 ## GameBatch  _(struct, DrawApi.cs)_  **Preview**: may change in any Works release
 
+One of the game's sprite batches (ob).
+
 - `bool IsNull { get; }`
 - `void Begin(SpriteSortMode sort, BlendState blend, SamplerState sampler, DepthStencilState depth, RasterizerState rasterizer, Effect effect)`
 - `void End()`
 
 ## GameClock  _(class, Activities.cs)_
+
+The game's clocks (world time and turn time) and whether the game is paused or in turn-based combat.
 
 - `static bool InTurnBasedCombat { get; }`
 - `static bool Paused { get; }` — The game is paused (a dialog, the menu, the character sheet...); nothing in the world moves.
@@ -661,6 +775,8 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static TimeSpan WorldTime { get; }` — The game's world clock (the save screen's "Play time"; what restocks and quest timers count).
 
 ## GameCode  _(class, GameCode.cs)_  **Preview**: may change in any Works release
+
+The game's code under stable names (from Works' name map), for mods that need its types and members directly.
 
 - `static bool Available { get; }` — The map is there and made for the game running.
 - `static string MapVersion { get; }` — The game version the map was made for (null: no map).
@@ -671,6 +787,8 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static Type Type(string name)`
 
 ## GameEvents  _(class, Activities.cs)_
+
+Events of the game for mods: things that happen (items, dialogs, deaths, quests, crafting...), some of them with a veto.
 
 - `static readonly Hook<Action<Theft>> CaughtStealing`
 - `static readonly Hook<Action<NewCharacter>> CharacterCreated` **(preview)** — A new game's character creation was just accepted (see NewCharacter).
@@ -741,19 +859,27 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 
 ## GameOverAttempt  _(class, Death.cs)_  **Preview**: may change in any Works release
 
+Arguments of GameEvents.GameOver: the character whose death would end the game (Cancel: the game goes on).
+
 - `GameOverAttempt()`
 - `Character Who { get; }`
 
 ## HeaderAttribute  _(class, ModConfig.cs)_
+
+ModConfig: a heading above this setting's row.
 
 - `HeaderAttribute(string text)`
 - `readonly string Text`
 
 ## HiddenAttribute  _(class, ModConfig.cs)_
 
+ModConfig: a setting kept in settings.ini only, with no row in Options -> Works.
+
 - `HiddenAttribute()`
 
 ## HitChance  _(class, Combat.cs)_
+
+Arguments of Combat.ModifyHitChance: the attacker, the target, the kind of attack and the chance to change.
 
 - `Character Attacker { get; }`
 - `double Chance { get; set; }` — 0..1 (the game clamps its own to 0.10-0.95; a mod's value is used as given, within 0..1).
@@ -770,6 +896,8 @@ Every handler runs.
 
 ## HookBase<T>  _(class, Hooks.cs)_
 
+The base of Hook and ReplaceHook: adding and removing a mod's handlers, in an order.
+
 - `bool Any { get; }`
 - `void Add(WorksMod mod, T handler)` — order: where among the handlers this one runs (First before the rest...); the same order keeps load order.
 - `void Add(WorksMod mod, T handler, HookOrder order)` — order: where among the handlers this one runs (First before the rest...); the same order keeps load order.
@@ -783,6 +911,8 @@ Values: `First, Early, Normal, Late, Last`
 
 ## HouseFloor  _(enum, PlayerHouse.cs)_
 
+The player's house's floors: main, upper and lower.
+
 Values: `Main, Upper, Lower`
 
 ## HouseRoom  _(enum, PlayerHouse.cs)_
@@ -792,6 +922,8 @@ Rooms of the ground floor (area cc_ph1), measured from its walkable tiles.
 Values: `EntranceHall, LivingRoom, Kitchen`
 
 ## Hud  _(class, Hud.cs)_
+
+The in-game HUD: its parts, mods' own parts, and showing or hiding it.
 
 - `static readonly Hook<Action<HudModPart>> PartAdded`
 - `static readonly Hook<Action<bool>> VisibilityChanged` — After the game showed or hid the HUD (its toggle sets every part's visibility): re-hide parts a mod hides.
@@ -824,6 +956,8 @@ Lines of text for a HudText (each with its colour).
 
 ## HudModPart  _(class, Hud.cs)_
 
+A mod's element on the HUD as a named part (Hud.AddPart), passed by Hud.PartAdded.
+
 - `HudAnchor? Anchor { get; }` — The anchor the mod gave (null: added at a pixel position).
 - `int DefaultX { get; }` — where the mod put it
 - `int DefaultY { get; }`
@@ -833,6 +967,8 @@ Lines of text for a HudText (each with its colour).
 - `string Name { get; }` — e.g. ""
 
 ## HudPart  _(enum, Hud.cs)_
+
+The game's own HUD parts (portraits, action bar, feed, combat panel...), for Hud.Get and moving them.
 
 Values: `PlayerPortrait, TargetPortrait, SystemBar, ZoneSecurity, ActionBar, ExperienceBar, AmmoBar, Feed, Alert, CombatPanel, SpeedIndicator, ZoomIndicator, SlowDownButton, SpeedUpButton, ZoomOutButton, ZoomInButton`
 
@@ -850,10 +986,14 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 
 ## Icons  _(class, Assets.cs)_
 
+Icons from pictures in a mod's folder: new icon names, and item icons by item code.
+
 - `static string Add(WorksMod mod, string id, string file)` — A new icon name for a picture in the mod's folder (drawn scaled into the icon's square): use it wherever the game takes an icon name.
 - `static void SetItemIcon(WorksMod mod, string itemCode, string file)` — Items with this code show the picture as their icon (inventory, quick slots, trade, containers, tooltips).
 
 ## IncomingDamage  _(class, Combat.cs)_
+
+Arguments of Combat.ModifyIncomingDamage: the damage parts before shields, threshold and resistances (Cancel: no damage).
 
 - `string Ammo { get; }` — The ammunition's type as the game names it (null: not made with a weapon).
 - `Character Attacker { get; }` — Who attacked, as a character (null: no attacker, as for traps, or no longer in the area).
@@ -868,10 +1008,14 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 
 ## IncrementAttribute  _(class, ModConfig.cs)_
 
+ModConfig: the step a number setting's slider moves in.
+
 - `IncrementAttribute(float step)`
 - `readonly float Step`
 
 ## Input  _(class, Ui.cs)_
+
+The mouse and keyboard in interface units: keys and buttons down or pressed, the wheel, and whether text is being typed.
 
 - `static Point Mouse { get; }` — The mouse in interface units (the same coordinates as Ui elements: interface scale and insets applied).
 - `static bool Typing { get; }` — A text field has the keyboard (a mod's text box, the game's own fields, its console): keys are text, not shortcuts. Keybind.Pressed/Down are false meanwhile, as the game's own hotkeys are.
@@ -884,17 +1028,23 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 
 ## InstantDetection  _(class, Stealth.cs)_
 
+Arguments of Stealth.ModifyInstant: whether the observer sees the sneaking character at once; Instant can be changed.
+
 - `bool Instant { get; set; }` — The game's verdict: the stealth is hopeless against this observer. Change it.
 - `int ObserverDetection { get; }`
 - `int TargetStealth { get; }`
 
 ## Interface  _(class, Interface.cs)_
 
+The interface's scale and mapping: interface units to screen pixels, and whether a save screenshot is being drawn.
+
 - `static float PixelsPerUnit { get; }` — Screen pixels per interface unit (Works' interface scale; 1 without it). Not Ui.Scale: that is the game's size tier (Small 1, Large 1.5, Huge 1.75), which the layout already includes.
 - `static bool CapturingSaveScreenshot(GraphicsDevice g)` — The game is drawing a save's screenshot right now (into a picture, not the screen).
 - `static Rectangle ToPixels(Rectangle r)` — An area in interface units (where UI elements and the world's layers are laid out) in screen pixels.
 
 ## Inventory  _(class, Characters.cs)_
+
+A character's bag: its items and money, adding, counting and taking items.
 
 - `IList<Item> Items { get; }` — Items in the bag (not equipped ones).
 - `int Money { get; }` — Charons (Stygian coins).
@@ -909,11 +1059,15 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 
 ## IPlayerScreens  _(interface, PlayerScreens.cs)_  **Preview**: may change in any Works release
 
+What a co-op mod provides so popups and messages meant for another player reach that player's screen.
+
 - `abstract bool IsRemote(Character who)`
 - `abstract bool Message(Character who, string text, Color colour)`
 - `abstract bool Popup(Character who, RemotePopup popup, Action<string> answer)`
 
 ## Item  _(class, Characters.cs)_
+
+An item in a bag, gear or container: its code, kind, condition, stacks and definition.
 
 - `string AbilityId { get; }` **(preview)** — Its use as an ability (Character.UseAbility's id), null if it has none. Its id in its owner's bag or gear.
 - `string Code { get; }`
@@ -939,6 +1093,8 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 - `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).
 
 ## ItemCodes  _(class, Characters.cs)_
+
+Item codes the game uses often (Charons: the currency).
 
 - `const field string Charons = currency.sc`
 
@@ -974,9 +1130,13 @@ The player dropping an item on the ground (dragged out of a window onto the worl
 
 ## ItemKind  _(enum, ItemDefinitions.cs)_
 
+What sort of item it is (weapon, armour, ammo, consumable...), from its definition.
+
 Values: `Other, Weapon, Armor, Shield, Component, Ammo, Currency, Throwable, Consumable`
 
 ## ItemMove  _(class, ItemMoves.cs)_  **Preview**: may change in any Works release
+
+The player moving one of their own items between their bag, gear and quick slots (a drag in the inventory window). Cancel: it stays where it was. From, To: places as Inventory.MoveAs takes them.
 
 - `Character Character { get; }`
 - `string From { get; }`
@@ -985,11 +1145,13 @@ Values: `Other, Weapon, Armor, Shield, Component, Ammo, Currency, Throwable, Con
 
 ## ItemMoves  _(class, ItemMoves.cs)_
 
+Places in a character's inventory window (gear and quick slots, bag items), and moving or splitting items between them.
+
 - `static string KeyOf(Item i)` — The key a place names a bag item by (the same items are interchangeable).
-- `static string MoveAs(Character who, string from, string to)` **(preview)**
-- `static IList<KeyValuePair<string, Item>> Places(Character who)` **(preview)**
-- `static bool SetPlaces(Character who, IList<Item> bag, IDictionary<int, Item> slots)` **(preview)**
-- `static string SplitAs(Character who, string from, int stacks)` **(preview)**
+- `static string MoveAs(Character who, string from, string to)` **(preview)** — Moves an item of who's between two places of who's inventory window, as the player's drag would: the game's checks and costs, who's AP in a fight. Null: done; else why not (the game refused, or a place isn't there).
+- `static IList<KeyValuePair<string, Item>> Places(Character who)` **(preview)** — Every place of who's inventory window with what's there now (null: empty): the gear and quick slots as "slot:<n>" (with the game's name for the slot, e.g. "slot:3 weaponSlot"), the bag's items as "bag:<key>".
+- `static bool SetPlaces(Character who, IList<Item> bag, IDictionary<int, Item> slots)` **(preview)** — Puts these items in who's places as they are (an item already there with the same key stays, the bag keeps its order), without the game's rules (a copy of another game's character: Simulation.Apply): the bag's items, and per slot ("slot:<n>" as Places numbers them) its item or nothing. The windows showing them follow (the game's own bag and slot events): no rebuild of the character or the HUD.
+- `static string SplitAs(Character who, string from, int stacks)` **(preview)** — Splits stacks off a bag item of who's into a new stack in the bag, as the player's Shift-click does (dkk: a copy, fy(), with the stacks split off; the bag takes it as its own stack). Null: done; else why not.
 
 ## Items  _(class, Activities.cs)_
 
@@ -1012,6 +1174,8 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 
 ## ItemSplit  _(class, ItemMoves.cs)_  **Preview**: may change in any Works release
 
+The player splitting a stack in their inventory window (Shift-click, the amount chosen): Stacks go into a new stack. Cancel: nothing splits.
+
 - `Character Character { get; }`
 - `string From { get; }`
 - `Item Item { get; }`
@@ -1019,11 +1183,15 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 
 ## ItemTake  _(class, Cancellable.cs)_
 
+Arguments of GameEvents.ItemTaking: who is about to take which item from which container (Cancel: it stays).
+
 - `Character Character { get; }`
 - `Container Container { get; }`
 - `Item Item { get; }`
 
 ## ItemUse  _(class, Activities.cs)_
+
+Arguments of GameEvents.ItemUsing (Cancel stops it) and ItemUsed: who uses which item, how, and on what.
 
 - `string Action { get; }` — The capability's name ("Use", "Throw", ...).
 - `Character Character { get; }`
@@ -1031,6 +1199,8 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `object Target { get; }` — What it is used on: a Character, an Item, or null (a tile, itself).
 
 ## Keybind  _(class, Keybinds.cs)_
+
+A mod's key binding (Keybinds.Add): its key, label, and whether it is pressed or held.
 
 - `Keys DefaultKey { get; }`
 - `bool Down { get; }`
@@ -1042,6 +1212,8 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 
 ## Keybinds  _(class, Keybinds.cs)_
 
+Key bindings for mods, in the game's Controls tab, and the keys of the game's own actions.
+
 - `static event Action<Keybind> NeedsTheRealGame` **(preview)** — On a copy of another game (Simulation.IsMirror): a mod key the player pressed whose handler then tried to change the world (Works refused it here). For a multiplayer mod to do it in the real game (Replay there). Keys that only change this screen (a window, a minimap) aren't reported.
 - `static Keybind Add(WorksMod mod, string id, string label)` — Registers an action (call from Load). id: unique within the mod; label: what the Controls tab shows after the mod's name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's settings.ini (key.<id>).
 - `static Keybind Add(WorksMod mod, string id, string label, Keys defaultKey)` — (Not an optional parameter: an enum default value makes the build's retargeting resolve XNA itself.)
@@ -1051,6 +1223,8 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static bool Replay(string modId, string keyId, Character who)` **(preview)** — Runs the mod's Update handlers once (0 s passed) with that keybind pressed and who as the player (World.Player): a key another player pressed on their machine, done here (the real game).
 
 ## LabelAttribute  _(class, ModConfig.cs)_
+
+ModConfig: the text shown for a setting (or an enum member) instead of its name.
 
 - `LabelAttribute(string text)`
 - `readonly string Text`
@@ -1088,9 +1262,13 @@ One sprite layer of the world pass (a2f): a creature's body, a wall piece, a flo
 
 ## LayerKind  _(enum, DrawApi.cs)_
 
+What a world layer is: floor, scenery, a character's body, a shadow, a marker, a shield or an outline.
+
 Values: `Other, Floor, Scenery, Body, Shadow, Marker, Shield, Outline`
 
 ## LayerRoute  _(class, LayerRoute.cs)_  **Preview**: may change in any Works release
+
+One layer's (or one tile's extras') way through the world pass, for the RouteLayer / RouteTileExtras handlers. Every handler gets the same route and adds its requests; after the last one Works carries them out: a split first, then the copies in the order asked, then the layer into the world's current picture unless hidden. Valid only during the handler. During the save screenshot's pass only Hide applies.
 
 - `PassPicture Current { get; }` — The picture the world is being drawn into now (a split's after one).
 - `bool Hidden { get; }` — Some mod asked for it not to go into the current picture.
@@ -1113,6 +1291,8 @@ An entity's layers for one frame (bym: new every frame).
 
 ## LayerShader  _(struct, DrawApi.cs)_  **Preview**: may change in any Works release
 
+A layer shader of the game (cmk), e.g. "Outline".
+
 - `bool IsNull { get; }`
 - `Effect Effect(DrawContext context, WorldView view)` — Its effect and its parameters for one layer, as the shader pass uses them.
 - `static LayerShader Find(string name)`
@@ -1120,8 +1300,12 @@ An entity's layers for one frame (bym: new every frame).
 
 ## LayerView  _(struct, DrawApi.cs)_  **Preview**: may change in any Works release
 
+The view a layer is drawn for (bkx), passed through to DrawAsGame.
+
 
 ## LevelPoints  _(class, Progression.cs)_
+
+Arguments of Progression.ModifyLevelPoints: the level just reached and the ability, skill and feat points it gives.
 
 - `int Ability { get; set; }`
 - `int Feat { get; set; }`
@@ -1129,6 +1313,8 @@ An entity's layers for one frame (bym: new every frame).
 - `int Skill { get; set; }`
 
 ## Lights  _(class, Lights.cs)_
+
+The game's lighting: a tile's light, an area's light sources and limits, and turning it down for mods that light the world.
 
 - `static float GameStrength { get; }` — The strength in use this frame.
 - `static Color Ambient(Area area)` — The area's light where no source reaches, and the limits the game keeps every tile's light in.
@@ -1151,6 +1337,8 @@ A light source as its light lands on the tiles (the game keeps no other position
 
 ## Lock  _(class, Containers.cs)_
 
+A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded.
+
 - `int Difficulty { get; }` — The skill it needs (lockpicking or hacking).
 - `MapObject Entity { get; }`
 - `bool Guarded { get; }` — Picking or hacking it provokes its owners (its protection mode, d2b.o(), isn't none and someone owns the door or container: c3g); Witnesses: who would turn hostile now.
@@ -1165,6 +1353,8 @@ A light source as its light lands on the tiles (the game keeps no other position
 
 ## LockAttempt  _(class, Containers.cs)_
 
+Arguments of Locks.ModifyAttempt (before a pick or hack: change the odds or decide) and GameEvents.LockAttempted.
+
 - `int Bonus { get; set; }` — Added to Skill + ToolBonus for this attempt (the lock itself stays as saved).
 - `Character Character { get; }`
 - `bool? Force { get; set; }` — null: the game decides; true: it opens; false: it fails.
@@ -1176,13 +1366,19 @@ A light source as its light lands on the tiles (the game keeps no other position
 
 ## LockKind  _(enum, Containers.cs)_
 
+What opens a lock: lockpicking (Mechanical) or hacking (Electronic).
+
 Values: `Mechanical, Electronic`
 
 ## Locks  _(class, Containers.cs)_
 
+Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt.
+
 - `static readonly Hook<Action<LockAttempt>> ModifyAttempt` — Before a pick or hack: change the odds (Bonus) or decide (Force).
 
 ## Loot  _(class, LootStores.cs)_
+
+Items mods add to loot when it is rolled for a character or a container.
 
 - `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1)` — When loot is rolled for a character or a container (once each, at its first appearance) and where holds, add count of the item with chance (0..1). where gets the character (null for containers) and the container (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were.
 - `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1)` — The chance worked out per roll (e.g. from a skill): 0..1, for the dead character or the container.
@@ -1199,6 +1395,8 @@ Loot just rolled for a container or a character (once per entity per game). Add 
 - `bool Remove(Item item)`
 
 ## MainMenu  _(class, Assets.cs)_
+
+The main menu: mods' buttons and pages on it, and its background picture.
 
 - `static bool IsShowing { get; }` — The main menu is the screen showing (not a game, not a load or character creation in between).
 - `static MainMenuPage OpenPage { get; }` — The page showing now (null: the main menu's own column).
@@ -1219,6 +1417,8 @@ A page of main menu buttons (MainMenu.AddPage): shown in the menu's column in pl
 - `void Open()`
 
 ## MapMarker  _(class, Markers.cs)_
+
+A mod's map marker: a place in a zone with a label and a colour.
 
 - `string Area { get; }` — null: the zone's area the player is in
 - `Color Color { get; }`
@@ -1249,6 +1449,8 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## Markers  _(class, Markers.cs)_
 
+Map markers from mods (quest targets, notes, caches), kept per save; map mods draw Markers.Here.
+
 - `static readonly Hook<Action> Changed` — After a mod added or removed one (and after a load, when the game's markers are new).
 - `static IList<MapMarker> All { get; }` — Every loaded mod's markers in this game.
 - `static IList<MapMarker> Here { get; }` — The markers in the current zone (and the player's area, for markers that name one).
@@ -1257,6 +1459,8 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `static void Remove(WorksMod mod, string id)`
 
 ## ModAbility  _(class, Abilities.cs)_
+
+An ability a mod added with Abilities.Add: its cost, cooldown, key and when it is available.
 
 - `int ApCost { get; set; }`
 - `Func<Character, bool> Available { get; set; }` — Shown and usable only while true for the player (null: always), e.g. c => c.HasFeat(feat.Key).
@@ -1274,24 +1478,32 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModBaseAbility  _(class, CustomStats.cs)_
 
+A base ability a mod added with CustomStats.AddBaseAbility.
+
 - `int Value { get; }`
 
 ## ModConfig  _(class, ModConfig.cs)_
 
+A mod's settings declared as a class of public fields: Works loads and saves them in settings.ini and builds their rows.
+
 - `ModConfig()`
 - `int Changes { get; }` — Bumped whenever values change (load, Accept), so code reading settings per frame can keep its own copy.
 - `ModInfo Mod { get; }`
-- `event Action Changed` — After the values changed (Accept in the Mods tab, works.reload): for code that copies settings elsewhere.
+- `event Action Changed` — After the values changed (Accept in Options -> Works, works.reload): for code that copies settings elsewhere.
 - `virtual void OnChanged()` — After Accept wrote new values.
 - `virtual void OnEdit(string field, SettingsEdit edit)` — While the player edits the Options page, before Accept: field (a field of this config) was just changed. Change other settings to match with edit.Set (this mod's, or another's: edit.Set("OtherMod", "Field", value)); a value set here doesn't call OnEdit again. E.g. switching an effect on switches on what it needs: public override void OnEdit(string field, SettingsEdit edit) { if (field == "Fancy" && edit.On("Fancy")) edit.Set("Shadows", true); }
 - `void Reload()` — Reads settings.ini again (after Accept wrote it, or after the mod changed values with Settings.Set).
 
 ## ModDependency  _(class, ModLoader.cs)_
 
+A mod another one requires (mod.json), with the lowest version it accepts.
+
 - `string Id { get; }`
 - `Version Min { get; set; }` — null: any version
 
 ## ModFeat  _(class, Feats.cs)_
+
+A feat a mod added with Feats.Add: its key, name, description, requirements and bonuses.
 
 - `StatBonus[] Bonuses { get; }`
 - `string Description { get; }`
@@ -1305,13 +1517,15 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModInfo  _(class, ModLoader.cs)_
 
+A mod as Works found it: its mod.json (id, name, author, version...), whether it is enabled, and its errors.
+
 - `string Author { get; }`
 - `bool ClientOnly { get; }` — mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
 - `string Description { get; }`
 - `bool Enabled { get; }`
 - `string Error { get; }`
 - `IReadOnlyList<string> Expansions { get; }` — mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
-- `int Failures { get; }` — Handlers of this mod that failed while the game ran (HookBase), for the Mods tab.
+- `int Failures { get; }` — Handlers of this mod that failed while the game ran (HookBase), for the main menu's Mods screen.
 - `string Folder { get; }`
 - `string Game { get; }`
 - `string Homepage { get; }`
@@ -1338,6 +1552,8 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModLoader  _(class, ModLoader.cs)_
 
+Every mod folder Works found, in load order, and where mods come from.
+
 - `static readonly bool Managed` — The mods come from a mod manager (--mods-path): it installs, updates and removes them; Works switches and orders.
 - `static readonly string ModsFolder` — The game's Mods folder, or the one a mod manager passes on the command line: --mods-path <folder> (r2modman and other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...") is taken as Wine's Z: drive.
 - `static IReadOnlyList<ModInfo> Mods { get; }` — Every mod folder, in load order (mods that can't load at the end, by name). Every mod found (loaded or not), in load order then by name. Read-only to mods.
@@ -1346,11 +1562,15 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModLog  _(class, WorksMod.cs)_
 
+A mod's lines in UnderRailWorks.log, marked with its id.
+
 - `void Error(string line)`
 - `void Info(string line)`
 - `void Warn(string line)`
 
 ## ModMatch  _(class, Framework.cs)_  **Preview**: may change in any Works release
+
+What Mods.Match did: mods switched on and off (names), mods missing here ("id@version": not installed, or another version), and mods that couldn't switch ("Name: why"). Matched: nothing missing or failed.
 
 - `IList<string> Failed { get; }`
 - `bool Matched { get; }`
@@ -1360,8 +1580,12 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModOptions  _(class, ModOptions.cs)_
 
+The Works tab of the game's Options window (Options -> Works), where each mod's settings page (ModPage) is shown.
+
 
 ## ModPage  _(class, ModOptions.cs)_
+
+A mod's settings page in Options -> Works: headings, tick boxes, choices, sliders and buttons.
 
 - `void Button(string label, string text, Action<ModPage> click)` — A button on its own row; click runs on the options screen (e.g. to put rows back with Set).
 - `void Choice(string key, string label, string[] texts, string[] values, string fallback)`
@@ -1375,6 +1599,8 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModRecipe  _(class, Recipes.cs)_
 
+A crafting recipe a mod added with Crafting.AddRecipe: its result, category and whether it is known.
+
 - `string Category { get; }`
 - `int Count { get; set; }`
 - `string Id { get; }`
@@ -1387,19 +1613,23 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## Mods  _(class, Framework.cs)_
 
+Between mods: another mod's API, named events any mod can raise, and comparing mod lists.
+
 - `static readonly Hook<Action<string>> Reloaded` — A mod's code was loaded again (hot reload, HotReload=1 / works.reload) or switched on (the main menu's Mods screen): its id. A mod that keeps another's API asks Mods.Api again here (the old object belongs to the old code).
 - `static T Api<T>(string modId)` — Another mod's API. T is best a public interface in your own mod listing the members you use (same names and types as the other mod's API object): Works makes an object implementing it that forwards to the API, so neither mod references the other's DLL (as SMAPI's GetApi). T may also be the API's own type, when you reference its DLL. Null if the mod isn't loaded, provides none, or the interface doesn't fit (logged once, naming the member). Call from PostLoad or later; after the other mod reloads, ask again.
 - `static object Call(string modId, string method, params object[] args)` — Calls a public method of another mod's API by name, without referencing its DLL (tModLoader's Mod.Call). Returns its result, or null if the mod, its API or the method is missing.
 - `static string[] Differences(IEnumerable<string> theirs, IEnumerable<string> mine, string theirName = "they have", string myName = "you have")` — How the mods "theirs" (Running's form) differ from "mine", as lines for a player: missing here, only here, other versions. Empty: the same mods and versions (order isn't compared: in co-op the host's game is the one that runs).
 - `static Hook<Action<object>> Event(string name)` — A named event any mod can raise and handle (e.g. "Bounties.Completed"), with one object of data.
-- `static bool HasProfile(string name)` **(preview)**
-- `static ModMatch Match(IEnumerable<string> theirs, string backupProfile)` **(preview)**
+- `static bool HasProfile(string name)` **(preview)** — A saved profile of that name exists (Mods screen -> Profiles).
+- `static ModMatch Match(IEnumerable<string> theirs, string backupProfile)` **(preview)** — On the main menu: this game's mods made like another player's (co-op's "Match host"). theirs: Running(true)'s form ("id@version", the mods that must match). Each of them switched on when it's here at that version; each mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods stay as they are. A mod here at another version is left as it is and listed as missing. Before anything changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching twice keeps the player's own set); RestoreProfile switches back to it.
 - `static void Provide(WorksMod mod, object api)` — Publishes this mod's API object (call in Load). Others get it by the mod's id.
 - `static void Raise(string name, object data = null)`
-- `static bool RestoreProfile(string name)` **(preview)**
+- `static bool RestoreProfile(string name)` **(preview)** — On the main menu: the mods switched to that profile now (each mod it names on or off as it says, then its order), and the profile deleted: going back after Match. False: no such profile, or a mod couldn't switch.
 - `static string[] Running(bool shared = false)` — The mods running now, as "id@version" in load order, for comparing with another game (a save's list, another player's): shared = only those every player of a multiplayer game needs (mod.json "multiplayer": "both").
 
 ## ModSettings  _(class, ModSettings.cs)_
+
+A mod's settings.ini as raw keys and values (ModConfig is the typed way).
 
 - `readonly string Mod`
 - `readonly string Path`
@@ -1412,9 +1642,13 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## ModSkill  _(class, CustomStats.cs)_
 
+A skill a mod added with CustomStats.AddSkill; its value grows with the abilities it is tied to.
+
 - `int Value { get; }` — Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills.
 
 ## ModSlot  _(class, ModSlots.cs)_
+
+A mod's equipment slot type: what fits, and the item in it on a character.
 
 - `string Id { get; }`
 - `string Mod { get; }`
@@ -1425,6 +1659,8 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `Item Take(Character who)` — Takes its item into the character's bag (null: it was empty).
 
 ## ModStatus  _(class, ModStatus.cs)_
+
+A status effect a mod added with StatusEffects.Add: its code, name, icon and bonuses.
 
 - `StatBonus[] Bonuses { get; }`
 - `string Code { get; }` — The code the game sees (StatusChange.Code, Character.HasStatusEffect).
@@ -1440,14 +1676,20 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 ## Monitors  _(class, Monitors.cs)_  **Preview**: may change in any Works release
 
+Surveillance monitors: showing the player a monitor's camera view, and closing it.
+
 - `static void Close()`
 - `static bool Show(WorldObject monitor)` — The game's camera view of this monitor, for the player. False: not a monitor, or no game screen.
 
 ## MouseButton  _(enum, Ui.cs)_
 
+A mouse button, for Input.
+
 Values: `Left, Right, Middle`
 
 ## Music  _(class, Audio.cs)_
+
+The game's music: its songs, mods' new or replaced songs, and choosing what plays.
 
 - `static string Current { get; }`
 - `static IList<string> Songs { get; }` — The game's song ids (from its audio bank), and the one playing now.
@@ -1466,6 +1708,8 @@ A new game's character creation was accepted (CharacterCreated): the character a
 
 ## NewGameOptions  _(class, NewGameOptions.cs)_
 
+Mods' options on the game's new-game screen (a Mods tab), and the values chosen for the current game.
+
 - `static readonly Hook<Action> Applied` — The player accepted the new-game screen: the values are in each mod's data (Get) for the new game.
 - `static void AddChoice(WorksMod mod, string key, string label, string[] names, int value = 0)` — A choice between names (a slider over them, showing the chosen name). Its value is the index.
 - `static void AddSlider(WorksMod mod, string key, string label, int value, int min, int max, int step = 1, bool percent = false)` — A slider from min to max (step: its small step), shown as a number or a percentage.
@@ -1482,6 +1726,8 @@ A new game's rules chosen on the game's Rules screen (World.ChooseNewGameRules):
 
 ## Notice  _(class, StealthNotice.cs)_
 
+An observer's view of the player now (Stealth.Notice): distance, sight range and whether it is noticing them.
+
 - `double Distance { get; }` — tiles from the observer to the player now
 - `bool Instant { get; }` — its Detection beats the player's Stealth so far it sees them at once
 - `bool Noticing { get; }`
@@ -1490,12 +1736,16 @@ A new game's rules chosen on the game's Rules screen (World.ChooseNewGameRules):
 
 ## Notify  _(class, Content.cs)_
 
+Messages for the player: lines in the game's log and feeds, and floating text over characters.
+
 - `static bool AddFeedLine(FeedLine line)` **(preview)** — A line into this game's feeds, shown as the game shows its own (its font, wrapping, the feed tabs).
 - `static void Log(string text, Color? colour = null)` — A line in the game's chat/log (where "New journal entry: ..." appears).
 - `static void Over(Character who, string text, Color? colour = null, bool big = false)` — Floating text over any character.
 - `static void OverPlayer(string text, Color? colour = null, bool big = false)` — Floating text over the player (always shown, like the game's own notices); big = enlarged.
 
 ## NpcAction  _(class, Ai.cs)_
+
+Arguments of Ai.Acting: an NPC about to use an ability or item (Cancel stops it), with its target.
 
 - `string Action { get; }` — the capability's name (a special attack, psi ability, item use...)
 - `Item Item { get; }` — for item uses
@@ -1504,15 +1754,21 @@ A new game's rules chosen on the game's Rules screen (World.ChooseNewGameRules):
 
 ## NpcFlight  _(class, Ai.cs)_
 
+Arguments of Ai.ShouldFlee: the NPC and whether the game would have it flee.
+
 - `bool Fleeing { get; }` — the game's choice
 - `Character Npc { get; }`
 
 ## NpcTurn  _(class, Ai.cs)_
 
+Arguments of Ai.TakingTurn: the NPC whose combat turn it is; EndTurn ends it.
+
 - `bool EndTurn { get; set; }` — True: the NPC's turn ends now, before it acts further.
 - `Character Npc { get; }`
 
 ## Online  _(class, Online.cs)_  **Preview**: may change in any Works release
+
+Playing together through Steam: friends-only lobbies, hosting, joining and messages between players.
 
 - `static readonly Hook<Action<string, string>> Entered` — We're in someone's lobby (lobby, owner): talk to the owner with Send.
 - `static readonly Hook<Action<string, string>> Failed` — Host or Join didn't work ("host" / "join", why, for the player).
@@ -1539,6 +1795,8 @@ A new game's rules chosen on the game's Rules screen (World.ChooseNewGameRules):
 - `static bool Send(string to, byte[] data)` — Reliable, in order. False: not in a lobby, or the helper refused.
 
 ## OnlinePlayer  _(class, Online.cs)_  **Preview**: may change in any Works release
+
+A player in an online lobby, or a friend hosting one: id, name and lobby.
 
 - `OnlinePlayer()`
 - `string Id { get; }`
@@ -1570,6 +1828,8 @@ Something a line or option does when reached.
 
 ## Outlines  _(class, WorldDraw.cs)_  **Preview**: may change in any Works release
 
+Creature outlines (eg0 builds them while Tab or the reverse-highlight key is held, or a creature is hovered, or in combat with Always). A mod can ask for outlines for every creature Tab would outline, all the time and during zone transitions too (Request); those extra outlines are hidden: Works takes them out of the game's shader pass, and mods draw them as they like (e.g. only where the creature is covered). The game's own outlines stay as they are.
+
 - `static bool GameOff { get; }` — The game's Character Outlines option is "Never" (no outlines at all, as with Tab).
 - `static IList<KeyValuePair<Layer, bool>> All(WorldView view)` — This frame's outlines in the game's pass order, with whether each is hidden (taken out of the pass); valid from ShaderPassStarting to ShaderPassDone.
 - `static bool Has(LayerSet layers)` — The layer set (bym, new every frame) got an outline this frame: Tab would outline this creature.
@@ -1588,6 +1848,8 @@ A condition's or effect's arguments, for ContentPack.AddCondition / AddEffect.
 - `string Text(string key, string fallback = null)`
 
 ## Party  _(class, Party.cs)_
+
+The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
 
 - `static Character Acting { get; }` — The party member whose action is running (Party.As): World.Player is that character meanwhile, so mods written for one player do for whoever acted what they'd do for the player. Null: the player's own.
 - `static bool FactionArmorCountsAnyMember { get; set; }` **(preview)** — The game's faction-armour conditions (map data: "wearing CAU armor", "wearing Tchortist armor", "not wearing the Gray Army uniform"; they read the player's gear) count the whole party: "wearing" if any member wears it, "not wearing" only if none does. One disguised member is enough for the group (and members can split factions).
@@ -1610,9 +1872,13 @@ A condition's or effect's arguments, for ContentPack.AddCondition / AddEffect.
 
 ## PartyNeed  _(enum, Party.cs)_
 
+What Party.NeedTogether can require the whole party for: entering a zone, a conversation or using an object.
+
 Values: `EnterZone, Talk, Use`
 
 ## PassPicture  _(class, LayerRoute.cs)_  **Preview**: may change in any Works release
+
+A picture the world pass draws into: the world's own (the screen, or Works' picture while a mod post-processes), a split's (LayerRoute.SplitHere), or a mod's own (WorldDraw.Picture). Screen-sized.
 
 - `PassPicture Below { get; }` — A split's: the picture the world went into before it (Works puts the split's picture onto it after WorldDone). Null for the world's own picture and for mods' pictures.
 - `bool DrawnThisFrame { get; }` — Something was drawn into it this frame (a mod's picture is cleared at its first drawing in a frame).
@@ -1640,6 +1906,8 @@ A character placed by a mod: re-created each time its zone loads, while When hol
 - `string Zone { get; set; }` — zone id (World.ZoneId shows the current one)
 
 ## PlayerHouse  _(class, PlayerHouse.cs)_
+
+The player's house in Core City (read-only): whether it is owned, its renovated floors and its furniture elements.
 
 - `static const string Zone = cc_ph`
 - `static const string Area = cc_ph1`
@@ -1672,17 +1940,25 @@ The player ordered their character to do something (a click on the world, the at
 
 ## PlayerOrderKind  _(enum, Remote.cs)_  **Preview**: may change in any Works release
 
+What a player order (GameEvents.PlayerOrdering) is: walk, attack, talk, use, an ability, travel, end turn or other.
+
 Values: `Walk, Attack, Talk, Use, Ability, Travel, Other, EndTurn`
 
 ## PlayerScreens  _(class, PlayerScreens.cs)_  **Preview**: may change in any Works release
+
+Where popups and messages for other players go: a co-op mod sets Provider.
 
 - `static IPlayerScreens Provider { get; set; }`
 
 ## PopupKind  _(enum, PlayerScreens.cs)_  **Preview**: may change in any Works release
 
+Which popup a RemotePopup is: Ask (text), AskNumber or Choose.
+
 Values: `Ask, AskNumber, Choose`
 
 ## PreviewAttribute  _(class, Preview.cs)_
+
+Marks a part of the API that isn't stable yet (not covered by the API version); Why says what it was built for.
 
 - `PreviewAttribute()`
 - `PreviewAttribute(string why)`
@@ -1690,10 +1966,14 @@ Values: `Ask, AskNumber, Choose`
 
 ## Prices  _(class, Hud.cs)_
 
+Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySelling).
+
 - `static readonly Hook<Action<BuyPrice>> ModifyBuying` — Change what merchants charge (each handler sees the markup the earlier ones left). Read when the barter window opens. Prices.ModifyBuying.Add(this, p => p.Markup *= 0.9f);
 - `static readonly Hook<Action<SellPrice>> ModifySelling` — Change what the player gets for selling.
 
 ## Progression  _(class, Catalogue.cs)_
+
+Levelling: XP gains, XP needed and points per level (changeable by mods), the level cap and studied oddities.
 
 - `static readonly Hook<Action<XpGain>> ModifyExperience`
 - `static readonly Hook<Action<LevelPoints>> ModifyLevelPoints`
@@ -1706,6 +1986,8 @@ Values: `Ask, AskNumber, Choose`
 
 ## QuestInfo  _(class, Content.cs)_
 
+A quest as the game defines it: id, group, journal text and the XP it gives.
+
 - `bool FromMod { get; set; }`
 - `string Group { get; set; }`
 - `string Id { get; set; }`
@@ -1714,6 +1996,8 @@ Values: `Ask, AskNumber, Choose`
 - `int Xp { get; set; }`
 
 ## Quests  _(class, Content.cs)_
+
+Quests: every quest the game knows, mods' new ones, and starting, completing and failing them.
 
 - `static IList<string> Active { get; }`
 - `static IList<QuestInfo> All { get; }` — Every quest the game knows (stock and mods').
@@ -1730,9 +2014,13 @@ Values: `Ask, AskNumber, Choose`
 
 ## QuestState  _(enum, Content.cs)_
 
+Where a quest stands: not started, active, completed or failed.
+
 Values: `NotStarted, Active, Completed, Failed`
 
 ## RangeAttribute  _(class, ModConfig.cs)_
+
+ModConfig: a number setting's range, shown as a slider from Min to Max.
 
 - `RangeAttribute(float min, float max)`
 - `readonly float Max`
@@ -1740,11 +2028,15 @@ Values: `NotStarted, Active, Completed, Failed`
 
 ## RecipeSlot  _(class, Recipes.cs)_
 
+A component slot of a mod recipe: one item code or any of several, the skill it needs, optional or not.
+
 - `static RecipeSlot AnyOf(string label, string[] codes, int skill = 0, int count = 1)`
 - `RecipeSlot AsOptional()`
 - `static RecipeSlot Item(string label, string code, int skill = 0, int count = 1)` — A component by item code (Item.Code, e.g. "syringe"), the crafting skill it needs, how many.
 
 ## Reload  _(class, Reload.cs)_
+
+Arguments of GameEvents.Reloading (Cancel: no reload) and Reloaded: who reloads which weapon with what ammo.
 
 - `Item Ammo { get; }` — null: unloading, or not known
 - `Character Character { get; }`
@@ -1752,9 +2044,13 @@ Values: `NotStarted, Active, Completed, Failed`
 
 ## ReloadRequiredAttribute  _(class, ModConfig.cs)_
 
+ModConfig: a change to this setting needs a restart (its row says so).
+
 - `ReloadRequiredAttribute()`
 
 ## RemotePopup  _(class, PlayerScreens.cs)_  **Preview**: may change in any Works release
+
+A popup meant for another player's screen: its kind, text, buttons and limits.
 
 - `RemotePopup()`
 - `string AlsoAllow { get; }` — Ask
@@ -1775,10 +2071,14 @@ The first handler that returns true replaces the game's step.
 
 ## Resistance  _(struct, World.cs)_
 
+A resistance to one damage type (a character's or an item's): its threshold and percentage.
+
 - `int Percent { get; set; }`
 - `int Threshold { get; set; }`
 
 ## SaveData  _(class, Framework.cs)_
+
+A mod's structured data saved with the game (next to the save, never in the game's files).
 
 - `IList<string> Keys { get; }`
 - `Version WrittenBy { get; }` — The version of the mod that wrote this data (the save's, as loaded; this version's once the game is saved). Null: none yet, or a save from before Works recorded it. For migrating an older layout when the save loads: GameEvents.GameLoaded.Add(this, () => { var v = SaveData.WrittenBy; if (v != null && v < new Version(2, 0)) Migrate(); });
@@ -1792,6 +2092,8 @@ The first handler that returns true replaces the game's step.
 - `void Set(string key, object value)`
 
 ## SaveGames  _(class, Remote.cs)_  **Preview**: may change in any Works release
+
+Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
 
 - `static bool CanSave { get; }` — The game would let the player save now (not in combat, not stopped by a script).
 - `static string Location { get; }` — Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones (Co-op: "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves) keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game, Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it. The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
@@ -1824,6 +2126,8 @@ The Options page while the player edits it (ModConfig.OnEdit): read and change s
 
 ## Shot  _(class, ShotBreakdown.cs)_
 
+What makes up the player's chance to hit a target (Combat.ShotBreakdown): the chance, and the same from close and fully lit.
+
 - `double Chance { get; }` — 0..1, as the game previews it
 - `double Distance { get; }` — tiles
 - `double IfClose { get; }` — the same shot from 3 tiles (no range penalty)
@@ -1833,11 +2137,15 @@ The Options page while the player edits it (ModConfig.OnEdit): read and change s
 
 ## ShowIfAttribute  _(class, ModConfig.cs)_
 
+ModConfig: the row is shown only while another setting has a value (see the comment above EnabledIf).
+
 - `ShowIfAttribute(string setting, string value = null)`
 - `readonly string Setting`
 - `readonly string Value`
 
 ## ShowIfModAttribute  _(class, ModConfig.cs)_
+
+ModConfig: the row is shown only while the named mod is loaded.
 
 - `ShowIfModAttribute(string mod)`
 - `readonly string Mod`
@@ -1853,10 +2161,14 @@ Frozen: nothing in the zone moves or acts by itself (no walking, attacks, AI, co
 
 ## Skills  _(class, Stats.cs)_
 
+Skill rules: which abilities and which other skills raise a skill.
+
 - `static void SetAbilities(WorksMod mod, string skill, IDictionary<string, float> weights)` — Which abilities raise a skill, and how much (the game's weights are 1 or less; the best one counts).
 - `static void SetSynergies(WorksMod mod, string skill, IDictionary<string, float> weights)` — Which other skills add to it (a share of their points, up to the level's cap).
 
 ## Sound  _(class, Audio.cs)_
+
+The game's sound effects by id: playing them, and mods' new, replaced or remapped sounds.
 
 - `static IList<string> Ids { get; }` — Every sound id the game has (e.g. "Interface.ButtonClick").
 - `static void Add(WorksMod mod, string id, string wavFile)` — A new sound id the game's id-based paths (and Play) can use.
@@ -1866,9 +2178,13 @@ Frozen: nothing in the zone moves or acts by itself (no walking, attacks, AI, co
 
 ## SpawnSide  _(enum, Characters.cs)_
 
+Whose side a character spawned with World.Spawn is on: neutral, hostile, hostile to the player only, or an ally.
+
 Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 ## StatBonus  _(class, StatBonus.cs)_
+
+A stat bonus (an ability, a skill, carry capacity...), for mod feats, mod status effects and Stats.Modify.
 
 - `string Text { get; }`
 - `static StatBonus Ability(string ability, int amount)` — Abilities: Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence.
@@ -1886,15 +2202,21 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 ## StatRebuild  _(class, Stats.cs)_
 
+Arguments of Stats.Modify: the character whose stats are being rebuilt; Add gives it a bonus for this rebuild.
+
 - `Character Character { get; }`
 - `void Add(StatBonus bonus)`
 
 ## Stats  _(class, Stats.cs)_
 
+How the game computes characters' stats: mods' bonuses during each rebuild (Modify), and rebuilding now.
+
 - `static readonly Hook<Action<StatRebuild>> Modify`
 - `static void Refresh(Character c)` — Rebuilds a character's stats now (after a mod's rule changed what its handler would add).
 
 ## StatusChange  _(class, Progress.cs)_
+
+Arguments of GameEvents.StatusApplying (Cancel: not applied), StatusApplied and StatusRemoved: the effect, its stacks and turns.
 
 - `Character Character { get; }`
 - `string Code { get; }`
@@ -1903,6 +2225,8 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 - `double Turns { get; set; }` — Its duration in turns (5 s each outside combat; 0: permanent). In StatusApplying: set it to change how long this application lasts (a longer one already on the character still wins, as in the game).
 
 ## StatusEffect  _(class, Hud.cs)_
+
+A status effect on a character: its code, name, stacks and turns left.
 
 - `string Code { get; }`
 - `string Name { get; }`
@@ -1913,6 +2237,8 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 ## StatusEffects  _(class, Hud.cs)_
 
+Status effects: every code, mods' own effects, and applying one to a character.
+
 - `static IList<string> Codes { get; }` — Every status effect code Works can create (built on first use, from the game's effect types).
 - `static ModStatus Add(WorksMod mod, string id, string name, string description, string icon, params StatBonus[] bonuses)` — A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows ("Status.Poison", "Status.PsiBoost", "Status.5"..., or one from Icons.Add).
 - `static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false)` — Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a). turns: its duration (0: the effect's own). Only stock effect types: they are saved with the character.
@@ -1920,10 +2246,14 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 ## Stealing  _(class, Activities.cs)_
 
+Pickpocketing: the suspicion a theft adds (ModifySuspicion), and a pickpocket attempt from code.
+
 - `static readonly Hook<Action<Theft>> ModifySuspicion`
 - `static bool Pickpocket(Character thief, Character victim)` — thief tries to pickpocket victim the game's way (its Pickpocket ability: the window opens for the player, with the game's checks: in reach, not in combat, the victim's suspicion). False if the game refuses.
 
 ## Stealth  _(class, Stealth.cs)_
+
+Stealth detection: how fast observers notice a sneaking character, and what an observer notices of the player.
 
 - `static readonly Hook<Action<Detection>> ModifyDetection`
 - `static readonly Hook<Action<InstantDetection>> ModifyInstant`
@@ -1932,10 +2262,14 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 ## Stores  _(class, LootStores.cs)_
 
+Items mods add to merchants' stores: once per game, or at every restock.
+
 - `static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered once per game, kept through restocks.
 - `static void AddRestock(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret").
 
 ## TalkAs  _(class, TalkAs.cs)_  **Preview**: may change in any Works release
+
+A conversation held by a character other than the player (a co-op partner), followed and answered from elsewhere.
 
 - `static readonly Hook<TalkAs.AnswerLabel> AnswerText`
 - `static bool IsOpen { get; }`
@@ -1959,12 +2293,16 @@ The player's own conversation window: each answer's text as shown (index from 0,
 
 ## TalkChoice  _(class, TalkAs.cs)_  **Preview**: may change in any Works release
 
+One answer in a TalkLine: its index, text and whether it can be chosen.
+
 - `TalkChoice()`
 - `bool Enabled { get; }`
 - `int Index { get; }`
 - `string Text { get; }`
 
 ## TalkLine  _(class, TalkAs.cs)_  **Preview**: may change in any Works release
+
+A line of a conversation (GameEvents.ConversationLine, TalkAs): who speaks, the text and the answers.
 
 - `TalkLine()`
 - `IList<TalkChoice> Choices { get; }` — Empty: the line only goes on (Choose(-1): Continue, or End when it's the last).
@@ -1976,16 +2314,22 @@ The player's own conversation window: each answer's text as shown (index from 0,
 
 ## TargetChoice  _(class, Ai.cs)_
 
+Arguments of Ai.ChooseTarget: the NPC and the character the game chose to fight.
+
 - `Character Chosen { get; }` — What the game chose (null: nothing to fight).
 - `Character Npc { get; }`
 
 ## Text  _(class, Content.cs)_
+
+The game's texts by "category/key" in the player's language, mods' own texts, and counts with nouns.
 
 - `static string Count(int n, string one, string many = null)` — "1 turn", "3 turns": a count with its noun, plural with an s unless given (Count(n, "enemy", "enemies")).
 - `static string Get(string path)` — The game's text for "category/key" (e.g. "quests/jonaswatch", "ui/..."), in the player's language; "" if none.
 - `static void Set(WorksMod mod, string category, string key, string text)` — Text a mod adds (or replaces), in every language: "category/key". In memory only.
 
 ## Theft  _(class, Activities.cs)_
+
+Arguments of Stealing.ModifySuspicion, GameEvents.ItemStolen and CaughtStealing: thief, victim, item and suspicion.
 
 - `Item Item { get; }`
 - `double Suspicion { get; set; }` — Stealing.ModifySuspicion: how much suspicion taking it adds (the victim notices at 1.5 in all).
@@ -2015,9 +2359,13 @@ A mod's set of marked tiles in the area on screen (tile coordinates as World.Hov
 
 ## TileMarkStyle  _(enum, TileMarks.cs)_
 
+How a tile mark is drawn: a filled tile or its outline.
+
 Values: `Fill, Outline`
 
 ## Tooltip  _(class, ItemDefinitions.cs)_
+
+An item's tooltip while it is built: lines, values and separators a mod adds.
 
 - `bool InTrade { get; }` — Whether it is shown for a merchant's goods.
 - `int LineCount { get; }`
@@ -2033,10 +2381,14 @@ Values: `Fill, Outline`
 
 ## TooltipAttribute  _(class, ModConfig.cs)_
 
+ModConfig: a setting's description, written above its key in settings.ini.
+
 - `TooltipAttribute(string text)`
 - `readonly string Text`
 
 ## Trade  _(class, Hud.cs)_
+
+The barter window: whether it is open, its merchant and offers, and the deal events.
 
 - `static readonly Hook<Action<TradeDeal>> Dealing` **(preview)** — The barter window's Trade button, before the deal: what the merchant offers (Buying) and what the player offers (Selling); Cancel = the deal doesn't happen here (the offers stay as they are).
 - `static readonly Hook<Action> Dealt` **(preview)** — A deal was made in the barter window (its Trade button: both offers moved). The window stays open. The merchant: Trade.Merchant.
@@ -2051,6 +2403,8 @@ Values: `Fill, Outline`
 
 ## TradeDeal  _(class, TradeOffer.cs)_  **Preview**: may change in any Works release
 
+Arguments of Trade.Dealing: the merchant and both sides' offers before the deal (Cancel: no deal).
+
 - `IList<Item> Buying { get; }` — the merchant's offer
 - `bool Cancel { get; set; }`
 - `Character Merchant { get; }`
@@ -2058,9 +2412,13 @@ Values: `Fill, Outline`
 
 ## TradeStart  _(class, Cancellable.cs)_
 
+Arguments of GameEvents.TradeOpening: the merchant whose barter window is about to open (Cancel: it doesn't).
+
 - `Character Merchant { get; }`
 
 ## Translations  _(class, Framework.cs)_
+
+Translations: the game's language.
 
 - `static string Language { get; }` — The game's language: "english", or its Localization folder name (e.g. "srpski").
 
@@ -2086,6 +2444,8 @@ A disarm attempt about to be decided: change Difficulty for this attempt only (t
 
 ## TrapDisarmResult  _(class, Traps.cs)_
 
+Arguments of GameEvents.TrapDisarmed: who tried, the skill against the difficulty, and the outcome.
+
 - `Character Character { get; }`
 - `int Difficulty { get; }`
 - `DisarmOutcome Outcome { get; }`
@@ -2093,6 +2453,8 @@ A disarm attempt about to be decided: change Difficulty for this attempt only (t
 - `int Skill { get; }`
 
 ## Traps  _(class, Traps.cs)_
+
+Traps: the traps in the current zone, and characters' trap detection.
 
 - `static readonly Hook<Action<TrapScore>> ModifyDetection` — A character's trap detection score (the player's is then x1.25 against the trap's difficulty): each handler gets the score so far and returns the new one. Also what the character sheet shows.
 - `static IList<Trap> InZone { get; }` — The traps in the current zone (all its areas).
@@ -2116,15 +2478,21 @@ A trap a character has just spotted (the player sees "Trap detected!").
 
 ## Triggers  _(class, Interactions.cs)_
 
+Area triggers: tiles of an area that run a mod's code when characters enter or leave them.
+
 - `static AreaTrigger Add(WorksMod mod, string zone, string area, Rectangle tiles, Action<Character> entered, Action<Character> left)` — zone/area: ids as World.ZoneId and Area.Name show them (area null: any area of the zone).
 
 ## TurnPoints  _(class, Combat.cs)_
+
+Arguments of Combat.ModifyTurnPoints: a fighter's AP and MP for the turn starting, to change.
 
 - `int ActionPoints { get; set; }`
 - `Character Character { get; }`
 - `int MovementPoints { get; set; }`
 
 ## Ui  _(class, ModSlots.cs)_
+
+The UI toolkit for mods: the game's own controls (labels, buttons, panels, windows, popups), laid out at any interface size.
 
 - `static int LineHeight { get; }` — The height of a line of mod text (the text font's line spacing): rows, lists, tooltips.
 - `static float Scale { get; }` — How much bigger the interface is than Small: the game's own factor for its sizes (wj.g4: Small 1, Large 1.5, Huge 1.75; Classic 1). Design a mod's layout at Small and pass its sizes through S.
@@ -2188,6 +2556,8 @@ What a custom element draws with, during its draw: everything in interface units
 
 ## UiChoice  _(class, UiWidgets.cs)_
 
+A button that steps through options on click (Ui.Choice); Index is the one shown.
+
 - `int Index { get; set; }`
 - `IList<string> Options { get; }`
 - `UiElement View { get; }`
@@ -2218,6 +2588,8 @@ A handle on an interface element (one of the game's controls inside).
 
 ## UiEvents  _(class, ModSlots.cs)_
 
+Interface events: the HUD, the main menu, the options screen or one of the game's windows was just made.
+
 - `static readonly Hook<Action<UiElement>> HudCreated`
 - `static readonly Hook<Action> HudDestroyed` — The in-game HUD is gone (back to the main menu); HudCreated follows when a game starts again. Drop references to HUD elements here.
 - `static readonly Hook<Action<UiElement>> MainMenuCreated`
@@ -2225,6 +2597,8 @@ A handle on an interface element (one of the game's controls inside).
 - `static readonly Hook<Action<OpenWindow>> WindowOpened` — One of the game's windows opened (inventory, notes...): add to it (w.Element) here. Each opening builds a new window.
 
 ## UiList  _(class, UiWidgets.cs)_
+
+A scrolling list of text rows (Ui.List): the wheel scrolls, a click selects.
 
 - `int First { get; set; }`
 - `IList<Color> ItemColors { get; set; }` — Optional: each row's text colour (same order as Items; missing ones in the usual colour).
@@ -2234,6 +2608,8 @@ A handle on an interface element (one of the game's controls inside).
 - `event Action<int> Selected`
 
 ## UiPanel  _(class, Ui.cs)_
+
+A panel of the interface (the game's dark panel, or a window) that holds other elements.
 
 - `Color Background { get; set; }` — A panel's fill. On a window (the game's frame) only its alpha counts: how see-through the window is.
 - `Color Border { get; set; }` — A panel's frame colour (windows keep the game's frame).
@@ -2252,8 +2628,12 @@ Rows of text with buttons at their right end, in an area of a panel or window (a
 
 ## UiRows.RowButton  _(class, UiWidgets.cs)_
 
+A button at the end of a UiRows row, made with UiRows.Button.
+
 
 ## UiSlider  _(class, UiWidgets.cs)_
+
+A slider for a number between Min and Max, in steps (Ui.Slider).
 
 - `double Max { get; }`
 - `double Min { get; }`
@@ -2264,15 +2644,21 @@ Rows of text with buttons at their right end, in an area of a panel or window (a
 
 ## UiTextBox  _(class, Ui.cs)_
 
+A text field the player can type in.
+
 - `string Text { get; set; }`
 - `event Action<string> Changed` — After the text changed (checked once per update).
 - `void Focus()` — Gives it the keyboard (typing goes in at once). A click elsewhere gives the keyboard back.
 
 ## UiTickBox  _(class, Ui.cs)_
 
+The game's tick box.
+
 - `bool Checked { get; set; }`
 
 ## UiWindow  _(class, UiWindow.cs)_
+
+A mod's window in the game's own titled frame: dragged by its title bar, closed by its button or Escape.
 
 - `bool IsOpen { get; }`
 - `bool KeepMainMenu { get; set; }` — On the main menu: true keeps the menu's buttons showing while this window is open (by default they're hidden, as for the game's own screens). Set it right after opening; it can change any time.
@@ -2283,9 +2669,13 @@ Rows of text with buttons at their right end, in an area of a panel or window (a
 
 ## UiWorldView  _(class, UiWorldView.cs)_
 
+A live view of the world in a mod's window or panel, centred on a map position.
+
 - `Vector2 Center { get; set; }` — The map position it is centred on (tiles). Setting it looks there.
 
 ## Updates  _(class, UpdateCheck.cs)_
+
+Update checks: the mods (and Works) with a newer version published.
 
 - `static IReadOnlyDictionary<string, KeyValuePair<string, string>> Available { get; }` — Mod id ("UnderRailWorks" for Works) -> the newer version found and where to get it; empty until checked.
 
@@ -2315,9 +2705,13 @@ A character (the player or an NPC's AI) about to switch between its primary and 
 
 ## Window  _(enum, Hud.cs)_
 
+The game's windows Windows.Open and Close take (inventory, character sheet, map...).
+
 Values: `Inventory, CharacterSheet, CombatStats, Crafting, Notes, Oddities, Psi, Map, QuickInvoker, GameMenu, Barter, Container`
 
 ## Windows  _(class, Hud.cs)_
+
+The game's windows: which are open, opening and closing them.
 
 - `static IList<OpenWindow> OpenWindows { get; }` — The game's titled windows open now, in drawing order (the last one is on top). Each opening builds a new window (a child of the in-game screen) at the game's place for it.
 - `static void Close(Window w)`
@@ -2335,6 +2729,8 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 
 ## WorksMod  _(class, Framework.cs)_
 
+A mod's main class: derive from it once per mod DLL; Works creates it and gives it its info, log, settings and save data.
+
 - `WorksMod()`
 - `SaveData CharacterData { get; }` — This mod's data about the player character: saved with the game, carried into exported characters and imports.
 - `string Id { get; }`
@@ -2351,9 +2747,13 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 
 ## WorksSettings  _(class, Interface.cs)_
 
+Works' own settings (UnderRailWorks.ini), read by key.
+
 - `static string Get(string key)` — A value from UnderRailWorks.ini (or, for keys that moved, the old UnderrailFix.ini); null if unset.
 
 ## World  _(class, Catalogue.cs)_
+
+The game world for mods: the player, the current zone's characters, containers and doors, blueprints and spawning.
 
 - `static readonly Color AreaExitColor`
 - `static bool CreationImport` **(preview)** — What a character file (.char) has that a game using only these expansions wouldn't: feats and skills of another expansion (their DLC), a level above 25 or specializations without Expedition (the game's veteran levels), items this game's data doesn't have, a newer game version. Read from the file; nothing is built. Empty: it fits. Lines for a player, e.g. "the feat Last Stand (Expedition)". False: character creation offers no Import (the button is hidden, and its dialog doesn't open). Co-op turns it off while hosting or joined: only characters made in creation, nothing from another game or modded setup.
@@ -2368,8 +2768,8 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 - `static Character Hovered { get; }` — The character under the mouse in the world (null: none, or not a character): the one the game outlines white. (The world view mv is a dnn; dnn.an2() is what the mouse is over.)
 - `static Point? HoveredTile { get; }` — The map tile under the mouse (null: the mouse is over the interface, or no world): what a click would walk to.
 - `static bool IsTrading { get; }` **(preview)** — The barter screen is open.
-- `static ICollection<string> ObjectIds { get; }` **(preview)**
-- `static IList<WorldObject> Objects { get; }` **(preview)**
+- `static ICollection<string> ObjectIds { get; }` **(preview)** — Every object of the current zone that isn't a character, by id (to notice ones that went away).
+- `static IList<WorldObject> Objects { get; }` **(preview)** — The current zone's objects that aren't characters and have state a player can change (a switch or a lock).
 - `static Character Player { get; }` — The player's character, as the game finds it (cnk.aqu(): the player's data au2, its entity).
 - `static IList<Character> Visible { get; }` — The characters the game drew in the last frame, the player excepted: the ones in sight (stealthed or out of sight characters aren't drawn). Updated at the end of each world pass.
 - `static IList<Area> ZoneAreas { get; }` — The areas of the current zone (a building's floors, a station's levels...), in the zone's order.
@@ -2385,7 +2785,7 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 - `static bool ExportPlayer()` — Exports the player character as the game does at its end (My Games/Underrail/Characters/<name>.char, for the import button of a new game), with the mods' CharacterData beside it. False outside a game.
 - `static IList<Point> FreeTilesNear(int x, int y, int radius)` — Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object.
 - `static bool MakePlayer(Character c)` **(preview)** — This machine's player becomes c (its HUD, inventory and character windows, quick bar, camera, fog of war); the old player's body stays as a character with its own sheet. For a game shown from elsewhere (co-op): saving it here afterwards would save c as the player.
-- `static WorldObject ObjectById(string id)` **(preview)**
+- `static WorldObject ObjectById(string id)` **(preview)** — An object of the current zone by id (any non-character), or null.
 - `static bool OpenCharacterCreation()` **(preview)** — On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the host's game). The new game is made behind it as New Game makes it (cnk.arf), then StartCharacterGeneration runs; the Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says backText (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost, there's no game). Pair it with GameEvents.CharacterCreated (BackToMainMenu = true), else Accept starts that new game. False: not on the main menu.
 - `static bool OpenCharacterCreation(string backText)` **(preview)** — On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the host's game). The new game is made behind it as New Game makes it (cnk.arf), then StartCharacterGeneration runs; the Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says backText (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost, there's no game). Pair it with GameEvents.CharacterCreated (BackToMainMenu = true), else Accept starts that new game. False: not on the main menu.
 - `static bool OpenTrade(Character merchant)` **(preview)** — The game's barter screen between the player and merchant (as a conversation's "let's trade"). False: no player, not a merchant.
@@ -2404,19 +2804,21 @@ The Works API version mods are checked against ("works": "0.9" in mod.json). Fro
 
 ## WorldDraw  _(class, WorldDraw.cs)_
 
-- `static readonly ReplaceHook<Func<Layer, DrawContext, LayerView, bool>> DrawLayer` **(preview)**
-- `static readonly ReplaceHook<WorldDraw.OffsetHandler> InterfaceOffset` **(preview)**
+World-drawing events: each layer's colour, drawing and route, the finished world, and pictures of mods' own.
+
+- `static readonly ReplaceHook<Func<Layer, DrawContext, LayerView, bool>> DrawLayer` **(preview)** — Step 2, when the layer is drawn (into each picture its route sends it to, or by a mod through LayerStep): how it looks. Return true to draw it yourself instead of the game. Draw with context.Batch (the world batch, begun) into whatever is set: the layer may be going into a split's or a mod's picture. Don't end or begin batches or change render targets here; a handler that does is stopped like one that throws. One mod draws a layer (asked from the lowest mod in the load order up); for tints and fades use LayerColour, which composes.
+- `static readonly ReplaceHook<WorldDraw.OffsetHandler> InterfaceOffset` **(preview)** — The interface is being drawn into an off-screen picture placed at from (screen pixels): the handler that returns true sets it (asked from the lowest mod in the load order up), and UiScaleFix maps drawing by it.
 - `static readonly Hook<WorldDraw.ColourHandler> LayerColour` — Step 2, first for each world layer (not the shader pass's outlines): its colour, see ColourHandler. Composes across mods.
-- `static readonly Hook<Action<WorldView, DrawContext, Layer, bool>> LayerStarting` **(preview)**
+- `static readonly Hook<Action<WorldView, DrawContext, Layer, bool>> LayerStarting` **(preview)** — Step 2, after LayerColour (start of a7m.a(cp9, a2f, bool shaderPass, bkx)): each layer the world pass draws, in drawing order (back to front); also step 4's outline layers (shaderPass true). The world batch is begun. Watch only: don't draw or change render targets here.
 - `static readonly Hook<Func<WorldPicture, bool>> PostProcess` — Step 3, after WorldDone: the finished world (Wall Vision's keyhole included) as a picture; draw the next one into picture.Output and return true (false: you drew nothing, the picture goes on unchanged). Effects run in load order (HookOrder to go earlier or later) and each gets the one before's result. Tab outlines and the interface come after and aren't processed. While any effect is added the world pass draws into Works' picture; it costs a screen-sized copy per effect per frame.
-- `static readonly Hook<Action<Layer, LayerRoute>> RouteLayer` **(preview)**
-- `static readonly Hook<Action<MapTile, LayerRoute>> RouteTileExtras` **(preview)**
+- `static readonly Hook<Action<Layer, LayerRoute>> RouteLayer` **(preview)** — Step 2, after LayerStarting: where a layer goes, asked by every mod (docs/Drawing.md, "Where layers go"). Add requests to route: Hide (not into the current picture), AlsoInto (copied into a picture: your own from Picture, the current one, or one below a split, with an optional blend), SplitHere (from this layer on the world goes into a picture of your mod's, put onto the one before after WorldDone). Every mod's requests combine; Works switches the render targets and batches and draws each copy with every mod's look (DrawLayer) and tint. Don't draw or change render targets here.
+- `static readonly Hook<Action<MapTile, LayerRoute>> RouteTileExtras` **(preview)** — Step 2, after each tile's floor: where its extras go (a7m.b(cp9, ak1): the tile grid, transition tiles, Works' tile marks), as RouteLayer (route.Tile is the tile, route.Layer is null).
 - `static readonly Hook<Action<WorldView, DrawContext>> ShaderPassDone` **(preview)**
-- `static readonly Hook<Action<WorldView>> ShaderPassStarting` **(preview)**
-- `static readonly Hook<Action<WorldView, DrawContext>> WorldDone` **(preview)**
-- `static void LayerStep(Layer layer, DrawContext context, LayerView view)` **(preview)**
-- `static PassPicture Picture(WorksMod mod, string name)` **(preview)**
-- `static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile)` **(preview)**
+- `static readonly Hook<Action<WorldView>> ShaderPassStarting` **(preview)** — Step 4: start / end of the pass for layers with their own shader (a7m.b(cp9): outlines), on the screen. Outline layers are in view.ShaderLayers["Outline"]; outlines built only for mods are already taken out (Outlines.IsHidden).
+- `static readonly Hook<Action<WorldView, DrawContext>> WorldDone` **(preview)** — Step 3: the world pass is done (world batch ended; the current picture, a split's if any, still set), before splits are put onto the pictures below them, before PostProcess and before the screen is set again.
+- `static void LayerStep(Layer layer, DrawContext context, LayerView view)` **(preview)** — A layer drawn into whatever is set, with its look: the mod's whose DrawLayer takes it, else the game's way.
+- `static PassPicture Picture(WorksMod mod, string name)` **(preview)** — A screen-sized picture of your mod's for RouteLayer's AlsoInto (e.g. characters copied for a glow), kept between frames and cleared at its first drawing in each frame (DrawnThisFrame). Read it from WorldDone or PostProcess.
+- `static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile)` **(preview)** — A tile's extras drawn into whatever is set: the game's, then mods' tile marks.
 
 ## WorldDraw.ColourHandler  _(class, WorldDraw.cs)_
 
@@ -2429,6 +2831,8 @@ A layer's colour this frame: change colour to tint or fade it (it starts as the 
 
 ## WorldDraw.OffsetHandler  _(class, WorldDraw.cs)_
 
+A WorldDraw.InterfaceOffset handler: sets from (screen pixels) and returns true when the interface is drawn into a picture placed there.
+
 - `OffsetHandler(object object, IntPtr method)`
 - `IAsyncResult BeginInvoke(out ref Vector2 from, AsyncCallback callback, object object)`
 - `bool EndInvoke(out ref Vector2 from, IAsyncResult result)`
@@ -2436,10 +2840,14 @@ A layer's colour this frame: change colour to tint or fade it (it starts as the 
 
 ## WorldMap  _(class, WorldMap.cs)_  **Preview**: may change in any Works release
 
+Marks on the game's world map: a zone outlined in a colour.
+
 - `static void Mark(WorksMod mod, string key, string zoneId, Color colour)`
 - `static void Unmark(WorksMod mod, string key)`
 
 ## WorldObject  _(class, WorldObjects.cs)_  **Preview**: may change in any Works release
+
+An object on the map that isn't a character (a switch, a door, a monitor): its name, place, lock and switch state.
 
 - `string EntityId { get; }`
 - `bool HasSwitch { get; }` — A switch (light switches, power switches...): on or off, and powered (on and its grid powered).
@@ -2481,6 +2889,8 @@ The world view (a7m): the map's drawing for one frame.
 
 ## XpGain  _(class, Progression.cs)_
 
+Arguments of Progression.ModifyExperience: who gets how much XP, and why.
+
 - `int Amount { get; set; }` — What the player is about to get (Classic: before the game's intelligence bonus).
 - `Character Character { get; }` — Who gets it (the player, or another character with a player sheet), and why, as the game says it ("studying an oddity: ...", a quest's reason, null for kills).
 - `bool FromOddity { get; }` — For studying an oddity.
@@ -2488,6 +2898,8 @@ The world view (a7m): the map's drawing for one frame.
 - `string Reason { get; }`
 
 ## XpNeeded  _(class, Progression.cs)_
+
+Arguments of Progression.ModifyXpNeeded: the XP the next level costs, to change.
 
 - `int Level { get; }` — The level being reached, whether the game uses the Oddity system (else Classic XP), and the cost.
 - `int Needed { get; set; }`
@@ -2504,6 +2916,8 @@ The player about to leave the zone (an exit, a door between maps, a script, Worl
 
 ## Zones  _(class, ZoneState.cs)_
 
+Zones: mods' new zones and exits, and a zone's stored state as data to move between games.
+
 - `static IList<string> Added { get; }`
 - `static IList<Zones.EdgeExit> EdgeExits { get; }` — Mods' edge exits in the current zone (a map draws them like the game's exits).
 - `static void Add(WorksMod mod, string id, string name, string likeZone = null)` — A zone from the mod's data\Maps folder (<id>.uz and <id>_L1.uzl). likeZone: a game zone whose music, locale type and level it takes (null: none). Prefix the id with the mod's id.
@@ -2515,6 +2929,8 @@ The player about to leave the zone (an exit, a door between maps, a script, Worl
 - `static string ZoneOf(byte[] data)` **(preview)** — The zone id in data (Export's).
 
 ## Zones.EdgeExit  _(class, Zones.cs)_
+
+A mod's exit at the edge of a zone (Zones.AddEdgeExit): its tiles and the zone it leads to.
 
 - `string Area { get; }`
 - `string Id { get; }`

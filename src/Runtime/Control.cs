@@ -16,6 +16,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Characters controlled from code instead of their AI (a co-op player, a possessed NPC): taking and releasing them.
     [Preview("multiplayer: built for Co-op so far")] public static class CharacterControl
     {
         sealed class Owners : IModOwned

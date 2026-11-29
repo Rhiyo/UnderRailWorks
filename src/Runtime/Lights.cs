@@ -26,6 +26,8 @@ public sealed class LightSource
     public int Tiles { get; internal set; }
 }
 
+// The game's lighting: a tile's light, an area's light sources and limits, and turning it down for mods that light the
+// world.
 public static class Lights
 {
     // How much of the game's own lighting is used for things in sight: 1 the game's, 0 none (everything at full light,

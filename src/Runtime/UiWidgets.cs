@@ -28,6 +28,7 @@ namespace UnderRailWorks
         UiRows(UiElement parent, int x, int y, int width, int height) { this.parent = parent; this.x = x; this.y = y; this.width = width; this.height = height; }
         public static UiRows In(UiElement parent, int x, int y, int width, int rowHeight) { return new UiRows(parent, x, y, width, rowHeight); }
 
+        // A button at the end of a UiRows row, made with UiRows.Button.
         public sealed class RowButton { internal RowButton() { } internal string Text; internal Action Click; }
         public static RowButton Button(string text, Action click) { return new RowButton { Text = text, Click = click }; }
 
@@ -69,6 +70,7 @@ namespace UnderRailWorks
         internal static readonly Color Orange = new Color(181, 92, 0), Light = new Color(230, 160, 60), Text = new Color(215, 215, 205), Dark = new Color(12, 12, 12, 225), Hot = new Color(90, 50, 10);
     }
 
+    // A scrolling list of text rows (Ui.List): the wheel scrolls, a click selects.
     public sealed class UiList
     { internal UiList() { }
         internal UiElement Element;
@@ -83,6 +85,7 @@ namespace UnderRailWorks
         internal void Select(int i) { Selection = i; Widgets.Raise(Selected, i); }
     }
 
+    // A slider for a number between Min and Max, in steps (Ui.Slider).
     public sealed class UiSlider
     { internal UiSlider() { }
         internal UiElement Element;
@@ -102,6 +105,7 @@ namespace UnderRailWorks
         }
     }
 
+    // A button that steps through options on click (Ui.Choice); Index is the one shown.
     public sealed class UiChoice
     { internal UiChoice() { }
         internal UiElement Element;

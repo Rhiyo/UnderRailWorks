@@ -1,6 +1,6 @@
 // UnderRailWorks: declarative mod settings, as tModLoader's ModConfig. A mod declares a class deriving from ModConfig
 // with public fields; Works finds it, loads it from the mod's settings.ini (writing the file with comments and defaults
-// the first time), builds its rows in the Mods tab, and writes changed values back on Accept. The mod writes no UI code.
+// the first time), builds its rows in Options -> Works, and writes changed values back on Accept. The mod writes no UI code.
 //
 //   public sealed class MyConfig : ModConfig
 //   {
@@ -27,12 +27,19 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// ModConfig: a heading above this setting's row.
 [AttributeUsage(AttributeTargets.Field)] public sealed class HeaderAttribute : Attribute { public readonly string Text; public HeaderAttribute(string text) { Text = text; } }
+// ModConfig: the text shown for a setting (or an enum member) instead of its name.
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)] public sealed class LabelAttribute : Attribute { public readonly string Text; public LabelAttribute(string text) { Text = text; } }
+// ModConfig: a setting's description, written above its key in settings.ini.
 [AttributeUsage(AttributeTargets.Field)] public sealed class TooltipAttribute : Attribute { public readonly string Text; public TooltipAttribute(string text) { Text = text; } }
+// ModConfig: a number setting's range, shown as a slider from Min to Max.
 [AttributeUsage(AttributeTargets.Field)] public sealed class RangeAttribute : Attribute { public readonly float Min, Max; public RangeAttribute(float min, float max) { Min = min; Max = max; } }
+// ModConfig: the step a number setting's slider moves in.
 [AttributeUsage(AttributeTargets.Field)] public sealed class IncrementAttribute : Attribute { public readonly float Step; public IncrementAttribute(float step) { Step = step; } }
+// ModConfig: a change to this setting needs a restart (its row says so).
 [AttributeUsage(AttributeTargets.Field)] public sealed class ReloadRequiredAttribute : Attribute { }
+// ModConfig: a setting kept in settings.ini only, with no row in Options -> Works.
 [AttributeUsage(AttributeTargets.Field)] public sealed class HiddenAttribute : Attribute { }
 
 // Settings that depend on others, applied live on the Options page while the player edits (before Accept).
@@ -44,8 +51,11 @@ namespace UnderRailWorks
 //   [EnabledIfMod("Minimap")] public bool PinsOnMinimap = true;         // greyed out unless Minimap is loaded
 //   [ShowIf("WallVision:ShowCovered")] public bool Outline = true;      // another mod's setting
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfAttribute : Attribute { public readonly string Setting, Value; public EnabledIfAttribute(string setting, string value = null) { Setting = setting; Value = value; } }
+// ModConfig: the row is shown only while another setting has a value (see the comment above EnabledIf).
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfAttribute : Attribute { public readonly string Setting, Value; public ShowIfAttribute(string setting, string value = null) { Setting = setting; Value = value; } }
+// ModConfig: the row is greyed out unless the named mod is loaded.
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class EnabledIfModAttribute : Attribute { public readonly string Mod; public EnabledIfModAttribute(string mod) { Mod = mod; } }
+// ModConfig: the row is shown only while the named mod is loaded.
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)] public sealed class ShowIfModAttribute : Attribute { public readonly string Mod; public ShowIfModAttribute(string mod) { Mod = mod; } }
 
 // The Options page while the player edits it (ModConfig.OnEdit): read and change settings as the rows show them now,
@@ -64,12 +74,14 @@ public sealed class SettingsEdit
 }
 
 
+// A mod's settings declared as a class of public fields: Works loads and saves them in settings.ini and builds their
+// rows.
 public abstract class ModConfig
 { protected ModConfig() { }
     public ModInfo Mod { get; internal set; }
     // Bumped whenever values change (load, Accept), so code reading settings per frame can keep its own copy.
     public int Changes { get; private set; }
-    // After the values changed (Accept in the Mods tab, works.reload): for code that copies settings elsewhere.
+    // After the values changed (Accept in Options -> Works, works.reload): for code that copies settings elsewhere.
     public event Action Changed;
 
     // After Accept wrote new values.

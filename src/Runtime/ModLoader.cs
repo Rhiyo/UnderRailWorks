@@ -27,6 +27,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A mod another one requires (mod.json), with the lowest version it accepts.
 public sealed class ModDependency
 { internal ModDependency() { }
     public string Id { get; internal set; }
@@ -44,6 +45,7 @@ public sealed class ModDependency
     }
 }
 
+// A mod as Works found it: its mod.json (id, name, author, version...), whether it is enabled, and its errors.
 public sealed class ModInfo
 { internal ModInfo() { }
     public string Id { get; internal set; }
@@ -87,7 +89,7 @@ public sealed class ModInfo
     public int LoadIndex { get; internal set; } = -1;
     // The mod's icon (icon.png in its folder), or null.
     public string Icon { get { var f = Path.Combine(Folder, "icon.png"); return File.Exists(f) ? f : null; } }
-    // Handlers of this mod that failed while the game ran (HookBase), for the Mods tab.
+    // Handlers of this mod that failed while the game ran (HookBase), for the main menu's Mods screen.
     public int Failures { get; internal set; }
     public string LastFailure { get; internal set; }
 
@@ -122,6 +124,7 @@ public sealed class ModInfo
     }
 }
 
+// Every mod folder Works found, in load order, and where mods come from.
 public static class ModLoader
 {
     // "Expedition" / "xpbl", "Heavy Duty" / "HeavyDuty" / "xphw": the game's id.

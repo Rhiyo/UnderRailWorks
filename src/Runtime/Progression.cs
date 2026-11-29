@@ -16,6 +16,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// Arguments of Progression.ModifyXpNeeded: the XP the next level costs, to change.
 public sealed class XpNeeded
 { internal XpNeeded() { }
     // The level being reached, whether the game uses the Oddity system (else Classic XP), and the cost.
@@ -24,6 +25,7 @@ public sealed class XpNeeded
     public int Needed { get; set; }
 }
 
+// Arguments of Progression.ModifyLevelPoints: the level just reached and the ability, skill and feat points it gives.
 public sealed class LevelPoints
 { internal LevelPoints() { }
     // The level just reached, and the points it gives (change them).
@@ -33,6 +35,7 @@ public sealed class LevelPoints
     public int Feat { get; set; }
 }
 
+// Arguments of Progression.ModifyExperience: who gets how much XP, and why.
 public sealed class XpGain
 { internal XpGain() { }
     // The game uses the Oddity experience system (XP from studying oddities and quests, none for kills).

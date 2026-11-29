@@ -36,6 +36,7 @@ public abstract partial class WorksMod
     public virtual void Unload() { }
 }
 
+// A mod's lines in UnderRailWorks.log, marked with its id.
 public sealed class ModLog
 {
     readonly string id;

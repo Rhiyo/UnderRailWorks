@@ -60,6 +60,7 @@ public sealed class PackArgs
     public bool Bool(string key, bool fallback = false) { object v; if (!Values.TryGetValue(key, out v) || v == null) return fallback; return v is bool ? (bool)v : Text(key) == "1" || string.Equals(Text(key), "true", StringComparison.OrdinalIgnoreCase); }
 }
 
+// Conditions and effects a code mod adds for content packs (mods written as data in content/*.json) to use.
 public static class ContentPack
 {
     internal static readonly Dictionary<string, Func<PackArgs, Func<bool>>> Conditions = new Dictionary<string, Func<PackArgs, Func<bool>>>(StringComparer.OrdinalIgnoreCase);

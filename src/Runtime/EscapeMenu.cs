@@ -16,8 +16,10 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Mods' own buttons in the game's Escape menu, between Options and Quit.
     public static class EscapeMenu
     {
+        // A mod's button in the Escape menu (EscapeMenu.AddModAction): its text and tooltip.
         public sealed class ModAction
         {
             internal string Mod; internal Action Click; internal Func<bool> When; internal int Order;

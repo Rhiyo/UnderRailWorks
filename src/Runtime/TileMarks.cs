@@ -11,6 +11,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// How a tile mark is drawn: a filled tile or its outline.
 public enum TileMarkStyle { Fill = 0, Outline = 1 }
 
 // A mod's set of marked tiles in the area on screen (tile coordinates as World.HoveredTile; a character's tile is its Position rounded down). Keep one

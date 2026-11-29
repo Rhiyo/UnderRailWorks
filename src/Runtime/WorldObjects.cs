@@ -15,6 +15,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // An object on the map that isn't a character (a switch, a door, a monitor): its name, place, lock and switch
+    // state.
     [Preview("multiplayer: built for Co-op so far")]
     public sealed class WorldObject
     {

@@ -32,6 +32,7 @@ namespace UnderRailWorks
         public static IList<string> Paths { get { return (paths ?? (paths = DataFiles.Under(Path.Combine("rules", "items"), ".item"))).ToList(); } }     // a copy: changing it changes nothing
     }
 
+    // Levelling: XP gains, XP needed and points per level (changeable by mods), the level cap and studied oddities.
     public static partial class Progression
     {
         static readonly FieldInfo StudiedField = typeof(e3q).GetField("h", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(e3q).GetField("m_h", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -47,6 +48,8 @@ namespace UnderRailWorks
         }
     }
 
+    // The game world for mods: the player, the current zone's characters, containers and doors, blueprints and
+    // spawning.
     public static partial class World
     {
         static List<string> blueprints;
@@ -64,6 +67,7 @@ namespace UnderRailWorks
         }
     }
 
+    // A character in the world (the player, NPCs, creatures): its stats, feats, bag, gear, status effects and actions.
     public sealed partial class Character
     {
         // Its blueprint path, matched by name among the creature blueprints (null: no match). See World.BlueprintFor.

@@ -22,6 +22,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// One part of an attack's damage (its type and amount), in IncomingDamage.Parts.
 public sealed class DamagePart
 { internal DamagePart() { }
     public string Type { get; internal set; }      // the game's damage type name: Mechanical, Heat, Cold, Electricity, Acid, Bio, Energy, Psionic...
@@ -32,6 +33,8 @@ public sealed class DamagePart
     public override string ToString() { return Amount + " " + Type; }
 }
 
+// Arguments of Combat.ModifyIncomingDamage: the damage parts before shields, threshold and resistances (Cancel: no
+// damage).
 public sealed class IncomingDamage : Cancellable
 { internal IncomingDamage() { }
     public Character Target { get; internal set; }
@@ -50,6 +53,7 @@ public sealed class IncomingDamage : Cancellable
     public void Scale(float factor) { foreach (var p in Parts) p.Amount = Math.Max(0, (int)Math.Round(p.Amount * factor)); }
 }
 
+// Arguments of Combat.AttackResolved: who attacked whom, whether it hit or was critical, and the health lost.
 public sealed class AttackOutcome
 { internal AttackOutcome() { }
     public Character Target { get; internal set; }
@@ -68,8 +72,10 @@ public sealed class AttackOutcome
     public IList<DamagePart> Parts { get; internal set; }   // HP damage per type, after resistances
 }
 
+// What sort of attack a hit chance is for: melee, ranged or thrown.
 public enum AttackKind { Melee, Ranged, Thrown }
 
+// Arguments of Combat.ModifyHitChance: the attacker, the target, the kind of attack and the chance to change.
 public sealed class HitChance
 { internal HitChance() { }
     public Character Attacker { get; internal set; }
@@ -79,6 +85,7 @@ public sealed class HitChance
     public double Chance { get; set; }
 }
 
+// Arguments of Combat.ModifyTurnPoints: a fighter's AP and MP for the turn starting, to change.
 public sealed class TurnPoints
 { internal TurnPoints() { }
     public Character Character { get; internal set; }
@@ -86,6 +93,7 @@ public sealed class TurnPoints
     public int MovementPoints { get; set; }
 }
 
+// Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and round events.
 public static partial class Combat
 {
     public static readonly Hook<Action<Character>> TurnStarted = new Hook<Action<Character>>("TurnStarted");

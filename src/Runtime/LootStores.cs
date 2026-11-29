@@ -17,6 +17,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Items mods add to merchants' stores: once per game, or at every restock.
     public static class Stores
     {
         // Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret").
@@ -25,6 +26,7 @@ namespace UnderRailWorks
         public static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1) { StoreHooks.Add(mod.Id, store, itemPath, count, true); }
     }
 
+    // Items mods add to loot when it is rolled for a character or a container.
     public static class Loot
     {
         // When loot is rolled for a character or a container (once each, at its first appearance) and where holds,

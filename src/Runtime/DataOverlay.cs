@@ -21,6 +21,7 @@ using Mono.Cecil.Cil;
 
 namespace UnderRailWorks
 {
+    // Mods' data folders laid over the game's: which file a game data path is read from, and which mod serves it.
     public static class DataOverlay
     {
         // The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game

@@ -19,6 +19,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A mod's key binding (Keybinds.Add): its key, label, and whether it is pressed or held.
 public sealed class Keybind
 { internal Keybind() { }
     internal Hotkey Slot;
@@ -37,6 +38,7 @@ public sealed class Keybind
     internal string SettingKey { get { return "key." + Id; } }
 }
 
+// Key bindings for mods, in the game's Controls tab, and the keys of the game's own actions.
 public static class Keybinds
 {
     const int First = 100000;

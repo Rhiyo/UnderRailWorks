@@ -15,6 +15,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A mod's window in the game's own titled frame: dragged by its title bar, closed by its button or Escape.
 public sealed class UiWindow : UiPanel
 {
     internal bool OverScreen;     // over the game's screens (the Escape menu), not part of the HUD: not hidden with it

@@ -14,10 +14,13 @@ using TimelapseVertigo.Playfield.CustomLogic.Data;
 
 namespace UnderRailWorks
 {
+    // The player's house's floors: main, upper and lower.
     public enum HouseFloor { Main, Upper, Lower }
     // Rooms of the ground floor (area cc_ph1), measured from its walkable tiles.
     public enum HouseRoom { EntranceHall, LivingRoom, Kitchen }
 
+    // The player's house in Core City (read-only): whether it is owned, its renovated floors and its furniture
+    // elements.
     public static class PlayerHouse
     {
         public const string Zone = "cc_ph";

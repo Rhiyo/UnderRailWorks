@@ -27,8 +27,10 @@ public enum TileKind
     Door,
 }
 
+// A resistance to one damage type (a character's or an item's): its threshold and percentage.
 public struct Resistance { public int Threshold { get; set; } public int Percent { get; set; } }
 
+// An exit of an area: its tiles, and whether it leads to another zone or another area.
 public struct Exit
 {
     public Rectangle Tiles { get; set; }      // the transition's tiles (map units)
@@ -274,6 +276,7 @@ public sealed partial class Character
     Variables variables;
 }
 
+// An area of the current zone: its name, size, open exits and what each tile holds.
 public sealed class Area
 {
     internal readonly aud Game;

@@ -13,6 +13,7 @@ using System.Text;
 
 namespace UnderRailWorks
 {
+// Conversations: mods' own, patches to the game's, and starting one with a character.
 public static partial class Dialogs
 {
     public static string Describe(string dialog)

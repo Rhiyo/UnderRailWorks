@@ -11,6 +11,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // An observer's view of the player now (Stealth.Notice): distance, sight range and whether it is noticing them.
     public sealed class Notice
     { internal Notice() { }
         public double Distance { get; internal set; }     // tiles from the observer to the player now

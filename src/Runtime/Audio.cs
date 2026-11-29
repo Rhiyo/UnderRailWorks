@@ -21,6 +21,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The game's music: its songs, mods' new or replaced songs, and choosing what plays.
     public static class Music
     {
         // The game's song ids (from its audio bank), and the one playing now.
@@ -37,6 +38,7 @@ namespace UnderRailWorks
         public static void Override(WorksMod mod, Func<string> choose) { AudioHooks.Choosers.Add(mod, choose); }
     }
 
+    // The game's sound effects by id: playing them, and mods' new, replaced or remapped sounds.
     public static class Sound
     {
         // Every sound id the game has (e.g. "Interface.ButtonClick").

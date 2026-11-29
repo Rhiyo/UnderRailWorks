@@ -14,6 +14,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Arguments of Ai.ChooseTarget: the NPC and the character the game chose to fight.
     public sealed class TargetChoice
     { internal TargetChoice() { }
         public Character Npc { get; internal set; }
@@ -21,6 +22,7 @@ namespace UnderRailWorks
         public Character Chosen { get; internal set; }
     }
 
+    // Arguments of Ai.Acting: an NPC about to use an ability or item (Cancel stops it), with its target.
     public sealed class NpcAction : Cancellable
     { internal NpcAction() { }
         public Character Npc { get; internal set; }
@@ -30,12 +32,14 @@ namespace UnderRailWorks
         // Cancel (Cancellable): the NPC doesn't do it (its tree tries something else)
     }
 
+    // Arguments of Ai.ShouldFlee: the NPC and whether the game would have it flee.
     public sealed class NpcFlight
     { internal NpcFlight() { }
         public Character Npc { get; internal set; }
         public bool Fleeing { get; internal set; }     // the game's choice
     }
 
+    // Arguments of Ai.TakingTurn: the NPC whose combat turn it is; EndTurn ends it.
     public sealed class NpcTurn
     { internal NpcTurn() { }
         public Character Npc { get; internal set; }
@@ -43,6 +47,7 @@ namespace UnderRailWorks
         public bool EndTurn { get; set; }
     }
 
+    // NPC decisions in combat: whom to fight, whether to flee, their actions and turns.
     public static class Ai
     {
         // A handler may return another character to fight (null: keep the game's choice). The lowest mod in the load order that answers wins.

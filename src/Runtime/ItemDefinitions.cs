@@ -23,6 +23,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A weapon's damage of one type, from Min to Max.
     public struct DamageRange
     {
         public string Type { get; set; }     // Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio
@@ -90,6 +91,7 @@ namespace UnderRailWorks
         public double ArmorPenalty { get { var a = Game as eya; return a == null ? 0 : a.h() * 100; } set { var a = Game as eya; if (a != null) a.b(value / 100.0); } }
     }
 
+    // An item's tooltip while it is built: lines, values and separators a mod adds.
     public sealed class Tooltip
     { internal Tooltip() { }
         internal ecs Game;
@@ -145,6 +147,7 @@ namespace UnderRailWorks
         public static IList<string> Added { get { return ItemHooks.Defined.Keys.ToList(); } }
     }
 
+    // What sort of item it is (weapon, armour, ammo, consumable...), from its definition.
     public enum ItemKind { Other, Weapon, Armor, Shield, Component, Ammo, Currency, Throwable, Consumable }
 
     public sealed partial class Item

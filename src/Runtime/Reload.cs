@@ -8,6 +8,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Arguments of GameEvents.Reloading (Cancel: no reload) and Reloaded: who reloads which weapon with what ammo.
     public sealed class Reload : Cancellable
     { internal Reload() { }
         public Character Character { get; internal set; }

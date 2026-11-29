@@ -18,6 +18,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The game's clocks (world time and turn time) and whether the game is paused or in turn-based combat.
     public static class GameClock
     {
         // The game's world clock (the save screen's "Play time"; what restocks and quest timers count).
@@ -31,6 +32,7 @@ namespace UnderRailWorks
         static cyt State { get { var g = bpo.GetService<cnk>(); return g == null ? null : g.aqu(); } }
     }
 
+    // Arguments of GameEvents.ItemUsing (Cancel stops it) and ItemUsed: who uses which item, how, and on what.
     public sealed class ItemUse : Cancellable
     { internal ItemUse() { }
         public Character Character { get; internal set; }
@@ -69,6 +71,7 @@ namespace UnderRailWorks
         }
     }
 
+    // A crafting blueprint of the game: its id, its name in the crafting window and its category.
     public sealed class Blueprint
     { internal Blueprint() { }
         public string Id { get; internal set; }         // the game's technical name, e.g. "throwingNet"
@@ -77,6 +80,7 @@ namespace UnderRailWorks
         internal Type Type;
     }
 
+    // Crafting: every blueprint, the ones the player knows, mods' own recipes, and learning a blueprint.
     public static partial class Crafting
     {
         // Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's
@@ -174,12 +178,15 @@ namespace UnderRailWorks
         }
     }
 
+    // Arguments of GameEvents.ItemCrafted: the blueprint's name and the items made.
     public sealed class Crafted
     { internal Crafted() { }
         public string Blueprint { get; internal set; }       // its name as the game shows it
         public IList<Item> Items { get; internal set; }
     }
 
+    // Arguments of Stealing.ModifySuspicion, GameEvents.ItemStolen and CaughtStealing: thief, victim, item and
+    // suspicion.
     public sealed class Theft
     { internal Theft() { }
         public Character Thief { get; internal set; }
@@ -189,6 +196,7 @@ namespace UnderRailWorks
         public double Suspicion { get; set; }
     }
 
+    // Pickpocketing: the suspicion a theft adds (ModifySuspicion), and a pickpocket attempt from code.
     public static class Stealing
     {
         // thief tries to pickpocket victim the game's way (its Pickpocket ability: the window opens for the player,
@@ -207,6 +215,8 @@ namespace UnderRailWorks
         public static readonly Hook<Action<Theft>> ModifySuspicion = new Hook<Action<Theft>>("ModifySuspicion");
     }
 
+    // Events of the game for mods: things that happen (items, dialogs, deaths, quests, crafting...), some of them with
+    // a veto.
     public static partial class GameEvents
     {
         // Game time passed this frame (not while paused): the scaled delta.

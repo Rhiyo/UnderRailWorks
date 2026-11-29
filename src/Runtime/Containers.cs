@@ -16,6 +16,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A container in the world (crate, locker, corpse, loot bag): its items, lock, name and place.
 public sealed class Container
 {
     internal readonly c7j Game;
@@ -117,8 +118,10 @@ public sealed class LootTarget
     public bool Remove(Item item) { return item != null && Bag.z5(item.Game); }
 }
 
+// What opens a lock: lockpicking (Mechanical) or hacking (Electronic).
 public enum LockKind { Mechanical, Electronic }
 
+// A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded.
 public sealed class Lock
 {
     internal readonly d2b Game;
@@ -153,6 +156,7 @@ public sealed class Lock
     }
 }
 
+// Arguments of Locks.ModifyAttempt (before a pick or hack: change the odds or decide) and GameEvents.LockAttempted.
 public sealed class LockAttempt
 { internal LockAttempt() { }
     public Lock Lock { get; internal set; }
@@ -169,6 +173,7 @@ public sealed class LockAttempt
     public bool Success { get; internal set; }
 }
 
+// Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt.
 public static class Locks
 {
     // Before a pick or hack: change the odds (Bonus) or decide (Force).
@@ -185,6 +190,7 @@ public static partial class GameEvents
     public static readonly Hook<Action<LockAttempt>> LockAttempted = new Hook<Action<LockAttempt>>("LockAttempted");
 }
 
+// Loot bags on the ground: dropping an item where a character stands, and a bag on a tile with a given id.
 public static class Containers
 {
     // Drops an item on the ground where who stands, as dragging it out of the inventory does (b3g.yb -> et5.a): into

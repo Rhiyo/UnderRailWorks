@@ -43,6 +43,7 @@ namespace UnderRailWorks
         }
     }
 
+    // Arguments of Trade.Dealing: the merchant and both sides' offers before the deal (Cancel: no deal).
     [Preview("multiplayer: built for Co-op so far")]
     public sealed class TradeDeal
     {

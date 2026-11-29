@@ -365,6 +365,7 @@ public class UiElement
     public Rectangle Bounds { get { return Ui.Bounds(Control); } }
 }
 
+// A text field the player can type in.
 public sealed class UiTextBox : UiElement
 {
     internal static readonly List<UiTextBox> Live = new List<UiTextBox>();
@@ -388,6 +389,7 @@ public sealed class UiTextBox : UiElement
     }
 }
 
+// The game's tick box.
 public sealed class UiTickBox : UiElement
 {
     internal UiTickBox(cao box) : base(box) { }
@@ -423,6 +425,7 @@ public sealed class UiDrag
     }
 }
 
+// A panel of the interface (the game's dark panel, or a window) that holds other elements.
 public class UiPanel : UiElement
 {
     internal UiPanel(euz panel) : base(panel) { }
@@ -540,8 +543,11 @@ public static partial class GameEvents
     public static readonly Hook<Action<double>> Update = new Hook<Action<double>>("Update");
 }
 
+// A mouse button, for Input.
 public enum MouseButton { Left, Right, Middle }
 
+// The mouse and keyboard in interface units: keys and buttons down or pressed, the wheel, and whether text is being
+// typed.
 public static class Input
 {
     static KeyboardState now, before;

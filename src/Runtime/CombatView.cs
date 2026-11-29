@@ -15,11 +15,14 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // One fighter in a CombatView: who it is and its AP and MP.
     [Preview("multiplayer: built for Co-op so far")] public sealed class CombatFighter
     {
         public Character Who; public int ActionPoints; public int MovementPoints;
     }
 
+    // A fight as the HUD shows it (fighters in turn order, whose turn, the round), to take from one game and show in
+    // another.
     [Preview("multiplayer: built for Co-op so far")] public sealed class CombatView
     {
         public bool Active;

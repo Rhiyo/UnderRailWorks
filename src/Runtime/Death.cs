@@ -12,7 +12,9 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Arguments of GameEvents.Dying: the character about to die (Cancel: it lives on).
     [Preview("multiplayer: built for Co-op so far")] public sealed class DeathAttempt : Cancellable { public Character Who { get; internal set; } }
+    // Arguments of GameEvents.GameOver: the character whose death would end the game (Cancel: the game goes on).
     [Preview("multiplayer: built for Co-op so far")] public sealed class GameOverAttempt : Cancellable { public Character Who { get; internal set; } }
 
     public static partial class GameEvents

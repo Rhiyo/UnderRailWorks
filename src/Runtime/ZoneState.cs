@@ -17,6 +17,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Zones: mods' new zones and exits, and a zone's stored state as data to move between games.
     public static partial class Zones
     {
         static readonly string[] Parts = { "_L1.uzl", ".uzdm", ".ap" };

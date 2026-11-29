@@ -19,6 +19,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A player in an online lobby, or a friend hosting one: id, name and lobby.
     [Preview("multiplayer: built for Co-op so far")]
     public sealed class OnlinePlayer
     {
@@ -28,6 +29,7 @@ namespace UnderRailWorks
         public override string ToString() { return Name + " (" + Id + ")"; }
     }
 
+    // Playing together through Steam: friends-only lobbies, hosting, joining and messages between players.
     [Preview("multiplayer: built for Co-op so far")]
     public static class Online
     {

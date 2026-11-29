@@ -11,6 +11,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // What makes up the player's chance to hit a target (Combat.ShotBreakdown): the chance, and the same from close and
+    // fully lit.
     public sealed class Shot
     { internal Shot() { }
         public double Chance { get; internal set; }      // 0..1, as the game previews it

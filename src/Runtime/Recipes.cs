@@ -17,6 +17,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A component slot of a mod recipe: one item code or any of several, the skill it needs, optional or not.
     public sealed class RecipeSlot
     { internal RecipeSlot() { }
         internal string Label; internal string[] Codes; internal int Skill, Count; internal bool Optional;
@@ -26,6 +27,7 @@ namespace UnderRailWorks
         public RecipeSlot AsOptional() { Optional = true; return this; }
     }
 
+    // A crafting recipe a mod added with Crafting.AddRecipe: its result, category and whether it is known.
     public sealed class ModRecipe
     { internal ModRecipe() { }
         internal WorksMod Owner;

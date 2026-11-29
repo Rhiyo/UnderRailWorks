@@ -23,6 +23,7 @@ namespace UnderRailWorks
 // Where a handler runs among a hook's handlers (tModLoader runs by load order only; BepInEx/Harmony have priorities).
 public enum HookOrder { First = 0, Early = 1, Normal = 2, Late = 3, Last = 4 }
 
+// The base of Hook and ReplaceHook: adding and removing a mod's handlers, in an order.
 public abstract class HookBase<T> : IModOwned, HookOwner where T : class
 {
     void HookOwner.SetOnFailure(Action<string> onFailure) { OnFailure = onFailure; }

@@ -10,6 +10,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// A mod's settings.ini as raw keys and values (ModConfig is the typed way).
 public sealed class ModSettings
 {
     static readonly Dictionary<string, ModSettings> All = new Dictionary<string, ModSettings>(StringComparer.OrdinalIgnoreCase);

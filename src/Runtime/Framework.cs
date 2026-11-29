@@ -23,6 +23,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A mod's structured data saved with the game (next to the save, never in the game's files).
     public sealed class SaveData
     {
         readonly string mod;     // the section's key in UnderRailWorks.json: the mod id, or "character:<id>" (CharacterData)
@@ -98,6 +99,7 @@ namespace UnderRailWorks
         public Version WrittenBy { get { string v; return SaveFiles.Versions.TryGetValue(mod, out v) ? ModInfo.ParseVersion(v) : null; } }
     }
 
+    // Translations: the game's language.
     public static class Translations
     {
         // The game's language: "english", or its Localization folder name (e.g. "srpski").
@@ -144,6 +146,7 @@ namespace UnderRailWorks
         }
     }
 
+    // Between mods: another mod's API, named events any mod can raise, and comparing mod lists.
     public static class Mods
     {
         static readonly Dictionary<string, object> apis = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
@@ -325,6 +328,8 @@ namespace UnderRailWorks
         public bool Matched { get { return missing.Count == 0 && failed.Count == 0; } }
     }
 
+    // A mod's main class: derive from it once per mod DLL; Works creates it and gives it its info, log, settings and
+    // save data.
     public abstract partial class WorksMod
     {
         // This mod's text in the player's language (i18n/<language>.json).

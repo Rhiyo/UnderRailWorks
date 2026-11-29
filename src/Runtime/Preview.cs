@@ -6,6 +6,7 @@ using System;
 
 namespace UnderRailWorks
 {
+    // Marks a part of the API that isn't stable yet (not covered by the API version); Why says what it was built for.
     [AttributeUsage(AttributeTargets.All, Inherited = false)]
     public sealed class PreviewAttribute : Attribute
     {

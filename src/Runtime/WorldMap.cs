@@ -13,6 +13,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Marks on the game's world map: a zone outlined in a colour.
     [Preview("multiplayer: built for Co-op so far")] public static class WorldMap
     {
         internal sealed class MarkInfo { public string Mod, Key, Zone; public Color Color; }

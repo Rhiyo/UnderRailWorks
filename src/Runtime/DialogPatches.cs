@@ -19,6 +19,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// What a mod adds to one of the game's dialogs (Dialogs.Patch): options on its NPC lines and lines of the mod's own.
 public sealed class DialogPatch
 { internal DialogPatch() { }
     internal readonly DialogBuilder Builder = new DialogBuilder();

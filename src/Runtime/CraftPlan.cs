@@ -13,6 +13,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // What a character can craft now from a blueprint: the components it would use, the skills they need and what is
+    // missing.
     public sealed class CraftPlan
     { internal CraftPlan() { }
         public string Name { get; internal set; }

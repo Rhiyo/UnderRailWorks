@@ -11,6 +11,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The world view's camera: where it looks, its zoom and how big a tile is on screen.
     public static partial class Camera
     {
         static readonly FieldInfo ViewField = typeof(ci3).GetField("m_t", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(ci3).GetField("t", BindingFlags.Instance | BindingFlags.NonPublic);

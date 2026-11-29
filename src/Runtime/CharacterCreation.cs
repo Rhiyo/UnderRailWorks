@@ -17,6 +17,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The character creation screen while it makes a new character: its unspent points, abilities and feats.
     [Preview("built for DevTools so far")]
     public sealed class CharacterCreation
     {

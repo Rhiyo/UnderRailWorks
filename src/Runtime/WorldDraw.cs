@@ -12,8 +12,11 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// World-drawing events: each layer's colour, drawing and route, the finished world, and pictures of mods' own.
 public static class WorldDraw
 {
+    // A WorldDraw.InterfaceOffset handler: sets from (screen pixels) and returns true when the interface is drawn into
+    // a picture placed there.
     public delegate bool OffsetHandler(out Vector2 from);
     // A layer's colour this frame: change colour to tint or fade it (it starts as the game's tint, usually white). Colours
     // are premultiplied: colour * 0.5f fades to half, colour.R/G/B scaled alone tints. Every handler runs, in load order,

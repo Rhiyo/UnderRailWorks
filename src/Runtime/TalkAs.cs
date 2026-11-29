@@ -20,7 +20,9 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // One answer in a TalkLine: its index, text and whether it can be chosen.
     [Preview("multiplayer: built for Co-op so far")] public sealed class TalkChoice { public int Index { get; internal set; } public string Text { get; internal set; } public bool Enabled { get; internal set; } }
+    // A line of a conversation (GameEvents.ConversationLine, TalkAs): who speaks, the text and the answers.
     [Preview("multiplayer: built for Co-op so far")] public sealed class TalkLine
     {
         // Who holds the conversation (the player, or TalkAs's speaker).
@@ -43,6 +45,7 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<TalkLine>> ConversationLine = new Hook<Action<TalkLine>>("ConversationLine");
     }
 
+    // A conversation held by a character other than the player (a co-op partner), followed and answered from elsewhere.
     [Preview("multiplayer: built for Co-op so far")] public static class TalkAs
     {
         // False: no such characters, the speaker has no player sheet, or a conversation is already going.

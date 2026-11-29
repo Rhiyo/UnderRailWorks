@@ -94,6 +94,7 @@ public struct LayerShader
     public void SetParameters(Effect effect, Layer layer, WorldView view) { DrawContexts.ShaderParameters(Game, effect, layer.Game, view.Game); }
 }
 
+// What a world layer is: floor, scenery, a character's body, a shadow, a marker, a shield or an outline.
 public enum LayerKind { Other = 0, Floor, Scenery, Body, Shadow, Marker, Shield, Outline }
 
 // One sprite layer of the world pass (a2f): a creature's body, a wall piece, a floor tile, a shadow...

@@ -14,6 +14,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A run of text in one colour, part of a line in the game's feeds.
     [Preview("multiplayer: built for Co-op so far")] public struct FeedRun
     {
         public string Text; public Color Color;

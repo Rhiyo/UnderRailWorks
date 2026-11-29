@@ -15,6 +15,8 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// Arguments of GameEvents.StatusApplying (Cancel: not applied), StatusApplied and StatusRemoved: the effect, its stacks
+// and turns.
 public sealed class StatusChange : Cancellable
 { internal StatusChange() { }
     public Character Character { get; internal set; }

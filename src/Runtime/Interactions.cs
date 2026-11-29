@@ -15,6 +15,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A mod's rectangle of tiles in an area that runs code when characters enter or leave it (never saved).
     public sealed class AreaTrigger
     { internal AreaTrigger() { }
         public string Mod { get; internal set; }
@@ -28,6 +29,7 @@ namespace UnderRailWorks
         public void Remove() { lock (Triggers.All) Triggers.All.Remove(this); }
     }
 
+    // Area triggers: tiles of an area that run a mod's code when characters enter or leave them.
     public static class Triggers
     {
         internal static readonly List<AreaTrigger> All = new List<AreaTrigger>();

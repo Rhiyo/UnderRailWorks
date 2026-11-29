@@ -12,6 +12,7 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// Arguments of Stealth.ModifyDetection: one scan of an observer against a sneaking character; Rate can be changed.
 public sealed class Detection
 { internal Detection() { }
     // The sneaking character, the observer's detection and the target's stealth (as the game counts them), the
@@ -29,6 +30,7 @@ public sealed class Detection
     public double Rate { get; set; }
 }
 
+// Arguments of Stealth.ModifyInstant: whether the observer sees the sneaking character at once; Instant can be changed.
 public sealed class InstantDetection
 { internal InstantDetection() { }
     public int ObserverDetection { get; internal set; }
@@ -37,6 +39,7 @@ public sealed class InstantDetection
     public bool Instant { get; set; }
 }
 
+// Stealth detection: how fast observers notice a sneaking character, and what an observer notices of the player.
 public static partial class Stealth
 {
     public static readonly Hook<Action<Detection>> ModifyDetection = new Hook<Action<Detection>>("ModifyDetection");

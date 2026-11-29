@@ -16,6 +16,8 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // The character-building rules mods can change: points at creation and per level, and the ability range at
+    // creation.
     public static class CharacterRules
     {
         static int G(string field) { var f = typeof(aiy).GetField(field, BindingFlags.Static | BindingFlags.Public); return f == null ? 0 : (int)f.GetValue(null); }

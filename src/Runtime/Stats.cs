@@ -18,6 +18,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Arguments of Stats.Modify: the character whose stats are being rebuilt; Add gives it a bonus for this rebuild.
     public sealed class StatRebuild
     { internal StatRebuild() { }
         public Character Character { get; internal set; }
@@ -25,6 +26,7 @@ namespace UnderRailWorks
         public void Add(StatBonus bonus) { if (bonus != null) Added.Add(bonus); }
     }
 
+    // How the game computes characters' stats: mods' bonuses during each rebuild (Modify), and rebuilding now.
     public static class Stats
     {
         public static readonly Hook<Action<StatRebuild>> Modify = new Hook<Action<StatRebuild>>("Stats.Modify");
@@ -32,6 +34,7 @@ namespace UnderRailWorks
         public static void Refresh(Character c) { var d = c == null ? null : c.GameData; if (d != null) d.bl(); }
     }
 
+    // Skill rules: which abilities and which other skills raise a skill.
     public static class Skills
     {
         internal static readonly Dictionary<string, Dictionary<string, float>> Abilities = new Dictionary<string, Dictionary<string, float>>(StringComparer.OrdinalIgnoreCase);

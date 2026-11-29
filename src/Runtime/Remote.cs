@@ -229,6 +229,8 @@ namespace UnderRailWorks
         }
     }
 
+    // What a player order (GameEvents.PlayerOrdering) is: walk, attack, talk, use, an ability, travel, end turn or
+    // other.
     [Preview("multiplayer: built for Co-op so far")] public enum PlayerOrderKind { Walk, Attack, Talk, Use, Ability, Travel, Other, EndTurn }
     // The player ordered their character to do something (a click on the world, the attack key). Cancel: it doesn't.
     // EndTurn: only in a copy (Simulation.IsMirror): the player's End Turn (button, key, the automatic end at 0 AP).
@@ -254,6 +256,7 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("PlayerOrdering");
     }
 
+    // Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
     [Preview("multiplayer: built for Co-op so far")] public static class SaveGames
     {
         static cnk Game { get { return bpo.GetService<cnk>(); } }

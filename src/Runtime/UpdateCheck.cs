@@ -16,6 +16,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // Update checks: the mods (and Works) with a newer version published.
     public static class Updates
     {
         // Mod id ("UnderRailWorks" for Works) -> the newer version found and where to get it; empty until checked.

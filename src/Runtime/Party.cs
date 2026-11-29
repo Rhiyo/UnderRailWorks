@@ -19,8 +19,10 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // What Party.NeedTogether can require the whole party for: entering a zone, a conversation or using an object.
     public enum PartyNeed { EnterZone, Talk, Use }
 
+    // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
     public static class Party
     {
         sealed class Rule { public string Mod; public PartyNeed Need; public string Key; public float Distance; }

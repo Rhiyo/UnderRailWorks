@@ -6,6 +6,7 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
+    // A stat bonus (an ability, a skill, carry capacity...), for mod feats, mod status effects and Stats.Modify.
     public sealed class StatBonus
     {
         internal readonly Func<d3e> Make;
