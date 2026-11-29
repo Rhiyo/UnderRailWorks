@@ -1,0 +1,2 @@
+{ "id": "NeedsHeavyDuty", "name": "Needs Heavy Duty (test)", "version": "1.0.0", "works": "0.9", "multiplayer": "client",
+  "description": "Test: a mod that needs the Heavy Duty expansion (mod.json expansions).", "expansions": ["Heavy Duty"] }

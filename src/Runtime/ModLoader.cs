@@ -3,13 +3,15 @@
 //   { "id": "WallVision", "name": "Wall Vision", "version": "1.0.0", "author": "...", "description": "...",
 //     "works": "0.9", "requires": ["OtherMod >= 1.2"], "optional": ["SomeMod"], "sortAfter": [], "sortBefore": [],
 //     "incompatible": ["Rival@2.0"], "homepage": "https://...", "issues": "https://...", "license": "MIT", "game": "1.3.1.2",
-//     "multiplayer": "both" }
+//     "multiplayer": "both", "expansions": ["Expedition"] }
 // icon.png in the folder is shown in the Mods tab.
 // works: the Works API version the mod was built for (WorksApi.Version: same major, at least that minor).
 // As tModLoader's build.txt: requires = modReferences (must be present, on and at least that version, and is loaded
 // first), optional = weakReferences (loaded first when present), sortAfter / sortBefore = load order only (the player
 // can change the rest: the main menu's Mods screen, mods.ini "@order"). multiplayer: "both" (default; everyone in a multiplayer game needs it, same version) or
 // "client" (only this player's screen: a minimap, a HUD layout).
+// expansions: the game's expansions the mod needs ("Expedition" / "xpbl", "Heavy Duty" / "xphw"): without one installed
+// it isn't loaded, and the Mods screen says which is missing.
 // The id defaults to the folder name, the version to the DLL's.
 // A mod's code: one public class deriving from WorksMod (WorksMod.cs: Load, then PostLoad once every mod has
 // loaded), or, minimal, any public class with a static OnLoad(Harmony) or OnLoad(Harmony, Action<string> log).
@@ -71,6 +73,8 @@ public sealed class ModInfo
     public string Issues { get; internal set; }
     public string License { get; internal set; }
     public string Game { get; internal set; }
+    // mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
+    public IReadOnlyList<string> Expansions { get; internal set; } = new List<string>();
     // mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players
     // in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
     public bool ClientOnly { get; internal set; }
@@ -115,6 +119,14 @@ public sealed class ModInfo
 
 public static class ModLoader
 {
+    // "Expedition" / "xpbl", "Heavy Duty" / "HeavyDuty" / "xphw": the game's id.
+    internal static string ExpansionId(string s)
+    {
+        var k = (s ?? "").Trim().ToLowerInvariant().Replace(" ", "");
+        return k == "expedition" ? "xpbl" : k == "heavyduty" ? "xphw" : k;
+    }
+    internal static string ExpansionName(string id) { return id == "xpbl" ? "Expedition" : id == "xphw" ? "Heavy Duty" : id; }
+
     public static readonly string ModsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods");
     static string ListPath { get { return Path.Combine(ModsFolder, "mods.ini"); } }
     // Every mod folder, in load order (mods that can't load at the end, by name).
@@ -149,6 +161,14 @@ public static class ModLoader
             All.AddRange(all);
             Log.Write("mods: not loaded, they need the 64-bit mode");
             return;
+        }
+        // Expansions first: a mod refused for one takes the mods that require it along (CheckRequirements).
+        foreach (var m in all.Where(m => m.Enabled && m.Error == null && m.Expansions.Count > 0))
+        {
+            // As the game checks (dk2): a marker file data\Expansions\<id>. Its own check needs the game's services,
+            // which don't exist yet when mods load.
+            var missing = m.Expansions.Where(x => !File.Exists(Path.Combine(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), "Expansions"), x))).ToList();
+            if (missing.Count > 0) m.Error = "needs the expansion" + (missing.Count > 1 ? "s " : " ") + string.Join(" and ", missing.Select(ExpansionName).ToArray());
         }
         CheckRequirements(all);
         PlayerOrder = ReadPlayerOrder();
@@ -224,7 +244,7 @@ public static class ModLoader
         foreach (var mod in All.Where(m => !m.Loaded)) mod.LoadIndex = -1;
     }
 
-    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "startsOff", "multiplayer" };
+    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "startsOff", "multiplayer" };
 
     static ModInfo Read(string folder)
     {
@@ -259,6 +279,8 @@ public static class ModLoader
             var mp = (str("multiplayer") ?? "both").Trim().ToLowerInvariant();
             if (mp != "both" && mp != "client") Log.Write("mods: " + m.Id + "/mod.json: multiplayer \"" + mp + "\" isn't both or client (taken as both)");
             m.ClientOnly = mp == "client";
+            m.Expansions = list("expansions").Select(ExpansionId).ToList();
+            foreach (var x in m.Expansions.Where(x => !UnderRailWorks.Expansions.Known.Contains(x))) Log.Write("mods: " + m.Id + "/mod.json: expansion \"" + x + "\" isn't one the game knows (Expedition, Heavy Duty)");
             m.Game = str("game");     // the game versions it was made for, e.g. "1.3.1.2" (shown, not enforced)
             if (str("version") != null && m.Version == null) Log.Write("mods: " + m.Id + "/mod.json: version \"" + str("version") + "\" isn't a version (like 1.2.0)");
             if (str("works") != null && m.Works == null) Log.Write("mods: " + m.Id + "/mod.json: works \"" + str("works") + "\" isn't a version (like 1.0)");

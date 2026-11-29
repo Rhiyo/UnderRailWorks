@@ -94,6 +94,10 @@ minimum version); `sortAfter` / `sortBefore` only order. Otherwise the order is 
 lists loaded mods in load order with Up / Down (from the next start) (saved as `@order=` in `Mods/mods.ini`; "Automatic order" clears it), never
 against requirements. A handler that must run before other mods' uses `HookOrder.First` (Co-op's do), not load order.
 Players can save the switched-on mods and their order as profiles (the Mods screen's Profiles button; files in `Mods/profiles/`, the same lines as `mods.ini`), as RimWorld's saved mod lists.
+`"expansions": ["Expedition", "Heavy Duty"]` (or the game's ids, `xpbl` / `xphw`) for a mod that needs the game's
+expansions (their zones, items, feats): a player without one doesn't get the mod loaded, and the Mods screen says
+which expansion is missing. A mod that only works with an expansion when it's there needs no entry: check
+`Expansions.Active` in code.
 `"multiplayer": "client"` for a mod that only changes this player's screen (a minimap, a HUD layout): co-op players
 needn't have it. The default, `"both"`, means every player needs it, same version (Co-op refuses a joiner otherwise,
 naming the differences).

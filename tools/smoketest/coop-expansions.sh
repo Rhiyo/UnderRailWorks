@@ -28,6 +28,8 @@ gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1; gamecopy "$BARE" || exit
 owndata() { local d="$1/data" src; src="$(readlink -f "$d")"; rm "$d"; mkdir "$d"; for e in "$src"/*; do ln -s "$e" "$d/"; done; mkdir "$d/Expansions"; }
 owndata "$HOST"; owndata "$JOIN"
 touch "$HOST/data/Expansions/xpbl" "$HOST/data/Expansions/xphw" "$JOIN/data/Expansions/xpbl"
+# A mod that needs Heavy Duty (mod.json "expansions"): loaded only where it's installed.
+for g in "$HOST" "$JOIN" "$BARE"; do cp -r "$REPO/tools/testmods/NeedsHeavyDuty" "$g/Mods/"; done
 HL="$HOST/UnderRailWorks.log" JL="$JOIN/UnderRailWorks.log" BL="$BARE/UnderRailWorks.log"
 HM="$HOST/Mods/WorksTest/menurun.txt"
 
@@ -62,6 +64,8 @@ check "the joiner sees the game's set"             "$JL" "Coop: expansions for t
 check "Start: both off on the host"                "$H1" "Coop: expansions for this game: none \(off: Expedition, Heavy Duty\)"
 check "Works switched them off (host)"             "$H1" "expansions: switched off (xpbl, xphw|xphw, xpbl)"
 check "the joiner's Expedition on again after"     "$JL" "Coop: expansions: all installed ones on again \(Expedition\)"
+check "a mod needing Heavy Duty loads where it's installed" "$HL" "mods: loaded NeedsHeavyDuty"
+check "... and isn't loaded where it isn't"           "$JL" "mods: NeedsHeavyDuty not loaded: needs the expansion Heavy Duty"
 check "the save records both expansions"           "$HL" "Coop: lobby: saved game dlcsave \(expansions: Expedition, Heavy Duty\), 1 places \(Mira\)"
 check "a player without them is refused (host)"    "$HL" "Coop: bare refused: this game uses Expedition, Heavy Duty, which you don't have"
 check "... and told why"                           "$BL" "this game uses Expedition, Heavy Duty, which you don't have"

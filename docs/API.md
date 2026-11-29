@@ -1290,6 +1290,7 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 - `string Issues`
 - `string License`
 - `string Game`
+- `IReadOnlyList<string> Expansions` — mod.json "expansions": the game's expansion ids it needs ("xpbl" Expedition, "xphw" Heavy Duty).
 - `bool ClientOnly` — mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
 - `int LoadIndex` — Where it is in the load order (0 first); -1 not loaded.
 - `string Icon` — The mod's icon (icon.png in its folder), or null.
