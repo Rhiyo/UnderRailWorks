@@ -7,6 +7,7 @@
 // do in the game being played).
 // The game's side: the menu is cef; its rows are cef.a(slot, text) at a fixed pitch, slots 0-4 and 6 used, 5 free, the
 // menu sized for 7. The first button takes slot 5; each further one moves Quit down a row and the menu grows by one.
+// A row another mod put there itself (Harmony mods use the free slot too, e.g. VaultVox) stays first, ours after it.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -66,48 +67,68 @@ namespace UnderRailWorks.Internal
         static Point At(euz c) { return (Point)Location.GetValue(c, null); }
         static void Put(euz c, Point p) { Location.SetValue(c, p, null); }
 
+        // One open menu: the game's own rows (as cef.a() built them), Works' mod rows, and where Quit, the menu and its
+        // size were before anything moved.
+        sealed class Layout { public List<euz> Game; public List<euz> Ours = new List<euz>(); public Point QuitAt, MenuAt; public esj Size; public int Pitch; }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<cef, Layout> layouts = new System.Runtime.CompilerServices.ConditionalWeakTable<cef, Layout>();
+
         // After the menu built its rows: the mods' buttons that apply, from the free slot on.
         static void Built(cef __instance)
         {
             try
             {
                 if (Row == null) return;
-                var list = EscapeMenu.Available();
-                if (list.Count == 0) return;
                 var menu = __instance;
-                var rows = menu.Controls.Cast<euz>().OfType<zt>().OrderBy(r => At(r).Y).ToList();     // the game's six
+                layouts.Remove(menu);
+                var rows = menu.Controls.Cast<euz>().OfType<zt>().Cast<euz>().OrderBy(r => At(r).Y).ToList();     // the game's six
                 if (rows.Count < 2) return;
-                int pitch = At(rows[1]).Y - At(rows[0]).Y;
-                var quit = rows.Last();
-                int extra = list.Count - 1;
-                if (extra > 0)
+                var l = new Layout { Game = rows, QuitAt = At(rows.Last()), MenuAt = At(menu), Size = menu.Size, Pitch = At(rows[1]).Y - At(rows[0]).Y };
+                layouts.Add(menu, l);
+                foreach (var action in EscapeMenu.Available())
                 {
-                    Put(quit, new Point(At(quit).X, At(quit).Y + extra * pitch));
-                    var size = menu.Size;
-                    int was = UnderrailDropdownScroll.H(size), h = was + extra * pitch;
-                    // As the game sizes it (cef.a: wj.a(ref height)): a whole number of the background's tiles (Classic:
-                    // even), or the background shows a seam.
-                    var ui = wj.a();
-                    var tile = TileField == null ? 0 : (int)TileField.GetValue(ui);
-                    if (ui.c()) h += h % 2; else if (tile > 0) h += (tile - h % tile) % tile;
-                    menu.Size = new esj(UnderrailDropdownScroll.W(size), h);
-                    var at = At(menu);
-                    Put(menu, new Point(at.X, at.Y - (h - was) / 2));     // stays centred where the game put it
-                }
-                for (int i = 0; i < list.Count; i++)
-                {
-                    var action = list[i];
-                    var row = (zt)Row.Invoke(menu, new object[] { FreeSlot + i, action.Text });
-                    row.c(new EventHandler<b25>((s, e) =>
+                    var a = action;
+                    var row = (zt)Row.Invoke(menu, new object[] { FreeSlot, a.Text });
+                    row.c(new EventHandler<b25>((sender, e) =>
                     {
                         try { menu.z(); } catch (Exception ex) { Log.Write("escape menu: closing: " + ex.Message); }
-                        try { ModScope.As(action.Mod, action.Click, action.Click); } catch (Exception ex) { ModErrors.Report(action.Mod, "its Escape menu action", ex); }
+                        try { ModScope.As(a.Mod, a.Click, a.Click); } catch (Exception ex) { ModErrors.Report(a.Mod, "its Escape menu action", ex); }
                     }));
-                    var mod = ModLoader.Find(action.Mod);
-                    Ui.Tooltip(UiElement.Of(row), (string.IsNullOrEmpty(action.Tooltip) ? "" : action.Tooltip + "\n") + "From " + (mod == null ? action.Mod : mod.Name));
+                    var mod = ModLoader.Find(a.Mod);
+                    Ui.Tooltip(UiElement.Of(row), (string.IsNullOrEmpty(a.Tooltip) ? "" : a.Tooltip + "\n") + "From " + (mod == null ? a.Mod : mod.Name));
+                    l.Ours.Add(row);
                 }
+                Arrange(menu);
             }
             catch (Exception ex) { Log.Write("escape menu: " + ex.Message); }
+        }
+
+        // After the menu's constructor, last of everyone's patches: rows other code added (a Harmony mod that puts its
+        // button in the free slot, as the game's spare row invites) stay, ours go after them, Quit below all.
+        static void Constructed(cef __instance) { try { Arrange(__instance); } catch (Exception ex) { Log.Write("escape menu: " + ex.Message); } }
+
+        static void Arrange(cef menu)
+        {
+            Layout l;
+            if (!layouts.TryGetValue(menu, out l)) return;
+            var quit = l.Game.Last();
+            var others = menu.Controls.Cast<euz>().OfType<zt>().Cast<euz>().Where(r => !l.Game.Contains(r) && !l.Ours.Contains(r)).OrderBy(r => At(r).Y).ToList();
+            var extra = others.Concat(l.Ours).ToList();
+            if (extra.Count == 0) return;
+            int free = l.QuitAt.Y - l.Pitch;      // the free slot, between Options and Quit
+            for (int i = 0; i < extra.Count; i++) Put(extra[i], new Point(At(extra[i]).X, free + i * l.Pitch));
+            Put(quit, new Point(l.QuitAt.X, free + extra.Count * l.Pitch));
+            int was = UnderrailDropdownScroll.H(l.Size), h = was + (extra.Count - 1) * l.Pitch;
+            if (h != was)
+            {
+                // As the game sizes it (cef.a: wj.a(ref height)): a whole number of the background's tiles (Classic:
+                // even), or the background shows a seam.
+                var ui = wj.a();
+                var tile = TileField == null ? 0 : (int)TileField.GetValue(ui);
+                if (ui.c()) h += h % 2; else if (tile > 0) h += (tile - h % tile) % tile;
+            }
+            menu.Size = new esj(UnderrailDropdownScroll.W(l.Size), h);
+            Put(menu, new Point(l.MenuAt.X, l.MenuAt.Y - (h - was) / 2));     // stays centred where the game put it
+            if (others.Count > 0) Log.Write("escape menu: " + others.Count + " row(s) another mod added kept above the mods' buttons");
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)
@@ -115,6 +136,8 @@ namespace UnderRailWorks.Internal
             var build = typeof(cef).GetMethod("a", Any, null, Type.EmptyTypes, null);
             if (build == null || Row == null) { Log.Write("escape menu: its rows weren't found: no mod buttons"); return; }
             harmony.Patch(build, postfix: new HarmonyLib.HarmonyMethod(typeof(EscapeMenuHooks).GetMethod("Built", BindingFlags.Static | BindingFlags.NonPublic)));
+            var last = new HarmonyLib.HarmonyMethod(typeof(EscapeMenuHooks).GetMethod("Constructed", BindingFlags.Static | BindingFlags.NonPublic)) { priority = HarmonyLib.Priority.Last };
+            foreach (var ctor in typeof(cef).GetConstructors(Any)) harmony.Patch(ctor, postfix: last);
         }
     }
 }

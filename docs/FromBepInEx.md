@@ -1,4 +1,4 @@
-# Coming from BepInEx
+# Coming from BepInEx or a Harmony mod
 
 UnderRailWorks isn't BepInEx, but a BepInEx plugin maps onto a Works mod almost line for line. Most of the habits
 carry over; two things change.
@@ -68,6 +68,33 @@ public sealed class GameSpeed : WorksMod
 
 The setting shows up in Options -> Works, the mod survives game patches as long as Works ships the new name map, and
 players are told about new versions (`updateKeys`).
+
+## A Harmony mod for the stock game (underrail.exe.config)
+
+Some UnderRail mods load without BepInEx. They ship an `underrail.exe.config` whose `appDomainManagerType` starts the
+mod before the game's Main, and they use Harmony on the game's scrambled names through reflection (VaultVox does).
+Most of that code runs on Works unchanged. Measured with VaultVox: every one of its patches installed, and dialogue
+capture worked. What has to change:
+
+- **The entry point.** .NET 10 ignores `underrail.exe.config`, so the mod needs a `mod.json` and a public class with
+  `public static void OnLoad(HarmonyLib.Harmony harmony)`, or a `WorksMod`, in `Mods/YourMod/`. Start your existing
+  bootstrap from there.
+- **Your files go in your folder,** not the game folder: `Path.GetDirectoryName(typeof(YourMod).Assembly.Location)`,
+  not `AppDomain.CurrentDomain.BaseDirectory` (that's the game folder). With a mod manager, your folder isn't even
+  inside the game folder.
+- **Don't ship `0Harmony.dll`.** Works brings Harmony 2.4; mods built against Harmony 2.x run on it (VaultVox, built
+  against 2.2, does). An older copy extracted into the game folder no longer breaks Works: it keeps its own in
+  `UnderRailWorks.cache`.
+- **64-bit only.** Native DLLs you load (a speech engine, a hook library) need 64-bit builds; a 32-bit one fails with
+  error 193.
+- **Don't identify the game by hashing `underrail.exe`.** Under Works that's the launcher, and the patched game's
+  metadata tokens differ from the stock exe's. Under Works the stock exe is kept unchanged as `underrail.exe.backup`.
+  Better still, check that the members you patch exist (as `GameCode` does).
+- **XNA lives in `FNA`.** XNA types such as `Microsoft.Xna.Framework.Game` and `GameTime` are in the assembly `FNA`, not
+  `Microsoft.Xna.Framework.Game` / `Microsoft.Xna.Framework`. Find them with `typeof` (compile against FNA) or by
+  searching every loaded assembly for the type's full name, never by assembly name.
+- **The Escape menu's free row** (between Options and Quit) is shared: a button you put there stays where you put it,
+  and Works' own mod rows go below it. With Works you can use `EscapeMenu.AddModAction` instead.
 
 ## Things BepInEx users look for
 

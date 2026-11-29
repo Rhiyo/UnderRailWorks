@@ -9,7 +9,8 @@
 //   underrail.exe            the launcher (src/Launcher): runs UnderRail.Game.exe on .NET 10 from dotnet\
 //   underrail.exe.backup     the original game, what every install patches from and --uninstall puts back
 //   UnderRailWorks.cache\    the patched game (UnderRail.Game.exe: 64-bit, on our FNA.dll, calling UnderRailWorks.dll),
-//                            the game's sfmlnet-*.dll with the 32-bit flag cleared, and stamp.txt (what it was made from)
+//                            the game's sfmlnet-*.dll with the 32-bit flag cleared, Works' own 0Harmony.dll and
+//                            Mono.Cecil.dll (KeepLibraries), and stamp.txt (what it was made from)
 //   UnderRailWorks.dll, FNA.dll, x64\, NVorbis.dll, UnderrailSteamHost.exe, 0Harmony.dll, dotnet\, Mods\
 // UnderRailFixes 1.x (underrail.exe patched in place to call UnderrailFix.dll / UnderrailFix64.dll) is recognised and
 // replaced; its settings file UnderrailFix.ini is read by UnderRailWorks on its first start.
@@ -212,7 +213,33 @@ static class Patcher
             ClearClr32Bit(b);
             File.WriteAllBytes(Path.Combine(outDir, lib), b);
         }
+        KeepLibraries(works, outDir);
         return Path.GetFileName(source);
+    }
+
+    // Works' copies of the libraries Harmony mods also ship (0Harmony.dll, Mono.Cecil.dll), in the cache, which the
+    // launcher searches before the game folder: a mod's zip extracted into the game folder (as many tell players to
+    // do) replaces the game folder's copy with its own, often older (VaultVox: Harmony 2.2.2 over Works' 2.4.3, and
+    // every Works patch failed). Copied only when at least the version UnderRailWorks.dll was built against, so a
+    // copy already replaced isn't taken over; an older one in the cache is then left as it was.
+    static readonly string[] SharedLibraries = { "0Harmony", "Mono.Cecil" };
+    static void KeepLibraries(string works, string outDir)
+    {
+        var runtime = Mono.Cecil.ModuleDefinition.ReadModule(Path.Combine(works, Runtime));
+        try
+        {
+            foreach (string name in SharedLibraries)
+            {
+                var wanted = runtime.AssemblyReferences.FirstOrDefault(r => r.Name == name);
+                string from = Path.Combine(works, name + ".dll");
+                if (wanted == null || !File.Exists(from)) continue;
+                Version have;
+                try { have = System.Reflection.AssemblyName.GetAssemblyName(from).Version; } catch { continue; }
+                if (have < wanted.Version) { Console.WriteLine(name + ".dll in " + works + " is " + have + " (another mod's?); Works needs " + wanted.Version + ": reinstall Works to put its own back."); continue; }
+                File.Copy(from, Path.Combine(outDir, name + ".dll"), true);
+            }
+        }
+        finally { runtime.Dispose(); }
     }
 
     static int Uninstall(string dir)

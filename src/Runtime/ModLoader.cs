@@ -214,9 +214,10 @@ public static class ModLoader
         foreach (var m in all.Where(m => !m.Enabled)) Log.Write("mods: " + m.Id + " is switched off");
 
         try { GameNames.Check(); } catch (Exception ex) { Log.Always("UnderRailWorks: game names check failed: " + ex); }
-        string harmonyPath = WorksHome.File("0Harmony.dll");
+        // The Harmony Works itself runs on (the launcher loads it from UnderRailWorks.cache first: a mod's zip may have
+        // put an older 0Harmony.dll in the game folder). Mods built against any 2.x get this one.
         Assembly harmony;
-        try { harmony = Assembly.LoadFrom(harmonyPath); }
+        try { harmony = typeof(HarmonyLib.Harmony).Assembly; }
         catch (Exception ex) { Log.Write("mods: can't load Harmony: " + ex.Message); foreach (var m in order) m.Error = "Harmony missing"; return; }
         Type harmonyType = harmony.GetType("HarmonyLib.Harmony", true);
         Log.Write("mods: Harmony " + harmony.GetName().Version);
