@@ -1,0 +1,1 @@
+An engine upgrade and mod framework for UnderRail: 64-bit (no memory crashes), any resolution, interface scaling, an in-game Mods screen, mods that survive game updates, saves that stay loadable without mods. Windows, Linux and Steam Deck; no launch options.

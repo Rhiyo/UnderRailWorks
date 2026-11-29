@@ -1,0 +1,6 @@
+{
+  "name": "Game: UnderRail (UnderRailWorks)",
+  "author": "UnderRailWorks",
+  "version": "0.1.0",
+  "description": "Vortex support for UnderRail with the UnderRailWorks mod framework: installs UnderRailWorks into the game folder and Works mods into Mods\\<mod>."
+}
