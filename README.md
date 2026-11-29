@@ -38,6 +38,8 @@ All switchable in game (**Options -> Works**) or in `UnderRailWorks.ini`; with a
 ### The mod framework
 
 - **Mods are folders** in the game's `Mods` folder: a `mod.json` and a .NET DLL, a JSON content pack, or both.
+- **Replace or add the game's own files** without touching the game folder: a mod's `data` folder is laid over the
+  game's (items, characters, dialogs, maps, textures, sounds...), and switching the mod off brings the originals back.
 - **A Mods screen** on the main menu: switch mods on and off, set their order, see their errors.
 - **Mod settings** in **Options -> Works**, one section per mod, kept in the mod's own `settings.ini`.
 - **Dependencies and load order** as in [tModLoader](https://github.com/tModLoader/tModLoader): a mod can need or work

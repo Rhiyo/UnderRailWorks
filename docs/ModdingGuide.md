@@ -16,6 +16,27 @@ Set `UnderRailPath` if the game isn't in Steam's default folder. No code at all?
 `mod.json` and `content/*.json` (items, recipes, dialogs, quests, placements, triggers, stores, loot...): see
 `examples/CampfireCooking` and the "Content packs" section of UnderRailWorks.md.
 
+## Replacing or adding the game's own files
+
+A mod's `data` folder is laid over the game's: a file the game reads from `<game>\data\<path>` is read from
+`Mods\<mod>\data\<path>` when the mod has it. So a mod replaces or adds the game's own files without touching the
+game folder:
+- items (`rules\items\...\x.item`);
+- characters (`.char`), stores (`.store`), dialogs (`.udlg`), maps;
+- textures and sounds (`.xnb`), fragments, localization.
+
+Switching the mod off brings the game's files back after a restart. Folders the game scans (all the dialogs, all the
+world files) list a mod's added files too.
+
+- **Two mods with the same file:** the later one in the load order wins. The log and the Mods screen say so.
+- **Making the files:** with the game's own tools or a community editor (they're the game's formats). Never ship the
+  game's own files unchanged. Where Works' API or a content pack can express the change (`itemEdits`, new items,
+  recipes, music), prefer that: it combines with other mods' changes instead of replacing a whole file.
+- **Saves:** a replaced file defines the game's own data (an item's stats), so saves stay the stock game's format. A
+  save may still need the mod for what it adds: a new item shows as "?" in the unmodded game.
+- **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
+  which mod serves it.
+
 ## 2. The rules
 
 **Use Works' API, not the game's code.** Mods reference `UnderRailWorks.dll` and `FNA.dll`, not `underrail.exe`.

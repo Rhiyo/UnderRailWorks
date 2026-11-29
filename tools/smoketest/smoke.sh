@@ -24,6 +24,15 @@ LOG="$TEST_GAME/UnderRailWorks.log"; AUTO="$TEST_GAME/Mods/WorksTest/autorun.txt
 # The player's load order (the Mods tab's Up / Down, mods.ini @order): WorksTest and HelloWorks first.
 printf '@order=WorksTest,HelloWorks\n' >> "$TEST_GAME/Mods/mods.ini"
 inp() { timeout 30 "$SKILL/inp.sh" "$@" >/dev/null 2>&1; }
+# Data overlay: two mods with data folders made from the player's own game files (never committed). DataOverlayA
+# replaces the US dollar's item file (currency\usd: nothing else here uses it) with the boning knife's and adds a new
+# item; DataOverlayB (later) replaces it too, with the brass knuckles': B's is used, and the clash is told.
+GD="$GAME/data"
+mkdir -p "$TEST_GAME/Mods/DataOverlayA/data/rules/items/currency" "$TEST_GAME/Mods/DataOverlayA/data/rules/items/works" "$TEST_GAME/Mods/DataOverlayB/data/rules/items/currency"
+cp "$GD/rules/items/weapons/boningknife.item" "$TEST_GAME/Mods/DataOverlayA/data/rules/items/currency/usd.item"
+cp "$GD/rules/items/weapons/boningknife.item" "$TEST_GAME/Mods/DataOverlayA/data/rules/items/works/overlaytestknife.item"
+cp "$GD/rules/items/weapons/brassknuckles.item" "$TEST_GAME/Mods/DataOverlayB/data/rules/items/currency/usd.item" || echo "FAIL: the overlay test's files couldn't be made"
+for m in DataOverlayA DataOverlayB; do printf '{ "id": "%s", "name": "%s (test)", "version": "1.0.0", "works": "0.9" }\n' $m $m > "$TEST_GAME/Mods/$m/mod.json"; done
 
 # The session. No clicks: the test mod loads the save from the main menu (menurun.txt), then runs autorun.txt.
 # On the main menu, an API mod switched off (its dependent with it) and back on through its dependent, live.
@@ -33,6 +42,9 @@ wait 3
 works.health
 works.gamecode check
 works.gamecode of tb
+wt.giveto asd currency\usd 1
+wt.giveto asd works\overlaytestknife 1
+wt.bagof asd
 wt.money 50
 wt.bag
 wt.gear
@@ -87,6 +99,11 @@ check "Harmony use noted"                 "HelloWorks: patches code with Harmony
 check "works.health"                      "console: works.health -> UnderRailWorks .*API"
 check "every stable name in the map resolves"  "console: works.gamecode check -> types ([0-9]+)/\\1, members ([0-9]+)/\\2, not found 0"
 check "a scrambled type's stable name"     "console: works.gamecode of tb -> tb = T08069"
+check "every game method that reads files rewritten" "data: ([0-9]+) of \\1 game methods that read files rewritten"
+check "two mods with one file: told, the later used" "data: DataOverlayA and DataOverlayB both have data.rules.items.currency.usd.item: DataOverlayB's is used"
+check "a replaced item file is read from the mod"  "data: data.Rules.Items.currency.usd.item from DataOverlayB"
+check "an added item file is read from the mod"    "data: data.Rules.Items.works.overlaytestknife.item from DataOverlayA"
+check "... and the game makes them: the dollar is now brass knuckles, the new one a boning knife" "bagof asd: .*bag .*brassKnuckles x1.*boningKnife x1|bagof asd: .*bag .*boningKnife x1.*brassKnuckles x1"
 check "translations"                      "translation: Hello, player!"
 check "cross-mod calls"                   "cross-mod call: echo hi"
 check "a mod's own hook runs"             "mod hook: ran 3, until True"

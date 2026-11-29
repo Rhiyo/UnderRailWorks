@@ -618,6 +618,7 @@ static class UiHooks
         var update = typeof(ci3).Assembly.GetType("tb").GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(GameTime) }, null);     // tb by name: it derives from XNA's Game (CS0012 here)
         if (update != null) harmony.Patch(update, postfix: new HarmonyLib.HarmonyMethod(typeof(UiHooks).GetMethod("Updated", BindingFlags.Static | BindingFlags.NonPublic)));
         // Each group on its own: one that fails (a game update moved its method) leaves the others working.
+        Group("data overlay", () => DataOverlayFiles.Install(harmony));
         Group("content", () => ContentHooks.Install(harmony));
         Group("saves", () => Saves.Install(harmony));
         Group("save location", () => SaveLocation.Install(harmony));

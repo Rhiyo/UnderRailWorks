@@ -298,6 +298,9 @@ static class ModManager
 
     // The staged changes made: off first (what goes may be in the way of what comes), then on in the staged order, then
     // the order written. Closes the window unless something failed (then the reasons are shown).
+    static bool HasData(ModInfo m) { return System.IO.Directory.Exists(System.IO.Path.Combine(m.Folder, "data")); }
+    const string DataNote = "Its game files (its data folder) are fully in use after a restart: the game reads most of them once, at start.";
+
     static void Accept()
     {
         bool menu = false, failed = false;
@@ -308,15 +311,18 @@ static class ModManager
             bool touched = TouchesMenu(m);
             var r = ModReloader.SwitchOff(m);
             if (r != null) { messages[m] = "Couldn't switch it off: " + r; failed = true; }
-            else { menu |= touched; var left = ModScope.LeftBy(m.Id); if (left.Length > 0) messages[m] = "Its " + string.Join(", ", left) + " stay in the game until you restart it."; }
+            else { menu |= touched; var left = ModScope.LeftBy(m.Id); if (left.Length > 0) messages[m] = "Its " + string.Join(", ", left) + " stay in the game until you restart it."; else if (HasData(m)) messages[m] = DataNote; }
         }
         foreach (var m in order.Where(m => !m.Loaded && Wants(m)).ToList())
         {
             if (m.Loaded) continue;     // came with a mod switched on before it
             var r = ModReloader.SwitchOn(m);
             if (r != null) { messages[m] = "Couldn't switch it on: " + r; failed = true; }
-            else { messages.Remove(m); menu |= TouchesMenu(m); }
+            else { messages.Remove(m); if (HasData(m)) messages[m] = DataNote; menu |= TouchesMenu(m); }
         }
+        // Data folders (DataOverlay): what's read from now on follows the switch; what the game read at start (items,
+        // characters, textures...) stays as it was until a restart.
+        try { DataOverlayFiles.Use(ModLoader.All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
         if (orderChanged) ModLoader.SetPlayerOrder(automatic ? null : order.Where(IsOn).Select(m => m.Id).ToList());
         Log.Write("mods: Mods screen accepted" + (failed ? " (some failed)" : ""));
         if (menu) rebuildMenu = true;

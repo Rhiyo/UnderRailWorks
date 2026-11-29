@@ -441,6 +441,11 @@ The game's content, listed for modders: item paths with their codes and names, c
 - `int Min`
 - `int Max`
 
+## DataOverlay  _(class, DataOverlay.cs)_
+
+- `static string Resolve(string path)` — The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game folder or full); paths outside the game's data folder come back unchanged.
+- `static string ServedBy(string path)` — Which mod serves it (null: the game's own file).
+
 ## DeathAttempt  _(class, Death.cs)_  **Preview** (multiplayer: built for Co-op so far): may change in any Works release
 
 

@@ -211,6 +211,8 @@ public static class ModLoader
             if (failed != null) { mod.Error = "needs " + failed.Name + " (it failed to load)"; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); continue; }
             LoadCode(mod, FixSettings.HotReload);
         }
+        // Their data folders over the game's (loaded mods, load order), before the game reads any of its data.
+        try { DataOverlayFiles.Use(order.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
         Log.Write("mods: checked " + ModCheck.Count + " DLLs against this Works in " + (int)ModCheck.Time + " ms");
         // Content packs (content/*.json), after every mod's code: packs may use conditions and effects a DLL registered.
         foreach (var mod in order.Where(m => m.Loaded))
