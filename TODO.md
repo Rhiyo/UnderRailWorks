@@ -262,8 +262,11 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
 - [ ] Maps and campaigns: klowd92's campaign editor (github.com/klowd92/underrail-campaign-editor) instead of our own.
   Dec 2026, on the editor's `works` branch: its tools find the original game on a Works install (underrail.exe.backup;
   ctool bindings 21/21 on a Works game folder), and it writes quests as content\quests.json in Works' format (read by
-  Works' JSON reader as written). Still to do: campaigns packaged as Works mods (mod.json), the installers on a Works
-  game, the item scripts (a named-script API in Works, then a campaign-runtime mod), in-game tests on Works.
+  Works' JSON reader as written); campaigns are packaged as Works mods (mod.json) and its installers put them in Mods\
+  on a Works game. Works has `Scripts` (named scripts, [Preview]; UnderRailWorks.md, "Named scripts"), checked outside
+  the game. Still to do: build Works with it and add a WorksTest check (pexecjoblet); the campaign-runtime mod (the
+  plugin's Campaign.Buff / Mount / weapon abilities on Works' API); status effects' *action* names (dpo path); in-game
+  tests of a campaign on Works.
   Measured Nov 29 (~/UnderRailWorks-research/campaign/FINDINGS.md): its campaigns run as plain Works mods (data
   overlay + ModWorldMap) except quests and its item scripts. Asks for klowd92: quests written as a Works content pack
   (content/quests.json, which their plugin reads too), find the original exe via underrail.exe.backup on a Works

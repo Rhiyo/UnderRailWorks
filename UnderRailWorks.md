@@ -1176,6 +1176,30 @@ variables: the stock loader reads it (`check-saves.sh --only`), and after quickl
 Ideas researched (tModLoader's most popular mods, other RPGs' mods, UnderRail players' complaints): the full list,
 ranked, is in TODO.md.
 
+## Named scripts (Dec 2026)
+
+For data that runs a mod's code by name: campaigns from the campaign editor (an item's use, a trigger's job, a
+status effect's job naming `Campaign.Buff`), and any mod whose data files name its scripts.
+`Scripts.Add(mod, name, call => ...)` ([Preview]; `ScriptCall`: Name, Initiator, Target, Subject, Args, Text /
+Number / Decimal) adds the name to the game's own table of named scripts (`ea5`, name -> `af7`(c5x initiator, c5x
+target, Dictionary<string, object>)). The game fills that table once (`ea5.c()`, on its first lookup) from classes
+marked `[euj]` with methods marked `[ayh(name)]`; a Harmony postfix on `ea5.c()` puts mods' names in after that, and
+later additions go straight in. What then reaches a mod's script, with no other patch:
+- the script job `XJL` (`cxz`, key `XJL:J`) in dialogs, triggers and usable objects;
+- item uses that name a script;
+- a status effect's applied / expired / removed job: `amc` runs the effect's job name through `dv0.a`, which falls
+  back to `ea5.a(name)` (a script job) when no job type has the name. (Its *action* names go through `dpo.b`, action
+  types only: the campaign plugin patches that path; Works doesn't yet.)
+- the dev console's `pexecjoblet <name> [asInitiator]` (`ek4`): runs one on the player, for testing.
+Rules: names are global (prefix them with the mod's id); a game script's name or another mod's is refused; the same
+mod adding it again (a reload) replaces it; a mod switched off takes its names out (`ModReload.Forget`). The table is
+never saved and data names scripts only by text, so saves stay stock-loadable (the stock game finds nothing and does
+nothing). A handler that throws is reported with the mod's name (ModErrors).
+Tested (Dec 2026) outside the game, on the stock 1.3.1.2 code under .NET Framework x86 (the game's services
+bootstrapped as the campaign editor's tools do): the game's 244 scripts plus a mod's added before and after the fill;
+run by name, through an XJL job and through a status effect's job name (dv0); refusals; reload; Forget. Not yet in
+the game (Works' FNA build, a WorksTest check).
+
 ## What the modder writes vs what Works does
 
 Like tModLoader: Works carries the weight, mods declare what they want. Code (and Harmony) only for new behaviour.
