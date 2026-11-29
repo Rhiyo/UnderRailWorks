@@ -53,6 +53,10 @@ public sealed partial class Character
     static readonly ConditionalWeakTable<b0b, Character> Wrappers = new ConditionalWeakTable<b0b, Character>();
     // One wrapper per game character, so == and dictionaries work across frames.
     internal static Character Of(b0b entity) { return entity == null ? null : Wrappers.GetValue(entity, e => new Character(e)); }
+    // The game's own object for this character or object: for mods that work below the API, by reflection or GameCode.
+    // Opaque to everything else; its type and members change with game updates.
+    [Preview("below the API: the game's object")]
+    public object GameObject { get { return Entity; } }
 
     // The character the player controls now (the game's c5x.IsPlayer); false for every other character and object.
     public bool IsPlayer { get { return Entities.IsPlayer(Entity); } }

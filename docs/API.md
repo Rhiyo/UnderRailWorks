@@ -2309,29 +2309,6 @@ Saves: listing, saving, loading and deleting them from code, and whether the gam
 - `static bool SaveNow(string name)` — Writes the current game into the save folder name now (replacing it). False: not in a game, an empty name, or no save came out. Doesn't check CanSave.
 - `static void UseLocation(WorksMod mod, string folder)` — Sets Location: folder (a single folder name inside Saves) or null for the game's own. Throws ArgumentNullException without a mod, ArgumentException for an empty name, one with path characters or only dots, or the Saves folder's own name.
 
-## ScriptCall  _(class, Scripts.cs)_  **Preview**: may change in any Works release
-
-One run of a named script: who started it, who it acts on, and the data's arguments.
-
-- `IDictionary<string, object> Args { get; }` — The arguments the data gave (an item use's or job's property collection; the game adds "StatusEffect" for a status effect's job). Never null.
-- `Character Initiator { get; }` — Who or what started it (the speaker in a dialog), or null. An object (a door, a console) comes as a Character whose IsCharacter is false.
-- `string Name { get; }` — The script's name, as the data gave it.
-- `Character Subject { get; }` — The target, else the initiator: who a script without a target acts on.
-- `Character Target { get; }` — Who or what it acts on (the trigger's character, the status effect's owner; the player for pexecjoblet), or null. Which of the two an item use fills isn't checked yet: Subject covers both.
-- `double Decimal(string key, double fallback = 0)` — An argument as a number (fallback when it's missing or not a number).
-- `int Number(string key, int fallback = 0)` — An argument as a whole number (fallback when it's missing or not a number).
-- `string Text(string key, string fallback = null)` — An argument as text (fallback when it's missing).
-
-## Scripts  _(class, Scripts.cs)_  **Preview**: may change in any Works release
-
-Named scripts: code the game's data runs by name (script jobs in dialogs, triggers and usable objects; item uses; status effects' jobs).
-
-- `static IList<string> Names { get; }` — Every name: the game's and the mods'.
-- `static void Add(WorksMod mod, string name, Action<ScriptCall> run)` — Adds a named script. Refused (an exception) when the game has the name, or another mod added it.
-- `static string AddedBy(string name)` — The mod that added a script (null: the game's, or none).
-- `static bool Exists(string name)` — Whether a script of this name exists: the game's or a mod's.
-- `static bool Run(string name, Character initiator, Character target, IDictionary<string, object> args = null)` — Runs a script now, as the game's data would (a game script or a mod's). False: no script has the name.
-
 ## SellPrice  _(class, Hud.cs)_
 
 What the player gets for selling: Factor is the multiplier so far (the difficulty's sold item value).
