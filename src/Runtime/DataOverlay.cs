@@ -38,6 +38,8 @@ namespace UnderRailWorks.Internal
     {
         sealed class Layer { public string Mod, Root; }
         static List<Layer> layers = new List<Layer>();     // load order: the last wins
+        // Each mod's data folder (mod id, full path), in load order.
+        internal static IList<KeyValuePair<string, string>> Roots { get { return layers.Select(l => new KeyValuePair<string, string>(l.Mod, l.Root)).ToList(); } }
         static string gameData;
         static readonly StringComparison Ci = StringComparison.OrdinalIgnoreCase;
         internal static int Served;

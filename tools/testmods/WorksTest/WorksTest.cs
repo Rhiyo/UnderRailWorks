@@ -167,6 +167,17 @@ public sealed partial class WorksTest : WorksMod
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
         });
+        Commands.Add(this, "wt.useitem", "wt.useitem <name>: the player uses a bag item whose name contains <name> (Items.Use), then lists its status effects", a =>
+        {
+            var p = World.Player; var item = p.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(string.Join(" ", a), StringComparison.OrdinalIgnoreCase) >= 0);
+            var line = "useitem " + (item == null ? "?" : item.Name + " uses [" + string.Join(", ", item.Uses) + "]") + ": " + (item != null && Items.Use(p, item)) + "; effects: " + string.Join(", ", p.StatusEffects);
+            Log.Info(line); return line;
+        });
+        Commands.Add(this, "wt.questinfo", "wt.questinfo <id>: whether the game knows a quest, and its state", a =>
+        {
+            var q = Quests.Info(a[0]); var line = "questinfo " + a[0] + ": " + (q == null ? "unknown" : "known, " + Quests.State(a[0]) + ", journal: " + Quests.JournalText(a[0]));
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });

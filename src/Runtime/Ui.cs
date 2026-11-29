@@ -629,6 +629,7 @@ static class UiHooks
         Group("status effects and levels", () => ProgressHooks.Install(harmony));
         Group("equipment", () => EquipmentHooks.Install(harmony));
         Group("mod slots", () => ModSlots.Install(harmony));
+        Group("mod zones on the world map", () => ModWorldMap.Install(harmony));
         Group("progression", () => ProgressionHooks.Install(harmony));
         Group("dialog patches", () => Dialogs.InstallPatches(harmony));
         Group("containers, loot and locks", () => ContainerHooks.Install(harmony));
