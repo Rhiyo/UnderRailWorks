@@ -71,8 +71,8 @@ public sealed class ModSettings
         }
     }
 
-    // key's value (any case) as read from the file or last Set, trimmed; null when there's no such key. Hand edits to
-    // the file while the game runs are seen after works.reload.
+    // key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits
+    // to the file while the game runs are seen after works.reload.
     public string Get(string key) { string v; return values.TryGetValue(key, out v) ? v : null; }
     // Every key in the file (e.g. to clear a mod's own saved entries).
     public IList<string> Keys { get { return values.Keys.ToList(); } }
@@ -94,8 +94,9 @@ public sealed class ModSettings
         return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
     }
 
-    // Changes the value now and in the file (its key's line, or a new line at the end; other lines and comments kept).
-    // Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload.
+    // Changes the value now and in the file (the line starting "key=", or a new line at the end; other lines and
+    // comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig
+    // sees it on Reload.
     public void Set(string key, string value)
     {
         if (string.Equals(Get(key), value, StringComparison.OrdinalIgnoreCase)) return;

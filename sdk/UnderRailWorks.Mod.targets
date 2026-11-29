@@ -1,7 +1,7 @@
 <!--
   UnderRailWorks mod build (import it from a mod's .csproj; see template/). It:
   - references the game's UnderRailWorks.dll and FNA.dll (from $(UnderRailPath)) without copying them;
-  - checks mod.json (an id, and "works" matching the installed Works API);
+  - fails the build when mod.json is missing next to the project;
   - after each build copies the mod into $(UnderRailPath)/Mods/$(ModId): the DLL, mod.json, icon.png and the
     content/, i18n/ and textures/ folders (so `dotnet build` is enough to try it in game);
   - `dotnet build -t:PackMod` writes bin/<ModId>-<version>.zip for release.

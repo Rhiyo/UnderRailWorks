@@ -95,7 +95,7 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public static bool Safeguards { get; set; }
 
         // Makes c a party member for mod (a character someone else plays): in Members while alive and in the zone,
-        // until Remove, a save loading, or the mod is switched off. Not saved.
+        // until Remove, a save loading or a new game, or the mod is switched off. Not saved.
         public static void Add(WorksMod mod, Character c) { if (c != null) lock (others) others[c] = mod.Id; }
 
         // A player's colour (co-op: each player's), used wherever that player shows: their Tab outline, minimap dots

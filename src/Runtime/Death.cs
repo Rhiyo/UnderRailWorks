@@ -1,6 +1,6 @@
 // UnderRailWorks: deaths that don't have to happen, and game over on the mod's terms (co-op downed players, a second
 // chance, a respawn).
-//   Combat.Dying.Add(this, d => { if (d.Who.IsPlayer) d.Cancel = true; });   // left at 1 health instead
+//   Combat.Dying.Add(this, d => { if (d.Character.IsPlayer) d.Cancel = true; });   // left at 1 health instead
 //   GameEvents.GameOver.Add(this, g => g.Cancel = true);                          // the game goes on
 //   World.EndGame();                                                              // the game's own game over, now
 // The game's side: every death goes through efk.a(cwt, cru, bool) (blows and scripts: Dead set, the death event, the
@@ -29,8 +29,8 @@ namespace UnderRailWorks
 
     public static partial class GameEvents
     {
-        // The game is about to end (a death in the player's faction: Who, the last character seen dying before it; null
-        // if none was). Cancel: it goes on.
+        // The game is about to end (a death in the player's faction: GameOverAttempt.Character, the last character seen
+        // dying before it; null if none was). Cancel: it goes on.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<GameOverAttempt>> GameOver = new Hook<Action<GameOverAttempt>>("GameOver");
     }
 
@@ -64,7 +64,7 @@ namespace UnderRailWorks.Internal
 
         internal static bool FrozeForEnd;
         internal static void NewWorld() { if (FrozeForEnd) { FrozeForEnd = false; Simulation.Frozen = false; } }
-        [ThreadStatic] static Character lastDied;     // for GameOverAttempt.Who: the death that ends the game comes just before
+        [ThreadStatic] static Character lastDied;     // GameOverAttempt.Character: the game-ending death comes first
         static bool Dies(efk __instance, cru __1)
         {
             if (!Combat.Dying.Any || __instance.Dead) { if (GameEvents.GameOver.Any && !__instance.Dead) lastDied = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance); return true; }

@@ -27,8 +27,8 @@ namespace UnderRailWorks
         // The trap's map position (tiles).
         public Vector3 Position { get; internal set; }
         public int Skill { get; internal set; }          // the character's effective Traps skill
-        // The trap's disarm difficulty for this attempt: Skill >= it disarms, >= it + 20 also recovers the trap,
-        // <= it - 15 sets it off. Change it (the trap keeps its own).
+        // The trap's disarm difficulty for this attempt: Skill >= it disarms, >= it + 20 also recovers the trap (when it
+        // has an item to give back), <= it - 15 sets it off. Change it (the trap keeps its own).
         public int Difficulty { get; set; }
         public bool OwnTrap { get; internal set; }       // the character's own trap: always disarmed (recovered if it has an item)
     }

@@ -153,7 +153,7 @@ public struct Layer : IEquatable<Layer>
     [Preview("the world pass, built for Wall Vision")] public void DrawAsGame(DrawContext context, WorldView view) { Game.f3(context.Game, view.Game); }
     // What it is: Floor (floor and ground, flat), Scenery (walls, props, doors: standing), Body (a character's own
     // sprite), Shadow, Marker (selection marks under characters), Shield, Outline (any layer with its own shader, drawn
-    // in the shader pass, step 4); Other for an empty handle or a layer without an entity.
+    // in the shader pass, step 4); Other for an empty handle, or a layer with no entity, shader or such id.
     public LayerKind Kind
     {
         get

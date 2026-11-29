@@ -69,7 +69,7 @@ public sealed partial class Character
     // travels: a spawned follower of the player comes along to other zones (spawned again next to the player, with its
     // health; Party.FollowerArrived gives the new character). Never saved: a loaded game has none.
     public void Follow(Character leader, int distance, bool travels) { World.SetFollow(this, leader, distance, travels); }
-    // Stops a Follow (it stays where it is).
+    // Stops a Follow: Works orders it no more walks towards the leader.
     public void StopFollowing() { World.SetFollow(this, null, 0); }
     // It follows someone through Follow (not the game's own companions' following).
     public bool IsFollowing { get { return World.IsFollowing(this); } }

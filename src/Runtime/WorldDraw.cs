@@ -197,7 +197,7 @@ public static class Outlines
 
     // Asks for outlines on every creature Tab would outline, all the time and during zone transitions, while wanted
     // returns true (checked each frame, e.g. "my effect is on"); the extra ones are hidden (IsHidden). A wanted that
-    // throws is reported, and that mod's Request and PickThrough questions are dropped.
+    // throws is reported, and that mod's Request questions are dropped.
     public static void Request(WorksMod mod, Func<bool> wanted) { Requests.Add(mod, wanted); }
 
     // Hidden outlines still pick their creature, as Tab's outlines do: the game checks outline layers before the world's

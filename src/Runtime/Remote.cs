@@ -125,12 +125,13 @@ namespace UnderRailWorks
         }
 
         // Reloads the weapon in hand from its bag, as the AI does (d3k.a: ammo or a battery). False: not a character,
-        // refused on a mirror (Simulation), nothing in the bag that fits, or the reload can't be used now.
+        // refused on a mirror (Simulation), a weapon the AI doesn't reload (bolts), nothing in the bag that fits, or
+        // the reload can't be used now.
         public bool Reload() { var a = (Entity as c5x) == null ? null : ((c5x)Entity).GetAspect<amc>(); if (a == null || Simulation.Refuses("Reload")) return false; return d3k.a(a.aa(), a) != null; }
 
         // Walks to the zone exit on tile x, y and takes it (as the player's click on an exit). The game then changes zone:
-        // for everyone, as when the player leaves. False: no open exit there (Exits, in the player's zone), or it can't
-        // move.
+        // for everyone, as when the player leaves. False: no exit trigger on that tile, a mod switched it off
+        // (Exits.Disable), or it can't move. The game's own exit conditions aren't checked here.
         [Preview("multiplayer: built for Co-op so far")] public bool TakeExitAt(int x, int y)
         {
             var c = Entity as c5x; var area = Area;
@@ -144,8 +145,9 @@ namespace UnderRailWorks
             return true;
         }
 
-        // Puts it exactly there (map tiles, fractional allowed) at once, facing that way (0-7 as Facing; -1 or any
-        // other value: as it is). Not checked for floor or the area's bounds. False: not on a map.
+        // Puts it there (map tiles, fractional allowed) at once, through the game's own placement (a0l.a: on a whole
+        // tile that's taken it may go to a free one next to it), facing that way (0-7 as Facing; -1 or any other value:
+        // as it is). False: not on a map.
         [Preview("multiplayer: built for Co-op so far")] public bool PlaceAt(Vector3 at, int facing = -1)
         {
             var c = Entity as c5x;

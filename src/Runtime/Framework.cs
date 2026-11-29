@@ -58,10 +58,11 @@ namespace UnderRailWorks
         }
         // The stored value as it is (double for numbers, List<object>, Dictionary<string, object>...); null: missing.
         public object Get(string key) { object v; return Section.TryGetValue(key, out v) ? v : null; }
-        // Stores a value under key (replacing any): null, string, bool, a finite number, or lists and string-keyed
-        // dictionaries of those. Numbers are kept as double, lists and dictionaries as their JSON copies (later changes
-        // to the passed object aren't seen). Throws ArgumentNullException for a null key, ArgumentException for any
-        // other value (with where in it the bad part is).
+        // Stores a value under key (replacing any): null, string, bool, a finite number (int, long, uint, short, byte,
+        // float, double; not decimal), or lists and string-keyed dictionaries of those. Numbers are kept as double,
+        // lists and dictionaries as their JSON copies (later changes to the passed object aren't seen). Throws
+        // ArgumentNullException for a null key, ArgumentException for any other value (saying where in it the bad part
+        // is).
         public void Set(string key, object value)
         {
             if (key == null) throw new ArgumentNullException("key");

@@ -31,7 +31,7 @@ namespace UnderRailWorks
         internal ContainerOpen() { }
         // The container about to be opened.
         public Container Container { get; internal set; }
-        // Who is opening it.
+        // Who is opening it (null when the game names nobody).
         public Character Character { get; internal set; }
     }
     // Arguments of Items.Dropping: the player (Character, always World.Player) dropping an item (Item) on the ground

@@ -105,7 +105,8 @@ namespace UnderRailWorks
         public double Min { get; internal set; }
         // The highest value.
         public double Max { get; internal set; }
-        // The values the player can pick are Min + whole steps (default 1; 0: any); whole steps show no decimals.
+        // The values the player can pick are Min + whole steps (default 1; 0: any); a Step of 1 or more shows the value
+        // without decimals (else up to 2).
         public double Step { get; set; } = 1;
         // The value shown. Setting it isn't checked against Min, Max or Step and doesn't raise Changed.
         public double Value { get; set; }

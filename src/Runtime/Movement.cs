@@ -10,9 +10,10 @@ namespace UnderRailWorks
     public sealed partial class Character
     {
         // Walks to tile x, y in its area (pathfinding, its speed; it may stop short if the way is blocked). False when it
-        // can't take orders (no movement, not on a map), the tile is outside the area or not floor, or the game found
-        // no path. In turn-based combat only on its own turn (the whole zone is turn-based: everyone with an AI is in
-        // the turn order), spending movement points then AP as the player's walk does (it stops when they run out).
+        // can't take orders (no movement, not on a map), the tile is outside the area or not floor (true doesn't mean a
+        // path exists: the walk is only ordered). In turn-based combat only on its own turn (the whole zone is
+        // turn-based: everyone with an AI is in the turn order), spending movement points then AP as the player's walk
+        // does (it stops when they run out).
         public bool MoveTo(int x, int y)
         {
             var c = Entity as c5x;

@@ -81,11 +81,11 @@ namespace UnderRailWorks
         public sealed class EdgeExit
         {
             internal EdgeExit() { }
-            // The id the mod gave it.
+            // "<mod id>.<id>": the id the mod gave it, after its mod's id.
             public string Id { get; internal set; }
             // The zone it is in.
             public string Zone { get; internal set; }
-            // The area of that zone it is in.
+            // The area of that zone it is in (null: any area of the zone).
             public string Area { get; internal set; }
             // Its tiles.
             public Rectangle Tiles { get; internal set; }

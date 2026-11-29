@@ -13,7 +13,8 @@ namespace UnderRailWorks
     { internal Reload() { }
         // Who reloads (the player or an NPC).
         public Character Character { get; internal set; }
-        // The weapon being loaded: the one in hand, or the item the action names (null if it couldn't be told).
+        // The weapon: the one in hand, the action's own item, or (unloading) the item targeted; null if it couldn't
+        // be told.
         public Item Weapon { get; internal set; }
         // The ammo item loaded from (null: unloading, or not known).
         public Item Ammo { get; internal set; }

@@ -146,8 +146,8 @@ public sealed partial class Item
     public string Name { get { return Game.Definition == null ? "" : Game.Definition.az(); } }
     public int Stacks { get { return Game.Stacks; } set { Game.Stacks = Math.Max(1, value); } }     // at least 1: take an item away with Inventory.Take / Remove
     // Value of one item (the game's SingleItemValue; merchants multiply it by their markup): the definition's value,
-    // scaled by condition (down to 15% at no durability) unless indestructible; at least 1 then. 0 without a
-    // definition.
+    // scaled by condition (to 15% at no durability; less for some broken weapons) unless the definition is exempt
+    // (bk3.a9, most items); at least 1 then. 0 without a definition.
     public int Value { get { return Game.SingleItemValue; } }
     // Value of the whole stack (the game's ItemValue): Value x Stacks.
     public int StackValue { get { return Game.ItemValue; } }
@@ -284,10 +284,10 @@ public static partial class World
         foreach (var id in ids) placementOwners.Remove(id);
         lock (placements) placements.RemoveAll(p => ids.Contains(p.Id));
     }
-    // Adds a placement, replacing one with the same Id (prefix ids with the mod's id): placed now if the player's zone
-    // is its zone, else each time that zone loads while When holds. One already in the world stays as it is until the
-    // zone loads again. Throws ArgumentException without Id, Zone or Blueprint; does nothing in a copy of another game
-    // (Simulation.IsMirror) outside Simulation.Apply.
+    // Adds a placement, replacing one with the same Id (prefix ids with the mod's id): placed now if the player is in
+    // its zone and When holds, and each time that zone loads while When holds. One already in the world stays as it is
+    // until the zone loads again. Throws ArgumentException without Id, Zone or Blueprint; does nothing in a copy of
+    // another game (Simulation.IsMirror) outside Simulation.Apply.
     public static void Place(Placement p)
     {
         if (Simulation.Refuses("World.Place")) return;

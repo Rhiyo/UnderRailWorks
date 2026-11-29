@@ -61,8 +61,8 @@ namespace UnderRailWorks
         // An NPC (any character but the player) is about to use a special attack, psi ability, item or consumable
         // (cp.b). Cancel: it doesn't.
         public static readonly Hook<Action<NpcAction>> Acting = new Hook<Action<NpcAction>>("Ai.Acting");
-        // Every step of an NPC's combat turn (e1k.avi: the turn is stepped one node at a time, once per frame while it
-        // acts), not once per turn. EndTurn true: the turn ends at that step.
+        // Every step of an NPC's combat turn (e1k.avi: the turn is stepped one node at a time, at most once per frame),
+        // not once per turn. EndTurn true: the turn ends at that step.
         public static readonly Hook<Action<NpcTurn>> TakingTurn = new Hook<Action<NpcTurn>>("Ai.TakingTurn");
         // Whether an NPC flees this step (the game's reasons: fear, civilians in danger, Scrambled Cortex). A handler
         // returns true (flee), false (don't: it fights or acts normally) or null (the game's choice). The lowest mod in the load order that answers wins.

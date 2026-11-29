@@ -46,7 +46,7 @@ namespace UnderRailWorks
     [Preview("multiplayer: built for Co-op so far")] public static class PlayerScreens
     {
         // The co-op mod's screens, or null (the default: everything is shown here). Works asks it for the acting player
-        // (Party.Acting); a provider that throws counts as false (shown here) and is logged.
+        // (Party.Acting); a provider that throws counts as false (shown here; a throwing Popup or Message is logged).
         public static IPlayerScreens Provider { get; set; }
 
         // Shown elsewhere (true), or here (false).

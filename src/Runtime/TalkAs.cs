@@ -53,8 +53,9 @@ namespace UnderRailWorks
     {
         // The speaker walks to the NPC (when more than 2.5 tiles away) and holds the conversation; onLine gets every
         // line, onEnd runs once it's over, also when the game refuses it (combat, another conversation) or the walk
-        // gives up (30 s). False: no such characters, the speaker has no player sheet, a TalkAs conversation is
-        // already going (IsOpen), or no free tile near the NPC to walk to (or the walk was refused).
+        // gives up (after 30 s, a death, or it stopped short). False: no such characters, the speaker has no player
+        // sheet, either can't converse (no dialog aspect), a TalkAs conversation is already going (IsOpen), or no free
+        // tile near the NPC to walk to (or the walk was refused).
         public static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd) { return Talk(speaker, npc, onLine, onEnd, false); }
         // pause: the game pauses while it runs, as for the player's own conversations (else it goes on).
         public static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd, bool pause)

@@ -62,8 +62,8 @@ public sealed class PackArgs
     public double Number(string key, double fallback = 0) { object v; return Values.TryGetValue(key, out v) && v != null ? (v is double ? (double)v : double.Parse(Convert.ToString(v, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)) : fallback; }
     // Number cut to an int (towards zero: 2.7 is 2); fallback when missing or null. Throws as Number.
     public int Int(string key, int fallback = 0) { return (int)Number(key, fallback); }
-    // The value as a bool: a JSON bool, or text "1" / "true" (any case) for true, anything else false; fallback when
-    // missing or null.
+    // The value as a bool: a JSON bool, or true for a value whose text is "1" or "true" (any case; the number 1 too),
+    // anything else false; fallback when missing or null.
     public bool Bool(string key, bool fallback = false) { object v; if (!Values.TryGetValue(key, out v) || v == null) return fallback; return v is bool ? (bool)v : Text(key) == "1" || string.Equals(Text(key), "true", StringComparison.OrdinalIgnoreCase); }
 }
 

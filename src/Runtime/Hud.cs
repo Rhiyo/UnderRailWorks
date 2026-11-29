@@ -648,8 +648,8 @@ public static class Prices
 }
 
 // What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied,
-// stacks capped at the effect's maximum); Refused (a dead character, or the effect is on already and can't be
-// refreshed); UnknownCode (no such code, or not a character).
+// stacks capped at the effect's maximum); Refused (a dead character, the effect is on already and can't be refreshed,
+// or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, or not a character).
 public enum ApplyResult { Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode }
 
 // A status effect on a character: its code, name, stacks and turns left.

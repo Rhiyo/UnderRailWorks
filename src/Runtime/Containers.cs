@@ -219,7 +219,7 @@ public static class Containers
     // Someone is about to open a container (Cancel: it stays shut) / opened one: the container, who, and whether it's
     // the first time.
     public static readonly Hook<Action<ContainerOpen>> Opening = new Hook<Action<ContainerOpen>>("Containers.Opening");
-    // A container was opened: the container, who (null: not a character), and true the first time it is opened
+    // A container was opened: the container, who (null: the game named no opener), and true the first time it is opened
     // (it wasn't Searched before).
     public static readonly Hook<Action<Container, Character, bool>> Opened = new Hook<Action<Container, Character, bool>>("Containers.Opened");
     // An item is about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too)
