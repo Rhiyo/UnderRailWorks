@@ -64,9 +64,9 @@ public sealed class Lantern : WorksMod
         glows.Clear();
         foreach (var s in Lights.Sources(a))
         {
-            if (s.Darkens || Vector2.Distance(s.Centre, new Vector2(px, py)) > Near + s.Radius) continue;
-            Shine(map, s.Centre, Math.Max(1.5f, s.Radius), s.Colour.ToVector3());
-            glows.Add(new KeyValuePair<Vector2, Color>(s.Centre, s.Colour));
+            if (s.Darkens || Vector2.Distance(s.Center, new Vector2(px, py)) > Near + s.Radius) continue;
+            Shine(map, s.Center, Math.Max(1.5f, s.Radius), s.Color.ToVector3());
+            glows.Add(new KeyValuePair<Vector2, Color>(s.Center, s.Color));
         }
         if (config.Reach > 0) Shine(map, new Vector2(px + 0.5f, py + 0.5f), config.Reach + 0.5f, new Vector3(1f, 0.85f, 0.6f));
         light = map;

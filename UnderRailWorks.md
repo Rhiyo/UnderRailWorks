@@ -615,7 +615,7 @@ share a cached definition per path and save only the path; crafted items (and `c
   that path with the base definition's clone (`tw()`), edited. Saves hold the path; the stock game loads such a save
   (checked with tools/savecheck --only: global.dat, chunk0.dat, info.dat OK) and shows the item as "Unknown".
 - `Item.Definition`, `Item.MakeUnique()` (`coh.c()`: its own definition, saved whole as stock types).
-- `Items.ModifyTooltip(mod, (item, tooltip) => ...)`: postfix on `cq4.a(coh, efk, object, bool, bool, eg, c3n,
+- `Items.EditTooltip(mod, (item, tooltip) => ...)`: postfix on `cq4.a(coh, efk, object, bool, bool, eg, c3n,
   double?, bool)`; `Tooltip.AddLine / AddValue / InsertLine / Find / RemoveLine / AddSeparator / InTrade`.
 - Tested: a defined "Works Stim" (name, description, value 1234, weight) given and shown; the stock bandage renamed
   and revalued; a tooltip line on both.

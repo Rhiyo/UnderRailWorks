@@ -46,18 +46,27 @@ public sealed class Inventory
     // Items in the bag (not equipped ones).
     public IList<Item> Items { get { return Owner.Bag.z2().Select(i => new Item(i)).ToList(); } }
 
-    // How many of an item (by code, e.g. "currency.sc") the character has, bag and (optionally) gear.
-    public int Count(string code, bool includeGear = false) { return Owner.b(code, int.MaxValue, includeGear).Sum(p => p.StackPortion); }
-    // Whether the character has at least stacks of an item (by code), in the bag and (optionally) gear.
-    public bool Has(string code, int stacks = 1, bool includeGear = false) { return Count(code, includeGear) >= stacks; }
+    // How many of an item the character has, bag and (optionally) gear. item: its code ("currency.sc") or its path
+    // ("currency\\StygianCoin", as Add takes; changed to its code with Items.Code).
+    public int Count(string item, bool includeGear = false) { var code = CodeOf(item); return code == null ? 0 : Owner.b(code, int.MaxValue, includeGear).Sum(p => p.StackPortion); }
+    // Whether the character has at least stacks of an item (its code or its path, as Count), in the bag and
+    // (optionally) gear.
+    public bool Has(string item, int stacks = 1, bool includeGear = false) { return Count(item, includeGear) >= stacks; }
+    // An item's code from a code or a path (a path has a backslash; null: no such item at that path).
+    static string CodeOf(string item) { return item == null ? null : item.IndexOf('\\') >= 0 || item.IndexOf('/') >= 0 ? UnderRailWorks.Items.Code(item.Replace('/', '\\')) : item; }
 
     // Adds stacks of an item, by path ("currency\\StygianCoin", "armor\\gasMask"), as the game's GiveItemsJob does
-    // (for the player: lootable, and the "item received" line). False if the path is unknown or stacks isn't above 0.
+    // (for the player: lootable, and the "item received" line). False if the path is unknown (a code, "currency.sc", is
+    // logged as such) or stacks isn't above 0.
     public bool Add(string path, int stacks = 1, bool notify = true)
     {
         if (stacks <= 0 || Simulation.Refuses("Inventory.Add")) return false;     // no empty or negative stacks into a save
         var item = ez2.a(path);
-        if (item == null) return false;
+        if (item == null)
+        {
+            if (path != null && path.IndexOf('\\') < 0 && path.IndexOf('.') >= 0) Log.Write("items: Inventory.Add(\"" + path + "\"): that looks like an item code; Add takes a path (\"currency\\\\StygianCoin\", not \"currency.sc\")");
+            return false;
+        }
         item.Stacks = stacks;
         if (IsPlayer) { item.Lootable = true; item.Stealable = true; }
         Owner.Bag.z3(item);
@@ -65,11 +74,13 @@ public sealed class Inventory
         return true;
     }
 
-    // Takes stacks of an item by code (bag first, then gear, as the game's RemoveItemFromPlayerAction). Returns how
-    // many were taken: fewer than asked if the character has fewer (those are still taken).
-    public int Take(string code, int stacks = 1, bool notify = true)
+    // Takes stacks of an item, by its code or its path (as Count), bag first, then gear, as the game's
+    // RemoveItemFromPlayerAction does. Returns how many were taken: fewer than asked if the character has fewer (those
+    // are still taken).
+    public int Take(string item, int stacks = 1, bool notify = true)
     {
-        if (stacks <= 0 || Simulation.Refuses("Inventory.Take")) return 0;
+        var code = CodeOf(item);
+        if (code == null || stacks <= 0 || Simulation.Refuses("Inventory.Take")) return 0;
         var taken = Owner.a(code, stacks, true);
         if (taken == null) return 0;
         if (IsThePlayer && notify) a7v.a(new aub(taken));

@@ -9,10 +9,10 @@
 //   save holds that path only; without the mod the stock game still loads it (the item shows as "Unknown" with no
 //   stats), and keeps the path, so reinstalling the mod brings the item back.
 // - Tooltips: cq4.a(item, viewer, ...) builds every item tooltip (inventory, trade, loot, crafting preview) as lines of
-//   coloured sections (ecs / dl6); Items.ModifyTooltip adds lines.
+//   coloured sections (ecs / dl6); Items.EditTooltip adds lines.
 //   Items.EditDefinition(this, "weapons\\pistols\\...", d => { d.CritChance += 0.05; d.Name = "Lucky Pistol"; });
 //   var path = Items.Add(this, "stimpack", "consumables\\medicine\\healthhypo", d => { d.Name = "Stim"; d.Value = 300; });
-//   Items.ModifyTooltip(this, (item, tip) => tip.AddLine("Sells for " + item.Value, Color.Gold));
+//   Items.EditTooltip(this, (item, tip) => tip.AddLine("Sells for " + item.Value, Color.Gold));
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -158,8 +158,10 @@ namespace UnderRailWorks
         // path ("works\<mod>\<id>") for Inventory.Add, stores, loot and content packs. See the file's header on saves.
         public static string Add(WorksMod mod, string id, string basePath, Action<ItemDefinition> edit) { return ItemHooks.Define(mod.Id, id, basePath, edit); }
 
-        // Lines added to item tooltips (every window that shows them).
-        public static void ModifyTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
+        // Edits every item tooltip as it's built (every window that shows them): edit gets the item and its Tooltip, to
+        // add, insert or remove lines.
+        public static void EditTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
+        [Obsolete("Renamed: Items.EditTooltip (as Items.EditDefinition; Modify... names are hooks that change a number)")] public static void ModifyTooltip(WorksMod mod, Action<Item, Tooltip> edit) { EditTooltip(mod, edit); }
 
         // Every item path (as Inventory.Add takes them, e.g. "oddities\\abominationbrain"): the game's data, sorted,
         // then the mods' defined ones (Items.Added); optionally only one kind (paths whose definition doesn't load are
@@ -254,7 +256,7 @@ namespace UnderRailWorks.Internal
         sealed class Edit_ { public string Mod; public Action<ItemDefinition> Edit; }
         static readonly Dictionary<string, List<Edit_>> edits = new Dictionary<string, List<Edit_>>(StringComparer.OrdinalIgnoreCase);
         internal static readonly Dictionary<string, KeyValuePair<string, Action<ItemDefinition>>> Defined = new Dictionary<string, KeyValuePair<string, Action<ItemDefinition>>>(StringComparer.OrdinalIgnoreCase);
-        internal static readonly Hook<Action<Item, Tooltip>> Tooltips = new Hook<Action<Item, Tooltip>>("ModifyTooltip");
+        internal static readonly Hook<Action<Item, Tooltip>> Tooltips = new Hook<Action<Item, Tooltip>>("Items.EditTooltip");
         [ThreadStatic] static bool inside;
 
         static string Norm(string p) { return (p ?? "").Replace('/', '\\').Trim('\\'); }

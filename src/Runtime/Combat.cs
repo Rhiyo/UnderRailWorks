@@ -138,7 +138,8 @@ public static partial class Combat
 
     // A fighter's turn started (the player's or an NPC's): the character whose turn it is now (Combat.Current).
     public static readonly Hook<Action<Character>> TurnStarted = new Hook<Action<Character>>("TurnStarted");
-    // The current fighter's turn is about to end (only when the game really ends it, not for an ignored request).
+    // The current fighter's turn is about to end (only when the game really ends it, not for an ignored request). It
+    // can't be cancelled (nothing to cancel with: it gets only the character).
     public static readonly Hook<Action<Character>> TurnEnding = new Hook<Action<Character>>("TurnEnding");
     // A round ended: the number of the round that ended (Combat.Round is then the next one).
     public static readonly Hook<Action<int>> RoundEnded = new Hook<Action<int>>("RoundEnded");

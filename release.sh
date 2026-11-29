@@ -71,6 +71,7 @@ tools/smoketest/attacks.sh
 tools/smoketest/slots.sh
 tools/smoketest/profile.sh
 tools/smoketest/fixes.sh
+tools/smoketest/nomods.sh
 tools/smoketest/coop.sh
 tools/smoketest/coop-midfight.sh
 tools/smoketest/drawing.sh

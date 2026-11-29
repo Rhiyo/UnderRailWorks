@@ -209,7 +209,7 @@ public static class Locks
     public static readonly Hook<Action<LockAttempt>> Attempted = new Hook<Action<LockAttempt>>("Locks.Attempted");
 
     // Before a pick or hack: change the odds (Bonus) or decide (Force).
-    public static readonly Hook<Action<LockAttempt>> ModifyAttempt = new Hook<Action<LockAttempt>>("ModifyAttempt");
+    public static readonly Hook<Action<LockAttempt>> ModifyAttempt = new Hook<Action<LockAttempt>>("Locks.ModifyAttempt");
 }
 
 // Containers: opening them and taking or putting items (the events), loot bags on the ground (dropping an item where

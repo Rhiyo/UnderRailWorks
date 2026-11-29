@@ -20,9 +20,13 @@ public sealed class LightSource
     internal LightSource() { }
     // The game's id for the source (the key of its light stamps on the tiles).
     public Guid Id { get; internal set; }
-    public Vector2 Centre { get; internal set; }       // map position (tiles), the light-weighted middle of what it lights
-    public float Radius { get; internal set; }         // tiles from Centre to the farthest tile it lights
-    public Color Colour { get; internal set; }         // its brightest stamp
+    // Its map position (tiles): the light-weighted middle of what it lights.
+    public Vector2 Center { get; internal set; }
+    [Obsolete("Renamed: Center (US spelling, as Camera.Center)")] public Vector2 Centre { get { return Center; } }
+    public float Radius { get; internal set; }         // tiles from Center to the farthest tile it lights
+    // Its brightest stamp's colour.
+    public Color Color { get; internal set; }
+    [Obsolete("Renamed: Color (US spelling, as MapMarker.Color)")] public Color Colour { get { return Color; } }
     public bool Darkens { get; internal set; }         // a Decrement light (shadow zones)
     // How many tiles its light reaches.
     public int Tiles { get; internal set; }
@@ -107,7 +111,7 @@ public static class Lights
             var centre = new Vector2((float)(a.X / a.W), (float)(a.Y / a.W));
             float r = 0;
             foreach (var p in a.At) r = Math.Max(r, Vector2.Distance(centre, new Vector2(p.X + 0.5f, p.Y + 0.5f)));
-            list.Add(new LightSource { Id = kv.Key, Centre = centre, Radius = r, Colour = a.Colour, Darkens = a.Darkens, Tiles = a.Tiles });
+            list.Add(new LightSource { Id = kv.Key, Center = centre, Radius = r, Color = a.Colour, Darkens = a.Darkens, Tiles = a.Tiles });
         }
         return list.AsReadOnly();
     }

@@ -61,7 +61,7 @@ public sealed class Scanner : WorksMod
     {
         var lines = new List<string>();
         lines.Add(c.Name + "  (level " + c.Level + ")");
-        lines.Add("Health " + (int)c.Health + " / " + (int)c.MaxHealth + "    " + c.AttitudeToPlayer);
+        lines.Add("Health " + (int)c.Health + " / " + (int)c.MaxHealth + "    " + c.Attitude);
         var player = World.Player;
         int stealth = player == null ? 0 : player.Skill("Stealth");
         lines.Add("Detection " + c.Detection + " vs your stealth " + stealth);

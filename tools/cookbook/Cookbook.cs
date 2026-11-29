@@ -120,7 +120,7 @@ public sealed class Cookbook : WorksMod
         var path = Items.Add(this, "stim", "consumables\\medicine\\healthhypo", d => { d.Name = "Field Stim"; d.Value = 300; });
         Stores.AddRestock(this, "bigbret", path, 2);
         Loot.Add(this, (dead, box) => dead != null && dead.Name.Contains("Rathound"), path, 0.1, 1);
-        Items.ModifyTooltip(this, (item, tip) => { if (item.Uses.Contains("Food")) tip.AddLine("Tasty."); });
+        Items.EditTooltip(this, (item, tip) => { if (item.Uses.Contains("Food")) tip.AddLine("Tasty."); });
     }
     #endregion
 

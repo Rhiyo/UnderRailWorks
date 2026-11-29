@@ -40,6 +40,34 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
     Character has 96 public members; this is tidiness, not correctness.
 - [ ] **A comment-accuracy pass**: each public comment checked against its code (the review looked at design, not
   that), and the 671 members without a description (exceptions.txt [undocumented]) written.
+- [ ] **Final design review (Nov 30 night), for Sean to decide** (verified against the code; done already: Inventory
+  Count/Has/Take accept a path too and Add logs a code; `Character.AttitudeToPlayer` obsolete (= Attitude);
+  `LightSource.Centre/Colour` -> `Center/Color`; `Items.ModifyTooltip` -> `EditTooltip`; hook log names qualified):
+  - *Death:* `Combat.Dying` (preview, cancellable, no killer), `CharacterDying(Character, killer)`, `CharacterDied`
+    read as duplicates. Proposal: `Dying(DeathAttempt { Character, Killer })` + `Died(Death { Character, Killer })`,
+    old ones obsolete. (Same as 8 above.)
+  - *C# events on mods' registration types* break the "Hook, never event" rule and have loose arguments:
+    `ModAbility.Used`, `ModFeat.OnGain/OnLose`, `ModStatus.OnTick`, `ModConfig.Changed`; the UI widgets' events too.
+    Proposal: hooks with argument objects (`Used(AbilityUse)`, `Gained/Lost(FeatChange)`, `Ticked(StatusTick)`), or
+    an explicit exemption for UI widgets in API-RULES.md.
+  - *HUD/menu events in `UiEvents`* (HudCreated 15 uses, HudDestroyed, MainMenuCreated, OptionsCreated,
+    WindowOpened) while `Hud.VisibilityChanged/PartAdded/WhenReady` are in `Hud`: move to `Hud.Created/Destroyed`,
+    `MainMenu.Created`, `Windows.Opened` with obsolete forwarders.
+  - *"Blueprint" means three things:* crafting's `Blueprint` type (Id, Name), `CraftAttempt.Blueprint` /
+    `Crafted.Blueprint` (a display name string), and entity templates (`World.Spawn(blueprint)`,
+    `Placement.Blueprint`). Proposal: CraftAttempt/Crafted get the Blueprint object (or `BlueprintName` + promote
+    `BlueprintId`); maybe rename the crafting type `Recipe`.
+  - *XP:* `ExperienceGained(int)` + `CharacterExperienceGained(Character, int)` -> one event with `XpGain`; pick one
+    of Experience/Xp in names (`ModifyExperience` beside `ModifyXpNeeded`, `XpFor`).
+  - *Locks:* `ModifyAttempt` and `Attempted` share `LockAttempt`; setting Bonus/Force in Attempted does nothing.
+  - *Spelling:* `WorldDraw.LayerColour` / `ColourHandler` and many `colour` parameters (US spelling rule): the
+    delegate type can't keep its old name working, so it's a break for drawing mods.
+  - Smaller: zone leaving has two homes (`GameEvents.ZoneLeaving` player, `Zones.CharacterLeaving` others); map
+    marks have `Markers.Add/Remove` vs preview `WorldMap.Mark/Unmark`; `Character.IsCharacter` (a Character that
+    isn't); `Party.LeveledUp` is a method that raises an event; `Keybinds.Of(string)` vs others' `Of(WorksMod)`;
+    `Lock.Locked` vs `Door.IsLocked`, `Container.Owned` vs `IsLootBag`.
+  - Missing compared with SMAPI/tModLoader: a character-spawned event, `Inventory.ItemRemoved`/stack changed, a
+    general "world object used" event (doors, levers, computers).
 - [ ] **Found by the comment review (Nov 30), not changed** (each needs a decision or a test in game):
   - `CharacterCreation.LowerAbility` on a level-up refuses only at `AbilityMinAtCreation`; the game's row stops at
     the value the level-up started from (dec/bbk.cs `s()`), so it may refund points the game wouldn't. Needs the

@@ -940,7 +940,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Music.Add(this, "workstest", "music/test.ogg");
         Music.Override(this, () => musicOn ? "workstest" : null);
-        Items.ModifyTooltip(this, (item, tip) => { tip.AddSeparator(); tip.AddValue("Works", item.Code + (tip.InTrade ? " (trade)" : "")); });
+        Items.EditTooltip(this, (item, tip) => { tip.AddSeparator(); tip.AddValue("Works", item.Code + (tip.InTrade ? " (trade)" : "")); });
         Log.Info("translation: " + T("hello", "player") + " / missing: " + T("nope"));
         Mods.Provide(this, new TestApi());
         GameEvents.GameLoaded.Add(this, () => Log.Info("order: last"), HookOrder.Last);
@@ -1035,7 +1035,7 @@ public sealed partial class WorksTest : WorksMod
             if (Input.Pressed(Keys.F12))
             {
                 var s = World.Placed("stranger_npc");
-                if (s != null) { s.Passive = false; s.SetAttitudeToPlayer(Attitude.Hostile); Log.Info("stranger now " + s.AttitudeToPlayer); }
+                if (s != null) { s.Passive = false; s.SetAttitudeToPlayer(Attitude.Hostile); Log.Info("stranger now " + s.Attitude); }
             }
             if (Input.Pressed(Keys.F4) && box == null)
             {

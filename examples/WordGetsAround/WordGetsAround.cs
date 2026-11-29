@@ -52,7 +52,7 @@ public sealed class WordGetsAroundMod : WorksMod
         // stock game).
         Combat.CharacterDied.Add(this, c =>
         {
-            if (c != null && c.IsCharacter && !c.IsPlayer && c.AttitudeToPlayer == Attitude.Hostile && Variables.Global.Available)
+            if (c != null && c.IsCharacter && !c.IsPlayer && c.Attitude == Attitude.Hostile && Variables.Global.Available)
                 Variables.Global.Set(Kills, Variables.Global.Get(Kills, 0) + 1);
         });
         GameEvents.ZoneLoaded.Add(this, (zone, first) => lastSpoke.Clear());
@@ -76,7 +76,7 @@ public sealed class WordGetsAroundMod : WorksMod
             sinceCheck = 0;
             var player = World.Player;
             if (player == null || player.IsInCombat || (DateTime.Now - lastAny).TotalSeconds < config.Gap) return;
-            var near = World.Visible.Where(c => c.CanTalk && !c.IsInCombat && c.AttitudeToPlayer != Attitude.Hostile && c.Area == player.Area
+            var near = World.Visible.Where(c => c.CanTalk && !c.IsInCombat && c.Attitude != Attitude.Hostile && c.Area == player.Area
                     && (c.Position - player.Position).Length() <= config.Distance && !Recently(c)).ToList();
             if (near.Count == 0 || random.Next(4) != 0) return;     // not every chance: remarks stay rare
             var text = WordGetsAround.Pick(random);

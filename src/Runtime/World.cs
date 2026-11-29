@@ -239,9 +239,7 @@ public sealed partial class Character
 
     // Its Name, or "?" (none, or no longer readable).
     public override string ToString() { try { return Name ?? "?"; } catch { return "?"; } }
-    // The same as Attitude: its own override for the player's faction (SetAttitudeToPlayer, the game's scripts), else
-    // the faction table.
-    public Attitude AttitudeToPlayer { get { return Attitude; } }
+    [Obsolete("The same as Attitude: use Attitude")] public Attitude AttitudeToPlayer { get { return Attitude; } }
     // How it stands towards another character (its own override for the other's faction, else the faction table),
     // e.g. whether an enemy would fight the player's ally. None for non-characters, Neutral when either has no faction.
     public Attitude AttitudeTo(Character other)

@@ -200,10 +200,21 @@ public static class ModLoader
     // A mod with this id (any case) is loaded and running; false when missing, off or failed.
     public static bool IsLoaded(string id) { var m = Find(id); return m != null && m.Loaded; }
 
+    // No mods at all: Works' own interface still (the main menu's Mods screen saying how to add some, Options -> Works).
+    static void NoMods()
+    {
+        Log.Write("mods: none installed");
+        try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Always("UnderRailWorks: UI hooks failed: " + ex); }
+    }
     internal static void Init()
     {
         if (ModsFolder != Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods")) Log.Write("mods: from " + ModsFolder + " (--mods-path)");
-        if (!Directory.Exists(ModsFolder)) { if (ModsFolderFromArgs() != null) Log.Write("mods: " + ModsFolder + " (--mods-path) doesn't exist: no mods"); return; }
+        if (!Directory.Exists(ModsFolder))
+        {
+            if (ModsFolderFromArgs() != null) { Log.Write("mods: " + ModsFolder + " (--mods-path) doesn't exist: no mods"); NoMods(); return; }
+            // A new install: the folder players put mods in (Works ships none).
+            try { Directory.CreateDirectory(ModsFolder); } catch (Exception ex) { Log.Write("mods: can't make " + ModsFolder + ": " + ex.Message); NoMods(); return; }
+        }
         HashSet<string> listed;
         var off = Disabled(out listed);
         var all = Directory.GetDirectories(ModsFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).Select(Read).ToList();
@@ -216,7 +227,7 @@ public static class ModLoader
         // "startsOff" mods (gameplay changes a player should choose) that mods.ini doesn't name yet: off, written down
         // so the Mods tab and the file show it.
         foreach (var m in all.Where(m => m.StartsOff && !listed.Contains(m.Id))) { m.Enabled = false; SetEnabled(m.Id, false); Log.Write("mods: " + m.Id + " starts switched off (switch it on from the main menu's Mods screen)"); }
-        if (all.Count == 0) return;
+        if (all.Count == 0) { NoMods(); return; }
         if (IntPtr.Size != 8)
         {
             foreach (var m in all) m.Error = "needs the 64-bit mode";

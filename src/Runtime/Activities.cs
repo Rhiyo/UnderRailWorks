@@ -244,7 +244,7 @@ namespace UnderRailWorks
         }
 
         // Before a theft adds suspicion: change Theft.Suspicion.
-        public static readonly Hook<Action<Theft>> ModifySuspicion = new Hook<Action<Theft>>("ModifySuspicion");
+        public static readonly Hook<Action<Theft>> ModifySuspicion = new Hook<Action<Theft>>("Stealing.ModifySuspicion");
     }
 
     public static partial class GameEvents

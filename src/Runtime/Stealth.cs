@@ -53,10 +53,10 @@ public static partial class Stealth
 {
     // Each scan of an observer against a sneaking character in view: change how fast its awareness rises (Rate).
     // Also run by Stealth.Notice and NoticesAt, with the distances they try.
-    public static readonly Hook<Action<Detection>> ModifyDetection = new Hook<Action<Detection>>("ModifyDetection");
+    public static readonly Hook<Action<Detection>> ModifyDetection = new Hook<Action<Detection>>("Stealth.ModifyDetection");
     // The game's check whether an observer sees a sneaking character at once (stealth far below its detection):
     // change the verdict (Instant). Also asked by Stealth.Notice and NoticesAt.
-    public static readonly Hook<Action<InstantDetection>> ModifyInstant = new Hook<Action<InstantDetection>>("ModifyInstant");
+    public static readonly Hook<Action<InstantDetection>> ModifyInstant = new Hook<Action<InstantDetection>>("Stealth.ModifyInstant");
 }
 
 static class StealthHooks

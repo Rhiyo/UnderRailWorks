@@ -159,7 +159,6 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `int AbilityPoints { get; set; }` — Unspent ability points, as SkillPoints (player sheets only, 0 for others, at least 0).
 - `Area Area { get; }` — The area it is in, or null (not in the world).
 - `Attitude Attitude { get; }` — How it stands towards the player: its own override for the player's faction, else the faction table (as the Tab outline's colour is chosen). None for non-characters, Neutral when no game is loaded.
-- `Attitude AttitudeToPlayer { get; }` — The same as Attitude: its own override for the player's faction (SetAttitudeToPlayer, the game's scripts), else the faction table.
 - `string Blueprint { get; }` — Its blueprint path: for a character Works spawned or placed from a blueprint path, that one; otherwise a guess, the creature blueprint whose file name matches its name (the game's characters don't keep theirs). Null: no match.
 - `bool CanLevelUp { get; }` **(preview)** — Has the XP for its next level (the game's own check, c2h.a: as the level-up button lights up). Player sheets only.
 - `bool CanTalk { get; }` — It can be talked to (has the dialog aspect the game's Talk uses).
@@ -251,6 +250,8 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `bool UseObject(string entityId)` **(preview)** — Walks to the object with that EntityId (a door, lever, container, computer...) and uses it, as the player's click does. False: no such object here, or it can't be used.
 - `bool WalkTo(int x, int y)` — As MoveTo, but it keeps going: a walk the game cuts short (another character in the way: the walk step stops when two bodies' footprints meet, and only the player's clicks or an AI would order it again) is ordered again from where it stopped, a few times, until it's there. For characters a mod drives (CharacterControl).
 
+_Old names, still working for mods built with them (the compiler warns):_ `AttitudeToPlayer` (The same as Attitude: use Attitude).
+
 ## CharacterControl  _(class, Control.cs)_  **Preview**: may change in any Works release
 
 Characters controlled from code instead of their AI (a co-op player, a possessed NPC): taking and releasing them.
@@ -319,7 +320,7 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static readonly Hook<Action<Reload>> Reloading` — A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it doesn't; the reload step ends as the game's failed ones do (nothing loaded).
 - `static readonly Hook<Action<int>> RoundEnded` — A round ended: the number of the round that ended (Combat.Round is then the next one).
 - `static readonly Hook<Action> Started` — A fight started (one wasn't going before the game's crp.ahn; not raised again when others join it).
-- `static readonly Hook<Action<Character>> TurnEnding` — The current fighter's turn is about to end (only when the game really ends it, not for an ignored request).
+- `static readonly Hook<Action<Character>> TurnEnding` — The current fighter's turn is about to end (only when the game really ends it, not for an ignored request). It can't be cancelled (nothing to cancel with: it gets only the character).
 - `static readonly Hook<Action<Character>> TurnStarted` — A fighter's turn started (the player's or an NPC's): the character whose turn it is now (Combat.Current).
 - `static readonly Hook<Action<WeaponSwitch>> WeaponSwitching` — A character (the player or an NPC's AI) is about to switch weapon sets (Cancel: it doesn't).
 - `static Character Current { get; }` — Whose turn it is (null outside combat).
@@ -1028,13 +1029,13 @@ A character's bag: its items and money, adding, counting and taking items.
 - `static readonly Hook<Action<Item>> ItemAdded` — An item went into the player's bag (any way: loot, trade, reward), or a party member's (World.Player is that member while the handlers run). Not raised for Works' own moves of mod-slot items.
 - `IList<Item> Items { get; }` — Items in the bag (not equipped ones).
 - `int Money { get; }` — Charons (Stygian coins) in the bag.
-- `bool Add(string path, int stacks = 1, bool notify = true)` — Adds stacks of an item, by path ("currency\\StygianCoin", "armor\\gasMask"), as the game's GiveItemsJob does (for the player: lootable, and the "item received" line). False if the path is unknown or stacks isn't above 0.
+- `bool Add(string path, int stacks = 1, bool notify = true)` — Adds stacks of an item, by path ("currency\\StygianCoin", "armor\\gasMask"), as the game's GiveItemsJob does (for the player: lootable, and the "item received" line). False if the path is unknown (a code, "currency.sc", is logged as such) or stacks isn't above 0.
 - `bool AddMoney(int amount, bool notify = true)` — Adds Charons to the bag (as Add); false for an amount not above 0.
-- `int Count(string code, bool includeGear = false)` — How many of an item (by code, e.g. "currency.sc") the character has, bag and (optionally) gear.
-- `bool Has(string code, int stacks = 1, bool includeGear = false)` — Whether the character has at least stacks of an item (by code), in the bag and (optionally) gear.
+- `int Count(string item, bool includeGear = false)` — How many of an item the character has, bag and (optionally) gear. item: its code ("currency.sc") or its path ("currency\\StygianCoin", as Add takes; changed to its code with Items.Code).
+- `bool Has(string item, int stacks = 1, bool includeGear = false)` — Whether the character has at least stacks of an item (its code or its path, as Count), in the bag and (optionally) gear.
 - `void Put(Item item)` — Puts an item that exists (taken out of a container or another bag: its condition, ammo and stacks kept) into the bag.
 - `bool Remove(Item item)` — Takes this very item (its whole stack) out of the bag, e.g. to Put it into another character's bag: its condition, ammo and stacks kept. False: it isn't in this bag (equipped items aren't).
-- `int Take(string code, int stacks = 1, bool notify = true)` — Takes stacks of an item by code (bag first, then gear, as the game's RemoveItemFromPlayerAction). Returns how many were taken: fewer than asked if the character has fewer (those are still taken).
+- `int Take(string item, int stacks = 1, bool notify = true)` — Takes stacks of an item, by its code or its path (as Count), bag first, then gear, as the game's RemoveItemFromPlayerAction does. Returns how many were taken: fewer than asked if the character has fewer (those are still taken).
 - `bool TakeMoney(int amount, bool notify = true)` — False (nothing taken) for an amount not above 0, or more than the character has.
 
 ## IPlayerScreens  _(interface, PlayerScreens.cs)_  **Preview**: may change in any Works release
@@ -1150,13 +1151,13 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static string DebugKind(Item item)` **(preview)** — The game's class for an item and its quick-slot flag (for tests).
 - `static ItemDefinition Definition(string path)` — The shared definition of the items made from path (loaded if needed); null if there's no such item. Edits here reach every such item and last until the game closes; use EditDefinition to apply them every start.
 - `static void EditDefinition(WorksMod mod, string path, Action<ItemDefinition> edit)` — Edits path's shared definition whenever the game loads it (and now, if it has). Never saved.
+- `static void EditTooltip(WorksMod mod, Action<Item, Tooltip> edit)` — Edits every item tooltip as it's built (every window that shows them): edit gets the item and its Tooltip, to add, insert or remove lines.
 - `static bool Exists(string path)` — Whether an item definition exists at path (the game's or a mod's, Items.Add).
-- `static void ModifyTooltip(WorksMod mod, Action<Item, Tooltip> edit)` — Lines added to item tooltips (every window that shows them).
 - `static string Name(string path)` — The shown name of the items made from path; null if there's no such item.
 - `static bool Use(Character user, Item item, Character target = null)` — A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's treatment; a grenade is thrown at target), as the game's own AI does: queued as the character's next action, with the AP cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user itself). Uses the item's first capability. False if user isn't a character, the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in combat).
 - `static bool UseOn(Character user, Item item, Item target)` — The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an overload of Use made Use(c, item, null) ambiguous.)
 
-_Old names, still working for mods built with them (the compiler warns):_ `Paths` (Use Items.All(), which also has the mods' items).
+_Old names, still working for mods built with them (the compiler warns):_ `ModifyTooltip` (Renamed: Items.EditTooltip (as Items.EditDefinition; Modify... names are hooks that change a number)); `Paths` (Use Items.All(), which also has the mods' items).
 
 ## ItemSplit  _(class, ItemMoves.cs)_  **Preview**: may change in any Works release
 
@@ -1313,12 +1314,14 @@ The game's lighting: a tile's light, an area's light sources and limits, and tur
 
 A light source as its light lands on the tiles (the game keeps no other position for it): where its light is centred, how far it reaches, its brightest colour.
 
-- `Vector2 Centre { get; }` — map position (tiles), the light-weighted middle of what it lights
-- `Color Colour { get; }` — its brightest stamp
+- `Vector2 Center { get; }` — Its map position (tiles): the light-weighted middle of what it lights.
+- `Color Color { get; }` — Its brightest stamp's colour.
 - `bool Darkens { get; }` — a Decrement light (shadow zones)
 - `Guid Id { get; }` — The game's id for the source (the key of its light stamps on the tiles).
-- `float Radius { get; }` — tiles from Centre to the farthest tile it lights
+- `float Radius { get; }` — tiles from Center to the farthest tile it lights
 - `int Tiles { get; }` — How many tiles its light reaches.
+
+_Old names, still working for mods built with them (the compiler warns):_ `Centre` (Renamed: Center (US spelling, as Camera.Center)); `Colour` (Renamed: Color (US spelling, as MapMarker.Color)).
 
 ## Lock  _(class, Containers.cs)_
 

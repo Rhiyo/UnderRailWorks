@@ -28,7 +28,8 @@ STOCK="$WORK/stock" NET10="$WORK/net10"
 ORIG="$GAME/underrail.exe"; [ -f "$GAME/underrail.exe.backup" ] && ORIG="$GAME/underrail.exe.backup"
 for c in "$STOCK" "$NET10"; do
     rm -rf "$c"; mkdir -p "$c"; cp "$ORIG" "$c/underrail.exe"
-    for f in "$GAME"/*.dll; do case "$(basename "$f")" in UnderrailFix*.dll|UnderRailWorks.dll|UnderRailLauncher.dll|0Harmony.dll|System.Runtime.Serialization.Formatters.dll|Mono.Cecil.dll|FNA.dll|NVorbis.dll) ;; *) cp "$f" "$c/";; esac; done
+    # Not the player's graphics injectors (ReShade's dxgi.dll, ...): the copies run the game as it ships.
+    for f in "$GAME"/*.dll; do case "$(basename "$f")" in UnderrailFix*.dll|UnderRailWorks.dll|UnderRailLauncher.dll|0Harmony.dll|System.Runtime.Serialization.Formatters.dll|Mono.Cecil.dll|FNA.dll|NVorbis.dll|dxgi.dll|d3d9.dll|d3d11.dll|opengl32.dll|dinput8.dll|d3dcompiler_47.dll) ;; *) cp "$f" "$c/";; esac; done
     for f in "$GAME"/sfmlnet-*.dll.backup; do [ -f "$f" ] && cp "$f" "$c/$(basename "$f" .backup)"; done
     # No steam_appid.txt: with it the game's Steam API finds the running Steam client by itself (it must never connect).
     ln -s "$GAME/data" "$c/data"

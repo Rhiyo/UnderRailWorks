@@ -1,7 +1,7 @@
 // Pack Mule: an UnderRailWorks mod. Mark kinds of items as junk (hover one in any window and press the key; the mark
 // is per item kind and per save), see "Junk" in their tooltips, and offer all of it at a merchant with one button on
 // the barter window. The game's own Trade button still makes the deal (its prices, what the merchant takes).
-// Built from Works' API only (Items.Hovered, Items.ModifyTooltip, Trade.Window/Offer, Keybinds, SaveData).
+// Built from Works' API only (Items.Hovered, Items.EditTooltip, Trade.Window/Offer, Keybinds, SaveData).
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework.Input;
@@ -20,7 +20,7 @@ public sealed class PackMule : WorksMod
     public override void Load()
     {
         markKey = Keybinds.Add(this, "mark", T("key"), Keys.Delete);
-        Items.ModifyTooltip(this, (item, tip) => { if (IsJunk(item.Code)) tip.AddLine(T("tooltip"), new Microsoft.Xna.Framework.Color(200, 160, 90)); });
+        Items.EditTooltip(this, (item, tip) => { if (IsJunk(item.Code)) tip.AddLine(T("tooltip"), new Microsoft.Xna.Framework.Color(200, 160, 90)); });
         GameEvents.Update.Add(this, seconds => Tick());
     }
 
