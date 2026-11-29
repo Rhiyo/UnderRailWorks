@@ -56,6 +56,7 @@ static class ModManager
 
         // Bottom: profiles, automatic order and refresh on the left; Accept and Cancel on the right; a note above.
         var profiles = Ui.Button("Profiles...", Profiles);
+        if (ModLoader.Managed) Ui.Show(profiles, false);     // the mod manager's profiles are the ones in use
         var auto = Ui.Button("Automatic order", AutomaticOrder);
         var rescan = Ui.Button("Refresh", Rescan);
         Ui.Tooltip(rescan, "Looks in the Mods folder again: new mods are listed (on when you accept), removed ones go, changed DLLs are loaded again.");
@@ -67,7 +68,7 @@ static class ModManager
         Ui.Add(window, cancel, w - pad - cancel.Width, buttonsY);
         Ui.Add(window, accept, acceptX, buttonsY);
         // Profiles / Automatic order / Refresh left of Accept, or in a row of their own above when they don't fit.
-        var left = new[] { profiles, auto, rescan };
+        var left = ModLoader.Managed ? new[] { auto, rescan } : new[] { profiles, auto, rescan };
         int leftW = left.Sum(b => b.Width) + gap6 * (left.Length - 1);
         int leftY = pad + leftW + gap6 * 2 <= acceptX ? buttonsY : buttonsY - bh - gap6;
         int x = pad;
@@ -130,6 +131,7 @@ static class ModManager
             bool on = Wants(m);
             if (Changed(m)) { items.Add((on ? (i + 1) + ". " : "    ") + m.Name + (on ? "  (on when accepted)" : "  (off when accepted)")); colours.Add(Pending); }
             else if (m.Loaded) { items.Add((i + 1) + ". " + m.Name); colours.Add(m.Failures > 0 ? Bad : White); }
+            else if (m.ManagedOff) { items.Add("    " + m.Name + "  (off in mod manager)"); colours.Add(Quiet); }
             else if (!m.Enabled) { items.Add("    " + m.Name + "  (off)"); colours.Add(Quiet); }
             else { items.Add("    " + m.Name + "  (not loaded)"); colours.Add(Bad); }
         }
@@ -142,6 +144,7 @@ static class ModManager
         int pending = ModLoader.Mods.Count(Changed);
         if (shown.Count == 0) Ui.SetText(note, "No mods installed: each mod is a folder in the game's Mods folder.");
         else if (pending > 0 || orderChanged) Ui.SetText(note, (pending > 0 ? pending + (pending == 1 ? " mod" : " mods") + " to switch" : "Load order changed") + ": Accept makes the changes" + (orderChanged ? " (the order from the next start)" : "") + ".");
+        else if (ModLoader.Managed) Ui.SetText(note, "Your mod manager installs and updates these; switch and order them here.");
         else { KeyValuePair<string, string> w; Ui.SetText(note, Updates.Available.TryGetValue("UnderRailWorks", out w) ? "UnderRailWorks " + w.Key + " is out: " + w.Value : "Mods switch on and off when you accept, without a restart. Their settings: Options -> Works."); }
         ShowDetails();
     }
@@ -162,8 +165,8 @@ static class ModManager
             lines.Add(new KeyValuePair<string, Color>("", Plain));
             if (Changed(m)) add(Wants(m) ? "Switched on when you accept" : "Switched off when you accept", Pending);
             string status = m.Loaded ? "Loaded" + (order.Contains(m) && !orderChanged ? ", " + Ordinal(order.IndexOf(m) + 1) + " in the load order" : "")
-                : !m.Enabled ? "Off" : "Not loaded" + (m.Error != null ? ": " + m.Error : "");
-            add(status, m.Loaded ? Good : !m.Enabled ? Quiet : Bad);
+                : m.ManagedOff ? "Off in your mod manager (switch it on there)" : !m.Enabled ? "Off" : "Not loaded" + (m.Error != null ? ": " + m.Error : "");
+            add(status, m.Loaded ? Good : !m.Enabled || m.ManagedOff ? Quiet : Bad);
             string message;
             if (messages.TryGetValue(m, out message)) add(message, message.StartsWith("Couldn't") ? Bad : Quiet);
             if (Wants(m))
@@ -197,7 +200,7 @@ static class ModManager
         details.ItemColors = lines.Select(l => l.Value).ToList();
         details.First = 0; details.Selection = -1;
         bool any = m != null;
-        Ui.Show(switchButton, any);
+        Ui.Show(switchButton, any && !m.ManagedOff);     // that one is switched on in the mod manager
         if (any) Ui.SetText(switchButton, Wants(m) ? "Switch off" : "Switch on");
         Ui.Show(upButton, any && order.Contains(m) && order.Count > 1);
         Ui.Show(downButton, any && order.Contains(m) && order.Count > 1);

@@ -73,6 +73,8 @@ public sealed class ModInfo
     public string Issues { get; internal set; }
     public string License { get; internal set; }
     public string Game { get; internal set; }
+    // Switched off in a mod manager (its files renamed *.old, as r2modman does): listed, never loaded; switched on there.
+    public bool ManagedOff { get; internal set; }
     // mod.json "updateKeys": where it's published, for update checks ("GitHub:owner/repo", "GitHub:owner/repo@Prefix",
     // "Nexus:123"; UpdateCheck.cs).
     public IReadOnlyList<string> UpdateKeys { get; internal set; } = new List<string>();
@@ -134,6 +136,8 @@ public static class ModLoader
     // other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...")
     // is taken as Wine's Z: drive.
     public static readonly string ModsFolder = ModsFolderFromArgs() ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods");
+    // The mods come from a mod manager (--mods-path): it installs, updates and removes them; Works switches and orders.
+    public static readonly bool Managed = ModsFolderFromArgs() != null;
     static string ModsFolderFromArgs()
     {
         try
@@ -171,7 +175,7 @@ public static class ModLoader
         HashSet<string> listed;
         var off = Disabled(out listed);
         var all = Directory.GetDirectories(ModsFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).Select(Read).ToList();
-        foreach (var m in all) m.Enabled = !off.Contains(m.Id);
+        foreach (var m in all) m.Enabled = !off.Contains(m.Id) && !m.ManagedOff;
         // Two folders with one id (an old copy left beside a new one): only the first loads.
         foreach (var g in all.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             foreach (var m in g.Skip(1)) if (m.Error == null) m.Error = "the same id as the mod in " + Path.GetFileName(g.First().Folder) + " (remove one of the two folders)";
@@ -279,7 +283,26 @@ public static class ModLoader
     {
         var m = new ModInfo { Folder = folder, Id = Path.GetFileName(folder), Name = Path.GetFileName(folder) };
         string manifest = Path.Combine(folder, "mod.json");
-        if (!File.Exists(manifest)) return m;
+        if (!File.Exists(manifest))
+        {
+            // Switched off by a mod manager: r2modman renames every file of a disabled mod to *.old.
+            string[] files; try { files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories); } catch { files = new string[0]; }
+            if (files.Length > 0 && files.All(f => f.EndsWith(".old", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    var o = File.Exists(manifest + ".old") ? Json.Parse(File.ReadAllText(manifest + ".old")) as Dictionary<string, object> : null;
+                    object v;
+                    if (o != null && o.TryGetValue("id", out v) && v != null) m.Id = v.ToString();
+                    if (o != null && o.TryGetValue("name", out v) && v != null) m.Name = v.ToString(); else m.Name = m.Id;
+                    if (o != null && o.TryGetValue("version", out v) && v != null) m.Version = ModInfo.ParseVersion(v.ToString());
+                }
+                catch { }
+                m.ManagedOff = true;
+                m.Error = "switched off in your mod manager";
+            }
+            return m;
+        }
         try
         {
             var o = Json.Parse(File.ReadAllText(manifest)) as Dictionary<string, object>;

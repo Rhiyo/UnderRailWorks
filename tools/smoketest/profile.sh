@@ -19,6 +19,8 @@ gamecopy "$TEST_GAME" || exit 1
 PROF="$WORK/profile"; rm -rf "$PROF"; mkdir -p "$PROF/mods"
 cp -r "$DIST" "$PROF/UnderRailWorks"; cp -r "$TEST_GAME/Mods/WorksTest" "$PROF/mods/"
 printf 'wait 8\nwt.load %s\n' "$SAVE" > "$PROF/mods/WorksTest/menurun.txt"
+# A mod switched off in the manager: r2modman renames every file of it to *.old.
+cp -r "$REPO/dist/mods/HudLayout" "$PROF/mods/Team-HudLayout"; find "$PROF/mods/Team-HudLayout" -type f -exec mv {} {}.old \;
 cp "$TEST_GAME/underrail.exe.backup" "$TEST_GAME/underrail.exe"
 for f in underrail.exe.backup UnderRailWorks.dll FNA.dll NVorbis.dll 0Harmony.dll UnderrailSteamHost.exe UnderRailLauncher.exe UnderRailLauncher.dll \
          UnderRailLauncher.runtimeconfig.json UnderRailLauncher.deps.json UnderRailWorks-Patcher.exe Mono.Cecil.dll \
@@ -40,6 +42,10 @@ check "it patched into the profile's cache"         "$TEST_GAME/UnderRailLaunche
 check "mods from the profile"                        "$LOG" "mods: from .*profile.mods \\(--mods-path\\)"
 check "the profile's mod loaded"                     "$LOG" "mods: load order: WorksTest"
 check "the save loaded"                              "$LOG" "zone loaded"
+check "a mod switched off in the manager isn't loaded, and says why" "$LOG" "mods: HudLayout not loaded: switched off in your mod manager"
+never() { if grep -qE "$3" "$2" 2>/dev/null; then fail=$((fail+1)); echo "FAIL: $1 (found: $3)"; else pass=$((pass+1)); fi; }
+never "... nor listed as loaded"                     "$LOG" "load order: .*HudLayout"
+check "update checks left to the manager"            "$LOG" "updates: left to the mod manager"
 [ -f "$PROF/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: no patched game in the profile"; }
 [ "$(md5sum "$TEST_GAME/underrail.exe" | cut -c1-32)" = "$STOCK" ] && [ ! -e "$TEST_GAME/UnderRailWorks.cache" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the game folder changed (exe or a cache)"; }
 echo "profile test: $pass passed, $fail failed (logs: $TEST_GAME/UnderRailLauncher.log, $LOG)"

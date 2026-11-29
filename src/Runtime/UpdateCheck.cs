@@ -34,6 +34,7 @@ namespace UnderRailWorks.Internal
         internal static void Start()
         {
             if (!FixSettings.UpdateChecks) { Log.Write("updates: not checked (UpdateChecks=0)"); return; }
+            if (ModLoader.Managed) { Log.Write("updates: left to the mod manager (--mods-path)"); return; }
             var wanted = new List<KeyValuePair<string, ModInfo>>();     // key -> mod (null: Works)
             wanted.Add(new KeyValuePair<string, ModInfo>(WorksRepo, null));
             foreach (var m in ModLoader.Mods) foreach (var k in m.UpdateKeys) wanted.Add(new KeyValuePair<string, ModInfo>(k, m));

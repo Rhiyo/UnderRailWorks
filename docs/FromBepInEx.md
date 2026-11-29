@@ -74,6 +74,6 @@ players are told about new versions (`updateKeys`).
 - **An in-game config menu:** Options -> Works builds a page from your `ModConfig`; no ConfigurationManager needed.
 - **Hot reload:** Works reloads mods without restarting (Mods screen; `works.reload YourMod` in the console).
 - **A console:** the game's console (the ` key) with Works' commands; add your own with `Commands.Add`.
-- **Mod managers:** Works reads `--mods-path <folder>` so a manager can keep profiles outside the game.
+- **Mod managers:** Works reads `--mods-path <folder>` (and `--works-root <folder>`) so a manager can keep profiles outside the game. Then the manager installs, updates and removes mods (Works checks no updates) while the Mods screen switches and orders them; a mod the manager switched off (its files renamed `*.old`, as r2modman does) is listed as off there and never loaded.
 
 More: [Modding guide](ModdingGuide.md), [Cookbook](Cookbook.md), the [API reference](api/index.md).
