@@ -5,7 +5,7 @@
 # folder, My Games/Underrail, emptied). launch.sh runs every game in a fresh copy of that base, so each run starts
 # with default settings and no saves. Builds the input helper. Safe to re-run.
 set -euo pipefail
-. "$(dirname "$0")/common.sh"
+. "$(cd "$(dirname "$0")" && pwd)/common.sh"
 # The test copy and the base prefix are shared by every session's runs: never replace them under a running game.
 busy=$(live_runs)
 want_game=0 want_pfx=0

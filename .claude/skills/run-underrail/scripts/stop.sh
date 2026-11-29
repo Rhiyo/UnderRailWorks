@@ -3,7 +3,7 @@
 # (gamescope, its reaper, Proton) and the Wine processes in this run's prefix, then removes this run's silent sink and
 # its folder with the prefix. Another session's game, gamescope or sink is never touched, even if it runs the same
 # test copy. KEEP_PREFIX=1 stop.sh keeps the folder (to look at what the game wrote).
-. "$(dirname "$0")/common.sh"
+. "$(cd "$(dirname "$0")" && pwd)/common.sh"
 [ -d "$RUN_DIR" ] || { echo "no run $RUN (nothing to stop)"; exit 0; }
 pgid=$(cat "$RUN_DIR/pgid" 2>/dev/null || true)
 if [ "${GRACEFUL:-0}" = 1 ]; then

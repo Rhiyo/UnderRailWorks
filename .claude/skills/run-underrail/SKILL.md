@@ -30,6 +30,9 @@ or their running game) in **headless gamescope**:
   Never mute or change a stream named "Underrail" (the real game). `WITH_SOUND=1` to hear a run.
   Never create sinks for tests: a new sink made the desktop switch the player's output to it, and test sound was
   heard over their own games (Nov 14 2026). Don't mute or change the user's own devices.
+  **launch.sh starts the muter before the game and refuses to start the game when it isn't running** (and stops the
+  game if the muter dies while it starts). On Nov 30 2026 a relative `$S` made launch.sh look for mute.sh in the
+  game folder: no muter, and the test was heard.
 - **One run per session, and you only touch your own**: several Claude sessions may be testing at the same time
   (see "Runs: track and close only your own").
 - `VISIBLE=1 launch.sh` shows it in a window instead, only when the user wants to watch (that window takes focus).

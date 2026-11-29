@@ -15,7 +15,10 @@
 # Sound: muted. mute.sh mutes this run's own streams as they appear (WITH_SOUND=1: heard). No sink or device is made.
 # Returns when the game's process exists; the game keeps running in the background (log: $RUN_DIR/game.log).
 set -euo pipefail
-. "$(dirname "$0")/common.sh"
+# Absolute: launch.sh cds into the game folder below, and a relative "$0" (scripts/launch.sh) then pointed at no
+# mute.sh: the muter never started and a test was heard (Nov 30 2026).
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/common.sh"
 config=0 saves=() all_saves=0 game_args=()
 for ((k=1; k<=$#; k++)); do if [ "${!k}" = "--" ]; then game_args=("${@:k+1}"); set -- "${@:1:k-1}"; break; fi; done
 while [ $# -gt 0 ]; do
@@ -47,14 +50,23 @@ cd "$TEST_GAME"
 # The game's Steam API also finds the running Steam client by itself (steam_appid.txt in the game folder), whatever
 # the environment says: without it, a test run can't connect to Steam. Put back from the Steam folder with WITH_STEAM=1.
 if [ "${WITH_STEAM:-0}" = 1 ]; then cp "$STEAM_GAME/steam_appid.txt" "$TEST_GAME/" 2>/dev/null || true; else rm -f "$TEST_GAME/steam_appid.txt"; fi
+# The muter first, and no game unless it's running (it waits for the game's gamescope by itself).
+if [ "${WITH_SOUND:-0}" != 1 ]; then
+    [ -x "$HERE/mute.sh" ] || { echo "no $HERE/mute.sh: not starting a game that would be heard" >&2; exit 1; }
+    setsid nohup "$HERE/mute.sh" "$TEST_PFX/pfx" >"$RUN_DIR/mute.log" 2>&1 & echo $! > "$RUN_DIR/muter"
+    timeout 0.3 tail -f /dev/null || true
+    kill -0 "$(cat "$RUN_DIR/muter")" 2>/dev/null || { echo "the muter didn't start (see $RUN_DIR/mute.log): not starting the game" >&2; exit 1; }
+fi
 backend=(--backend headless); [ "${VISIBLE:-0}" = 1 ] && backend=(-W "$W" -H "$H")
 # Its own process group (setsid): stop.sh ends exactly this gamescope, its reaper and Proton, nothing else.
 setsid nohup gamescope "${backend[@]}" -w "$W" -h "$H" -- python3 "$PROTON" waitforexitandrun "$TEST_GAME/underrail.exe" ${game_args[@]+"${game_args[@]}"} >"$RUN_DIR/game.log" 2>&1 &
 echo $! > "$RUN_DIR/pgid"
-if [ "${WITH_SOUND:-0}" != 1 ]; then setsid nohup "$(dirname "$0")/mute.sh" "$TEST_PFX/pfx" >/dev/null 2>&1 & echo $! > "$RUN_DIR/muter"; fi
 for i in $(seq 90); do
     # This gamescope's control socket (gamescope-0, -1... when several run), for shot.sh.
     [ -s "$RUN_DIR/display" ] || sed -n "s/.*Running compositor on wayland display '\([^']*\)'.*/\1/p" "$RUN_DIR/game.log" | tail -1 > "$RUN_DIR/display"
+    if [ "${WITH_SOUND:-0}" != 1 ] && ! kill -0 "$(cat "$RUN_DIR/muter")" 2>/dev/null; then
+        kill -- -"$(cat "$RUN_DIR/pgid")" 2>/dev/null; echo "the muter stopped: game stopped (see $RUN_DIR/mute.log)" >&2; exit 1
+    fi
     game_pid >/dev/null && break
     timeout 1 tail -f /dev/null || true
 done

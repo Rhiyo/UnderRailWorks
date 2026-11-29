@@ -4,7 +4,7 @@
 #   type TEXT | sleep MS          VK: hex (0x1B) or decimal; see SKILL.md for common codes
 # One Wine process per call (~1-2 s), so batch several commands into one call.
 set -euo pipefail
-. "$(dirname "$0")/common.sh"
+. "$(cd "$(dirname "$0")" && pwd)/common.sh"
 pid=$(game_pid) || { echo "game not running" >&2; exit 1; }
 unset SteamAppId SteamGameId     # with them set, Proton's steam.exe wrapper never returns
 # The game's own display and prefix (a helper in another prefix gets its own Wine server: its input goes nowhere).

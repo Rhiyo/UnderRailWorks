@@ -3,7 +3,7 @@
 # Screenshot of the game's screen through gamescopectl (works headless; the mouse cursor isn't in it), optionally
 # scaled down (e.g. 50 to save tokens; then multiply coordinates read from it by 100/SCALE).
 set -euo pipefail
-. "$(dirname "$0")/common.sh"
+. "$(cd "$(dirname "$0")" && pwd)/common.sh"
 out=$1 scale=${2:-100}
 game_pid >/dev/null || { echo "the test game isn't running" >&2; exit 1; }
 # Never a guessed display: another session's gamescope may be gamescope-0; this run's is in RUN_DIR.
