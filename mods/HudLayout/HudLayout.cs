@@ -47,7 +47,7 @@ public sealed class HudLayout : WorksMod
     {
         config = GetConfig<HudLayoutConfig>();
         arrangeKey = Keybinds.Add(this, "arrange", "Arrange");     // unbound by default (Options -> Controls)
-        EscapeMenu.AddModAction(this, "Arrange the HUD", () => { if (hud != null && overlay == null) Begin(); }, "Move the HUD's parts where you want them");
+        EscapeMenu.AddModAction(this, "Arrange HUD", () => { if (hud != null && overlay == null) Begin(); }, "Move the HUD's parts where you want them");
         UiEvents.HudCreated.Add(this, root =>
         {
             hud = root; overlay = null; help = null; dragging = null; partDrag = null; barDrag = null; originals.Clear();
