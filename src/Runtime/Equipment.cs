@@ -34,7 +34,7 @@ public static partial class GameEvents
     public static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Unequipped");
 }
 
-public sealed class Equipment
+public sealed partial class Equipment
 {
     readonly Func<efk> owner;
     internal Equipment(Func<efk> owner) { this.owner = owner; }

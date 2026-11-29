@@ -568,6 +568,12 @@ The player putting an item into a gear or quick slot (Cancel: it stays where it 
 - `bool Equip(Item item, bool secondary)`
 - `bool ToQuickSlot(Item item, int slot = -1)` — Puts an item from the bag into a quick slot (index from 0; -1: the first free one), as the game's scripts do (bn.SwapIn: what was there goes back into the bag). bn.a only takes items it knows as quick-slot items, which medicine like bandages isn't (its quick-slot flag is unset in the data, yet the player can slot it).
 - `Item Unequip(EquipSlot slot)` — Takes the item out of a slot into the bag.
+- `IList<Item> Worn` — Everything worn: the game's gear slots, the quick slots' items and mods' slots (what the game counts as worn).
+
+## EquipmentSlots  _(class, ModSlots.cs)_
+
+- `static ModSlot Add(WorksMod mod, string id, string name, Func<Item, bool> accepts = null)` — A slot type of the mod's own. accepts: which items fit (null: any). The type stays until the game restarts.
+- `static IList<ModSlot> All`
 
 ## EquipSlot  _(enum, Equipment.cs)_
 
@@ -1397,6 +1403,17 @@ A map tile (ak1), as the world pass hands it to the tile-extras step.
 
 - `override int Value` — Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills.
 
+## ModSlot  _(class, ModSlots.cs)_
+
+- `string Mod`
+- `string Id`
+- `string Name`
+- `bool Fits(Item item)` — Whether an item may go in (the mod's rule; no rule: anything).
+- `Item Get(Character who)` — The item in it on a character (null: empty).
+- `bool Put(Character who, Item item)` — Puts an item from the character's bag into it (what was in it goes into the bag). False: not in the bag, or it doesn't fit.
+- `Item Take(Character who)` — Takes its item into the character's bag (null: it was empty).
+- `override string ToString()`
+
 ## ModStatus  _(class, ModStatus.cs)_
 
 - `string Mod`
@@ -2056,8 +2073,9 @@ A trap a character has just spotted (the player sees "Trap detected!").
 - `int ActionPoints`
 - `int MovementPoints`
 
-## Ui  _(class, Ui.cs)_
+## Ui  _(class, ModSlots.cs)_
 
+- `static UiElement ItemSlot(ModSlot slot, Character who)` — A slot element for a mod's slot on a character: the game's gear slot (its look at the interface size, drag and drop from and to the bag, the item's tooltip; the slot's name when empty). Place it anywhere (Ui.Add).
 - `static int LineHeight` — The height of a line of mod text (the text font's line spacing): rows, lists, tooltips.
 - `static float Scale` — How much bigger the interface is than Small: the game's own factor for its sizes (wj.g4: Small 1, Large 1.5, Huge 1.75; Classic 1). Design a mod's layout at Small and pass its sizes through S.
 - `static int S(int small)`
@@ -2147,8 +2165,9 @@ A handle on an interface element (one of the game's controls inside).
 - `int Height`
 - `Rectangle Bounds` — Where it is on screen (interface units).
 
-## UiEvents  _(class, Ui.cs)_
+## UiEvents  _(class, ModSlots.cs)_
 
+- `static readonly Hook<Action<OpenWindow>> WindowOpened = new Hook<Action<OpenWindow>>("WindowOpened")` — One of the game's windows opened (inventory, notes...): add to it (w.Element) here. Each opening builds a new window.
 - `static readonly Hook<Action<UiElement>> HudCreated = new Hook<Action<UiElement>>("HudCreated")`
 - `static readonly Hook<Action<UiElement>> MainMenuCreated = new Hook<Action<UiElement>>("MainMenuCreated")`
 - `static readonly Hook<Action> HudDestroyed = new Hook<Action>("HudDestroyed")` — The in-game HUD is gone (back to the main menu); HudCreated follows when a game starts again. Drop references to HUD elements here.

@@ -502,10 +502,12 @@ namespace UnderRailWorks.Internal
         {
             try { if (GameEvents.CharacterExporting.Any) GameEvents.CharacterExporting.Run(h => h(__0)); } catch (Exception ex) { Log.Write("export: " + ex.Message); }
             try { ModStatusStore.Strip(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
+            try { ModSlots.Strip(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
         }
         static Exception Written(string __0, Exception __exception)
         {
             try { ModStatusStore.PutBack(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
+            try { ModSlots.PutBack(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
             if (__exception != null) return __exception;
             try
             {

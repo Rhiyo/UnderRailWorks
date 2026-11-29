@@ -139,6 +139,7 @@ static class Saves
     static void ZoneStoring(c1a __1, out List<KeyValuePair<c5x, aud>> __state)
     { try {
         Run("taking mod statuses out", ModStatusStore.Strip);
+        Run("mod slot items into bags", ModSlots.Strip);
         List<KeyValuePair<c5x, aud>> removed = null;
         Run("removing placed characters", () => removed = World.RemovePlaced(__1));
         __state = removed;
@@ -149,6 +150,7 @@ static class Saves
     static Exception ZoneStored(bool __2, List<KeyValuePair<c5x, aud>> __state, Exception __exception)
     {
         Run("putting mod statuses back", ModStatusStore.PutBack);
+        Run("mod slot items back", ModSlots.PutBack);
         if (__state != null && __state.Count > 0)
         {
             if (!__2) Run("putting placed characters back", () => World.PutBack(__state));     // a save: the zone stays loaded
@@ -179,7 +181,7 @@ static class Saves
         if (Areas.CurrentZone() == null || World.Player == null || World.Player.Area == null) return;
         zonePending = false;
         ZoneReady();
-        if (statusPending) { statusPending = false; Run("restoring mod statuses", ModStatusStore.Restore); }
+        if (statusPending) { statusPending = false; Run("restoring mod statuses", ModStatusStore.Restore); Run("restoring mod slots", ModSlots.Restore); }
     }
 
     static void ZoneReady()
@@ -205,6 +207,7 @@ static class Saves
     static void GlobalWriting(out List<Taken> __state)
     {
         Run("taking mod statuses out", ModStatusStore.Strip);
+        Run("mod slot items into bags", ModSlots.Strip);
         var taken = new List<Taken>();
         __state = taken;
         Run("keeping mod quests out of the save", () =>
@@ -226,6 +229,7 @@ static class Saves
     static Exception GlobalWritten(List<Taken> __state, Exception __exception)
     {
         Run("putting mod statuses back", ModStatusStore.PutBack);
+        Run("mod slot items back", ModSlots.PutBack);
         if (__state != null) Run("putting mod quests back", () => { foreach (var t in __state) t.List.Insert(Math.Min(t.Index, t.List.Count), t.Entry); });
         return __exception;
     }
@@ -361,7 +365,7 @@ static class Saves
         catch (Exception ex_) { PatchGuard.Failed("Saves.CreationClosing", ex_); return true; }
     }
 
-    static void SaveStarting(string __0) { saveStarted = DateTime.UtcNow.AddSeconds(-2); try { Run("recording mod statuses", ModStatusStore.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) GameEvents.Saving.Run(h => h(__0)); } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
+    static void SaveStarting(string __0) { saveStarted = DateTime.UtcNow.AddSeconds(-2); try { Run("recording mod statuses", ModStatusStore.Record); Run("recording mod slots", ModSlots.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) GameEvents.Saving.Run(h => h(__0)); } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
     }
     static void SaveDone(string __0) { try {
         bool written = SaveWritten(__0);
@@ -417,9 +421,10 @@ static class Saves
     } catch (Exception ex_) { PatchGuard.Failed("Saves.TradeHook", ex_); }
     }
 
+    [ThreadStatic] internal static bool QuietItems;     // Works moving items into a bag for a save (mod slots): not "added"
     static void ItemAddedHook(dcw __instance, coh __0)
     { try {
-        if (!GameEvents.ItemAdded.Any || __0 == null) return;
+        if (!GameEvents.ItemAdded.Any || __0 == null || QuietItems) return;
         var item = new Item(__0);
         var player = World.Player;
         if (player != null && player.IsCharacter && __instance == PlayerBag()) { GameEvents.ItemAdded.Run(h => h(item)); return; }

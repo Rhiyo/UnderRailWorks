@@ -524,7 +524,7 @@ sealed class UiPanelControl : euz
     }
 }
 
-public static class UiEvents
+public static partial class UiEvents
 {
     public static readonly Hook<Action<UiElement>> HudCreated = new Hook<Action<UiElement>>("HudCreated");
     public static readonly Hook<Action<UiElement>> MainMenuCreated = new Hook<Action<UiElement>>("MainMenuCreated");
@@ -628,6 +628,7 @@ static class UiHooks
         Group("keybinds", () => Keybinds.Install(harmony));
         Group("status effects and levels", () => ProgressHooks.Install(harmony));
         Group("equipment", () => EquipmentHooks.Install(harmony));
+        Group("mod slots", () => ModSlots.Install(harmony));
         Group("progression", () => ProgressionHooks.Install(harmony));
         Group("dialog patches", () => Dialogs.InstallPatches(harmony));
         Group("containers, loot and locks", () => ContainerHooks.Install(harmony));
@@ -701,6 +702,7 @@ static class UiHooks
         Input.Tick();
         Keybinds.Tick();
         UiWindows.Tick();
+        try { Windows.Tick(); } catch (Exception ex) { Log.Write("windows: " + ex.Message); }
         try { FeatsWaiting.Tick(); } catch (Exception ex) { Log.Write("feats: " + ex.Message); }
         try { ModManager.Tick(); } catch (Exception ex) { Log.Write("mods screen: " + ex.Message); }
         try { ModOptions.Tick(); } catch (Exception ex) { Log.Write("options: " + ex.Message); }

@@ -128,6 +128,31 @@ public sealed partial class WorksTest : WorksMod
             var line = "longer: " + r + ", now " + string.Join(", ", p.StatusEffects.Select(x => x.Code + " " + x.TurnsLeft.ToString("0.0")));
             Log.Info(line); return line;
         });
+        // A mod slot ("charm": anything but money), shown in the inventory window at a place this mod picks.
+        charm = EquipmentSlots.Add(this, "charm", "Charm", i => i.Kind != ItemKind.Currency);
+        UiEvents.WindowOpened.Add(this, w =>
+        {
+            Log.Info("window opened: " + w.Kind);
+            if (w.Kind == Window.Inventory && World.Player != null) { Ui.Add(w.Element, Ui.ItemSlot(charm, World.Player), 16, w.TitleHeight + 8); Log.Info("charm slot placed in the inventory"); }
+        });
+        GameEvents.Equipped.Add(this, e => { if (e.Item != null) Log.Info("equipped: " + e.Item.Name + " on " + e.Character.Name); });
+        GameEvents.Unequipped.Add(this, e => { if (e.Item != null) Log.Info("unequipped: " + e.Item.Name + " from " + e.Character.Name); });
+        Commands.Add(this, "wt.open", "wt.open <window>: opens a game window (Inventory, Notes...)", a => "open " + a[0] + ": " + Windows.Open((Window)Enum.Parse(typeof(Window), a[0], true)));
+        Commands.Add(this, "wt.charm", "wt.charm [put <name>|take|coin]: the player's charm slot (a mod slot)", a =>
+        {
+            var p = World.Player; if (p == null) return "no player";
+            if (a.Length > 1 && a[0] == "put")
+            {
+                var item = p.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0 || i.Code.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0);
+                Log.Info("charm put " + (item == null ? "?" : item.Name) + ": " + (item != null && charm.Put(p, item)));
+            }
+            else if (a.Length > 0 && a[0] == "take") Log.Info("charm take: " + charm.Take(p));
+            else if (a.Length > 0 && a[0] == "coin") { var coin = p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency); Log.Info("charm put coin: " + (coin != null && charm.Put(p, coin))); }
+            var now = charm.Get(p);
+            var line = "charm: " + (now == null ? "empty" : now.Name) + ", worn list has it " + (now != null && p.Equipment.Worn.Contains(now)) + ", in bag " + (now != null && p.Inventory.Items.Contains(now))
+                + ", bag " + p.Inventory.Items.Count;
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });
@@ -140,6 +165,7 @@ public sealed partial class WorksTest : WorksMod
     { return "; attacker " + (attacker == null ? "-" : attacker.Name) + ", weapon " + (weapon == null ? "-" : weapon.Name + " [" + weapon.Code + "] " + weapon.Kind) + ", ammo " + (ammo ?? "-"); }
 
     static string longerCode;
+    ModSlot charm;
     public override void Load()
     {
         Me = this;

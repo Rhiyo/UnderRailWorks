@@ -35,6 +35,7 @@ for c in "$STOCK" "$NET10"; do
 done
 cp -r "$DIST"/. "$NET10/"
 "$NET10/underrailworks-patcher" "$NET10" >/dev/null
+cp "$NET10/UnderRailWorks.cache/UnderRail.Game.exe" "$NET10/"     # the patched game lives in the cache: where these tools look for it
 printf '[UnderRailWorks]\nSettingsVersion=3\nUiInsetX=0\nUiInsetY=0\nLog=1\n' > "$NET10/UnderRailWorks.ini"     # playsave.sh's click positions: no insets
 win() { echo "Z:$(echo "$1" | tr / '\\')"; }
 # Not connected to Steam (common.sh's STEAM_COMPAT_CLIENT_INSTALL_PATH points at an empty folder unless WITH_STEAM=1):

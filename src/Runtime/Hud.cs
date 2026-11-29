@@ -419,6 +419,20 @@ public static class Windows
             return list;
         }
     }
+    // UiEvents.WindowOpened: each window (a new control every opening) once, the frame it's first seen open.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<euz, object> seen = new System.Runtime.CompilerServices.ConditionalWeakTable<euz, object>();
+    internal static void Tick()
+    {
+        if (!UiEvents.WindowOpened.Any || Hud.Current == null) return;
+        foreach (var w in OpenWindows)
+        {
+            object x;
+            if (seen.TryGetValue(w.Element.Control, out x)) continue;
+            seen.Add(w.Element.Control, null);
+            var ow = w;
+            UiEvents.WindowOpened.Run(h => h(ow));
+        }
+    }
     // The window classes (the factories in ci3) by kind.
     static readonly Dictionary<Type, Window> Kinds = new Dictionary<Type, Window>
     {

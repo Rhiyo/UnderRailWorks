@@ -32,6 +32,25 @@ void SettingsExample()
 }
 ```
 
+## Equipment slots
+
+A slot type of the mod's own, and a slot element the mod places itself.
+
+```csharp
+void EquipmentSlotsExample()
+{
+    // What fits (here: anything but money). An item in it is worn: its bonuses count, Equipped/Unequipped fire,
+    // Equipment.Worn has it. Saves keep it in the bag for the stock game; Works puts it back in the slot on load.
+    var charm = EquipmentSlots.Add(this, "charm", "Charm", item => item.Kind != ItemKind.Currency);
+    // Where it shows is up to the mod: here, the inventory window's top-left corner whenever the window opens.
+    UiEvents.WindowOpened.Add(this, w =>
+    {
+        if (w.Kind == Window.Inventory && World.Player != null) Ui.Add(w.Element, Ui.ItemSlot(charm, World.Player), 16, w.TitleHeight + 8);
+    });
+    // From code: charm.Put(player, item) (from the bag), charm.Take(player) (into the bag), charm.Get(player).
+}
+```
+
 ## Keys
 
 Registered keys appear in Options -> Controls, are checked against the game's, and skip typing.
