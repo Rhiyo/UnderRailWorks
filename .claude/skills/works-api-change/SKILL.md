@@ -60,6 +60,16 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
   `wt.*` command to WorksTest and a check to a smoke test.
 - Add an example to the cookbook (`tools/cookbook/Cookbook.cs`) when it's something modders will look for.
 
+## 6. The docs go with it
+
+- `./build.sh` regenerates the API reference (`docs/API.md`), the console page (`docs/Console.md`) and the cookbook
+  (`docs/Cookbook.md`). Commit them in the same commit as the code they describe: `git status docs/` after the build
+  shows what changed. Never edit those three by hand.
+- A change a modder would notice also updates the hand-written pages that mention it (`git grep -nw Name -- docs
+  UI.md README.md`): the guide, mod.json, Versioning, Drawing, Multiplayer.
+- Pushing `main` deploys the site (rhiyo.github.io/UnderRailWorks, the Docs workflow). Pushing still needs the
+  user's go-ahead. `release.sh` refuses to release while the generated pages don't match the code.
+
 ## Before a release: the design review
 
 Run an independent review of the whole API, not only the diff:

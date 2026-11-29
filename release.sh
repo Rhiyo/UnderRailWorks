@@ -55,6 +55,9 @@ grep -q "Value = \"$VERSION\"" "$VFILE" || die "couldn't set the version in $VFI
 # 3-4. Build from scratch and check (the API too: changes since the last release must be covered by WorksApi's
 # version, docs/Versioning.md).
 API_RELEASE=1 ./build.sh
+# The generated docs (API reference, console commands, cookbook) as committed must be what this code generates:
+# otherwise the website (deployed from main) describes another API than the one released.
+git diff --quiet -- docs/API.md docs/Console.md docs/Cookbook.md || die "docs/API.md, Console.md or Cookbook.md differ from what the build generates: commit them (git diff docs/)"
 tools/check-release.sh
 tools/savecheck/check-saves.sh --play
 tools/smoketest/smoke.sh

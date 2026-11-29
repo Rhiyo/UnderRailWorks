@@ -74,6 +74,15 @@ it's fixed (the build says which ones are).
   it has a second user, or once its shape is certain.
 - **Removing a stable member** needs the next API version (docs/Versioning.md). Make it `[Obsolete]` first.
 
+## The docs go with the code
+
+- **The reference is generated, and committed with the code it describes.** `./build.sh` writes `docs/API.md`,
+  `docs/Console.md` and `docs/Cookbook.md`. Commit them in the same commit; never edit them by hand. `release.sh`
+  refuses to release while they don't match the code.
+- **Hand-written pages that mention a changed member change with it.** These are the guide, mod.json, Versioning,
+  Drawing, Multiplayer, UI.md and the README.
+- **Pushing `main` deploys the site** (the Docs workflow).
+
 ## Before a release
 
 - **Read the whole API reference**, not only what's new: duplicates, misplaced events, names that clash with others,
