@@ -21,6 +21,16 @@ namespace UnderRailWorks
     [Preview("built for DevTools so far")]
     public sealed class CharacterCreation
     {
+        // A new game's character creation was just accepted (see NewCharacter).
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<NewCharacter>> Accepted = new Hook<Action<NewCharacter>>("CharacterCreation.Accepted");
+        // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
+        // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
+        [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> Opened = new Hook<Action<CharacterCreation>>("CharacterCreation.Opened");
+        // The player character is about to be exported (path: the .char being written): write what should travel with
+        // it into CharacterData. And a new game started with an imported character: its CharacterData is there now.
+        public static readonly Hook<Action<string>> Exporting = new Hook<Action<string>>("CharacterCreation.Exporting");
+        public static readonly Hook<Action> Imported = new Hook<Action>("CharacterCreation.Imported");
+
         internal readonly iw Screen;
         e3q Sheet { get { return Screen.g(); } }
         internal CharacterCreation(iw screen) { Screen = screen; }
@@ -70,7 +80,7 @@ namespace UnderRailWorks
         public IList<string> FeatsAvailable { get { return PointRules.Takeable(Sheet).Select(f => f.Name).OrderBy(n => n).ToList(); } }
         public bool TakeFeat(string name) { return PointRules.TakeFeat(Sheet, name); }
 
-        // Shows the changes (every tab made again from the character). Changes made in CharacterCreationOpened are
+        // Shows the changes (every tab made again from the character). Changes made in CharacterCreation.Opened are
         // shown without it.
         public void Refresh() { try { if (Rebuild != null) Rebuild.Invoke(Screen, null); } catch (Exception ex) { Log.Write("creation: refresh: " + (ex.InnerException ?? ex).Message); } }
         // Its Accept button (its checks: a name, every point spent; if they fail the game's own message shows).
@@ -85,14 +95,6 @@ namespace UnderRailWorks
         static readonly MethodInfo AcceptClick = typeof(iw).GetMethod("b", Inst, null, new[] { typeof(object), typeof(b25) }, null);
     }
 
-    public static partial class GameEvents
-    {
-        // The player accepted the character screen after a level-up (the points they spent are in their character).
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("LevelUpAccepted");
-        // The creation screen for a new character was just made (a new game, or World.OpenCharacterCreation). Change it
-        // through the CharacterCreation given; the screen then shows the changes. Not for level-ups.
-        [Preview("built for DevTools so far")] public static readonly Hook<Action<CharacterCreation>> CharacterCreationOpened = new Hook<Action<CharacterCreation>>("CharacterCreationOpened");
-    }
 }
 
 namespace UnderRailWorks.Internal
@@ -159,19 +161,19 @@ namespace UnderRailWorks.Internal
         static void Closed(amm __instance, cku __0)
         {
             var screen = __instance as iw;
-            if (screen == null || __0 != cku.a || screen.h() != a9m.b || !GameEvents.LevelUpAccepted.Any) return;
-            try { var p = World.Player; if (p != null) GameEvents.LevelUpAccepted.Run(h => h(p)); }
+            if (screen == null || __0 != cku.a || screen.h() != a9m.b || !Progression.LevelUpAccepted.Any) return;
+            try { var p = World.Player; if (p != null) Progression.LevelUpAccepted.Run(h => h(p)); }
             catch (Exception ex) { PatchGuard.Failed("CreationHooks.Closed", ex); }
         }
 
         static void Shown()
         {
-            if (!GameEvents.CharacterCreationOpened.Any) return;
+            if (!CharacterCreation.Opened.Any) return;
             try
             {
                 var c = CharacterCreation.Current;
                 if (c == null) return;
-                GameEvents.CharacterCreationOpened.Run(h => h(c));
+                CharacterCreation.Opened.Run(h => h(c));
                 c.Refresh();
             }
             catch (Exception ex) { PatchGuard.Failed("CreationHooks.Shown", ex); }

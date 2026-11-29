@@ -1,6 +1,6 @@
 // UnderRailWorks: deaths that don't have to happen, and game over on the mod's terms (co-op downed players, a second
 // chance, a respawn).
-//   GameEvents.Dying.Add(this, d => { if (d.Who.IsPlayer) d.Cancel = true; });   // left at 1 health instead
+//   Combat.Dying.Add(this, d => { if (d.Who.IsPlayer) d.Cancel = true; });   // left at 1 health instead
 //   GameEvents.GameOver.Add(this, g => g.Cancel = true);                          // the game goes on
 //   World.EndGame();                                                              // the game's own game over, now
 // The game's side: every death goes through efk.a(cwt, cru, bool) (blows and scripts: Dead set, the death event, the
@@ -12,15 +12,13 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    // Arguments of GameEvents.Dying: the character about to die (Cancel: it lives on).
+    // Arguments of Combat.Dying: the character about to die (Cancel: it lives on).
     [Preview("multiplayer: built for Co-op so far")] public sealed class DeathAttempt : Cancellable { public Character Who { get; internal set; } }
     // Arguments of GameEvents.GameOver: the character whose death would end the game (Cancel: the game goes on).
     [Preview("multiplayer: built for Co-op so far")] public sealed class GameOverAttempt : Cancellable { public Character Who { get; internal set; } }
 
     public static partial class GameEvents
     {
-        // A character is about to die (any cause). Cancel: it doesn't; it's left at 1 health.
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<DeathAttempt>> Dying = new Hook<Action<DeathAttempt>>("Dying");
         // The game is about to end (a death in the player's faction: Who). Cancel: it goes on.
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<GameOverAttempt>> GameOver = new Hook<Action<GameOverAttempt>>("GameOver");
     }
@@ -58,13 +56,13 @@ namespace UnderRailWorks.Internal
         [ThreadStatic] static Character lastDied;     // for GameOverAttempt.Who: the death that ends the game comes just before
         static bool Dies(efk __instance, cru __1)
         {
-            if (!GameEvents.Dying.Any || __instance.Dead) { if (GameEvents.GameOver.Any && !__instance.Dead) lastDied = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance); return true; }
+            if (!Combat.Dying.Any || __instance.Dead) { if (GameEvents.GameOver.Any && !__instance.Dead) lastDied = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance); return true; }
             try
             {
                 var who = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance);
                 if (who == null) return true;
                 var d = new DeathAttempt { Who = who };
-                GameEvents.Dying.Run(h => h(d));
+                Combat.Dying.Run(h => h(d));
                 if (!d.Cancel) { lastDied = who; return true; }
                 // Kept alive: at 1 health if it had none left (a scripted death at full health keeps it), and the
                 // attack's outcome no longer says it killed (the game's callers and AttackResolved read that).

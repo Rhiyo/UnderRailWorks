@@ -1,5 +1,5 @@
 // UnderRailWorks: what exists in the game's data, and what the player has studied.
-//   Items.Paths                       every item path (data\Rules\Items), e.g. "oddities\abominationbrain"
+//   Items.All()                       every item path (game data, then mods' items), e.g. "oddities\abominationbrain"
 //   Progression.StudiedOddities       oddity item code -> times studied (the Oddities window's numbers)
 //   World.Blueprints                  every entity blueprint path (for World.Spawn / placements)
 //   someone.Blueprint                 a character's blueprint, best guess by name (null: none matches)
@@ -28,8 +28,8 @@ namespace UnderRailWorks
     public static partial class Items
     {
         static List<string> paths;
-        // Every item in the game's data (paths as Inventory.Add takes them).
-        public static IList<string> Paths { get { return (paths ?? (paths = DataFiles.Under(Path.Combine("rules", "items"), ".item"))).ToList(); } }     // a copy: changing it changes nothing
+        internal static List<string> GamePaths { get { return paths ?? (paths = DataFiles.Under(Path.Combine("rules", "items"), ".item")); } }
+        [Obsolete("Use Items.All(), which also has the mods' items")] public static IList<string> Paths { get { return GamePaths.ToList(); } }
     }
 
     // Levelling: XP gains, XP needed and points per level (changeable by mods), the level cap and studied oddities.

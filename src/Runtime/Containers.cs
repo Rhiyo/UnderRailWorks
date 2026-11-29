@@ -156,7 +156,7 @@ public sealed class Lock
     }
 }
 
-// Arguments of Locks.ModifyAttempt (before a pick or hack: change the odds or decide) and GameEvents.LockAttempted.
+// Arguments of Locks.ModifyAttempt (before a pick or hack: change the odds or decide) and Locks.Attempted.
 public sealed class LockAttempt
 { internal LockAttempt() { }
     public Lock Lock { get; internal set; }
@@ -169,30 +169,35 @@ public sealed class LockAttempt
     public int Bonus { get; set; }
     // null: the game decides; true: it opens; false: it fails.
     public bool? Force { get; set; }
-    // After the attempt (LockAttempted): whether it opened.
+    // After the attempt (Locks.Attempted): whether it opened.
     public bool Success { get; internal set; }
 }
 
-// Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt.
+// Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt, Attempted reports it.
 public static class Locks
 {
+    // A pick or hack was attempted (after ModifyAttempt): LockAttempt.Success is whether it opened.
+    public static readonly Hook<Action<LockAttempt>> Attempted = new Hook<Action<LockAttempt>>("Locks.Attempted");
+
     // Before a pick or hack: change the odds (Bonus) or decide (Force).
     public static readonly Hook<Action<LockAttempt>> ModifyAttempt = new Hook<Action<LockAttempt>>("ModifyAttempt");
 }
 
-public static partial class GameEvents
-{
-    public static readonly Hook<Action<Container, Character, bool>> ContainerOpened = new Hook<Action<Container, Character, bool>>("ContainerOpened");     // container, opener, first time
-    public static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("ItemTaken");
-    // An item was put into a container (dragged in from a bag in its loot window): container, item, who.
-    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("ItemPut");
-    public static readonly Hook<Action<LootTarget>> LootGenerated = new Hook<Action<LootTarget>>("LootGenerated");
-    public static readonly Hook<Action<LockAttempt>> LockAttempted = new Hook<Action<LockAttempt>>("LockAttempted");
-}
-
-// Loot bags on the ground: dropping an item where a character stands, and a bag on a tile with a given id.
+// Containers: opening them and taking or putting items (the events), loot bags on the ground (dropping an item where
+// a character stands, a bag on a tile with a given id).
 public static class Containers
 {
+    // Someone is about to open a container (Cancel: it stays shut) / opened one: the container, who, and whether it's
+    // the first time.
+    public static readonly Hook<Action<ContainerOpen>> Opening = new Hook<Action<ContainerOpen>>("Containers.Opening");
+    public static readonly Hook<Action<Container, Character, bool>> Opened = new Hook<Action<Container, Character, bool>>("Containers.Opened");
+    // An item is about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too)
+    // / was taken: the container, the item, who.
+    public static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("Containers.ItemTaking");
+    public static readonly Hook<Action<Container, Item, Character>> ItemTaken = new Hook<Action<Container, Item, Character>>("Containers.ItemTaken");
+    // An item was put into a container (dragged in from a bag in its loot window): container, item, who.
+    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Container, Item, Character>> ItemPut = new Hook<Action<Container, Item, Character>>("Containers.ItemPut");
+
     // Drops an item on the ground where who stands, as dragging it out of the inventory does (b3g.yb -> et5.a): into
     // the tile's loot bag, made if there's none ("DroppedItem"; a flotsam crate on water, without its waves). Take it
     // out of the bag first. Null: no place for it (who isn't in an area).
@@ -301,31 +306,31 @@ static class ContainerHooks
     }
     static void Opened(c7j __instance, c5x __0, bool __state)
     {
-        if (!GameEvents.ContainerOpened.Any) return;
-        try { var c = new Container(__instance); var who = __0 == null ? null : Character.Of(__0); GameEvents.ContainerOpened.Run(h => h(c, who, __state)); }
+        if (!Containers.Opened.Any) return;
+        try { var c = new Container(__instance); var who = __0 == null ? null : Character.Of(__0); Containers.Opened.Run(h => h(c, who, __state)); }
         catch (Exception ex) { Log.Write("containers: " + ex.Message); }
     }
 
     static void Taken(c7j __instance, coh __1, object __2)
     {
-        if (!GameEvents.ItemTaken.Any || __1 == null) return;
+        if (!Containers.ItemTaken.Any || __1 == null) return;
         try
         {
             var taker = __2 is amc ? Character.Of(((amc)__2).a8()) : World.Player;
             var c = new Container(__instance); var item = new Item(__1);
-            GameEvents.ItemTaken.Run(h => h(c, item, taker));
+            Containers.ItemTaken.Run(h => h(c, item, taker));
         }
         catch (Exception ex) { Log.Write("containers: " + ex.Message); }
     }
 
     static void Put(c7j __instance, coh __1, object __2)
     {
-        if (!GameEvents.ItemPut.Any || __1 == null) return;
+        if (!Containers.ItemPut.Any || __1 == null) return;
         try
         {
             var who = __2 is amc ? Character.Of(((amc)__2).a8()) : World.Player;
             var c = new Container(__instance); var item = new Item(__1);
-            GameEvents.ItemPut.Run(h => h(c, item, who));
+            Containers.ItemPut.Run(h => h(c, item, who));
         }
         catch (Exception ex) { Log.Write("containers: " + ex.Message); }
     }
@@ -334,7 +339,7 @@ static class ContainerHooks
     static void RollBefore(ery __instance, out HashSet<coh> __state)
     { try {
         __state = null;
-        if (!GameEvents.LootGenerated.Any || __instance.a()) return;
+        if (!Loot.Generated.Any || __instance.a()) return;
         var bag = Target(__instance);
         if (bag != null) __state = new HashSet<coh>(bag.z2());
     } catch (Exception ex_) { PatchGuard.Failed("Containers.RollBefore", ex_); __state = default(HashSet<coh>); }
@@ -357,7 +362,7 @@ static class ContainerHooks
                 Container = c7 != null ? new Container(c7) : null,
                 Added = bag.z2().Where(i => !__state.Contains(i)).Select(i => new Item(i)).ToList(),
             };
-            GameEvents.LootGenerated.Run(h => h(t));
+            Loot.Generated.Run(h => h(t));
         }
         catch (Exception ex) { Log.Write("loot: " + ex.Message); }
     }
@@ -375,7 +380,7 @@ static class ContainerHooks
     static bool LockBefore(d2b __instance, amc __0, LockType __1, ref int __2, ref c9b __result, out LockAttempt __state)
     {
         __state = null;
-        if (!Locks.ModifyAttempt.Any && !GameEvents.LockAttempted.Any) return true;
+        if (!Locks.ModifyAttempt.Any && !Locks.Attempted.Any) return true;
         try
         {
             var who = __0 == null ? null : Character.Of(__0.a8());
@@ -393,9 +398,9 @@ static class ContainerHooks
 
     static void LockAfter(c9b __result, LockAttempt __state)
     {
-        if (__state == null || !GameEvents.LockAttempted.Any) return;
+        if (__state == null || !Locks.Attempted.Any) return;
         __state.Success = __result == c9b.a;
-        try { GameEvents.LockAttempted.Run(h => h(__state)); } catch (Exception ex) { Log.Write("locks: " + ex.Message); }
+        try { Locks.Attempted.Run(h => h(__state)); } catch (Exception ex) { Log.Write("locks: " + ex.Message); }
     }
 }
 }

@@ -72,7 +72,7 @@ public sealed class HousePets : WorksMod
             if (string.Equals(zone, PlayerHouse.Zone, StringComparison.OrdinalIgnoreCase)) PlacePets();
         });
         GameEvents.GameStarted.Add(this, () => { withPlayer.Clear(); active.Clear(); });
-        GameEvents.FollowerArrived.Add(this, (now, old) => { int n; if (old != null && active.TryGetValue(old, out n)) { active.Remove(old); active[now] = n; } });
+        Party.FollowerArrived.Add(this, (now, old) => { int n; if (old != null && active.TryGetValue(old, out n)) { active.Remove(old); active[now] = n; } });
         // A pet about to be badly hurt runs home instead (the blow misses it).
         Combat.ModifyIncomingDamage.Add(this, d =>
         {

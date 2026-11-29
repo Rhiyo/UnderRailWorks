@@ -151,9 +151,9 @@ public sealed partial class Coop
     {
         var m = Local(key);
         if (m == null) { Tell("can't open the shop here"); return; }
-        bool wasOpen = shopOpen == key && World.IsTrading;
+        bool wasOpen = shopOpen == key && Trade.IsOpen;
         shopOpen = key; shopReopening = false;
-        if (!wasOpen && !World.OpenTrade(m)) { Tell("can't open the shop here"); shopOpen = null; return; }
+        if (!wasOpen && !Trade.Open(m)) { Tell("can't open the shop here"); shopOpen = null; return; }
         // Opening a shop restocks the merchant (the game's dvp.aqc): here that made items the host doesn't have. The
         // host's stock again.
         if (!wasOpen) ApplyStock(key);
@@ -163,7 +163,7 @@ public sealed partial class Coop
     void JoinerShopTick()
     {
         if (shopOpen == null || host == null || host.Closed || shopReopening) return;
-        if (World.IsTrading) return;
+        if (Trade.IsOpen) return;
         // Closed by this player (the others keep theirs).
         host.Send("SHOPCLOSED", shopOpen);
         shopOpen = null;
@@ -173,7 +173,7 @@ public sealed partial class Coop
     // barter window leaves it holding the old one), the sheet is taken, the SHOP that follows opens it again.
     void OwnSheetDuringShop()
     {
-        if (shopOpen == null || !World.IsTrading) return;
+        if (shopOpen == null || !Trade.IsOpen) return;
         shopReopening = true;
         Trade.Close();
     }
@@ -181,7 +181,7 @@ public sealed partial class Coop
     void LoadShop()
     {
         // (Sent once the host's window is open: opening restocks the merchant, after this event.)
-        GameEvents.TradeOpening.Add(this, e =>
+        Trade.Opening.Add(this, e =>
         {
             if (listener == null || e.Cancel || e.Merchant == null) return;
             shopKey = KeyOf(e.Merchant);

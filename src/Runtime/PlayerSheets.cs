@@ -122,12 +122,12 @@ namespace UnderRailWorks
             return true;
         }
 
-        // On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the host's
-        // game). The new game is made behind it as New Game makes it (cnk.arf), then StartCharacterGeneration runs; the
-        // Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says backText
-        // (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost, there's no game).
-        // Pair it with GameEvents.CharacterCreated (BackToMainMenu = true), else Accept starts that new game. False: not
-        // on the main menu.
+        // On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the
+        // host's game). The new game is made behind it as New Game makes it (cnk.arf), then StartCharacterGeneration
+        // runs; the Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says
+        // backText (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost,
+        // there's no game). Pair it with CharacterCreation.Accepted (BackToMainMenu = true), else Accept starts that
+        // new game. False: not on the main menu.
         [Preview("multiplayer: built for Co-op so far")] public static bool OpenCharacterCreation() { return OpenCharacterCreation("Back"); }
         [Preview("multiplayer: built for Co-op so far")] public static bool OpenCharacterCreation(string backText)
         {
@@ -425,19 +425,10 @@ namespace UnderRailWorks
 
     public sealed partial class Character
     {
-        // Takes it out of the world now (as the game removes a character: c5x.w(), an()). Not the player.
-        [Preview("multiplayer: built for Co-op so far")] public bool RemoveFromWorld()
-        {
-            var e = Entity as c5x;
-            if (e == null || e.IsPlayer || e.Area == null || Simulation.Refuses("RemoveFromWorld")) return false;
-            e.w(); e.an();
-            return true;
-        }
-
-        // Swaps in the sheet from a .char file (its items, XP, skills, level...) in place: the same body, where it stands,
-        // its health kept. For a character from SpawnFromCharacterFile (not the player: for the player the HUD's portrait
-        // and some views stayed on the old sheet; build a new body and MakePlayer instead). Cheaper than a new body.
-        // False: not such a character, or the file has no sheet.
+        // Swaps in the sheet from a .char file (its items, XP, skills, level...) in place: the same body, where it
+        // stands, its health kept. For a character from SpawnFromCharacterFile (not the player: for the player the
+        // HUD's portrait and some views stayed on the old sheet; build a new body and MakePlayer instead). Cheaper than
+        // a new body. False: not such a character, or the file has no sheet.
         [Preview("multiplayer: built for Co-op so far")] public bool ReplaceSheet(string path)
         {
             var body = Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();

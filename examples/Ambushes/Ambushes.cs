@@ -40,7 +40,7 @@ public sealed class Ambushes : WorksMod
             delay = -1;
             Spring();
         });
-        GameEvents.CharacterDied.Add(this, who =>
+        Combat.CharacterDied.Add(this, who =>
         {
             if (pack.Count == 0 || !pack.Contains(who)) return;
             if (pack.All(c => c.IsDead))

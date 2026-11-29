@@ -1,5 +1,5 @@
 // UnderRailWorks: the game's text feeds (the log at the bottom left: Combat and Chat), line by line.
-//   GameEvents.FeedLineAdded.Add(this, line => { if (line.In("Combat")) send(line.Encode()); });
+//   Notify.FeedLineAdded.Add(this, line => { if (line.In("Combat")) send(line.Encode()); });
 //   Notify.AddFeedLine(FeedLine.Decode(text));     // the same line in this game's feeds, as the game shows its own
 // The game's side: every line reaches the feeds through a96.a(b2h) (the feed service, aha): the feeds it goes to
 // (b2h.b(), "Combat" / "Chat"), its rich text (se(): rows of coloured runs) and whether it starts a new block (a()).
@@ -71,14 +71,11 @@ namespace UnderRailWorks
         }
     }
 
-    public static partial class GameEvents
-    {
-        // A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("FeedLineAdded");
-    }
-
     public static partial class Notify
     {
+        // A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("Notify.FeedLineAdded");
+
         // A line into this game's feeds, shown as the game shows its own (its font, wrapping, the feed tabs).
         [Preview("multiplayer: built for Co-op so far")] public static bool AddFeedLine(FeedLine line)
         {
@@ -119,7 +116,7 @@ namespace UnderRailWorks.Internal
 
         static void Adding_(b2h __0)
         {
-            if (Adding || !GameEvents.FeedLineAdded.Any || __0 == null) return;
+            if (Adding || !Notify.FeedLineAdded.Any || __0 == null) return;
             try
             {
                 var feeds = __0.b();
@@ -135,7 +132,7 @@ namespace UnderRailWorks.Internal
                     if (runs != null) foreach (var run in runs) { var pen = Pen.GetValue(run); r.Add(new FeedRun((string)RunText.GetValue(run), pen == null ? Color.White : (Color)PenColor.GetValue(pen))); }
                     line.Rows.Add(r);
                 }
-                GameEvents.FeedLineAdded.Run(h => h(line));
+                Notify.FeedLineAdded.Run(h => h(line));
             }
             catch (Exception ex) { Log.Write("feeds: " + ex.Message); }
         }

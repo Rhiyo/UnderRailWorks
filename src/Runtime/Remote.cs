@@ -4,7 +4,7 @@
 // so it can be set from outside).
 //   SaveGames.SaveNow("coop-host");  SaveGames.Load("coop-host");
 //   var c = World.ByEntityId(id);  c.PlaceAt(new Vector3(12.5f, 30, 0), facing);
-//   GameEvents.PlayerOrdering.Add(this, o => { if (o.Kind == PlayerOrderKind.Walk) { Send(o.X, o.Y); o.Cancel = true; } });
+//   Simulation.PlayerOrdering.Add(this, o => { if (o.Kind == PlayerOrderKind.Walk) { Send(o.X, o.Y); o.Cancel = true; } });
 //   Camera.Follow(myCharacter);  Simulation.Frozen = true;
 // The game's side (UnderRail 1.3.1.2):
 // - Saving: cnk.arg(folder) writes the save at once on the calling thread (the save workflow al1 queues the same call
@@ -123,8 +123,6 @@ namespace UnderRailWorks
             return false;
         }
 
-        // Swaps primary and secondary weapon (the X key: dcu.k()).
-        [Preview("multiplayer: built for Co-op so far")] public bool SwapWeapons() { var a = (Entity as c5x) == null ? null : ((c5x)Entity).GetAspect<amc>(); if (a == null || Simulation.Refuses("SwapWeapons")) return false; a.aa().Offense.k(); return true; }
         // Reloads the weapon in hand from its bag, as the AI does (d3k.a: ammo or a battery).
         public bool Reload() { var a = (Entity as c5x) == null ? null : ((c5x)Entity).GetAspect<amc>(); if (a == null || Simulation.Refuses("Reload")) return false; return d3k.a(a.aa(), a) != null; }
 
@@ -229,7 +227,7 @@ namespace UnderRailWorks
         }
     }
 
-    // What a player order (GameEvents.PlayerOrdering) is: walk, attack, talk, use, an ability, travel, end turn or
+    // What a player order (Simulation.PlayerOrdering) is: walk, attack, talk, use, an ability, travel, end turn or
     // other.
     [Preview("multiplayer: built for Co-op so far")] public enum PlayerOrderKind { Walk, Attack, Talk, Use, Ability, Travel, Other, EndTurn }
     // The player ordered their character to do something (a click on the world, the attack key). Cancel: it doesn't.
@@ -249,11 +247,6 @@ namespace UnderRailWorks
         public string ItemId { get; internal set; }
         public bool TargetsTile { get; internal set; }
         public bool TargetsSelf { get; internal set; }
-    }
-
-    public static partial class GameEvents
-    {
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("PlayerOrdering");
     }
 
     // Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
@@ -340,10 +333,30 @@ namespace UnderRailWorks
         }
     }
 
+    // A click on a mod's button (Simulation.ButtonNeedsTheRealGame): the mod that made it, and its text.
+    [Preview("multiplayer: built for Co-op so far")] public sealed class ButtonPress
+    {
+        internal ButtonPress() { }
+        // The id of the mod whose button it is.
+        public string Mod { get; internal set; }
+        // The button's text (Ui.PressButton finds it by mod and text).
+        public string Text { get; internal set; }
+    }
+
     // Frozen: nothing in the zone moves or acts by itself (no walking, attacks, AI, combat turns), while it is still drawn
     // and the UI works: for a world set from elsewhere (PlaceAt, Health).
     [Preview("multiplayer: built for Co-op so far")] public static partial class Simulation
     {
+        // On a copy of another game (IsMirror): a mod key the player pressed whose handler then tried to change the
+        // world (Works refused it here). For a multiplayer mod to do it in the real game (Keybinds.Replay there). Keys
+        // that only change this screen (a window, a minimap) aren't reported.
+        public static readonly Hook<Action<Keybind>> KeyNeedsTheRealGame = new Hook<Action<Keybind>>("Simulation.KeyNeedsTheRealGame");
+        // On a copy of another game (IsMirror): a mod button the player clicked whose handler was refused a world
+        // change: for a multiplayer mod to click it in the real game (Ui.PressButton there).
+        public static readonly Hook<Action<ButtonPress>> ButtonNeedsTheRealGame = new Hook<Action<ButtonPress>>("Simulation.ButtonNeedsTheRealGame");
+
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("Simulation.PlayerOrdering");
+
         public static bool Frozen { get; set; }
 
         // This game is a copy of another one, set from there (a co-op joiner's): Works' calls that change the world
@@ -379,7 +392,7 @@ namespace UnderRailWorks.Internal
     {
         static bool Order(bad __0)
         {
-            if (__0 == null || !GameEvents.PlayerOrdering.Any) return true;
+            if (__0 == null || !Simulation.PlayerOrdering.Any) return true;
             try
             {
                 var o = new PlayerOrder { Kind = PlayerOrderKind.Other };
@@ -410,7 +423,7 @@ namespace UnderRailWorks.Internal
                     var ch = e as c5x;
                     if (ch != null && ch.GetAspect<amc>() != null) o.Target = Character.Of(ch);
                 }
-                GameEvents.PlayerOrdering.Run(h => h(o));
+                Simulation.PlayerOrdering.Run(h => h(o));
                 return !o.Cancel;
             }
             catch (Exception ex) { Log.Write("player order: " + ex.Message); return true; }

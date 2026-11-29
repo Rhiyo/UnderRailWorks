@@ -584,7 +584,7 @@ public sealed partial class Coop
         });
         // The combat feed (the log at the bottom left) as the host's: its lines go to the joiners in the world, whose
         // copy runs no fight of its own to make them.
-        GameEvents.FeedLineAdded.Add(this, line =>
+        Notify.FeedLineAdded.Add(this, line =>
         {
             // Not the game's per-player item lines (acquired / lost: in Combat too): each player gets their own (GOT);
             // relayed, the joiners saw the host's items as theirs.
@@ -595,7 +595,7 @@ public sealed partial class Coop
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("FEED", text = text ?? line.Encode());
         });
         // The joiner's own weapon swap (X): done on the host (the game's swap needs no order: it's direct).
-        GameEvents.WeaponSwitching.Add(this, e =>
+        Combat.WeaponSwitching.Add(this, e =>
         {
             if (!inWorld || host == null || host.Closed || e.Character == null || !e.Character.IsPlayer) return;
             e.Cancel = true;
@@ -604,9 +604,9 @@ public sealed partial class Coop
         GameEvents.Update.Add(this, dt => { if (listener != null) { HostMirror(dt); HostSheets(dt); HostObjects(dt); } else if (centreOn != null) AfterPlayerChange(); });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, zone => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
-        // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the game
-        // goes back to the main menu (no game of its own starts); the Co-op window opens again there.
-        GameEvents.CharacterCreated.Add(this, e =>
+        // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the
+        // game goes back to the main menu (no game of its own starts); the Co-op window opens again there.
+        CharacterCreation.Accepted.Add(this, e =>
         {
             if (creatingHost)
             {
@@ -649,7 +649,7 @@ public sealed partial class Coop
         });
         GameEvents.ZoneLoaded.Add(this, (zone, first) => { if (loading && host != null) Simulation.Apply(Arrived); });
         // The joiner's orders go to the host: walking and attacking for now.
-        GameEvents.PlayerOrdering.Add(this, o =>
+        Simulation.PlayerOrdering.Add(this, o =>
         {
             if (!inWorld || host == null || host.Closed) return;
             o.Cancel = true;

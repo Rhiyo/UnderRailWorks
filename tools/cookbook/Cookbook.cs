@@ -80,7 +80,7 @@ public sealed class Cookbook : WorksMod
     #region Per-save data: plain values (strings, numbers, bools, lists, dictionaries) kept with each save
     void PerSave()
     {
-        GameEvents.CharacterDied.Add(this, who =>
+        Combat.CharacterDied.Add(this, who =>
         {
             if (!who.IsHostile) return;
             SaveData.Set("kills", SaveData.Get<double>("kills") + 1);
@@ -103,7 +103,7 @@ public sealed class Cookbook : WorksMod
     #region Refusing things: cancellable events (trade, containers, dialogs, crafting, equipping, leaving a zone)
     void Refuse()
     {
-        GameEvents.Equipping.Add(this, e => { if (e.Item.Kind == ItemKind.Armor && e.Character.Ability("Strength") < 4) { e.Cancel = true; Notify.OverPlayer("Too heavy"); } });
+        Equipment.Equipping.Add(this, e => { if (e.Item.Kind == ItemKind.Armor && e.Character.Ability("Strength") < 4) { e.Cancel = true; Notify.OverPlayer("Too heavy"); } });
         GameEvents.ZoneLeaving.Add(this, e => { if (Combat.InCombat) e.Cancel = true; });
     }
     #endregion
@@ -125,7 +125,7 @@ public sealed class Cookbook : WorksMod
         var r = Crafting.AddRecipe(this, "kit", "Field Kit", "Medicine", "consumables\\medicine\\healthhypo",
             RecipeSlot.Item("Bandages", "med.bandage", 10, 2), RecipeSlot.Item("Flare", "flare"));
         r.KnownByDefault = false;
-        GameEvents.QuestChanged.Add(this, (quest, state) => { if (state == QuestState.Completed) r.Learn(); });
+        Quests.Changed.Add(this, (quest, state) => { if (state == QuestState.Completed) r.Learn(); });
     }
     #endregion
 
@@ -135,7 +135,7 @@ public sealed class Cookbook : WorksMod
         var focus = StatusEffects.Add(this, "focus", "Focused", "+10 Guns.", "Status.PsiBoost", StatBonus.Skill("Guns", 10));
         var feat = Feats.Add(this, "steady", "Steady Hands", "+5 Guns, +5 Dodge.", new FeatRequirements { Level = 3 }, null,
             new[] { StatBonus.Skill("Guns", 5), StatBonus.Dodge(5) });
-        GameEvents.CombatStarted.Add(this, () => { if (World.Player.HasFeat(feat.Key)) focus.Apply(World.Player, 3); });
+        Combat.Started.Add(this, () => { if (World.Player.HasFeat(feat.Key)) focus.Apply(World.Player, 3); });
     }
     #endregion
 
@@ -269,16 +269,16 @@ public sealed class Cookbook : WorksMod
     #region Exported characters: data that travels with an export into a new game
     void Exports()
     {
-        GameEvents.CharacterExporting.Add(this, path => CharacterData.Set("title", "the Hunter"));
-        GameEvents.CharacterImported.Add(this, () => Notify.OverPlayer("Welcome back, " + CharacterData.Get<string>("title")));
+        CharacterCreation.Exporting.Add(this, path => CharacterData.Set("title", "the Hunter"));
+        CharacterCreation.Imported.Add(this, () => Notify.OverPlayer("Welcome back, " + CharacterData.Get<string>("title")));
     }
     #endregion
 
     #region Traps: change a disarm attempt's difficulty or stop it, see how it went, adjust detection
     void TrapsExample()
     {
-        GameEvents.TrapDisarming.Add(this, d => { if (d.Character.IsPlayer) d.Difficulty -= 5; });     // this attempt only
-        GameEvents.TrapDisarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.Recovered) Notify.OverPlayer("Got it back"); });
+        Traps.Disarming.Add(this, d => { if (d.Character.IsPlayer) d.Difficulty -= 5; });     // this attempt only
+        Traps.Disarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.Recovered) Notify.OverPlayer("Got it back"); });
         Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer) t.Score += 10; });
     }
     #endregion

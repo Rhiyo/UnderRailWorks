@@ -28,7 +28,7 @@ public sealed class DevTools : WorksMod
         var on = args.Where(a => a.StartsWith("-devtools-", StringComparison.OrdinalIgnoreCase)).ToList();
         Log.Info(on.Count == 0 ? "no launch options: nothing on (-devtools-quickchar [accept])" : "launch options: " + string.Join(" ", on.ToArray()) + (quickAccept ? " accept" : ""));
 
-        GameEvents.CharacterCreationOpened.Add(this, c =>
+        CharacterCreation.Opened.Add(this, c =>
         {
             if (!quickChar) return;
             Fill(c);

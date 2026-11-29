@@ -56,7 +56,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   fight first.
 - **Dropping on the ground** (`CoopLoot.cs`, `Mirror.cs`): the game drops into a loot bag on the dropper's tile
   (b3g.yb -> et5.a; one bag per tile, reused; a flotsam crate on water). A joiner's drop is cancelled there
-  (Works' ItemDropping: the item goes back to the bag) and done by the host (DROP -> Containers.DropOnGround); every
+  (Works' Items.Dropping: the item goes back to the bag) and done by the host (DROP -> Containers.DropOnGround); every
   loot bag on the host's ground goes to joiners as BAG with the same id and its items, again when they change. Before
   this, a joiner's drop made a bag on their copy only and the item was gone for good. Empty bags stay as entities on
   both sides (not drawn). The display name ("Stuff") isn't the template ("DroppedItem").
@@ -84,7 +84,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   toggle, so lights follow; lock locked/open) and objects gone (OBJGONE), per zone (the zone id goes with them: a
   host that moved on doesn't empty the zone a joiner is still in; that bug took the intro's elevator and triggers).
 - **Monitors (Nov 28 2026):** the game shows a monitor's camera view only to the player (bx4.cr). A joined character's
-  use goes to its player (VIEW; Works' GameEvents.MonitorViewing, Monitors.Show/Close), like conversations go to all.
+  use goes to its player (VIEW; Works' Monitors.Viewing, Monitors.Show/Close), like conversations go to all.
 - **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game
   window open and no conversation: exporting the player closes the game's windows; it broke a deal in the shop test).
 - **Lockpicking:** lockpicks open mechanical locks only (the dgg zone's doors are electronic: hacking, Haxxor); in game

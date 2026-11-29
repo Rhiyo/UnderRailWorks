@@ -34,7 +34,7 @@ public sealed partial class Coop
         LoadShop();
         // Joiner: points spent on the character screen are the host's to spend (its rules, its copy): the totals
         // chosen go as LEVELUP when the screen is accepted.
-        GameEvents.LevelUpAccepted.Add(this, me =>
+        Progression.LevelUpAccepted.Add(this, me =>
         {
             if (host == null || !inWorld || me == null || me != followed) return;
             var abilities = string.Join(";", me.AbilityNames.Select(n => n + "=" + me.BaseAbility(n)).ToArray());
@@ -192,10 +192,10 @@ public sealed partial class Coop
                 if (w.Length > 2)
                 {
                     // The open shop: closed first (the offers go back where they came from, as the game's Close does),
-                    // so nothing offered from the old stock outlives it; reopened by the SHOP that follows.
-                    // The open shop's new stock: the merchant's side of the offer goes (it was picked from the old stock;
-                    // left there, it could be bought twice). This player's own offer stays.
-                    if (w[1] == shopOpen && World.IsTrading) Trade.ClearMerchantOffer();
+                    // so nothing offered from the old stock outlives it; reopened by the SHOP that follows. The open
+                    // shop's new stock: the merchant's side of the offer goes (it was picked from the old stock; left
+                    // there, it could be bought twice). This player's own offer stays.
+                    if (w[1] == shopOpen && Trade.IsOpen) Trade.ClearMerchantOffer();
                     stocks[w[1]] = w[2]; ApplyStock(w[1]);
                 }
                 return true;
@@ -207,7 +207,7 @@ public sealed partial class Coop
                 if (lootPending > 0) { lootPending = 0; var me = World.Player; if (me != null && me == followed) lastSign = SignOf(me); }
                 return true;
             }
-            case "SHOPEND": if (shopOpen != null && World.IsTrading) Trade.Close(); shopOpen = null; return true;
+            case "SHOPEND": if (shopOpen != null && Trade.IsOpen) Trade.Close(); shopOpen = null; return true;
         }
         return false;
     }

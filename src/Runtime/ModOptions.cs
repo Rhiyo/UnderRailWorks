@@ -14,7 +14,7 @@ namespace UnderRailWorks
 {
 
 // A mod's settings page in Options -> Works: headings, tick boxes, choices, sliders and buttons.
-public sealed class ModPage
+sealed class ModPage
 {
     internal readonly t1 Options;
     internal readonly cvh Page;
@@ -259,7 +259,7 @@ public sealed class ModPage
 }
 
 // The Works tab of the game's Options window (Options -> Works), where each mod's settings page (ModPage) is shown.
-public static class ModOptions
+static class ModOptions
 {
     sealed class Entry { public Action<ModPage> Build; public Action Changed; public Action<string, SettingsEdit> Edited; }
     static readonly Dictionary<string, Entry> Pages = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);

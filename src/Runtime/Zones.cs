@@ -23,6 +23,10 @@ namespace UnderRailWorks
 {
     public static partial class Zones
     {
+        // A character other than the player is about to take a zone exit (which changes the zone for the whole game, as
+        // the player's would): Who, From, To, Entry. Cancel: nothing happens.
+        public static readonly Hook<Action<ZoneLeave>> CharacterLeaving = new Hook<Action<ZoneLeave>>("Zones.CharacterLeaving");
+
         sealed class Entry { public WorksMod Mod; public string Id, Name, Like, Folder; }
         static readonly Dictionary<string, Entry> added = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 

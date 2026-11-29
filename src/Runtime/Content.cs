@@ -82,6 +82,9 @@ public sealed class QuestInfo
 // Quests: every quest the game knows, mods' new ones, and starting, completing and failing them.
 public static class Quests
 {
+    // A quest changed state (started, completed, failed): its id and new state.
+    public static readonly Hook<Action<string, QuestState>> Changed = new Hook<Action<string, QuestState>>("Quests.Changed");
+
     static readonly HashSet<string> modQuests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     internal static IEnumerable<string> ModQuestIds { get { return modQuests; } }
     internal static bool IsModQuest(string id) { return id != null && modQuests.Contains(id); }

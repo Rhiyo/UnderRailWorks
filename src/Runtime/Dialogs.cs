@@ -145,6 +145,15 @@ public sealed class DialogBuilder
 
 public static partial class Dialogs
 {
+    // A conversation about to open (Cancel, or change Name to open another). Not combat barks.
+    public static readonly Hook<Action<DialogStart>> Starting = new Hook<Action<DialogStart>>("Dialogs.Starting");
+    // A conversation opened (its name, and the character talked to) / closed (its name).
+    public static readonly Hook<Action<string, Character>> Started = new Hook<Action<string, Character>>("Dialogs.Started");
+    public static readonly Hook<Action<string>> Ended = new Hook<Action<string>>("Dialogs.Ended");
+    // Every line any conversation shows (the player's own, or one held through TalkAs): who holds it, the line, the
+    // answers. For showing it elsewhere (co-op players listening, a log). Dialogs.Ended when it closes.
+    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<TalkLine>> LineShown = new Hook<Action<TalkLine>>("Dialogs.LineShown");
+
     static readonly Dictionary<string, Action<DialogBuilder>> defined = new Dictionary<string, Action<DialogBuilder>>(StringComparer.OrdinalIgnoreCase);
     static readonly ConditionalWeakTable<b0b, string> overrides = new ConditionalWeakTable<b0b, string>();
 
@@ -218,10 +227,10 @@ public static partial class Dialogs
         string over;
         if (target != null && overrides.TryGetValue(target, out over)) name = over;
         if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
-        if (GameEvents.DialogStarting.Any && name != null && !barkMode)
+        if (Dialogs.Starting.Any && name != null && !barkMode)
         {
             var e = new DialogStart { Name = name, With = target == null ? null : Character.Of(target) };
-            GameEvents.DialogStarting.Run(h => h(e));
+            Dialogs.Starting.Run(h => h(e));
             if (e.Cancel) { result = false; return false; }
             name = e.Name;     // a handler may send it to another dialog
         }

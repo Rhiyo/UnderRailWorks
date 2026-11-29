@@ -8,6 +8,18 @@ Done (Nov 13): the API check (locked at GitHub releases only, docs/Versioning.md
 for parts not ready to freeze, the implicit public constructors, Cancellable everywhere, owner-less registrations,
 Func hooks turned into argument objects, the obvious duplicates made internal. Still to decide:
 
+- [x] **Design review fixes** (Nov 30, an independent read of the whole API): `ModOptions` / `ModPage` internal;
+  duplicates merged (`SwapWeapons` into `SwitchWeapons`, `RemoveFromWorld` into `World.Despawn`, `World.OpenTrade` /
+  `IsTrading` into `Trade.Open` / `IsOpen`, `Items.Paths` into `Items.All()`, `GameClock.InTurnBasedCombat` into
+  `Combat.InCombat`); `Progression.CanLevelUp` -> `BelowLevelCap`; 54 events moved from `GameEvents` to their areas
+  (old names kept as [Obsolete]); the NeedsTheRealGame C# events -> hooks on `Simulation`. Rules for new API:
+  API-RULES.md, the `works-api-change` skill, checks in apidoc.py (tools/apidoc/exceptions.txt: what predates them).
+- [ ] **From the same review, to decide before 1.0:** World's new-game and session functions (about 15) into a class
+  of their own; argument objects for the 48 older events that pass loose values (tools/apidoc/exceptions.txt
+  [loose-events]); merging the death events (`Combat.Dying`, `CharacterDying`, `CharacterDied`), the two XP ones and
+  the two level-up ones; merchant members off `Character` into `character.Merchant`.
+- [ ] **A comment-accuracy pass**: each public comment checked against its code (the review looked at design, not
+  that), and the 671 members without a description (exceptions.txt [undocumented]) written.
 - [ ] **When to call it 1.0.** Raise `WorksApi.Major`/`Minor` to 1.0 (WorksMod.cs) and every shipped mod's
   `"works"` to "1.0" (one sed), and release; from then on the build refuses breaking changes.
 - [x] **Release notes** (Nov 29): 0.0.1's for Works and the four mods in tools/release-notes/.
@@ -19,8 +31,8 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
 - [x] **Two save-data stores**: `WorksMod.Data` removed (Nov 14); `SaveData` (and CharacterData) is the one store.
 - [x] **Overlapping names** (Nov 14): `Interface.Scale` -> `Interface.PixelsPerUnit` (Ui.Scale is the game's size
   tier, a different number). Kept on purpose: `Hud.WhenReady` (runs now if the HUD exists, then on every
-  HudCreated: not the same as HudCreated), `World.Despawn` (stable) beside the preview `Character.RemoveFromWorld`,
-  `GameEvents.Dying` (preview, cancellable) beside `CharacterDying` / `CharacterDied` (to merge when Dying leaves preview).
+  HudCreated: not the same as HudCreated), `Combat.Dying` (preview, cancellable) beside `CharacterDying` /
+  `CharacterDied` (to merge when Dying leaves preview). `Character.RemoveFromWorld` merged into `World.Despawn` (Nov 30).
 - [x] **Naming consistency** (Nov 14, before any release, so renamed outright): registering is `Add` everywhere
   (Keybinds.Add, Icons.Add, Items.Add / Items.Added, Dialogs.Add / Dialogs.Exists, Quests.Add, StatusEffects.Add,
   which replaces ModStatuses.Define); US spelling as .NET (Color, Center, LeveledUp: Camera.Center,

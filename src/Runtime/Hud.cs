@@ -563,6 +563,10 @@ static class WindowSideHooks
 // The barter window: whether it is open, its merchant and offers, and the deal events.
 public static partial class Trade
 {
+    // The barter screen is about to open with a merchant (Cancel: it doesn't) / opened.
+    public static readonly Hook<Action<TradeStart>> Opening = new Hook<Action<TradeStart>>("Trade.Opening");
+    public static readonly Hook<Action<Character>> Opened = new Hook<Action<Character>>("Trade.Opened");
+
     // Opens barter between the player and a merchant (a character with a store); false otherwise.
     public static bool Open(Character merchant)
     {
@@ -626,6 +630,11 @@ public sealed class StatusEffect
 // Status effects: every code, mods' own effects, and applying one to a character.
 public static class StatusEffects
 {
+    // A status effect is about to be applied (set Cancel to refuse it), was applied, or was removed (also on expiry).
+    public static readonly Hook<Action<StatusChange>> Applying = new Hook<Action<StatusChange>>("StatusEffects.Applying");
+    public static readonly Hook<Action<StatusChange>> Applied = new Hook<Action<StatusChange>>("StatusEffects.Applied");
+    public static readonly Hook<Action<StatusChange>> Removed = new Hook<Action<StatusChange>>("StatusEffects.Removed");
+
     // A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows
     // ("Status.Poison", "Status.PsiBoost", "Status.5"..., or one from Icons.Add).
     public static ModStatus Add(WorksMod mod, string id, string name, string description, string icon, params StatBonus[] bonuses)

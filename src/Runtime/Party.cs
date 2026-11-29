@@ -25,6 +25,9 @@ namespace UnderRailWorks
     // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
     public static class Party
     {
+        // A travelling follower arrived in the new zone with the player: (the new character, the one left behind).
+        public static readonly Hook<Action<Character, Character>> FollowerArrived = new Hook<Action<Character, Character>>("Party.FollowerArrived");
+
         sealed class Rule { public string Mod; public PartyNeed Need; public string Key; public float Distance; }
         static readonly List<Rule> rules = new List<Rule>();
         static readonly Dictionary<Character, string> others = new Dictionary<Character, string>();
@@ -56,8 +59,9 @@ namespace UnderRailWorks
         internal static Character Begin(Character who) { var before = acting; acting = who != null && !who.IsPlayer && Contains(who) ? who : before; return before; }
         internal static void End(Character before) { acting = before; }
 
-        // A multiplayer mod: who reached a level on another machine; GameEvents.LeveledUp runs here with them as the player.
-        [Preview("multiplayer: built for Co-op so far")] public static void LeveledUp(Character who, int level) { if (GameEvents.LeveledUp.Any) As(who, () => GameEvents.LeveledUp.Run(h => h(level))); }
+        // A multiplayer mod: who reached a level on another machine; Progression.LeveledUp runs here with them as the
+        // player.
+        [Preview("multiplayer: built for Co-op so far")] public static void LeveledUp(Character who, int level) { if (Progression.LeveledUp.Any) As(who, () => Progression.LeveledUp.Run(h => h(level))); }
 
         // The map's player-only triggers also fire for the party's other members: story and quest triggers, trigger barks,
         // dialog and music areas, the scripted triggers marked player-only (the game's ya triggers on stepping in, out and

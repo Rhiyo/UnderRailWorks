@@ -2,8 +2,9 @@
 // - Using a powered monitor (akr.mz) starts the user's viewing activity and posts nq(user, monitor); the activity's end
 //   posts ehk(user, monitor). The HUD's handler (bx4.cr) opens the view (dka.a(user, monitor)) or closes it
 //   (dka.anb()) only when the user is the player: anyone else's use shows nothing anywhere.
-// MonitorViewing tells mods about anyone's (from the handler, before its player check); Show / Close open and close the
-// game's view for the player (a copy showing what its player's character watches in another game: Simulation.Apply).
+// Monitors.Viewing tells mods about anyone's (from the handler, before its player check); Show / Close open and close
+// the game's view for the player (a copy showing what its player's character watches in another game:
+// Simulation.Apply).
 using System;
 using System.Reflection;
 using UnderRailWorks.Internal;
@@ -14,6 +15,9 @@ namespace UnderRailWorks
     [Preview("multiplayer: built for Co-op so far")]
     public static class Monitors
     {
+        // Someone started (true) or stopped (false) watching a monitor's camera view (the player or anyone else).
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character, WorldObject, bool>> Viewing = new Hook<Action<Character, WorldObject, bool>>("Monitors.Viewing");
+
         // The game's camera view of this monitor, for the player. False: not a monitor, or no game screen.
         public static bool Show(WorldObject monitor)
         {
@@ -31,11 +35,6 @@ namespace UnderRailWorks
         }
     }
 
-    public static partial class GameEvents
-    {
-        // Someone started (true) or stopped (false) watching a monitor's camera view (the player or anyone else).
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character, WorldObject, bool>> MonitorViewing = new Hook<Action<Character, WorldObject, bool>>("MonitorViewing");
-    }
 }
 
 namespace UnderRailWorks.Internal
@@ -49,13 +48,13 @@ namespace UnderRailWorks.Internal
         }
         static void Event(epm __0)
         {
-            if (__0 == null || !GameEvents.MonitorViewing.Any) return;
+            if (__0 == null || !Monitors.Viewing.Any) return;
             try
             {
                 bool start = __0 is nq; if (!start && !(__0 is ehk)) return;
                 var who = __0.d() == null ? null : Character.Of(__0.d());
                 var monitor = __0.c() == null ? null : new WorldObject((c5x)__0.c().a8());
-                if (who != null && monitor != null) GameEvents.MonitorViewing.Run(hk => hk(who, monitor, start));
+                if (who != null && monitor != null) Monitors.Viewing.Run(hk => hk(who, monitor, start));
             }
             catch (Exception ex) { PatchGuard.Failed("MonitorHooks.Event", ex); }
         }

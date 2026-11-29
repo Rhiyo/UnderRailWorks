@@ -24,6 +24,9 @@ namespace UnderRailWorks
 // A character's bag: its items and money, adding, counting and taking items.
 public sealed class Inventory
 {
+    // An item went into the player's bag (any way: loot, trade, reward).
+    public static readonly Hook<Action<Item>> ItemAdded = new Hook<Action<Item>>("Inventory.ItemAdded");
+
     readonly Func<efk> owner;
     internal Inventory(Func<efk> owner) { this.owner = owner; }
 
@@ -361,7 +364,7 @@ public static partial class World
             try { c.Health = Math.Min(c.MaxHealth, t.Health); } catch { }
             SetFollow(c, p, t.Distance, true);
             Log.Write("follow: " + t.Name + " arrived with the player");
-            if (GameEvents.FollowerArrived.Any) GameEvents.FollowerArrived.Run(h => h(c, t.Old));
+            if (Party.FollowerArrived.Any) Party.FollowerArrived.Run(h => h(c, t.Old));
         }
     }
     static readonly Dictionary<b0b, Follow> followers = new Dictionary<b0b, Follow>();     // by entity
@@ -402,15 +405,25 @@ public static partial class World
         }
     }
 
-    // Removes a spawned (or placed) character from the world now.
-    public static void Despawn(Character c)
+    // Takes a character out of the world now. One a mod spawned or placed also loses its placement (it doesn't come
+    // back on the next visit); any other is removed as the game removes one (c5x.w(), an()). Never the player.
+    // False: nothing was removed (no such character in the world, the player, or refused on a copy of another game).
+    public static bool Despawn(Character c)
     {
-        if (c == null) return;
+        if (c == null) return false;
         var kv = placed.FirstOrDefault(x => x.Value == c.Entity);
-        if (kv.Key == null) return;
-        placed.Remove(kv.Key);
-        lock (placements) placements.RemoveAll(x => x.Id == kv.Key && x.Temporary);
-        if (kv.Value.Area != null) kv.Value.an();
+        if (kv.Key != null)
+        {
+            placed.Remove(kv.Key);
+            lock (placements) placements.RemoveAll(x => x.Id == kv.Key && x.Temporary);
+            if (kv.Value.Area == null) return false;
+            kv.Value.an();
+            return true;
+        }
+        var e = c.Entity as c5x;
+        if (e == null || e.IsPlayer || e.Area == null || Simulation.Refuses("Despawn")) return false;
+        e.w(); e.an();
+        return true;
     }
 
     // Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object.

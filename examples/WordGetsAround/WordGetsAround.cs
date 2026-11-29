@@ -48,8 +48,9 @@ public sealed class WordGetsAroundMod : WorksMod
     public override void Load()
     {
         config = GetConfig<WordGetsAroundConfig>();
-        // Kills by the player's side: counted while the game runs, kept in a plain variable (saved, ignored by the stock game).
-        GameEvents.CharacterDied.Add(this, c =>
+        // Kills by the player's side: counted while the game runs, kept in a plain variable (saved, ignored by the
+        // stock game).
+        Combat.CharacterDied.Add(this, c =>
         {
             if (c != null && c.IsCharacter && !c.IsPlayer && c.AttitudeToPlayer == Attitude.Hostile && Variables.Global.Available)
                 Variables.Global.Set(Kills, Variables.Global.Get(Kills, 0) + 1);

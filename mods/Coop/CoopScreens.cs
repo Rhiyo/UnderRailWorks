@@ -39,16 +39,16 @@ public sealed partial class Coop : IPlayerScreens
     // again as that player and its changes happen in the real game.
     void LoadKeys()
     {
-        Keybinds.NeedsTheRealGame += k =>
+        Simulation.KeyNeedsTheRealGame.Add(this, k =>
         {
             if (host == null || host.Closed || !inWorld || k.ModId == Id) return;
             host.Send("KEY", k.ModId, k.KeyId);
-        };
+        });
     }
 
     void LoadButtons()
     {
-        Ui.ButtonNeedsTheRealGame += (mod, text) => { if (host != null && !host.Closed && inWorld && mod != Id) host.Send("BUTTON", mod, text); };
+        Simulation.ButtonNeedsTheRealGame.Add(this, b => { if (host != null && !host.Closed && inWorld && b.Mod != Id) host.Send("BUTTON", b.Mod, b.Text); });
     }
 
     void ButtonFrom(Seat seat, string[] w)

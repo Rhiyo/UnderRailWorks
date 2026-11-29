@@ -133,12 +133,11 @@ namespace UnderRailWorks
         // Lines added to item tooltips (every window that shows them).
         public static void ModifyTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
 
-        // Every item path in the game's data (and the mods' defined ones), optionally of one kind.
+        // Every item path (as Inventory.Add takes them, e.g. "oddities\\abominationbrain"): the game's data, sorted,
+        // then the mods' defined ones (Items.Added); optionally only one kind. A copy: changing it changes nothing.
         public static IList<string> All(ItemKind? kind = null)
         {
-            var root = System.IO.Path.Combine(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), "rules", "items");
-            var paths = (System.IO.Directory.Exists(root) ? System.IO.Directory.GetFiles(root, "*.item", System.IO.SearchOption.AllDirectories)
-                .Select(f => f.Substring(root.Length + 1, f.Length - root.Length - 6).Replace('/', '\\')) : Enumerable.Empty<string>()).Concat(ItemHooks.Defined.Keys);
+            var paths = GamePaths.Concat(ItemHooks.Defined.Keys);
             if (kind == null) return paths.ToList();
             return paths.Where(p => { bk3 d; try { d = ez2.b(p); } catch { d = null; } return d != null && Item.KindOf(d) == kind; }).ToList();
         }

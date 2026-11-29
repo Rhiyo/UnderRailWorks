@@ -29,13 +29,13 @@ public sealed class StatusBoard : WorksMod
     {
         config = GetConfig<StatusBoardConfig>();
         board = HudText.Add(this, "Status Board", HudAnchor.Top, 0, 10);
-        GameEvents.StatusRemoved.Add(this, s =>
+        StatusEffects.Removed.Add(this, s =>
         {
             if (!config.AnnounceEnd || s.Character == null || !s.Character.IsPlayer || string.IsNullOrEmpty(s.Name)) return;
             Notify.OverPlayer(s.Name + " wore off");
             Dirty = true;
         });
-        GameEvents.StatusApplied.Add(this, s => Dirty = true);
+        StatusEffects.Applied.Add(this, s => Dirty = true);
         GameEvents.Update.Add(this, seconds =>
         {
             since += seconds;

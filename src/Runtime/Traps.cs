@@ -3,8 +3,8 @@
 // recovers the trap item, <= difficulty - 15 sets it off ("Critical failure!"), anything between fails. Spotting a trap
 // uses a detection score (qw.a(efk): max(Detection x 0.75, Detection x 0.5 + Traps x 0.75)) against the trap's
 // detection difficulty, every couple of seconds.
-//   GameEvents.TrapDisarming.Add(this, d => { if (d.Character.HasFeat(feat.Key)) d.Difficulty -= 10; });
-//   GameEvents.TrapDisarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.CriticalFailure) Notify.OverPlayer("Ouch"); });
+//   Traps.Disarming.Add(this, d => { if (d.Character.HasFeat(feat.Key)) d.Difficulty -= 10; });
+//   Traps.Disarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.CriticalFailure) Notify.OverPlayer("Ouch"); });
 //   Traps.ModifyDetection.Add(this, t => { if (t.Who.IsPlayer) t.Score += 5; });
 using System;
 using System.Collections.Generic;
@@ -39,7 +39,7 @@ namespace UnderRailWorks
         public Trap Trap { get; internal set; }
     }
 
-    // Arguments of GameEvents.TrapDisarmed: who tried, the skill against the difficulty, and the outcome.
+    // Arguments of Traps.Disarmed: who tried, the skill against the difficulty, and the outcome.
     public sealed class TrapDisarmResult
     { internal TrapDisarmResult() { }
         public Character Character { get; internal set; }
@@ -47,14 +47,6 @@ namespace UnderRailWorks
         public int Skill { get; internal set; }
         public int Difficulty { get; internal set; }
         public DisarmOutcome Outcome { get; internal set; }
-    }
-
-    public static partial class GameEvents
-    {
-        public static readonly Hook<Action<TrapDisarm>> TrapDisarming = new Hook<Action<TrapDisarm>>("TrapDisarming");
-        public static readonly Hook<Action<TrapDisarmResult>> TrapDisarmed = new Hook<Action<TrapDisarmResult>>("TrapDisarmed");
-        // A character spotted a trap (its scan every couple of seconds; the player's included).
-        public static readonly Hook<Action<TrapSpotted>> TrapDetected = new Hook<Action<TrapSpotted>>("TrapDetected");
     }
 
     // A trap in the world (laid by a character or placed in the map).
@@ -85,6 +77,12 @@ namespace UnderRailWorks
     // Traps: the traps in the current zone, and characters' trap detection.
     public static class Traps
     {
+        // A disarm attempt is about to be decided (change its Difficulty, or Cancel) / was decided (the outcome).
+        public static readonly Hook<Action<TrapDisarm>> Disarming = new Hook<Action<TrapDisarm>>("Traps.Disarming");
+        public static readonly Hook<Action<TrapDisarmResult>> Disarmed = new Hook<Action<TrapDisarmResult>>("Traps.Disarmed");
+        // A character spotted a trap (its scan every couple of seconds; the player's included).
+        public static readonly Hook<Action<TrapSpotted>> Detected = new Hook<Action<TrapSpotted>>("Traps.Detected");
+
         // The traps in the current zone (all its areas).
         public static IList<Trap> InZone
         {
@@ -124,7 +122,7 @@ namespace UnderRailWorks.Internal
         static bool Disarming(ds __instance, ref dc4 __result, ref State __state)
         {
             __state = null;
-            if (!GameEvents.TrapDisarming.Any && !GameEvents.TrapDisarmed.Any) return true;
+            if (!Traps.Disarming.Any && !Traps.Disarmed.Any) return true;
             try
             {
                 var ctx = __instance.vg();
@@ -137,7 +135,7 @@ namespace UnderRailWorks.Internal
                 int difficulty = Get(trap);
                 var e = new TrapDisarm { Character = Character.Of(actor), Position = Character.Of(target).Position, Skill = data.Skills.Get<c0b>().g(), Difficulty = difficulty, OwnTrap = trap.a() == who };
                 __state = new State { Trap = trap, Difficulty = difficulty, Attempt = e };
-                if (GameEvents.TrapDisarming.Any) GameEvents.TrapDisarming.Run(h => h(e));
+                if (Traps.Disarming.Any) Traps.Disarming.Run(h => h(e));
                 if (e.Cancel) { __state = null; __result = dc4.c; return false; }
                 if (e.Difficulty != difficulty) Set(trap, e.Difficulty);     // for this attempt; put back in the finalizer
             }
@@ -152,7 +150,7 @@ namespace UnderRailWorks.Internal
             try
             {
                 Set(__state.Trap, __state.Difficulty);
-                if (__exception == null && GameEvents.TrapDisarmed.Any)
+                if (__exception == null && Traps.Disarmed.Any)
                 {
                     // As the game (ds): recovered only when the trap has an item to give back.
                     var item = __state.Trap == null ? null : __state.Trap.e();
@@ -160,7 +158,7 @@ namespace UnderRailWorks.Internal
                     var outcome = recoverable && (e.OwnTrap || e.Skill >= e.Difficulty + 20) ? DisarmOutcome.Recovered : e.OwnTrap || e.Skill >= e.Difficulty ? DisarmOutcome.Disarmed
                         : e.Skill <= e.Difficulty - 15 ? DisarmOutcome.CriticalFailure : DisarmOutcome.Failed;
                     var r = new TrapDisarmResult { Character = e.Character, Position = e.Position, Skill = e.Skill, Difficulty = e.Difficulty, Outcome = outcome };
-                    GameEvents.TrapDisarmed.Run(h => h(r));
+                    Traps.Disarmed.Run(h => h(r));
                 }
             }
             catch (Exception ex) { Log.Write("traps: " + ex.Message); }
@@ -173,7 +171,7 @@ namespace UnderRailWorks.Internal
         static void Scanning(amc __instance, List<ak1> __0, ref List<KeyValuePair<c5x, ed2>> __state)
         {
             __state = null;
-            if (!GameEvents.TrapDetected.Any || __0 == null) return;
+            if (!Traps.Detected.Any || __0 == null) return;
             try
             {
                 var id = ((b0b)__instance.a8()).qe();
@@ -199,7 +197,7 @@ namespace UnderRailWorks.Internal
                     if (!((HashSet<Guid>)SpottedBy.GetValue(kv.Value)).Contains(id)) continue;
                     if (who == null) who = Character.Of((b0b)__instance.a8());
                     var e = new TrapSpotted { Character = who, Position = Character.Of(kv.Key).Position, DetectDifficulty = (int)DetectField.GetValue(kv.Value), DisarmDifficulty = Get(kv.Value), Trap = new Trap { Entity = kv.Key, Aspect = kv.Value } };
-                    GameEvents.TrapDetected.Run(h => h(e));
+                    Traps.Detected.Run(h => h(e));
                 }
             }
             catch (Exception ex) { Log.Write("traps: " + ex.Message); }

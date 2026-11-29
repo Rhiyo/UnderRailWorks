@@ -1,7 +1,7 @@
 // Watchful Eyes: an UnderRailWorks mod. Open a container that isn't yours and it tells you before you take anything:
 // who would see the theft (and turn hostile), or that nobody is looking. The game gives no warning: the first item
 // taken in view of a guard starts a fight. Optionally the same for picking and hacking guarded locks. Built from Works'
-// API only (ContainerOpened, Container.Owned / Witnesses, Locks.ModifyAttempt).
+// API only (Containers.Opened, Container.Owned / Witnesses, Locks.ModifyAttempt).
 using System;
 using System.Linq;
 using UnderRailWorks;
@@ -22,7 +22,7 @@ public sealed class WatchfulEyes : WorksMod
     public override void Load()
     {
         config = GetConfig<WatchfulEyesConfig>();
-        GameEvents.ContainerOpened.Add(this, (c, who, first) =>
+        Containers.Opened.Add(this, (c, who, first) =>
         {
             if (!config.Containers || who == null || !who.IsPlayer || !c.Owned || c.IsOwner(who) || c.Items.Count == 0) return;
             var eyes = c.Witnesses(who);

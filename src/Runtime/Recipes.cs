@@ -3,7 +3,7 @@
 // type, saved in the save (PC1:B), so a mod blueprint learned the game's way would break the save for the stock
 // game. A mod recipe is Works' own instead: one blueprint object per recipe, added to the crafting window's lists
 // when the window builds them (eed.c), known per save in the mod's save data. Crafting it runs the game's own
-// crafting (skill checks, components used up, ItemCrafted).
+// crafting (skill checks, components used up, Crafting.Crafted).
 //   var r = Crafting.AddRecipe(this, "stim", "Field Stim", "Medicine", "consumables\\medicine\\healthhypo",
 //       RecipeSlot.Item("Syringe", "syringe", 20), RecipeSlot.Item("Herb", "cavehopperleg", 10, 2));
 //   r.Known = true;            // or r.Learn() from a quest, a book...

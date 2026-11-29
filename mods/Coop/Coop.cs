@@ -556,7 +556,7 @@ public sealed partial class Coop : WorksMod
                 Log.Info(c.Name + ": ability " + w[1] + (w[2].Length > 0 ? " (item " + w[2] + ")" : "") + " at " + w[3] + ": " + (ok ? "used" : "refused") + Points(c));
                 return ok ? "" : "can't do that now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
             }
-            case "SWAP": return c.SwapWeapons() ? "" : "can't swap weapons now";
+            case "SWAP": return c.SwitchWeapons() ? "" : "can't swap weapons now";
             case "RELOAD": return c.Reload() ? "" : "can't reload now";
             case "REVIVE": return ReviveNear(c);
             case "TALK": return w.Length > 1 ? Talk(c, w[1]) : "talk to whom?";

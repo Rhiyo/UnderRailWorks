@@ -237,7 +237,10 @@ MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/ApiSurface.exe" --docs "$WORKS
 mcs -nologo -out:"$HERE/build/ApiUse.exe" -r:"$CECIL" "$HERE/tools/apicheck/ApiUse.cs" || { echo "ApiUse didn't build" >&2; exit 1; }
 TESTED=(); for t in WorksTest HalfBroken OldButFine GameText GameTextUser Lantern Hologram; do TESTED+=("$HERE/build/Mods/$t/$t.dll"); done
 MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/ApiUse.exe" "$WORKS" "$HERE/build/api-coverage.txt" --tested "${TESTED[@]}" --shipped "$MODS_OUT"/*/*.dll "$HERE"/build/Mods/{Minimap,QuestTracker,WordGetsAround,DifficultyDial,AfterActionReport,ContractBoard,VendorDirectory,FairTrade,NeuralReallocation,MerchantLedger,StatusBoard,Loadouts,Pacing,WatchfulEyes,ThePit,Scanner,FieldMedic,BountyHunter,Beastmaster,Hunger,Ambushes,Scavenger,CharacterBuilder,HousePets,PackMule,WorkbenchPlanner,ShotBreakdown,StealthLens,SurveyPins,Gauntlet,Grudges,CollectorsChecklist}/*.dll || echo "build/api-coverage.txt not written" >&2
-python3 "$HERE/tools/apidoc/apidoc.py" >/dev/null || echo "docs/API.md not written" >&2
+# ...and the API rules (API-RULES.md): a new break of one fails the build.
+rules=0; python3 "$HERE/tools/apidoc/apidoc.py" >/dev/null || rules=$?
+if [ "$rules" -eq 3 ]; then echo "build.sh: the public API breaks a rule (above; API-RULES.md)" >&2; exit 1; fi
+[ "$rules" -eq 0 ] || echo "docs/API.md not written" >&2
 patchers "$OUT" UnderRailWorks-Patcher.exe underrailworks-patcher
 echo "Built $OUT"
 

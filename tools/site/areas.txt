@@ -9,7 +9,7 @@ WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModLog, ModMatch, Updates
 GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods
 
 [Settings & keys] A mod's settings page in Options -> Works, and its keybinds in the Controls tab.
-ModConfig, ModSettings, SettingsEdit, ModOptions, ModPage, WorksSettings, Keybind, Keybinds, NewGameOptions
+ModConfig, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, NewGameOptions
 HeaderAttribute, LabelAttribute, RangeAttribute, IncrementAttribute, TooltipAttribute, HiddenAttribute, ReloadRequiredAttribute
 EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 
@@ -64,4 +64,4 @@ Assets, Icons, Music, Sound, DataOverlay, ContentPack, PackArgs, ContentIndex, C
 
 [Multiplayer (preview)] What the Co-op mod is built on: sessions, players, mirrored screens and orders. May change.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind
-RemotePopup, CombatView, CombatFighter, TalkAs, TalkAs.AnswerLabel, TalkLine, TalkChoice, FeedLine, FeedRun
+ButtonPress, RemotePopup, CombatView, CombatFighter, TalkAs, TalkAs.AnswerLabel, TalkLine, TalkChoice, FeedLine, FeedRun

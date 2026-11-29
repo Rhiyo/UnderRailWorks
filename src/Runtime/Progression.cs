@@ -52,6 +52,15 @@ public sealed class XpGain
 
 public static partial class Progression
 {
+    // The player accepted the character screen after a level-up (the points they spent are in their character).
+    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<Character>> LevelUpAccepted = new Hook<Action<Character>>("Progression.LevelUpAccepted");
+    // The player levelled up (the level-up screen closed without Cancel): the new level.
+    public static readonly Hook<Action<int>> LeveledUp = new Hook<Action<int>>("Progression.LeveledUp");
+    // The player gained XP (before the game's own multipliers for the classic system are known: the amount given).
+    public static readonly Hook<Action<int>> ExperienceGained = new Hook<Action<int>>("Progression.ExperienceGained");
+    // Any character with a player sheet gained XP (the player, and characters like co-op partners): who, how much.
+    public static readonly Hook<Action<Character, int>> CharacterExperienceGained = new Hook<Action<Character, int>>("Progression.CharacterExperienceGained");
+
     public static readonly Hook<Action<XpNeeded>> ModifyXpNeeded = new Hook<Action<XpNeeded>>("ModifyXpNeeded");
     public static readonly Hook<Action<LevelPoints>> ModifyLevelPoints = new Hook<Action<LevelPoints>>("ModifyLevelPoints");
     public static readonly Hook<Action<XpGain>> ModifyExperience = new Hook<Action<XpGain>>("ModifyExperience");
@@ -65,8 +74,10 @@ public static partial class Progression
     }
     // The level cap of this game (the base game's, or the expansion's / custom difficulty's): c2h.a().
     public static int MaxLevel { get { return c2h.a(); } }
-    // The player can still level up (points freed now can be spent at a next level-up).
-    public static bool CanLevelUp { get { var p = World.Player; return p != null && p.IsCharacter && p.Level < c2h.a(); } }
+    // The player is below the level cap (MaxLevel), so points freed now can be spent at a later level-up. Not whether
+    // they have the XP for the next level: that's the player's Character.CanLevelUp.
+    public static bool BelowLevelCap { get { var p = World.Player; return p != null && p.IsCharacter && p.Level < c2h.a(); } }
+    [Obsolete("Renamed: Progression.BelowLevelCap (Character.CanLevelUp is whether the XP for the next level is there)")] public static bool CanLevelUp { get { return BelowLevelCap; } }
     public static bool Oddity { get { var p = World.Player; var d = p == null ? null : p.PlayerData; return d != null && d.e() == ExperienceSystem.Oddity; } }
 }
 

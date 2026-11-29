@@ -376,22 +376,22 @@ static class ContentPacks
                 bool? first = t.ContainsKey("firstVisit") ? Bool(t["firstVisit"]) : (bool?)null;
                 GameEvents.ZoneLoaded.Add(mod, (zone, firstVisit) => { if (match(f("zone"), zone) && (first == null || first == firstVisit)) fire(); }); break;
             case "questchanged":
-                GameEvents.QuestChanged.Add(mod, (quest, state) => { if (match(f("quest"), quest) && match(f("state"), state.ToString())) fire(); }); break;
+                Quests.Changed.Add(mod, (quest, state) => { if (match(f("quest"), quest) && match(f("state"), state.ToString())) fire(); }); break;
             case "levelup":
                 int min = Int(t, "level");
-                GameEvents.LeveledUp.Add(mod, level => { if (level >= min) fire(); }); break;
+                Progression.LeveledUp.Add(mod, level => { if (level >= min) fire(); }); break;
             case "itemadded":
-                GameEvents.ItemAdded.Add(mod, item => { if (match(f("item"), item.Code)) fire(); }); break;
+                Inventory.ItemAdded.Add(mod, item => { if (match(f("item"), item.Code)) fire(); }); break;
             case "equipped":
-                GameEvents.Equipped.Add(mod, e => { if (e.Character.IsPlayer && match(f("item"), e.Item.Code)) fire(); }); break;
+                Equipment.Equipped.Add(mod, e => { if (e.Character.IsPlayer && match(f("item"), e.Item.Code)) fire(); }); break;
             case "statusapplied":
-                GameEvents.StatusApplied.Add(mod, s => { if (s.Character != null && s.Character.IsPlayer && match(f("status"), s.Code)) fire(); }); break;
+                StatusEffects.Applied.Add(mod, s => { if (s.Character != null && s.Character.IsPlayer && match(f("status"), s.Code)) fire(); }); break;
             case "characterdied":
-                GameEvents.CharacterDied.Add(mod, c => { var want = f("character"); if (want == null || string.Equals(want, c.Key, StringComparison.OrdinalIgnoreCase) || string.Equals(want, c.Name, StringComparison.OrdinalIgnoreCase)) fire(); }); break;
+                Combat.CharacterDied.Add(mod, c => { var want = f("character"); if (want == null || string.Equals(want, c.Key, StringComparison.OrdinalIgnoreCase) || string.Equals(want, c.Name, StringComparison.OrdinalIgnoreCase)) fire(); }); break;
             case "dialogended":
-                GameEvents.DialogEnded.Add(mod, d => { if (match(f("dialog"), d)) fire(); }); break;
-            case "combatstarted": GameEvents.CombatStarted.Add(mod, fire); break;
-            case "combatended": GameEvents.CombatEnded.Add(mod, fire); break;
+                Dialogs.Ended.Add(mod, d => { if (match(f("dialog"), d)) fire(); }); break;
+            case "combatstarted": Combat.Started.Add(mod, fire); break;
+            case "combatended": Combat.Ended.Add(mod, fire); break;
             case "gameloaded": GameEvents.GameLoaded.Add(mod, fire); break;
             case "newgame": GameEvents.NewGame.Add(mod, fire); break;
             default: throw new FormatException("unknown trigger event \"" + on + "\"");

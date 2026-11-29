@@ -29,9 +29,9 @@ public sealed class NeuralReallocation : WorksMod
             int skills = SpentSkills(), abilities = SpentAbilities();
             d.Line("start", "Neural reallocation. I unwire what you've learned; you wire it back however you like at your next level-up. Skills: "
                     + config.SkillPrice + " charons. Abilities: " + config.AbilityPrice + " charons.")
-                .Option("Reallocate my skills (" + skills + " points, " + config.SkillPrice + " charons)", "skills", Condition.Code(() => skills > 0 && CanPay(config.SkillPrice) && Progression.CanLevelUp), Outcome.Code(RespecSkills))
-                .Option("Reallocate my abilities (" + abilities + " points, " + config.AbilityPrice + " charons)", "abilities", Condition.Code(() => abilities > 0 && CanPay(config.AbilityPrice) && Progression.CanLevelUp), Outcome.Code(RespecAbilities))
-                .Option("[At the level cap] Why can't you rewire me?", "capped", Condition.Code(() => !Progression.CanLevelUp))
+                .Option("Reallocate my skills (" + skills + " points, " + config.SkillPrice + " charons)", "skills", Condition.Code(() => skills > 0 && CanPay(config.SkillPrice) && Progression.BelowLevelCap), Outcome.Code(RespecSkills))
+                .Option("Reallocate my abilities (" + abilities + " points, " + config.AbilityPrice + " charons)", "abilities", Condition.Code(() => abilities > 0 && CanPay(config.AbilityPrice) && Progression.BelowLevelCap), Outcome.Code(RespecAbilities))
+                .Option("[At the level cap] Why can't you rewire me?", "capped", Condition.Code(() => !Progression.BelowLevelCap))
                 .Option("How does it work?", "how")
                 .Option("Not today.", Dialog.End);
             d.Line("capped", "Loose points get placed at your next level-up, and you've had your last. I'd be selling you an empty head.").Next("start");

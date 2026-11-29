@@ -255,7 +255,7 @@ Researched from the game's code (specs with file:line evidence), built in `Comba
   name check now also checks tables of lookups).
 - **Points**: `Character.SkillPoints / AbilityPoints / FeatPoints` (the player's unspent points, `e3q` g/h/j and
   b/d/f; the game only lets you spend them on its level-up screen), `SkillNames`.
-- **Merchants**: `World.Characters` (everyone in the zone), `Character.Stock`, `Markup`, `GameEvents.TradeOpened`,
+- **Merchants**: `World.Characters` (everyone in the zone), `Character.Stock`, `Markup`, `Trade.Opened`,
   `Character.MakeMerchant(store)` / `Placement.Store` (placed characters only: the merchant aspect plus the dialog
   aspect the barter screen takes, `aim(..., j7)`; without it the screen crashed), `Item.Value/Weight`.
 - **Text boxes**: `Ui.TextBox(width, maxLength)` -> `UiTextBox` (Text, Changed: checked once per update): the game's own
@@ -337,10 +337,10 @@ equipment, loot, stealth, AI, crafting, dialog patches, a content registry): see
 
 ## Status effect events, levels, per-save data, the content index (Nov 2026)
 
-- `GameEvents.StatusApplying` (set `Cancel` to refuse the effect), `StatusApplied`, `StatusRemoved` (removed, expired
+- `StatusEffects.Applying` (set `Cancel` to refuse the effect), `StatusApplied`, `StatusRemoved` (removed, expired
   or replaced): `br5.a(els, ...)` and `br5.c(els)`, which every removal goes through. Tested: Agility Boost applied,
   expired 15 s later (3 turns out of combat).
-- `GameEvents.LeveledUp(level)`: the character screen in level-up mode (`iw`, `a9m.b`) closed with Accept
+- `Progression.LeveledUp(level)`: the character screen in level-up mode (`iw`, `a9m.b`) closed with Accept
   (`amm.a(cku.a)`, the base class's close-with-result; Harmony must patch it there, not on iw). Tested.
 - (`WorksMod.Data`, plain values in the save's global variables `md_<mod>_<key>`, was removed before the first release
   (Nov 2026): one store for a mod's save data, `SaveData`. Unreleased builds' `md_` variables stay in old saves, unread.)
@@ -353,7 +353,7 @@ equipment, loot, stealth, AI, crafting, dialog patches, a content registry): see
 
 `Character.Equipment`: `[EquipSlot]` (Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon), `All`,
 `QuickSlots`, `Equip(item[, secondary])` (from the bag, the game's `bn.a` with Primary/Secondary: `None` equips
-nothing), `Unequip(slot)` (into the bag). `GameEvents.Equipped` / `Unequipped` for every slot change of any character
+nothing), `Unequip(slot)` (into the bag). `Equipment.Equipped` / `Unequipped` for every slot change of any character
 on the map (acd's private notifiers: `a(coh)` gets the **old** item, `b(coh)` the new one, because `c1.b()` is the
 old value). Tested: armour off and on twice, events in order, the bag consistent.
 
@@ -378,11 +378,11 @@ the mod line showed, and "@" returned to Bret's stock line with all his options.
 
 - `World.Containers` (the zone's `c7j` containers), `Container` (Items, Add stock items, Remove, Position, Searched,
   Lock, `Open()` for the player without walking or the lock).
-- `GameEvents.ContainerOpened(container, opener, firstTime)` (`c7j.mz`), `ItemTaken(container, item, taker)`
+- `Containers.Opened(container, opener, firstTime)` (`c7j.mz`), `ItemTaken(container, item, taker)`
   (`c7j.kl`), `LootGenerated(target)` (around `ery.mx`, which rolls each entity's loot once, at its first deploy:
   first zone visit or spawn; the loot is saved, so only stock items may be added).
 - `Lock` (Locked, Kind, Difficulty, Pickable, KeyCode, `TryPick(character)`), `Locks.ModifyAttempt` (Bonus or
-  Force), `GameEvents.LockAttempted` (around `d2b.a(amc, LockType, int)`: no dice, skill + tool bonus vs difficulty).
+  Force), `Locks.Attempted` (around `d2b.a(amc, LockType, int)`: no dice, skill + tool bonus vs difficulty).
 - `Container.Owned`, `IsOwner(character)`, `Witnesses(thief)`: the game's theft rule without running it (`c3g.a(amc)`
   is not a check: it provokes; the owner test is `c3g.a(efk)`; protectors are `c3g.g()` ids and `c3g.d()` factions,
   and in mode `c2n.b` only those in the area whose vision `bm6.b(thief, false)` sees the thief count).
@@ -560,10 +560,10 @@ From `~/UnderRailWorks-research/specs/clock-items-crafting.md` (not committed):
   rest, hunger or fatigue.
 - `Items.Use(user, item, target)`: the item's first capability (`Definition.a2()[0].Value`) through a proxy
   (`ecf.a`) queued with `cp.b`, as the game's AI uses bandages; AP, cooldowns and the game's checks apply.
-  `GameEvents.ItemUsing` (cancellable; prefix on `cp.a(eu7, c5x, object)`, every user, NPCs too) and `ItemUsed`
+  `Items.Using` (cancellable; prefix on `cp.a(eu7, c5x, object)`, every user, NPCs too) and `ItemUsed`
   (postfix on `dea.dt()` of a consumable's action `a62`, the stack already taken).
-- `GameEvents.ItemCrafted` (postfix `ahu.i()`: the blueprint's name, the items).
-- `GameEvents.ItemStolen` / `CaughtStealing` (`rc.a(coh)` / `rc.a()`), `Stealing.ModifySuspicion` (`b87.a(efk,
+- `Crafting.Crafted` (postfix `ahu.i()`: the blueprint's name, the items).
+- `Stealing.Stolen` / `CaughtStealing` (`rc.a(coh)` / `rc.a()`), `Stealing.ModifySuspicion` (`b87.a(efk,
   efk, coh, double)`: per item; also the window's preview every frame; caught at 1.5 in all, no dice).
 - `Crafting.All` (119 blueprints: id, name, category), `Crafting.Known`, `Crafting.Learn(id or name)` (`e3q.b(Type)`,
   stock blueprints only). `Stealing.Pickpocket(thief, victim)` (the Pickpocket ability `eag` through a proxy, as
@@ -701,12 +701,12 @@ HasFeat checks).
 
 ## Cancellable events (Nov 2026)
 
-`GameEvents.TradeOpening` (prefix `dka.amw`), `ContainerOpening` (`c7j.mz`), `ItemTaking` (`c7j.kj`, the window's
+`Trade.Opening` (prefix `dka.amw`), `ContainerOpening` (`c7j.mz`), `ItemTaking` (`c7j.kj`, the window's
 "can remove"), `DialogStarting` (in the `dka.amu` prefix; `Name` can be changed to open another dialog; not barks),
 `Crafting` (`ahu.i`): a handler sets `Cancel`. With the earlier ones (StatusApplying, ItemUsing, Locks.ModifyAttempt,
 Ai.Acting) most player actions can be refused. Tested: trade, container and dialog refused.
 
-- `GameEvents.Equipping` (the player putting an item into a gear or quick slot): a prefix on the screen's move
+- `Equipment.Equipping` (the player putting an item into a gear or quick slot): a prefix on the screen's move
   `c69.a(source, target, item)` when the target is a `PlayerGearItemSlotControl<T>`; refused, the move doesn't start.
   **Trap, twice:** `c69.a` takes the item out of the source (`A_0.yd()`, inside its condition) *before* it asks the
   target (`A_1.ye`), so refusing anywhere inside the move loses the item: first in the data slot's check
@@ -777,7 +777,7 @@ Bounty Hunter (examples/BountyHunter) uses an ability with a character target, a
 NPC, a feat with requirements and a bonus, death events, money, a window with a list, translations and a decimal
 setting. Tested: mark a rathound (B), kill it, 12 charons paid, ledger (Y) with the translated texts. Found and fixed:
 - **Statuses are gone at CharacterDied** (measured: none left; the game clears them while the character dies). New
-  `GameEvents.CharacterDying(victim, killer)`: a prefix on the same death method (`amc.a(cwt, bool)`; Dead is already
+  `Combat.CharacterDying(victim, killer)`: a prefix on the same death method (`amc.a(cwt, bool)`; Dead is already
   set by the blow there); the killer is found by the blow's recorded Uid (`cwt.i.d`).
 - **HUD parts were keyed by name only**: two mods' "Abilities" bars knocked each other out of the stacking.
   `HudModPart.Key` = mod/name; HUD Layout uses it and takes over entries saved under the old "mod:<name>" keys.
@@ -897,12 +897,12 @@ The game exports the player at its end (a workflow step, `b7j` -> `d6f.arv()`) a
 player's `e3q`, date) in `My Games/Underrail/Characters/<name>.char`: BinaryFormatter with the save binder, read by a
 new game's Import (`e7u` dialog, `ajk.a(path)`; the creation screen `iw` takes `ajk.a` as its character). So an
 export follows the save rules: the stock game must read it.
-- Around `ajk.b(path)` (writing): `GameEvents.CharacterExporting(path)`, mod statuses stripped (and put back), and the
+- Around `ajk.b(path)` (writing): `CharacterCreation.Exporting(path)`, mod statuses stripped (and put back), and the
   mods' `CharacterData` (a SaveData section per mod, "character:<mod>", saved with the game) written to
   `<name>.char.works.json`.
 - `ajk.a(path)` postfix reads the side file; when the creation screen takes that character (`iw.a(object, el5)`), its
   data goes into the new game (the game makes its new-game state before the creation screen), and
-  `GameEvents.CharacterImported` fires when that game's first zone has loaded. Loading a save instead drops it.
+  `CharacterCreation.Imported` fires when that game's first zone has loaded. Loading a save instead drops it.
 - Mod feats travel inside the .char as their key (the stock game skips unknown keys, as in saves).
 - `World.ExportPlayer()` / `works.export`; `check-saves.sh --only` takes a .char (read as the import reads it).
 - Tested: a player with a mod feat and a mod status exported: the .char has the feat's key, no mod status, no Works
@@ -1006,12 +1006,12 @@ Tested: AbilityPoints=10 -> 10 points on the creation screen.
 `Character.Follow(leader, distance, travels: true)`: when the player leaves a zone (the a0l.a prefix, after
 ZoneLeaving), Works notes travelling followers that are its spawns (their Placement: blueprint, setup, name) and their
 health; when the next zone is ready they are spawned again next to the player, following, and
-`GameEvents.FollowerArrived(new, old)` lets mods swap their reference. Still never saved. Beastmaster's companion uses
+`Party.FollowerArrived(new, old)` lets mods swap their reference. Still never saved. Beastmaster's companion uses
 it. Tested: called a companion, travelled to lu-c1b: "Rathound arrived with the player", the HUD part still tracks it.
 
 ## Weapon switching (Nov 2026)
 
-`GameEvents.WeaponSwitching` (Character, ToSecondary; cancellable): prefix on `dcu.a(WeaponKey)`, the switch the
+`Combat.WeaponSwitching` (Character, ToSecondary; cancellable): prefix on `dcu.a(WeaponKey)`, the switch the
 player's X key, the AI's swap nodes (`Offense.k()` in the tactics) and scripts all use. `Character.UsingSecondaryWeapon`
 / `SwitchWeapons()`. Tested: X switched to secondary; refused, the switch back didn't happen.
 
@@ -1302,13 +1302,13 @@ work (0.1 ms), STA vs MTA, .NET tiered compilation and PGO, exceptions, the Map 
 
 ## Traps (Nov 2026)
 
-`GameEvents.TrapDisarming` (change Difficulty for this attempt, or Cancel), `GameEvents.TrapDisarmed` (Outcome:
+`Traps.Disarming` (change Difficulty for this attempt, or Cancel), `Traps.Disarmed` (Outcome:
 Disarmed, Recovered, Failed, CriticalFailure, worked out with the game's own comparisons in ds.fr: no dice), and
 `Traps.ModifyDetection` (postfix on qw.a(efk), the detection score; the character sheet shows it too). The difficulty
 change is written into the trap (ed2.d) for the call and put back in a finalizer. Tested in game: detection (a scan
 every 2-3 s, the score changed); the disarm hooks install, but a disarm wasn't played through (laying a trap by input
 in a test run didn't work out). Wired in WorksTest (`wt.trapslot` puts a trap in a quick slot).
-`GameEvents.TrapDetected`, `Traps.InZone` (Trap: Position, difficulties, KnownTo, Disarm). Tested through in game
+`Traps.Detected`, `Traps.InZone` (Trap: Position, difficulties, KnownTo, Disarm). Tested through in game
 (Nov 2026): lu-b22u has 5 map traps (found by scanning the map files for "TA0:D"; `wt.b22` travels there, `wt.traps`
 lists them and teleports next to one); spotted by the player within a second, `wt.disarm` (Trap.Disarm) queued the
 disarm, TrapDisarming lowered the difficulty to 0 and TrapDisarmed said Disarmed; the trap was gone after. With the
@@ -1328,7 +1328,7 @@ the game decides. What it took (each measured, don't redo):
 
 ## Reloading (Nov 2026)
 
-`GameEvents.Reloading` (cancellable: Character, Weapon, Ammo) and `GameEvents.Reloaded` (after a reload that loaded
+`Combat.Reloading` (cancellable: Character, Weapon, Ammo) and `Combat.Reloaded` (after a reload that loaded
 ammo), on the game's reload action nh.fr, which the player and NPCs' AI both use. The weapon is worked out as nh.fr
 does (its mode field: 0 the weapon in hand, 2 the target item, else the action's item). `Items.UseOn(user, item, Item
 target)` uses an item on another item (the game's use call takes any object as its target): ammo on a weapon reloads
@@ -1577,7 +1577,7 @@ Vendors, Planner). Rules: UI.md, "Sizes".
 
 ## Gauntlet, Grudges, Collector's Checklist; catalogue APIs (Nov 2026)
 
-- `Items.Paths` (every item path), `World.Blueprints` (every entity blueprint), `Progression.StudiedOddities` (the
+- `Items.All()` (every item path), `World.Blueprints` (every entity blueprint), `Progression.StudiedOddities` (the
   player's `e3q.m_h`: oddity code -> times studied, what the Oddities window counts), `Character.Blueprint`: entities
   don't keep their blueprint, so a best guess: the creature blueprint whose file name is the character's name in
   lower case without spaces ("Praetorian Bomber" -> ...\praetorianbomber; "Praetorian Enforcer" matches none).
@@ -1679,7 +1679,7 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
   `Character.TakeExitAt(x, y)` (ale.a(tile, trigger); the game then changes zone for everyone), `World.ExitTiles`,
   `World.Doors` (`Door.IsOpen` set quietly with passability, `Toggle`, `IsLocked`), `Container.EntityId`,
   `Inventory.Put(item)` (an existing item into a bag).
-- **The player's orders:** `GameEvents.PlayerOrdering` (tf.lj: every click order and the attack key; Kind Walk /
+- **The player's orders:** `Simulation.PlayerOrdering` (tf.lj: every click order and the attack key; Kind Walk /
   Attack / Talk / Use / Ability / Travel, the tile, Target, TargetEntityId; Cancel).
 - **A world shown from elsewhere:** `Simulation.Frozen` (ix.a runs walking only: em1 / qy / bpr / dnf / bsz;
   crp.aho skipped), `Camera.Follow(character)` (dka.akx().ae0).
@@ -1708,10 +1708,10 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
 
 ### Multiplayer support, round 2 (2026-11-12)
 - **Trading:** `Item.Pack/Unpack` (items with the game's own serializer and binder, eoq + dds: every detail kept),
-  `Character.SetStock` / `StoreName`, `World.OpenTrade(merchant)` (dka.amw), `World.IsTrading`.
+  `Character.SetStock` / `StoreName`, `Trade.Open(merchant)` (dka.amw), `Trade.IsOpen`.
 - **Experience:** XP is hooked where a player sheet takes it, `e3q.c(int)` (the player's own path, awq.a for kills,
   quests and the console, never went through amc.a); `Progression.ModifyExperience` now says `Who`, `Reason` (from
-  awq.a / amc.a) and `FromOddity` ("studying an oddity: ..."); `GameEvents.CharacterExperienceGained(character, xp)`;
+  awq.a / amc.a) and `FromOddity` ("studying an oddity: ..."); `Progression.CharacterExperienceGained(character, xp)`;
   `GiveExperience` works for any player sheet.
 - **Sight:** `Character.CanSee(other)` (the game's field of view, walls and all: bm6.a(tile); wider than the sight range: an NPC's is at least 10 tiles), `Character.SightRange` (the sheet's: the player 13, a Commoner 10, a Rathound Alpha 8),
   `Character.HasNoticed(other)` (its AI's detected state, bm6.e; not sight: a starting fight tells the enemies about
@@ -1720,8 +1720,8 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
   skips mod placements on zone load; `Simulation.Apply(...)` is the copy's own way through.
 - **Zones as data:** `Zones.Export(zoneId)` / `Import(bytes)` / `ZoneOf` (the three stored blobs, lmaps\<zone>_L1.uzl,
   .uzdm, .ap, from bmg's ccc; the current zone stored first with d6f.arr(false)), `Variables.Snapshot()` /
-  `SetValue`, `GameEvents.CharacterLeavingZone` (a non-player taking an exit; `ZoneLeave.Character`),
-  `Character.RemoveFromWorld()`.
+  `SetValue`, `Zones.CharacterLeaving` (a non-player taking an exit; `ZoneLeave.Character`),
+  `World.Despawn(c)` (any character but the player).
 - **World map:** `WorldMap.Mark(mod, key, zoneId, colour)` / `Unmark`: an outline on that zone's map node (a postfix
   on eg0.a(e5q, d69)); the map's ids are in their own case ("CC-RES"), and its MapOutline shader is always orange,
   so marks use the creature Outline shader, which takes OutlineColor.
@@ -1730,7 +1730,7 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
   controlled character stopped between tiles is settled onto one (an attack's approach starts from a tile); a sheet
   copied from a character here gets a new Uid (the killer was found by Uid); a spawn's real blueprint
   (`Character.Blueprint`) instead of a name match.
-- **Conversations for everyone:** `GameEvents.ConversationLine(TalkLine)` (zq.nz: every line of any conversation;
+- **Conversations for everyone:** `Dialogs.LineShown(TalkLine)` (zq.nz: every line of any conversation;
   `TalkLine.Talker` is who holds it, from zq's initiator), `TalkAs.Talk(..., pause)` (pause as for the player's own),
   `Character.TalkTo(npc)` (j7.a, the player's click).
 - **The acting player:** `Party.Acting`, `Party.As(character, action)`: while a party member acts, `World.Player` is
@@ -1740,20 +1740,20 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
   AskNumber, Confirm, Choose and Notify.Log go to the acting player's screen when that's another player's; the answer
   runs the callback here as that player. Single player: unchanged. A mod can aim one at a player with
   `Party.As(player, () => Ui.Confirm(...))`.
-- **Keys for the real game:** `Keybinds.NeedsTheRealGame` (on a copy: a mod key whose handler was refused a world
+- **Keys for the real game:** `Simulation.KeyNeedsTheRealGame` (on a copy: a mod key whose handler was refused a world
   change), `Keybinds.Replay(mod, key, who)` (that mod's Update handlers once with the key pressed, who as the player),
   `IPlayerScreens.IsRemote` (Ui.Window isn't opened here for a remote acting player), `Party.LeveledUp(who, level)`.
 - **Abilities for any character:** `Character.UseAbility(abilityId, itemId, target)` (as the AI: ecf.a(capability,
   eru(the character), item), cp.b for aimed ones, cp.a for toggles; target a Character, a Point or null for itself),
-  `Character.SwapWeapons()`, `Character.Reload()` (d3k.a), `Item.AbilityId`, `Item.Id`; `PlayerOrder.AbilityId` /
+  `Character.SwitchWeapons()`, `Character.Reload()` (d3k.a), `Item.AbilityId`, `Item.Id`; `PlayerOrder.AbilityId` /
   `ItemId` / `TargetsTile` / `TargetsSelf` for the player's du and e06 orders. The game's em8.f1 always acts as the
   player, so orders aren't replayed: the ability is built for the character.
 - `Hud.AddPart` stacks again after PartAdded handlers (a part moved to a saved place by HUD Layout no longer covers
   another).
-- **Deaths and game over:** `GameEvents.Dying` (DeathAttempt: cancel and the character is left at 1 health; prefix on
+- **Deaths and game over:** `Combat.Dying` (DeathAttempt: cancel and the character is left at 1 health; prefix on
   efk.a(cwt, cru, bool), every death's path), `GameEvents.GameOver` (cancel: the game goes on; dgz.cr, which fires
   for any death in the player's faction), `World.EndGame()` (the game's death screen, dka.y()).
-- **Buttons for the real game:** `Ui.ButtonNeedsTheRealGame` (on a copy: a mod button whose click was refused a world
+- **Buttons for the real game:** `Simulation.ButtonNeedsTheRealGame` (on a copy: a mod button whose click was refused a world
   change), `Ui.PressButton(mod, text, who)`; a Ui.Button's click runs as its mod (ModScope.Current).
 - `Character.ReplaceSheet(path)`: a player-style character (not the player) takes the sheet from a .char in place.
 - `Ai.CurrentTarget(npc)` / `Ai.SetCurrentTarget(npc, target)`: the character an NPC's AI is after (null: it chooses again).

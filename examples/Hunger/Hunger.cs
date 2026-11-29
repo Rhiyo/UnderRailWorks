@@ -1,5 +1,5 @@
 // Hunger: an UnderRailWorks mod. Satiety (0-100) drops with game time (GameTimeAdvanced, so not while paused or
-// in a turn-based fight's waiting), eating the game's food raises it (ItemUsed + Item.Uses contains "Food"), and the
+// in a turn-based fight's waiting), eating the game's food raises it (Items.Used + Item.Uses contains "Food"), and the
 // hungry / starving statuses (ModStatuses with StatBonus penalties) follow it. State is per save (SaveData), the
 // meter is a HUD part. Built from Works' API only.
 using System;
@@ -40,7 +40,7 @@ public sealed class Hunger : WorksMod
             satiety = Math.Max(0, satiety - 100.0 * dt.TotalHours / Math.Max(1, config.Hours));
             Apply(true);
         });
-        GameEvents.ItemUsed.Add(this, u =>
+        Items.Used.Add(this, u =>
         {
             if (u.Character == null || !u.Character.IsPlayer || u.Item == null || !u.Item.Uses.Contains("Food")) return;
             satiety = Math.Min(100, satiety + config.Meal);

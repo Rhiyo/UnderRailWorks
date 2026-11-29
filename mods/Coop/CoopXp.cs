@@ -15,7 +15,7 @@ public sealed partial class Coop
     void LoadXp()
     {
         GameEvents.Update.Add(this, dt => clock += dt);
-        GameEvents.CharacterDying.Add(this, (dead, killer) =>
+        Combat.CharacterDying.Add(this, (dead, killer) =>
         {
             if (listener != null && killer != null && seats.Values.Concat(orphans).Any(s => s.Character == killer)) { lastKiller = killer; killTime = clock; }
         });

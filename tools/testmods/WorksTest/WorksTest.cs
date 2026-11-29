@@ -66,13 +66,13 @@ public sealed partial class WorksTest : WorksMod
         Mods.Call("Coop", "Handle", this, "ping", ping);
         Mods.Call("Coop", "Handle", this, "pong", ping);
         // A single-player mod's way: "the player" in handlers. In co-op it should be whoever acted.
-        GameEvents.ItemAdded.Add(this, item => Log.Info("unaware: " + World.Player.Name + " got " + item));
-        GameEvents.ContainerOpening.Add(this, e =>
+        Inventory.ItemAdded.Add(this, item => Log.Info("unaware: " + World.Player.Name + " got " + item));
+        Containers.Opening.Add(this, e =>
         {
             Log.Info("unaware: " + World.Player.Name + " opens " + e.Container.Name);
             if (Variables.Global.Get<bool>("wt_askbox")) Ui.Confirm(this, "A test", "Search the " + e.Container.Name + "?", () => Log.Info("unaware: " + World.Player.Name + " said yes"), "Yes", "No", () => Log.Info("unaware: " + World.Player.Name + " said no"));
         });
-        GameEvents.ExperienceGained.Add(this, xp => Log.Info("unaware: " + World.Player.Name + " gained " + xp + " XP"));
+        Progression.ExperienceGained.Add(this, xp => Log.Info("unaware: " + World.Player.Name + " gained " + xp + " XP"));
         Commands.Add(this, "wt.coopfree", "wt.coopfree: Co-op's travel-together rule off (a mod replacing it)", a => { var rules = Mods.Api<ICoopRules>("Coop"); rules.TravelTogether = false; return "travel together: " + rules.TravelTogether; });
         var gift = Keybinds.Add(this, "gift", "Test gift", Microsoft.Xna.Framework.Input.Keys.U);
         GameEvents.Update.Add(this, dt =>
@@ -82,7 +82,7 @@ public sealed partial class WorksTest : WorksMod
             var w = Ui.Window(this, "gift", "Gift", Ui.S(300), Ui.S(120));
             Log.Info("unaware key: " + World.Player.Name + " pressed the gift key: coins " + ok + ", window " + (w != null));
         });
-        GameEvents.LeveledUp.Add(this, level => Log.Info("unaware: " + World.Player.Name + " reached level " + level));
+        Progression.LeveledUp.Add(this, level => Log.Info("unaware: " + World.Player.Name + " reached level " + level));
         Commands.Add(this, "wt.load", "wt.load <save>: load that save", a => "load: " + SaveGames.Load(a[0]));
         Commands.Add(this, "wt.save", "wt.save <name>: save the game into that folder now", a => { Log.Info("save " + a[0] + ": can save " + SaveGames.CanSave + ", in combat " + Combat.InCombat); return "saved: " + SaveGames.SaveNow(a[0]); });
         Commands.Add(this, "wt.throw", "wt.throw <name> <x> <y>: that character throws its first throwable at a tile", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); var g = c.Inventory.Items.FirstOrDefault(i => i.Code.Contains("frag")); if (g != null) Log.Info("to belt: " + c.Equipment.ToQuickSlot(g)); g = c.Equipment.QuickSlots.FirstOrDefault(i => i != null && i.Code.Contains("frag")) ?? g; var ok = g != null && c.UseAbility(g.AbilityId, g.Id, new Microsoft.Xna.Framework.Point(int.Parse(a[1]), int.Parse(a[2]))); Log.Info("throw " + (g == null ? "none" : g.ToString()) + ": " + ok); return "throw " + ok; });
@@ -119,7 +119,7 @@ public sealed partial class WorksTest : WorksMod
             Log.Info(line); return line;
         });
         // StatusChange.Turns set in StatusApplying: the duration doubled for one effect, applied for 3 turns.
-        GameEvents.StatusApplying.Add(this, c => { if (c.Code == longerCode) { Log.Info("longer: " + c.Code + " asked for " + c.Turns + " turns (" + c.Stacks + " stack), doubled"); c.Turns *= 2; } });
+        StatusEffects.Applying.Add(this, c => { if (c.Code == longerCode) { Log.Info("longer: " + c.Code + " asked for " + c.Turns + " turns (" + c.Stacks + " stack), doubled"); c.Turns *= 2; } });
         Commands.Add(this, "wt.longer", "wt.longer: a crippled effect on the player for 3 turns with its duration doubled in StatusApplying", a =>
         {
             var p = World.Player; if (p == null) return "no player";
@@ -135,8 +135,8 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("window opened: " + w.Kind);
             if (w.Kind == Window.Inventory && World.Player != null) { Ui.Add(w.Element, Ui.ItemSlot(charm, World.Player), 16, w.TitleHeight + 8); Log.Info("charm slot placed in the inventory"); }
         });
-        GameEvents.Equipped.Add(this, e => { if (e.Item != null) Log.Info("equipped: " + e.Item.Name + " on " + e.Character.Name); });
-        GameEvents.Unequipped.Add(this, e => { if (e.Item != null) Log.Info("unequipped: " + e.Item.Name + " from " + e.Character.Name); });
+        Equipment.Equipped.Add(this, e => { if (e.Item != null) Log.Info("equipped: " + e.Item.Name + " on " + e.Character.Name); });
+        Equipment.Unequipped.Add(this, e => { if (e.Item != null) Log.Info("unequipped: " + e.Item.Name + " from " + e.Character.Name); });
         Commands.Add(this, "wt.open", "wt.open <window>: opens a game window (Inventory, Notes...)", a => "open " + a[0] + ": " + Windows.Open((Window)Enum.Parse(typeof(Window), a[0], true)));
         Commands.Add(this, "wt.charmof", "wt.charmof <name> [put <item>]: a character's charm slot (a mod slot on someone else)", a =>
         {
@@ -181,7 +181,7 @@ public sealed partial class WorksTest : WorksMod
         // A second Escape menu button, shown only while wt.escbutton has turned it on (the menu grows by a row).
         EscapeMenu.AddModAction(this, "Test button", () => Log.Info("escape menu: test button clicked"), "WorksTest", () => Variables.Global.Get("wt_escbutton", false));
         Commands.Add(this, "wt.escbutton", "wt.escbutton: shows WorksTest's Escape menu button", a => { Variables.Global.Set("wt_escbutton", true); return "escape button on"; });
-        Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && clone.RemoveFromWorld(); Log.Info("unclone " + ok); return "ok"; });
+        Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && World.Despawn(clone); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it", a => { if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText); Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString())); return "ok"; });
         Commands.Add(this, "wt.coopping", "wt.coopping: a WorksTest message to the co-op host", a => { Mods.Call("Coop", "SendToHost", this, "ping", new object[] { "hello", "host" }); return "sent"; });
     }
@@ -198,10 +198,10 @@ public sealed partial class WorksTest : WorksMod
     {
         Me = this;
         DrawProbe();
-        GameEvents.StatusApplying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel = true; });
-        GameEvents.StatusApplied.Add(this, c => Log.Info("status applied " + c.Code + " (" + c.Name + ")"));
-        GameEvents.StatusRemoved.Add(this, c => Log.Info("status removed " + c.Code + (c.Code == "incapacitated" && Variables.Global.Get<bool>("wt_trace") ? " at " + Environment.StackTrace.Replace("\n", " / ") : "")));
-        GameEvents.LeveledUp.Add(this, l => Log.Info("levelled up to " + l));
+        StatusEffects.Applying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel = true; });
+        StatusEffects.Applied.Add(this, c => Log.Info("status applied " + c.Code + " (" + c.Name + ")"));
+        StatusEffects.Removed.Add(this, c => Log.Info("status removed " + c.Code + (c.Code == "incapacitated" && Variables.Global.Get<bool>("wt_trace") ? " at " + Environment.StackTrace.Replace("\n", " / ") : "")));
+        Progression.LeveledUp.Add(this, l => Log.Info("levelled up to " + l));
         Items.EditDefinition(this, "consumables\\medicine\\bandage", d => { d.Name = "Field Bandage"; d.Value = 99; });
         stimPath = Items.Add(this, "stim", "consumables\\medicine\\bandage", d => { d.Name = "Works Stim"; d.Description = "A test item defined by a mod."; d.Value = 1234; d.Weight = 0.1; });
         Stores.AddRestock(this, "bigbret", stimPath, 3);
@@ -496,7 +496,7 @@ public sealed partial class WorksTest : WorksMod
         zap.Range = 12;
         bool zapped = false;
         Combat.TurnStarted.Add(this, c => { if (!aiHold || zapped || !c.IsPlayer) return; zapped = true;
-            Log.Info("turn start: paused " + GameClock.Paused + ", in TB combat " + GameClock.InTurnBasedCombat);
+            Log.Info("turn start: paused " + GameClock.Paused + ", in TB combat " + Combat.InCombat);
             int before = Combat.ActionPoints(c); var why = zap.Use(c); Log.Info("ability in combat: AP " + before + " -> " + Combat.ActionPoints(c) + (why == null ? "" : " (" + why + ")") + "; again: " + zap.Use(c)); });
         zap.Used += (user, target) => { var before = target.Health; var dealt = Combat.Damage(target, 10, "Electricity", user); Log.Info("ability: zap " + target.Name + " for " + dealt + ", health " + before + " -> " + target.Health); };
         Commands.Add(this, "wt.recurse", "wt.recurse: a damage handler that deals damage itself (Works must stop the loop)", a =>
@@ -612,7 +612,7 @@ public sealed partial class WorksTest : WorksMod
             c.SetBaseSkill(args[1], int.Parse(args[2]));
             return "skill " + c.Name + " " + args[1] + " " + c.Skill(args[1]);
         });
-        GameEvents.ItemMoving.Add(this, m => Log.Info("moving " + m.Item.Name + ": " + m.From + " -> " + m.To));
+        ItemMoves.Moving.Add(this, m => Log.Info("moving " + m.Item.Name + ": " + m.From + " -> " + m.To));
         Commands.Add(this, "wt.places", "wt.places [name]: the places in that character's inventory window (ItemMoves.Places)", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
@@ -656,7 +656,7 @@ public sealed partial class WorksTest : WorksMod
                 .Concat(World.Containers.Where(b => b.Lock != null && b.Lock.Locked).Select(b => { var l = b.Lock; return b.EntityId.Substring(0, 8) + " " + b.Name + " @" + (int)b.Position.X + "," + (int)b.Position.Y + " " + l.Kind + " " + l.Difficulty + (l.Pickable ? "" : " key-only") + (l.Guarded ? " guarded" : ""); })).ToArray()));
             return "locks";
         });
-        GameEvents.FeedLineAdded.Add(this, l => { if (l.Text != null && l.Text.StartsWith("Item ")) Log.Info("feed line: " + l.Text); });
+        Notify.FeedLineAdded.Add(this, l => { if (l.Text != null && l.Text.StartsWith("Item ")) Log.Info("feed line: " + l.Text); });
         Commands.Add(this, "wt.objs", "wt.objs: objects with a switch or a lock: id, name, switch, locked (World.Objects)", args =>
         {
             Log.Info("objs: " + string.Join("; ", World.Objects.Select(o => o.EntityId.Substring(0, 8) + " " + o.Name + (o.HasSwitch ? (o.SwitchOn ? " on" : " off") : "") + (o.Lock != null ? (o.Lock.Locked ? " locked" : " open") : "")).ToArray()));
@@ -752,8 +752,8 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("markers here: " + string.Join(", ", Markers.Here.Select(m => m.Label + "@" + m.X + "," + m.Y)));
             return "marked";
         });
-        GameEvents.CharacterExporting.Add(this, path => { CharacterData.Set("exports", CharacterData.Get<double>("exports") + 1); CharacterData.Set("motto", "made in WorksTest"); Log.Info("exporting to " + path); });
-        GameEvents.CharacterImported.Add(this, () => Log.Info("imported: motto " + CharacterData.Get<string>("motto") + ", exports " + CharacterData.Get<double>("exports")));
+        CharacterCreation.Exporting.Add(this, path => { CharacterData.Set("exports", CharacterData.Get<double>("exports") + 1); CharacterData.Set("motto", "made in WorksTest"); Log.Info("exporting to " + path); });
+        CharacterCreation.Imported.Add(this, () => Log.Info("imported: motto " + CharacterData.Get<string>("motto") + ", exports " + CharacterData.Get<double>("exports")));
         if (System.IO.File.Exists(System.IO.Path.Combine(Info.Folder, "rules.test")))
         {
             CharacterRules.AbilityPointsAtCreation = 8; CharacterRules.AbilityMaxAtCreation = 12; CharacterRules.AbilityMinAtCreation = 1; CharacterRules.SkillPointsAtCreation = 150;
@@ -884,14 +884,14 @@ public sealed partial class WorksTest : WorksMod
                 Commands.Execute(line);
             }
         });
-        GameEvents.TradeOpening.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked trade with " + e.Merchant); } });
-        GameEvents.ContainerOpening.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked container"); } });
-        GameEvents.WeaponSwitching.Add(this, e => { Log.Info("weapon switch: " + e.Character.Name + " to " + (e.ToSecondary ? "secondary" : "primary") + " (now " + (e.Character.UsingSecondaryWeapon ? "secondary" : "primary") + ")"); if (block && e.Character.IsPlayer) e.Cancel = true; });
-        GameEvents.Crafting.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked crafting " + e.Blueprint); } });
-        GameEvents.Equipping.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked equipping " + e.Item.Name); } });
+        Trade.Opening.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked trade with " + e.Merchant); } });
+        Containers.Opening.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked container"); } });
+        Combat.WeaponSwitching.Add(this, e => { Log.Info("weapon switch: " + e.Character.Name + " to " + (e.ToSecondary ? "secondary" : "primary") + " (now " + (e.Character.UsingSecondaryWeapon ? "secondary" : "primary") + ")"); if (block && e.Character.IsPlayer) e.Cancel = true; });
+        Crafting.Attempting.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked crafting " + e.Blueprint); } });
+        Equipment.Equipping.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked equipping " + e.Item.Name); } });
         GameEvents.ZoneLeaving.Add(this, e => { Log.Info("leaving " + e.From + " for " + e.To + "/" + e.Entry); if (block) { e.Cancel = true; Log.Info("blocked leaving"); } });
         Commands.Add(this, "wt.travel", "wt.travel: World.Travel to lu-c1b", args => "travel: " + World.Travel("lu-c1b", "entry"));
-        GameEvents.DialogStarting.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked dialog " + e.Name); } });
+        Dialogs.Starting.Add(this, e => { if (block) { e.Cancel = true; Log.Info("blocked dialog " + e.Name); } });
         Commands.Add(this, "wt.block", "wt.block: refuse trades, containers, dialogs", args => { block = true; return "blocking"; });
         Commands.Add(this, "wt.uiclose", "wt.uiclose: the widgets window, then closed", args =>
         {
@@ -936,21 +936,21 @@ public sealed partial class WorksTest : WorksMod
         GameEvents.GameLoaded.Add(this, () => Log.Info("save data counter after load: " + SaveData.Get("counter", 0) + ", list " + string.Join("|", ((System.Collections.IEnumerable)(SaveData.Get("list") ?? new object[0])).Cast<object>())));
         GameEvents.Update.Add(this, s => { if (failNow) { failNow = false; throw new InvalidOperationException("test failure"); } });
         GameEvents.GameTimeAdvanced.Add(this, d => { gameTime += d; });
-        GameEvents.ItemUsing.Add(this, u => { Log.Info("using " + u.Item + " (" + u.Action + ") by " + (u.Character == null ? "?" : u.Character.Name) + (blockUse ? ": blocked" : "")); if (blockUse) u.Cancel = true; });
-        GameEvents.ItemUsed.Add(this, u => Log.Info("used " + u.Item.Name + " by " + (u.Character == null ? "?" : u.Character.Name) + " on " + (u.Target ?? "nothing")));
-        GameEvents.ItemCrafted.Add(this, c => Log.Info("crafted " + c.Blueprint + ": " + string.Join(", ", c.Items.Select(i => i.ToString()))));
-        GameEvents.ItemStolen.Add(this, t => Log.Info("stole " + t.Item + " from " + (t.Victim == null ? "?" : t.Victim.Name)));
-        GameEvents.CaughtStealing.Add(this, t => Log.Info("caught stealing from " + (t.Victim == null ? "?" : t.Victim.Name)));
+        Items.Using.Add(this, u => { Log.Info("using " + u.Item + " (" + u.Action + ") by " + (u.Character == null ? "?" : u.Character.Name) + (blockUse ? ": blocked" : "")); if (blockUse) u.Cancel = true; });
+        Items.Used.Add(this, u => Log.Info("used " + u.Item.Name + " by " + (u.Character == null ? "?" : u.Character.Name) + " on " + (u.Target ?? "nothing")));
+        Crafting.Crafted.Add(this, c => Log.Info("crafted " + c.Blueprint + ": " + string.Join(", ", c.Items.Select(i => i.ToString()))));
+        Stealing.Stolen.Add(this, t => Log.Info("stole " + t.Item + " from " + (t.Victim == null ? "?" : t.Victim.Name)));
+        Stealing.Caught.Add(this, t => Log.Info("caught stealing from " + (t.Victim == null ? "?" : t.Victim.Name)));
         Stealing.ModifySuspicion.Add(this, t => { if (++suspicions % 60 == 1) Log.Info("suspicion for " + t.Item + ": " + t.Suspicion.ToString("0.00")); });
         if (System.IO.File.Exists(System.IO.Path.Combine(Info.Folder, "art", "menu.png"))) MainMenu.SetBackground(this, "art/menu.png");
         if (System.IO.File.Exists(System.IO.Path.Combine(Info.Folder, "art", "bandage.png"))) Icons.SetItemIcon(this, "med.bandage", "art/bandage.png");
         Stealth.ModifyInstant.Add(this, d => { if (++instants % 20 == 1) Log.Info("instant check: detection " + d.ObserverDetection + " vs stealth " + d.TargetStealth + ": " + d.Instant + " (overridden to false)"); d.Instant = false; });
         Stealth.ModifyDetection.Add(this, d => { if (++detections % 20 == 1) Log.Info("detection of " + (d.Target == null ? "?" : d.Target.Name) + ": detection " + d.ObserverDetection + " vs stealth " + d.TargetStealth + ", " + d.Distance.ToString("0.0") + "/" + d.SightRange.ToString("0") + " tiles, angle " + d.Angle.ToString("0") + ", light " + d.Light.ToString("0.00") + ", rate " + d.Rate.ToString("0.000")); });
-        GameEvents.ContainerOpened.Add(this, (c, who, first) => Log.Info("container opened by " + (who == null ? "?" : who.Name) + (first ? " (first time)" : "") + ": " + string.Join(", ", c.Items.Select(i => i.ToString()))));
-        GameEvents.ItemTaken.Add(this, (c, item, who) => Log.Info("taken " + item + " by " + (who == null ? "?" : who.Name)));
-        GameEvents.LootGenerated.Add(this, t => { Log.Info("loot rolled for " + (t.Character != null ? t.Character.Name : "a container") + ": " + string.Join(", ", t.Added.Select(i => i.ToString()))); if (t.Container != null) t.Add("currency\\StygianCoin", 7); });
+        Containers.Opened.Add(this, (c, who, first) => Log.Info("container opened by " + (who == null ? "?" : who.Name) + (first ? " (first time)" : "") + ": " + string.Join(", ", c.Items.Select(i => i.ToString()))));
+        Containers.ItemTaken.Add(this, (c, item, who) => Log.Info("taken " + item + " by " + (who == null ? "?" : who.Name)));
+        Loot.Generated.Add(this, t => { Log.Info("loot rolled for " + (t.Character != null ? t.Character.Name : "a container") + ": " + string.Join(", ", t.Added.Select(i => i.ToString()))); if (t.Container != null) t.Add("currency\\StygianCoin", 7); });
         Locks.ModifyAttempt.Add(this, a => { Log.Info("lock attempt " + a.Kind + " skill " + a.Skill + "+" + a.ToolBonus + " vs " + a.Lock.Difficulty); a.Bonus += 50; });
-        GameEvents.LockAttempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed")));
+        Locks.Attempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed")));
         Dialogs.Patch(this, "characters\\bigbret1", p =>
         {
             p.AddOption("passed all the tests", "[Works] Heard anything odd lately?", "odd");
@@ -960,8 +960,8 @@ public sealed partial class WorksTest : WorksMod
         });
         ContentPack.AddCondition(this, "testAlways", args => () => args.Bool("testAlways"));
         ContentPack.AddEffect(this, "testLog", args => { var text = args.Text("testLog"); return () => Log.Info(text); });
-        GameEvents.Equipped.Add(this, e => Log.Info("equipped " + e.Item.Name + " on " + e.Character.Name));
-        GameEvents.Unequipped.Add(this, e => Log.Info("unequipped " + e.Item.Name + " from " + e.Character.Name));
+        Equipment.Equipped.Add(this, e => Log.Info("equipped " + e.Item.Name + " on " + e.Character.Name));
+        Equipment.Unequipped.Add(this, e => Log.Info("unequipped " + e.Item.Name + " from " + e.Character.Name));
         GameEvents.Update.Add(this, seconds =>
         {
             if (Input.Typing) return;     // the console or a text box has the keyboard
@@ -1055,27 +1055,27 @@ public sealed partial class WorksTest : WorksMod
         // A test merchant at the north gate (Big Bret's store).
         World.Place(new Placement { Id = "workstest_merchant", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 23,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Test Merchant", Store = "bigbret" });
-        GameEvents.TradeOpened.Add(this, m => Log.Info("trade with " + (m == null ? "?" : m.Name) + ": " + (m == null ? 0 : m.Stock.Count) + " items, markup " + (m == null ? 0 : m.Markup)));
-        GameEvents.QuestChanged.Add(this, (id, state) => Log.Info("quest " + id + " -> " + state));
+        Trade.Opened.Add(this, m => Log.Info("trade with " + (m == null ? "?" : m.Name) + ": " + (m == null ? 0 : m.Stock.Count) + " items, markup " + (m == null ? 0 : m.Markup)));
+        Quests.Changed.Add(this, (id, state) => Log.Info("quest " + id + " -> " + state));
         GameEvents.Saved.Add(this, folder => Log.Info("saved " + folder));
         GameEvents.GameLoaded.Add(this, () => Log.Info("game loaded"));
         int trapScans = 0;
         Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer && trapScans++ < 2) Log.Info("trap detection score " + t.Score + " -> " + (t.Score + 100)); if (t.Character.IsPlayer) t.Score += 100; });
-        GameEvents.TrapDisarming.Add(this, d => { if (Variables.Global.Get("wt_easy", false)) d.Difficulty = 0; Log.Info("disarming: skill " + d.Skill + " vs " + d.Difficulty + (d.OwnTrap ? " (own)" : "")); });
-        GameEvents.TrapDisarmed.Add(this, r => Log.Info("disarmed: " + r.Outcome));
-        GameEvents.Reloading.Add(this, r => { if (!r.Character.IsPlayer && Variables.Global.Get("wt_noreload", false)) { r.Cancel = true; Log.Info("reload cancelled for " + r.Character.Name); } });
-        GameEvents.Reloading.Add(this, r => Log.Info("reloading: " + r.Character.Name + " " + (r.Weapon == null ? "?" : r.Weapon.Name) + " with " + (r.Ammo == null ? "-" : r.Ammo.Name)));
-        GameEvents.Reloaded.Add(this, r => Log.Info("reloaded: " + r.Character.Name));
-        GameEvents.TrapDetected.Add(this, t => Log.Info("trap spotted by " + t.Character.Name + " at " + t.Position + ", detect " + t.DetectDifficulty + ", disarm " + t.DisarmDifficulty));
+        Traps.Disarming.Add(this, d => { if (Variables.Global.Get("wt_easy", false)) d.Difficulty = 0; Log.Info("disarming: skill " + d.Skill + " vs " + d.Difficulty + (d.OwnTrap ? " (own)" : "")); });
+        Traps.Disarmed.Add(this, r => Log.Info("disarmed: " + r.Outcome));
+        Combat.Reloading.Add(this, r => { if (!r.Character.IsPlayer && Variables.Global.Get("wt_noreload", false)) { r.Cancel = true; Log.Info("reload cancelled for " + r.Character.Name); } });
+        Combat.Reloading.Add(this, r => Log.Info("reloading: " + r.Character.Name + " " + (r.Weapon == null ? "?" : r.Weapon.Name) + " with " + (r.Ammo == null ? "-" : r.Ammo.Name)));
+        Combat.Reloaded.Add(this, r => Log.Info("reloaded: " + r.Character.Name));
+        Traps.Detected.Add(this, t => Log.Info("trap spotted by " + t.Character.Name + " at " + t.Position + ", detect " + t.DetectDifficulty + ", disarm " + t.DisarmDifficulty));
         GameEvents.ZoneLoaded.Add(this, (zone, first) => Log.Info("zone " + zone + (first ? " (first visit)" : "")));
-        GameEvents.DialogStarted.Add(this, (name, npc) => Log.Info("dialog " + name + " with " + (npc == null ? "?" : npc.Name)));
-        GameEvents.DialogEnded.Add(this, name => Log.Info("dialog ended " + name));
-        GameEvents.ItemAdded.Add(this, item => Log.Info("item added " + item + " (" + item.Code + ")"));
-        GameEvents.ExperienceGained.Add(this, xp => Log.Info("XP +" + xp));
-        GameEvents.CombatStarted.Add(this, () => Log.Info("combat started"));
-        GameEvents.CombatEnded.Add(this, () => Log.Info("combat ended"));
-        GameEvents.CharacterDied.Add(this, c => Log.Info("died: " + (c == null ? "?" : c.Name + " statuses [" + string.Join(", ", c.StatusEffects.Select(s => s.Code)) + "]")));
-        GameEvents.CharacterDying.Add(this, (c, killer) => Log.Info("dying: " + c.Name + " killed by " + (killer == null ? "?" : killer.Name) + " statuses [" + string.Join(", ", c.StatusEffects.Select(s => s.Code)) + "]"));
+        Dialogs.Started.Add(this, (name, npc) => Log.Info("dialog " + name + " with " + (npc == null ? "?" : npc.Name)));
+        Dialogs.Ended.Add(this, name => Log.Info("dialog ended " + name));
+        Inventory.ItemAdded.Add(this, item => Log.Info("item added " + item + " (" + item.Code + ")"));
+        Progression.ExperienceGained.Add(this, xp => Log.Info("XP +" + xp));
+        Combat.Started.Add(this, () => Log.Info("combat started"));
+        Combat.Ended.Add(this, () => Log.Info("combat ended"));
+        Combat.CharacterDied.Add(this, c => Log.Info("died: " + (c == null ? "?" : c.Name + " statuses [" + string.Join(", ", c.StatusEffects.Select(s => s.Code)) + "]")));
+        Combat.CharacterDying.Add(this, (c, killer) => Log.Info("dying: " + c.Name + " killed by " + (killer == null ? "?" : killer.Name) + " statuses [" + string.Join(", ", c.StatusEffects.Select(s => s.Code)) + "]"));
     }
 }
 

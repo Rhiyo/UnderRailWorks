@@ -15,31 +15,22 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
-// Arguments of GameEvents.StatusApplying (Cancel: not applied), StatusApplied and StatusRemoved: the effect, its stacks
-// and turns.
+// Arguments of StatusEffects.Applying (Cancel: not applied), StatusEffects.Applied and StatusEffects.Removed: the
+// effect, its stacks and turns.
 public sealed class StatusChange : Cancellable
 { internal StatusChange() { }
     public Character Character { get; internal set; }
     public string Code { get; internal set; }
     public string Name { get; internal set; }
-    // Its duration in turns (5 s each outside combat; 0: permanent). In StatusApplying: set it to change how long this
-    // application lasts (a longer one already on the character still wins, as in the game).
+    // Its duration in turns (5 s each outside combat; 0: permanent). In StatusEffects.Applying: set it to change how
+    // long this application lasts (a longer one already on the character still wins, as in the game).
     public double Turns { get { return turns; } set { turns = Math.Max(0, value); } }
-    // Its stacks. In StatusApplying: the stacks this application adds (the game caps the total at the effect's maximum).
+    // Its stacks. In StatusEffects.Applying: the stacks this application adds (the game caps the total at the effect's
+    // maximum).
     public int Stacks { get { return stacks; } set { stacks = Math.Max(1, value); } }
     internal double turns; internal int stacks;
     // On StatusEffects.Applying: true stops the effect (it isn't applied).
     // Cancel: Cancellable
-}
-
-public static partial class GameEvents
-{
-    // A status effect is about to be applied (set Cancel to refuse it), was applied, or was removed (also on expiry).
-    public static readonly Hook<Action<StatusChange>> StatusApplying = new Hook<Action<StatusChange>>("StatusApplying");
-    public static readonly Hook<Action<StatusChange>> StatusApplied = new Hook<Action<StatusChange>>("StatusApplied");
-    public static readonly Hook<Action<StatusChange>> StatusRemoved = new Hook<Action<StatusChange>>("StatusRemoved");
-    // The player levelled up (the level-up screen closed without Cancel): the new level.
-    public static readonly Hook<Action<int>> LeveledUp = new Hook<Action<int>>("LeveledUp");
 }
 
 static class ProgressHooks
@@ -62,11 +53,11 @@ static class ProgressHooks
 
     static bool Applying(br5 __instance, els __0, ref ea4 __result)
     {
-        if (!GameEvents.StatusApplying.Any || __0 == null) return true;
+        if (!StatusEffects.Applying.Any || __0 == null) return true;
         try
         {
             var c = Change(__instance, __0);
-            GameEvents.StatusApplying.Run(h => h(c));
+            StatusEffects.Applying.Run(h => h(c));
             if (c.Cancel) { __result = ea4.d; return false; }     // refused, as the game reports one it won't take
             // A handler's duration and stacks for this application (els.Duration in ms, as its TimeLeft starts from it).
             int ms = (int)Math.Round(c.turns * 5000);
@@ -79,15 +70,16 @@ static class ProgressHooks
 
     static void Applied(br5 __instance, els __0, ea4 __result)
     {
-        // Only when it was applied (ea4.a new, ea4.c replaced): not refused (d), nor kept out by a stronger one already on (b).
-        if (!GameEvents.StatusApplied.Any || __0 == null || (__result != ea4.a && __result != ea4.c)) return;
-        try { var c = Change(__instance, __0); GameEvents.StatusApplied.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+        // Only when it was applied (ea4.a new, ea4.c replaced): not refused (d), nor kept out by a stronger one already
+        // on (b).
+        if (!StatusEffects.Applied.Any || __0 == null || (__result != ea4.a && __result != ea4.c)) return;
+        try { var c = Change(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
     }
 
     static void Removed(br5 __instance, els __0)
     {
-        if (!GameEvents.StatusRemoved.Any || __0 == null) return;
-        try { var c = Change(__instance, __0); GameEvents.StatusRemoved.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+        if (!StatusEffects.Removed.Any || __0 == null) return;
+        try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
     }
 
     // iw.a(result): the character screen closes with cku.a (Accept) or cku.b (Cancel/Close). Accept on the level-up
@@ -101,7 +93,7 @@ static class ProgressHooks
             var p = World.Player;
             if (screen == null || p == null || !p.IsCharacter || __0 != cku.a || screen.h() != a9m.b) return;
             int level = p.Level;
-            if (level != lastLevel && GameEvents.LeveledUp.Any) GameEvents.LeveledUp.Run(h => h(level));
+            if (level != lastLevel && Progression.LeveledUp.Any) Progression.LeveledUp.Run(h => h(level));
             lastLevel = level;
         }
         catch (Exception ex) { Log.Write("levels: " + ex.Message); }

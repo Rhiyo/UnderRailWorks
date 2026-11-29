@@ -1,7 +1,7 @@
 // Vendor Directory: an UnderRailWorks mod. Press the key (default F6) for a list of every merchant in the current zone,
 // nearest first, with how many items they had when you last traded and a Trade button: within reach by default, or
 // from anywhere in the zone if "Trade from anywhere" is on. Built from Works' API only (World.Characters,
-// Character.IsMerchant/Stock, Trade.Open, GameEvents.TradeOpened, Ui, Variables).
+// Character.IsMerchant/Stock, Trade.Open, Trade.Opened, Ui, Variables).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,7 +35,7 @@ public sealed class VendorDirectory : WorksMod
         listKey = Keybinds.Add(this, "list", "Vendor list", Keys.F6);
         UiEvents.HudCreated.Add(this, root => { hud = root; panel = null; });
         UiEvents.HudDestroyed.Add(this, () => hud = null);     // back to the main menu
-        GameEvents.TradeOpened.Add(this, merchant =>
+        Trade.Opened.Add(this, merchant =>
         {
             if (merchant != null && Variables.Global.Available) Variables.Global.Set("vd_" + merchant.Key, merchant.Stock.Count);
         });

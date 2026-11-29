@@ -96,6 +96,23 @@ public sealed class TurnPoints
 // Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and round events.
 public static partial class Combat
 {
+    // A character (the player or an NPC's AI) is about to switch weapon sets (Cancel: it doesn't).
+    public static readonly Hook<Action<WeaponSwitch>> WeaponSwitching = new Hook<Action<WeaponSwitch>>("Combat.WeaponSwitching");
+    // A character is about to die (any cause). Cancel: it doesn't; it's left at 1 health.
+    [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<DeathAttempt>> Dying = new Hook<Action<DeathAttempt>>("Combat.Dying");
+    // A character about to reload (Cancel: it doesn't; the action ends without AP spent on loading).
+    public static readonly Hook<Action<Reload>> Reloading = new Hook<Action<Reload>>("Combat.Reloading");
+    // A reload went through (ammo loaded).
+    public static readonly Hook<Action<Reload>> Reloaded = new Hook<Action<Reload>>("Combat.Reloaded");
+    // A character died (any cause; its status effects are already cleared: CharacterDying comes before).
+    public static readonly Hook<Action<Character>> CharacterDied = new Hook<Action<Character>>("Combat.CharacterDied");
+    // Just before the game handles a death: the character still has its status effects (the game clears them while
+    // it dies: measured, none left at CharacterDied) and gear. Killer: who dealt the blow, when known.
+    public static readonly Hook<Action<Character, Character>> CharacterDying = new Hook<Action<Character, Character>>("Combat.CharacterDying");
+    // Combat started / ended.
+    public static readonly Hook<Action> Started = new Hook<Action>("Combat.Started");
+    public static readonly Hook<Action> Ended = new Hook<Action>("Combat.Ended");
+
     public static readonly Hook<Action<Character>> TurnStarted = new Hook<Action<Character>>("TurnStarted");
     public static readonly Hook<Action<Character>> TurnEnding = new Hook<Action<Character>>("TurnEnding");
     public static readonly Hook<Action<int>> RoundEnded = new Hook<Action<int>>("RoundEnded");
@@ -117,6 +134,8 @@ public static partial class Combat
     internal static void SetMp(d4n e, double v) { MpField.SetValue(e, v); }
 
     internal static crp Manager { get { return bpo.GetService<d02>() as crp; } }
+    // A fight is on: the zone is turn-based (crp.ahg). The one "is there a fight" check; IsFighting(c) asks whether one
+    // character is in its turn order, and Character.IsInCombat is a character's own hostility timer.
     public static bool InCombat { get { var m = Manager; return m != null && m.ahg(); } }
     // Takes c out of the fight (as the game removes one who leaves the zone or dies: crp.a(amc), its place in the turn
     // order goes; on its turn the turn ends first). For a character the game brought in that a mod wants out (a co-op

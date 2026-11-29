@@ -32,12 +32,18 @@ for line in open(surface_path, encoding='utf-8'):
         b = re.search(r' : ([^(\[]+)', rest)
         t['base'] = b.group(1).strip() if b else ''
         continue
+    obsolete = re.match(r'^\[obsolete "(.*?)"\] ', rest)
+    if obsolete:
+        rest = rest[obsolete.end():]
     preview = rest.startswith('[preview] ')
     if preview:
         rest = rest[len('[preview] '):]
     v = re.match(r'^(\w+) = (-?\d+)$', rest)
     if v:
         t['values'].append((int(v.group(2)), v.group(1)))
+        continue
+    if obsolete:      # old names: listed apart, with what replaced them
+        t.setdefault('obsolete', []).append((rest, obsolete.group(1)))
         continue
     t['members'].append(rest)
     t.setdefault('previews', []).append(preview)
@@ -71,7 +77,11 @@ def member(text, owner):
     if m:
         own = display(owner).split('.')[-1].split('<')[0]
         return 'ctor', own, own + '(' + short(m.group(1)) + ')'
-    m = re.match(r'^((?:readonly |const )?)field (.+) (\w+)$', text)
+    m = re.match(r'^const field (.+) (\w+) = (.*)$', text)       # a constant: the surface gives its value
+    if m:
+        return 'field', m.group(2), 'const ' + short(m.group(1)) + ' ' + m.group(2) + ' = "' + m.group(3) + '"' if m.group(1) == 'System.String' \
+            else 'const ' + short(m.group(1)) + ' ' + m.group(2) + ' = ' + m.group(3)
+    m = re.match(r'^((?:readonly )?)field (.+) (\w+)$', text)
     if m:
         return 'field', m.group(3), st + m.group(1) + short(m.group(2)) + ' ' + m.group(3)
     m = re.match(r'^property (.+) (\w+)(\[[^\]]*\])? \{ (.*) \}$', text)
@@ -236,6 +246,8 @@ out = ['# UnderRailWorks API reference', '',
        '| a line of text on the HUD | `HudText` | (Works\' own) |',
        '']
 count_members = 0
+undocumented = []   # types and members without a description (the API rules' check below)
+events = []         # (type, member, its handler's parameters) of every hook
 for tname in sorted(types, key=lambda n: display(n).lower()):
     t = types[tname]
     if not t['kind']:
@@ -253,6 +265,8 @@ for tname in sorted(types, key=lambda n: display(n).lower()):
         out.append('Values: `' + ', '.join(n for _, n in sorted(t['values'])) + '`')
         out.append('')
         continue
+    if not doc:
+        undocumented.append(path)
     seen = {}
     rows = []
     boiler = False
@@ -266,14 +280,82 @@ for tname in sorted(types, key=lambda n: display(n).lower()):
         d = doc_for(tname, mname, i)
         if mname == 'ToString' and not d:
             continue
+        if not d and mk != 'ctor':
+            undocumented.append(path + '.' + mname)
+        ev = re.match(r'^(?:static )?(?:readonly )?(?:Hook|ReplaceHook)<(Action|Func)(?:<(.*)>)?> \w+', sig)
+        if ev and mk in ('field', 'property'):
+            args = [a.strip() for a in re.split(r',(?![^<]*>)', ev.group(2))] if ev.group(2) else []
+            events.append((path, mname, args[:-1] if ev.group(1) == 'Func' else args))
         order = {'ctor': 0, 'field': 1, 'property': 2, 'event': 3, 'method': 4, 'operator': 5}.get(mk, 6)
         rows.append((order, mname.lower(), '- `' + sig + '`' + (' **(preview)**' if preview and not t['preview'] else '') + ((' — ' + d) if d else '')))
     for _, _, r in sorted(rows, key=lambda r: (r[0], r[1])):
         out.append(r)
     if boiler:
         out.append('- `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).')
+    if t.get('obsolete'):
+        olds = sorted((member(text, tname)[1], why) for text, why in t['obsolete'])
+        out += ['', '_Old names, still working for mods built with them (the compiler warns):_ ' + '; '.join('`' + n + '` (' + w + ')' for n, w in olds) + '.']
     count_members += len(rows)
     out.append('')
 os.makedirs(os.path.join(root, 'docs'), exist_ok=True)
 open(os.path.join(root, 'docs', 'API.md'), 'w', encoding='utf-8').write('\n'.join(out))
 print('docs/API.md:', sum(1 for t in types.values() if t['kind']), 'types,', count_members, 'members')
+
+
+# --- The API rules (API-RULES.md), checked on every build -----------------------------------------------------------
+# Things that were already there before a rule are listed in tools/apidoc/exceptions.txt; anything new must keep to it,
+# so build.sh fails (exit 3) on a new break. Fixing an old one: take it off the list (the check says which are fixed).
+GAME_WIDE = {'Update', 'GameTimeAdvanced', 'NewGame', 'GameLoaded', 'GameStarted', 'ZoneLoaded', 'ZoneSettled',
+             'ZoneLeaving', 'Saving', 'Saved', 'ExpansionsChanged', 'GameOver'}
+public_classes = {re.sub(r'<[^>]*>', '', display(n)) for n, t in types.items() if t['kind'] and 'class' in t['kind']}
+found = {'undocumented': set(undocumented), 'loose-events': set(), 'gameevents': set()}
+for path, name, args in events:
+    if not (len(args) == 1 and re.sub(r'<.*', '', args[0]) in public_classes):
+        found['loose-events'].add(path + '.' + name)
+    if path == 'GameEvents' and name not in GAME_WIDE:
+        found['gameevents'].add(path + '.' + name)
+# Every type is filed in one area of the reference (tools/site/areas.txt).
+areas_path = os.path.join(root, 'tools', 'site', 'areas.txt')
+filed = set()
+for line in open(areas_path, encoding='utf-8'):
+    if line.strip() and not line.startswith(('#', '[')):
+        filed |= {x.strip() for x in line.split(',') if x.strip()}
+found['unfiled'] = {display(n) for n, t in types.items() if t['kind']} - filed
+exc_path = os.path.join(root, 'tools', 'apidoc', 'exceptions.txt')
+known = {k: set() for k in found}
+section = None
+if os.path.exists(exc_path):
+    for line in open(exc_path, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('['):
+            section = line.strip('[]')
+            continue
+        known.setdefault(section, set()).add(line)
+if '--write-exceptions' in sys.argv:
+    with open(exc_path, 'w', encoding='utf-8') as f:
+        f.write('# Parts of the public API from before a rule of API-RULES.md (checked by apidoc.py on\n'
+                '# every build). Nothing gets added here: new parts keep to the rules. Take a line off when it\'s fixed.\n')
+        for k in found:
+            if k == 'unfiled':
+                continue
+            f.write('\n[' + k + ']\n' + ''.join(x + '\n' for x in sorted(found[k])))
+    sys.exit(0)
+WHY = {'undocumented': 'no description (a // comment above it, saying what it is and when to use it)',
+       'loose-events': 'an event whose handler doesn\'t take one argument object (a class of Works\': it can gain fields later; loose values can\'t)',
+       'gameevents': 'in GameEvents but not game-wide (put it in its area\'s class: Items.Using, Trade.Opened...)',
+       'unfiled': 'a type in no area of the reference (add it to tools/site/areas.txt)'}
+bad = False
+for k in found:
+    new_ones = sorted(found[k] - known.get(k, set()))
+    gone = sorted(known.get(k, set()) - found[k]) if k != 'unfiled' else []
+    if new_ones:
+        bad = True
+        print('API rules: ' + WHY[k] + ':', file=sys.stderr)
+        for x in new_ones:
+            print('  ' + x, file=sys.stderr)
+    if gone:
+        print('API rules: fixed, take off tools/apidoc/exceptions.txt [' + k + ']: ' + ', '.join(gone), file=sys.stderr)
+if bad:
+    sys.exit(3)

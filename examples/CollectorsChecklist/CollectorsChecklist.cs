@@ -1,4 +1,4 @@
-// Collector's Checklist: an UnderRailWorks mod. A window (Home) with every oddity in the game's data (Items.Paths under
+// Collector's Checklist: an UnderRailWorks mod. A window (Home) with every oddity in the game's data (Items.All() under
 // "oddities"): studied ones in green with how often (Progression.StudiedOddities, the Oddities window's numbers), ones
 // in the bag not studied yet in amber, the rest grey; studied first. Built from Works' API only.
 using System;
@@ -26,7 +26,7 @@ public sealed class CollectorsChecklist : WorksMod
         if (player == null) return;
         var studied = Progression.StudiedOddities;
         var bag = player.Inventory.Items.Select(i => i.Code).Where(c => c != null).ToList();
-        var all = Items.Paths.Where(p => p.StartsWith("oddities\\", StringComparison.OrdinalIgnoreCase))
+        var all = Items.All().Where(p => p.StartsWith("oddities\\", StringComparison.OrdinalIgnoreCase))
             .Select(p => new { Code = Items.Code(p), Name = Items.Name(p) ?? p })
             .Where(o => o.Code != null).ToList();
         var rows = all.Select(o =>

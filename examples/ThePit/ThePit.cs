@@ -1,7 +1,7 @@
 // The Pit: an UnderRailWorks mod. A pit master at South Gate Station runs a gauntlet: pay the entry and waves of
-// hostile creatures come at you, each one bigger than the last, each cleared wave paying out. Your best run is kept with
-// the save. Built from Works' API only: World.Spawn (temporary hostile characters, never saved), FreeTilesNear,
-// CharacterDied / CombatEnded, a Works dialog, an anchored HUD part, WorksMod.Data.
+// hostile creatures come at you, each one bigger than the last, each cleared wave paying out. Your best run is kept
+// with the save. Built from Works' API only: World.Spawn (temporary hostile characters, never saved), FreeTilesNear,
+// Combat.CharacterDied / Combat.Ended, a Works dialog, an anchored HUD part, WorksMod.Data.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -71,7 +71,7 @@ public sealed class ThePit : WorksMod
         status.Background = new Color(30, 8, 4) * 0.85f;
         GameEvents.GameStarted.Add(this, () => Reset());
         GameEvents.ZoneLoaded.Add(this, (zone, first) => { if (wave > 0) EndRun("You left the Pit at wave " + wave + "."); });
-        GameEvents.CharacterDied.Add(this, c =>
+        Combat.CharacterDied.Add(this, c =>
         {
             if (wave == 0) return;
             if (c.IsPlayer) { EndRun(null); return; }

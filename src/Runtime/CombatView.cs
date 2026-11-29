@@ -140,7 +140,7 @@ namespace UnderRailWorks.Internal
                 if (me != null && __1 && __5 && f != null && Character.Of(f.a8()) == me && __0 == __instance.ahe())
                 {
                     var o = new PlayerOrder { Kind = PlayerOrderKind.EndTurn };
-                    GameEvents.PlayerOrdering.Run(h => h(o));
+                    Simulation.PlayerOrdering.Run(h => h(o));
                 }
             }
             catch (Exception ex) { Log.Write("combat view: end turn: " + ex.Message); }

@@ -82,7 +82,7 @@ public sealed partial class Coop
     // Every line of the host's conversation goes to the joiners, to follow and suggest.
     void LoadListening()
     {
-        GameEvents.ConversationLine.Add(this, line =>
+        Dialogs.LineShown.Add(this, line =>
         {
             if (listener == null) return;
             // Every conversation shown in the host's game window is the host's to answer: one the host or a joiner's click
@@ -107,8 +107,8 @@ public sealed partial class Coop
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) foreach (var l in lastLine) s.Peer.Send(l);
         });
         // A conversation a member set off (a map trigger run for them): the view goes to them.
-        GameEvents.DialogStarted.Add(this, (name, npc) => { if (listener != null && Party.TriggeringCharacter != null) convoFocus = Party.TriggeringCharacter; });
-        GameEvents.DialogEnded.Add(this, name =>
+        Dialogs.Started.Add(this, (name, npc) => { if (listener != null && Party.TriggeringCharacter != null) convoFocus = Party.TriggeringCharacter; });
+        Dialogs.Ended.Add(this, name =>
         {
             if (listener == null) return;
             hostTalking = false; suggested.Clear(); hostChoices.Clear(); hostChoiceTexts.Clear(); lastLine.Clear(); wasTalking = false; lastCam = null;
@@ -318,7 +318,7 @@ public sealed partial class Coop
 
     void LoadConversationView()
     {
-        GameEvents.DialogEnded.Add(this, name => { if (listener == null) dialogShown = TalkAs.IsShown; });
+        Dialogs.Ended.Add(this, name => { if (listener == null) dialogShown = TalkAs.IsShown; });
         GameEvents.Update.Add(this, dt =>
         {
             if (listener != null) return;

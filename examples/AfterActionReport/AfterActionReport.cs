@@ -35,7 +35,7 @@ public sealed class AfterActionReport : WorksMod
         showKey = Keybinds.Add(this, "show", "Last report", Keys.F11);
         UiEvents.HudCreated.Add(this, root => { hud = root; panel = null; });
         UiEvents.HudDestroyed.Add(this, () => hud = null);     // back to the main menu
-        GameEvents.CombatStarted.Add(this, () => current = new Fight());
+        Combat.Started.Add(this, () => current = new Fight());
         // Another game: its fights are its own (a fight in progress at a quickload doesn't carry over).
         GameEvents.GameStarted.Add(this, () => { current = null; last = null; });
         Combat.RoundEnded.Add(this, r => { if (current != null) current.Rounds = r + 1; });
@@ -52,7 +52,7 @@ public sealed class AfterActionReport : WorksMod
                 if (o.Hit) current.Taken += o.HealthLost; else current.Dodged++;
             }
         });
-        GameEvents.CombatEnded.Add(this, () =>
+        Combat.Ended.Add(this, () =>
         {
             if (current == null) return;
             last = current; current = null;

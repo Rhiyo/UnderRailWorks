@@ -13,16 +13,16 @@ namespace UnderRailWorks
 {
     // The base of event arguments with a veto: a handler sets Cancel and the game's step doesn't happen.
     public class Cancellable { internal Cancellable() { } public bool Cancel { get; set; } }
-    // Arguments of GameEvents.TradeOpening: the merchant whose barter window is about to open (Cancel: it doesn't).
+    // Arguments of Trade.Opening: the merchant whose barter window is about to open (Cancel: it doesn't).
     public sealed class TradeStart : Cancellable { internal TradeStart() { } public Character Merchant { get; internal set; } }
-    // Arguments of GameEvents.ContainerOpening: who is about to open which container (Cancel: it stays shut).
+    // Arguments of Containers.Opening: who is about to open which container (Cancel: it stays shut).
     public sealed class ContainerOpen : Cancellable { internal ContainerOpen() { } public Container Container { get; internal set; } public Character Character { get; internal set; } }
     // The player dropping an item on the ground (dragged out of a window onto the world). Cancel: it goes back where
     // it came from.
     [Preview("multiplayer: built for Co-op so far")] public sealed class ItemDrop : Cancellable { internal ItemDrop() { } public Item Item { get; internal set; } public Character Character { get; internal set; } }
-    // Arguments of GameEvents.ItemTaking: who is about to take which item from which container (Cancel: it stays).
+    // Arguments of Containers.ItemTaking: who is about to take which item from which container (Cancel: it stays).
     public sealed class ItemTake : Cancellable { internal ItemTake() { } public Container Container { get; internal set; } public Item Item { get; internal set; } public Character Character { get; internal set; } }
-    // Arguments of GameEvents.DialogStarting: the conversation about to start and with whom; Name can be changed.
+    // Arguments of Dialogs.Starting: the conversation about to start and with whom; Name can be changed.
     public sealed class DialogStart : Cancellable { internal DialogStart() { } public string Name { get; set; } public Character With { get; internal set; } }
     // The player putting an item into a gear or quick slot (Cancel: it stays where it was). The game's own scripted
     // equips (NPC loadouts, Items.ToQuickSlot) aren't asked.
@@ -32,7 +32,7 @@ namespace UnderRailWorks
     public sealed class ZoneLeave : Cancellable { internal ZoneLeave() { } public string From { get; internal set; } public string To { get; internal set; } public string Entry { get; internal set; } public Character Character { get; internal set; } }
     // A character (the player or an NPC's AI) about to switch between its primary and secondary weapon.
     public sealed class WeaponSwitch : Cancellable { internal WeaponSwitch() { } public Character Character { get; internal set; } public bool ToSecondary { get; internal set; } }
-    // Arguments of GameEvents.Crafting: the blueprint about to be crafted and its components (Cancel: nothing is made).
+    // Arguments of Crafting.Attempting: the blueprint about to be crafted and its components (Cancel: nothing is made).
     public sealed class CraftAttempt : Cancellable
     {
         internal CraftAttempt() { }
@@ -41,10 +41,10 @@ namespace UnderRailWorks
         [Preview("multiplayer: built for Co-op so far")] public string BlueprintId { get; internal set; }
         [Preview("multiplayer: built for Co-op so far")] public IDictionary<string, Item> Components { get; internal set; }
     }
-    // A new game's character creation was accepted (CharacterCreated): the character as made, before the game starts.
-    // ExportTo writes it as a .char (the game's export format: a new game's Import reads it; World.SpawnFromCharacterFile
-    // builds it). BackToMainMenu = true: the game doesn't start, the main menu comes back (as Cancel would), e.g. a
-    // character made for someone else's game (Co-op).
+    // A new game's character creation was accepted (CharacterCreation.Accepted): the character as made, before the game
+    // starts. ExportTo writes it as a .char (the game's export format: a new game's Import reads it;
+    // World.SpawnFromCharacterFile builds it). BackToMainMenu = true: the game doesn't start, the main menu comes back
+    // (as Cancel would), e.g. a character made for someone else's game (Co-op).
     [Preview("multiplayer: built for Co-op so far")] public sealed class NewCharacter
     {
         internal au2 Sheet;
@@ -55,25 +55,6 @@ namespace UnderRailWorks
         public bool ExportTo(string path, DateTime made) { return World.WriteSheet(Sheet, path, made); }
     }
 
-    public static partial class GameEvents
-    {
-        public static readonly Hook<Action<TradeStart>> TradeOpening = new Hook<Action<TradeStart>>("TradeOpening");
-        // A new game's character creation was just accepted (see NewCharacter).
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<NewCharacter>> CharacterCreated = new Hook<Action<NewCharacter>>("CharacterCreated");
-        public static readonly Hook<Action<ContainerOpen>> ContainerOpening = new Hook<Action<ContainerOpen>>("ContainerOpening");
-        // An item about to be taken from a container by the player (Cancel: it stays; in "Take all" the rest stay too).
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemDrop>> ItemDropping = new Hook<Action<ItemDrop>>("ItemDropping");
-        public static readonly Hook<Action<ItemTake>> ItemTaking = new Hook<Action<ItemTake>>("ItemTaking");
-        // A conversation about to open (Cancel, or change Name to open another). Not combat barks.
-        public static readonly Hook<Action<DialogStart>> DialogStarting = new Hook<Action<DialogStart>>("DialogStarting");
-        public static readonly Hook<Action<EquipAttempt>> Equipping = new Hook<Action<EquipAttempt>>("Equipping");
-        public static readonly Hook<Action<ZoneLeave>> ZoneLeaving = new Hook<Action<ZoneLeave>>("ZoneLeaving");
-        // A character other than the player is about to take a zone exit (which changes the zone for the whole game, as
-        // the player's would): Who, From, To, Entry. Cancel: nothing happens.
-        public static readonly Hook<Action<ZoneLeave>> CharacterLeavingZone = new Hook<Action<ZoneLeave>>("CharacterLeavingZone");
-        public static readonly Hook<Action<WeaponSwitch>> WeaponSwitching = new Hook<Action<WeaponSwitch>>("WeaponSwitching");
-        public static readonly Hook<Action<CraftAttempt>> Crafting = new Hook<Action<CraftAttempt>>("Crafting");
-    }
 }
 
 namespace UnderRailWorks.Internal
@@ -84,14 +65,14 @@ namespace UnderRailWorks.Internal
         // dcu.a(WeaponKey): the switch itself (the player's key, the AI's swap nodes, scripts).
         static bool Switch(dcu __instance, WeaponKey __0)
         {
-            if (!GameEvents.WeaponSwitching.Any) return true;
+            if (!Combat.WeaponSwitching.Any) return true;
             try
             {
                 if (CurrentWeapon != null && Equals(CurrentWeapon.GetValue(__instance), __0)) return true;     // no change
                 var who = Combat.OfData(__instance.a1());
                 if (who == null) return true;
                 var e = new WeaponSwitch { Character = who, ToSecondary = __0 == WeaponKey.Secondary };
-                GameEvents.WeaponSwitching.Run(h => h(e));
+                Combat.WeaponSwitching.Run(h => h(e));
                 return !e.Cancel;
             }
             catch (Exception ex) { Log.Write("weapon switch: " + ex.Message); return true; }
@@ -104,8 +85,8 @@ namespace UnderRailWorks.Internal
             try { if (!Party.Allows(PartyNeed.EnterZone, __1.b(), Character.Of(__0))) return false; } catch (Exception ex) { Log.Write("party: " + ex.Message); }
             if (!__0.IsPlayer)
             {
-                if (!GameEvents.CharacterLeavingZone.Any) return true;
-                try { var c = new ZoneLeave { From = World.ZoneId, To = __1.b(), Entry = __1.c(), Character = Character.Of(__0) }; GameEvents.CharacterLeavingZone.Run(h => h(c)); return !c.Cancel; }
+                if (!Zones.CharacterLeaving.Any) return true;
+                try { var c = new ZoneLeave { From = World.ZoneId, To = __1.b(), Entry = __1.c(), Character = Character.Of(__0) }; Zones.CharacterLeaving.Run(h => h(c)); return !c.Cancel; }
                 catch (Exception ex) { Log.Write("zone leave: " + ex.Message); return true; }
             }
             if (!GameEvents.ZoneLeaving.Any) { World.PackFollowers(); return true; }
@@ -121,18 +102,18 @@ namespace UnderRailWorks.Internal
 
         static bool Trade(object __1)
         { try {
-            if (!GameEvents.TradeOpening.Any || !(__1 is b0b)) return true;
+            if (!global::UnderRailWorks.Trade.Opening.Any || !(__1 is b0b)) return true;
             var e = new TradeStart { Merchant = Character.Of((b0b)__1) };
-            GameEvents.TradeOpening.Run(h => h(e));
+            global::UnderRailWorks.Trade.Opening.Run(h => h(e));
             return !e.Cancel;
         } catch (Exception ex_) { PatchGuard.Failed("Cancellable.Trade", ex_); return true; }
     }
 
         static bool Open(c7j __instance, c5x __0)
         { try {
-            if (!GameEvents.ContainerOpening.Any) return true;
+            if (!Containers.Opening.Any) return true;
             var e = new ContainerOpen { Container = new Container(__instance), Character = __0 == null ? null : Character.Of(__0) };
-            Party.As(e.Character, () => GameEvents.ContainerOpening.Run(h => h(e)));
+            Party.As(e.Character, () => Containers.Opening.Run(h => h(e)));
             return !e.Cancel;
         } catch (Exception ex_) { PatchGuard.Failed("Cancellable.Open", ex_); return true; }
     }
@@ -141,9 +122,9 @@ namespace UnderRailWorks.Internal
         // and the game's drop (c69.a) puts it back into the window it came from.
         static bool Drop(coh __0, ref coh __result)
         { try {
-            if (!GameEvents.ItemDropping.Any || __0 == null) return true;
+            if (!Items.Dropping.Any || __0 == null) return true;
             var e = new ItemDrop { Item = new Item(__0), Character = World.Player };
-            GameEvents.ItemDropping.Run(h => h(e));
+            Items.Dropping.Run(h => h(e));
             if (!e.Cancel) return true;
             __result = __0;
             return false;
@@ -152,9 +133,9 @@ namespace UnderRailWorks.Internal
 
         static bool Take(c7j __instance, coh __1, object __2, ref bool __result)
         { try {
-            if (!GameEvents.ItemTaking.Any || __1 == null) return true;
+            if (!Containers.ItemTaking.Any || __1 == null) return true;
             var e = new ItemTake { Container = new Container(__instance), Item = new Item(__1), Character = __2 is amc ? Character.Of(((amc)__2).a8()) : World.Player };
-            Party.As(e.Character, () => GameEvents.ItemTaking.Run(h => h(e)));
+            Party.As(e.Character, () => Containers.ItemTaking.Run(h => h(e)));
             if (!e.Cancel) return true;
             __result = false;
             return false;
@@ -164,12 +145,12 @@ namespace UnderRailWorks.Internal
         static readonly FieldInfo Blueprint = typeof(ahu).GetField("m_b", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(ahu).GetField("b", BindingFlags.Instance | BindingFlags.NonPublic);
         static bool Craft(ahu __instance, ref cfe __result)
         { try {
-            if (!GameEvents.Crafting.Any) return true;
+            if (!Crafting.Attempting.Any) return true;
             var bp = Blueprint.GetValue(__instance) as cwp;
             var comps = new Dictionary<string, Item>();
             foreach (var slot in __instance.Controls.OfType<emy>()) if (!string.IsNullOrEmpty(slot.ComponentName) && slot.x6() != null) comps[slot.ComponentName] = new Item(slot.x6());
             var e = new CraftAttempt { Blueprint = bp == null ? null : bp.LocalizedName, BlueprintId = bp == null ? null : bp.TechnicalName, Components = comps };
-            GameEvents.Crafting.Run(h => h(e));
+            Crafting.Attempting.Run(h => h(e));
             if (!e.Cancel) return true;
             craftRefused = true;
             __result = null;
@@ -198,13 +179,13 @@ namespace UnderRailWorks.Internal
         static bool Move(ebk __0, ebk __1, coh __2, ref bool __result)
         {
             if (!ItemMoveHooks.Allow(__0, __1, __2)) { __result = false; return false; }
-            if (!GameEvents.Equipping.Any || __1 == null || __2 == null || World.Player == null) return true;
+            if (!Equipment.Equipping.Any || __1 == null || __2 == null || World.Player == null) return true;
             var t = __1.GetType();
             if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(TimelapseVertigo.UI.Controls.PlayerGearItemSlotControl<>)) return true;
             try
             {
                 var e = new EquipAttempt { Character = World.Player, Item = new Item(__2) };
-                GameEvents.Equipping.Run(h => h(e));
+                Equipment.Equipping.Run(h => h(e));
                 if (!e.Cancel) return true;
                 __result = false;
                 return false;

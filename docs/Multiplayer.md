@@ -31,7 +31,7 @@ character arriving mid-fight), so for the first release players join only in a l
   custom settings and the Mods tab's values), then the lobby shows them as text with Edit settings for the host (sent to
   the joiners as settings). Everyone (the host too) makes their character in the lobby (`World.OpenCharacterCreation`:
   creation alone, no Rules screen, Back returns to the lobby and keeps the character made before; Accept:
-  `GameEvents.CharacterCreated` with BackToMainMenu, the sheet written as a .char). Start game is enabled when the host
+  `CharacterCreation.Accepted` with BackToMainMenu, the sheet written as a .char). Start game is enabled when the host
   and everyone who joined have one, and starts the game with the rules and the host's character
   (`World.StartNewGameAs(file, rules)`: no Rules screen, no creation). A character built from a .char follows the
   game's XP system.
@@ -295,7 +295,7 @@ Tested in game (test zone and Station Alpha, the player in god mode):
   position, facing, health and death 10 times a second (only changes), matched by the game's entity id (cae.qe(),
   kept in saves); co-op characters (and characters spawned after the save) are spawned on the joiner from the
   host's SPAWN line. The joiner's camera follows their character (Camera.Follow).
-- The joiner's clicks (Works' GameEvents.PlayerOrdering, tf.lj) go to the host: walk -> GO x y, attack -> ATTACKID
+- The joiner's clicks (Works' Simulation.PlayerOrdering, tf.lj) go to the host: walk -> GO x y, attack -> ATTACKID
   <key>; other orders (talk, use, abilities, exits) are refused for now.
 - Tested with two test copies: join from the main menu, world sent (6 files, 835 KB) and loaded in ~1 s, both games
   showing the same room and positions; walking out of combat and in combat on its turn; End turn from the joiner;
@@ -384,7 +384,7 @@ joiner makes theirs (they only enter once it's done); conversations don't interr
 - NPCs' status effects (stunned, burning...) mirror to joiners (FX <key> <codes>): applied or removed on the copy.
   Tested: Waylon stunned on the host, stunned on the joiner.
 - Mod buttons (Works' Ui.Button) clicked on a joiner's machine whose handler was refused a world change are forwarded
-  (Ui.ButtonNeedsTheRealGame); the host clicks its own button of that mod with that text (Ui.PressButton), as the
+  (Simulation.ButtonNeedsTheRealGame); the host clicks its own button of that mod with that text (Ui.PressButton), as the
   joiner. A button's click now runs as its mod (ModScope), which is also how the refusal is told apart. Works for
   buttons on screen on both machines (a mod's HUD buttons); one only in a joiner's window can't be found on the host
   (they're told). Tested with a HUD button giving 7 coins: refused on the joiner, given on the host as Mira.
@@ -420,7 +420,7 @@ ends it).
   ends, or after a moment outside a fight), **Others revive them** (Revive in the Co-op window next to them; in a fight
   it takes the reviver's turn), **Dead for good** (as single player; a joined player chooses or makes another).
 - Measured: every death goes through efk.a(cwt, cru, bool); the game over is dgz.cr(f8), which ends the game for any
-  death in the player's faction (a co-op character's death would have ended it). Works: GameEvents.Dying
+  death in the player's faction (a co-op character's death would have ended it). Works: Combat.Dying
   (cancellable, left at 1 health), GameEvents.GameOver (cancellable), World.EndGame (dka.y()).
 - Tested each: rule 0 Mira downed and back up; rule 1 the host revived her; rule 2 she died, the game went on and the
   joiner got the character list without her; the host downed and back up at 30/90 while the joiner played; both
@@ -455,28 +455,28 @@ on top of Co-op.
 - **Unaware mods.** Mods run on the host (the real game); joiners see the result through the mirror; on a joiner's
   machine Works refuses world changes (Simulation.IsMirror), so nothing appears that only one machine has.
 - **The acting player (Works, `Party.Acting` / `Party.As`).** While a party member does something, `World.Player` is
-  that member for mods' handlers: using an object (bim.a, so OnUse, ContainerOpening, ItemTaking...), taking from a
-  container, items going into their bag (GameEvents.ItemAdded), XP they gain (GameEvents.ExperienceGained), their
+  that member for mods' handlers: using an object (bim.a, so OnUse, Containers.Opening, Containers.ItemTaking...), taking from a
+  container, items going into their bag (Inventory.ItemAdded), XP they gain (Progression.ExperienceGained), their
   conversation (TalkAs already swaps the sheet). Tested with handlers written for single player: "Mira opens Desk",
   "Mira got SGS Credits x200", "asd gained 40 XP" then "Mira gained 20 XP".
 - **Popups on the right screen (Works' PlayerScreens, Co-op 1.2).** Ui.Ask / AskNumber / Confirm / Choose and
   Notify.Log go to the acting player's screen (or one named with Party.As); a multiplayer mod provides the screens
   (IPlayerScreens: Co-op sends POPUP to that joiner, the answer comes back and the callback runs on the host as that
-  player). Tested with an unaware ContainerOpening handler asking "Search the Desk?": shown on Mira's player's screen
+  player). Tested with an unaware Containers.Opening handler asking "Search the Desk?": shown on Mira's player's screen
   only, "Yes" there ran the callback on the host with World.Player = Mira.
 - **Keys and windows (Co-op 1.3).** A mod's key pressed on a joiner's machine runs there (a window it opens shows
   there, built from the mirrored world). If the handler tried to change the world (Works refused it on the copy) the
-  key goes to the host (Keybinds.NeedsTheRealGame), which runs that mod's Update handlers once with the key pressed and
+  key goes to the host (Simulation.KeyNeedsTheRealGame), which runs that mod's Update handlers once with the key pressed and
   the joiner's character as World.Player (Keybinds.Replay). On the host, a mod window for a player on another machine
   isn't opened (Ui.Window returns null, as with no HUD). Tested: Minimap's key stayed local; a test key giving 7 coins
   and opening a window: refused + window on the joiner, then on the host coins given and no window, the coins in the
   joiner's bag.
 - **Level-ups:** spent on the joiner's own character screen; when their sheet comes back with a higher level the host
-  raises GameEvents.LeveledUp as them (Party.LeveledUp). Not seen in game yet.
+  raises Progression.LeveledUp as them (Party.LeveledUp). Not seen in game yet.
 - **Still not covered:** mod buttons (Ui.Button) clicked on a joiner's machine that change the world: refused there,
   not forwarded (a button can't be found again on the host the way a key can); and before that a mod's keys
   and buttons on a joiner's machine run against the copy (refused); level-ups happen on the joiner's screen
-  (LeveledUp doesn't fire on the host). World.Player is not changed outside an action: HUD mods, minimaps and windows
+  (Progression.LeveledUp doesn't fire on the host). World.Player is not changed outside an action: HUD mods, minimaps and windows
   mean "this screen's player".
 - **Building on Co-op.** Co-op's rules can each be switched off by a mod doing it its own way (CoopApi):
   TravelTogether, EveryoneListens, ConversationsPause, SharesXp; plus IsMirror, PlayerOf, CharacterOf, SendWorld,
@@ -488,7 +488,7 @@ The player split the work: Co-op is plain multiplayer that keeps the game's own 
 becomes a separate mod later, built on APIs (Works' and Co-op's).
 - **Conversations:** whoever clicks talks and answers; every other player listens (a read-only Conversation window
   following each line, "<name> is talking"; the host sees a joiner's conversation the same way). The game pauses, as
-  for any conversation. Works: GameEvents.ConversationLine (every line of any conversation, with who holds it),
+  for any conversation. Works: Dialogs.LineShown (every line of any conversation, with who holds it),
   TalkAs.Talk(..., pause), Character.TalkTo. Tested both ways with Jyles.
 - **Travel:** the group travels together: an exit is taken only with every player within 10 tiles of whoever takes
   it (Works' Party.NeedTogether while hosting); refused with a message otherwise. Tested both ways. No separate zones.
@@ -500,7 +500,7 @@ becomes a separate mod later, built on APIs (Works' and Co-op's).
   XpShare, AddHostOption / AddHostChoice / HostOption, and a mod's own messages (Handle, SendTo, SendToAll,
   SendToHost). Tested from WorksTest by Mods.Call: an option on the Host window, a message to the host and its reply.
 - **Left for later mods** (their Works pieces stay: Zones.Export/Import, Variables.Snapshot, WorldMap.Mark,
-  Combat.Join/Leave, TalkAs, CharacterLeavingZone, Simulation.IsMirror): players in different zones, fights that
+  Combat.Join/Leave, TalkAs, Zones.CharacterLeaving, Simulation.IsMirror): players in different zones, fights that
   aren't the whole zone, a campaign mod with separate conversations, other XP rules. The separate-zones code and the
   four XP modes were removed from Co-op (they're in git history: Co-op 0.8-0.11).
 
@@ -615,7 +615,7 @@ first. What that can and can't mean:
   works in co-op without knowing about Co-op. Co-op fills it.
 - **Next steps (not built):** (1) a Works flag for "this game is a mirror" so Works' world-changing calls (Spawn,
   Place, Inventory.Add, Variables...) do nothing on joiners unless the mirror itself makes them; (2) Works events that
-  are about the player (ItemAdded, LevelUp, Equipped...) also raised for party members, marked with the character;
+  are about the player (Inventory.ItemAdded, LevelUp, Equipped...) also raised for party members, marked with the character;
   (3) mod UI (popups, windows) that a joiner's action triggers on the host shown on that joiner instead (a remote
   UI: the hardest; until then it shows on the host). Patching Works itself from Co-op (Harmony on Works' methods)
   would work for (1), but the flag is cleaner and keeps Works the one place that knows.

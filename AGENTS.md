@@ -65,6 +65,14 @@ Goal was "drop in, no launch options, delete to remove". Under Proton every no-p
 Anything the player sees in the interface must work at every resolution, aspect ratio and interface size: read
 [UI.md](UI.md) first (reuse the game's own popups, take sizes from its theme, test at the player's size too).
 
+## API work
+
+Anything public in `namespace UnderRailWorks` is the mods' API: read [API-RULES.md](API-RULES.md) first and follow the
+`works-api-change` skill (`.claude/skills/works-api-change/SKILL.md`): search for an existing member before adding
+one, put it in its area's class, give events one argument object, and write every comment from the code.
+`./build.sh` checks the mechanical rules (descriptions, `GameEvents` only game-wide, event arguments, every type in
+an area); the rest needs the review before each release (API-RULES.md "Before a release").
+
 ## Repository
 
 ```
@@ -112,6 +120,9 @@ patcher with `--32bit`). The Linux patcher's launch script sets `TERM=dumb` (Mon
 files, mono/mono#21862).
 
 ### Releasing
+
+Before a Works release, the API design review (API-RULES.md "Before a release"; the `works-api-change` skill has
+the steps), with its findings settled.
 
 Always through `./release.sh X.Y.Z "description"` (or `-F notes.md`), never by hand, so every release is made the
 same way. It refuses to run unless on `main`, clean, in sync with origin, with a new version and UnderRail closed.

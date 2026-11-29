@@ -42,7 +42,7 @@ public sealed class QuestTracker : WorksMod
         toggleKey = Keybinds.Add(this, "toggle", "Show/hide", Keys.F8);
         UiEvents.HudCreated.Add(this, root => { hud = root; panel = null; shown = ""; Dirty = true; });
         UiEvents.HudDestroyed.Add(this, () => hud = null);     // back to the main menu
-        GameEvents.QuestChanged.Add(this, (id, state) =>
+        Quests.Changed.Add(this, (id, state) =>
         {
             Dirty = true;
             var info = Quests.Info(id);

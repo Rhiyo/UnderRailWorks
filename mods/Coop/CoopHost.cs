@@ -35,10 +35,10 @@ public sealed class CoopApi
     // --- Co-op's own rules, each one switchable by a mod that does it its own way --------------------------------
     // The group travels together (every player within 10 tiles of whoever takes an exit). Off: Co-op doesn't stop
     // anyone (a mod with players in different zones decides; Works: Party.NeedTogether, GameEvents.ZoneLeaving /
-    // CharacterLeavingZone, Zones.Export / Import).
+    // Zones.CharacterLeaving, Zones.Export / Import).
     public bool TravelTogether { get { return coop.travelTogether; } set { coop.travelTogether = value; coop.ApplyTravelRule(); } }
     // Everyone listens to every conversation (a read-only window). Off: only the one talking sees it (Works:
-    // GameEvents.ConversationLine for a mod's own way).
+    // Dialogs.LineShown for a mod's own way).
     public bool EveryoneListens { get { return coop.everyoneListens; } set { coop.everyoneListens = value; } }
     // A joiner's conversation pauses the game, as any conversation does. Off: it runs while the others play.
     public bool ConversationsPause { get { return coop.conversationsPause; } set { coop.conversationsPause = value; } }

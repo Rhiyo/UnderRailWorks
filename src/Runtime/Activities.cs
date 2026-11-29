@@ -28,11 +28,11 @@ namespace UnderRailWorks
         public static double Turns { get { return TurnTime.TotalSeconds / 5.0; } }
         // The game is paused (a dialog, the menu, the character sheet...); nothing in the world moves.
         public static bool Paused { get { var p = bpo.GetService<ps>(); return p != null && p.ak4(); } }
-        public static bool InTurnBasedCombat { get { return dz6.e(); } }
+        [Obsolete("Use Combat.InCombat (the same check)")] public static bool InTurnBasedCombat { get { return Combat.InCombat; } }
         static cyt State { get { var g = bpo.GetService<cnk>(); return g == null ? null : g.aqu(); } }
     }
 
-    // Arguments of GameEvents.ItemUsing (Cancel stops it) and ItemUsed: who uses which item, how, and on what.
+    // Arguments of Items.Using (Cancel stops it) and Items.Used: who uses which item, how, and on what.
     public sealed class ItemUse : Cancellable
     { internal ItemUse() { }
         public Character Character { get; internal set; }
@@ -41,16 +41,23 @@ namespace UnderRailWorks
         public string Action { get; internal set; }
         // What it is used on: a Character, an Item, or null (a tile, itself).
         public object Target { get; internal set; }
-        // ItemUsing: true stops the use (nothing happens, no AP spent).
+        // Items.Using: true stops the use (nothing happens, no AP spent).
         // Cancel: Cancellable
     }
 
     public static partial class Items
     {
-        // A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's treatment;
-        // a grenade is thrown at target), as the game's own AI does: queued as the character's next action, with the AP
-        // cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user itself).
-        // False if the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in combat).
+        // An item is about to be used (set Cancel to stop it), was used (consumed: the stack already taken).
+        public static readonly Hook<Action<ItemUse>> Using = new Hook<Action<ItemUse>>("Items.Using");
+        public static readonly Hook<Action<ItemUse>> Used = new Hook<Action<ItemUse>>("Items.Used");
+        // The player is about to drop an item on the ground (see ItemDrop; Cancel: it goes back).
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemDrop>> Dropping = new Hook<Action<ItemDrop>>("Items.Dropping");
+
+        // A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's
+        // treatment; a grenade is thrown at target), as the game's own AI does: queued as the character's next action,
+        // with the AP cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user
+        // itself). False if the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in
+        // combat).
         public static bool Use(Character user, Item item, Character target = null) { return UseWith(user, item, target == null ? null : target.Entity); }
 
         // The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an
@@ -83,6 +90,11 @@ namespace UnderRailWorks
     // Crafting: every blueprint, the ones the player knows, mods' own recipes, and learning a blueprint.
     public static partial class Crafting
     {
+        // Something was crafted: the blueprint's name and the items made.
+        public static readonly Hook<Action<Crafted>> Crafted = new Hook<Action<Crafted>>("Crafting.Crafted");
+        // A blueprint is about to be crafted, with its components (Cancel: nothing is made).
+        public static readonly Hook<Action<CraftAttempt>> Attempting = new Hook<Action<CraftAttempt>>("Crafting.Attempting");
+
         // Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's
         // ItemMoves.KeyOf) taken from who's bag, the blueprint's own result (cwp.a: the product, the skills it needs,
         // what's left of each component), checked against who's skills; then what's left goes back into the bag, the
@@ -178,14 +190,14 @@ namespace UnderRailWorks
         }
     }
 
-    // Arguments of GameEvents.ItemCrafted: the blueprint's name and the items made.
+    // Arguments of Crafting.Crafted: the blueprint's name and the items made.
     public sealed class Crafted
     { internal Crafted() { }
         public string Blueprint { get; internal set; }       // its name as the game shows it
         public IList<Item> Items { get; internal set; }
     }
 
-    // Arguments of Stealing.ModifySuspicion, GameEvents.ItemStolen and CaughtStealing: thief, victim, item and
+    // Arguments of Stealing.ModifySuspicion, Stealing.Stolen and Stealing.Caught: thief, victim, item and
     // suspicion.
     public sealed class Theft
     { internal Theft() { }
@@ -196,9 +208,14 @@ namespace UnderRailWorks
         public double Suspicion { get; set; }
     }
 
-    // Pickpocketing: the suspicion a theft adds (ModifySuspicion), and a pickpocket attempt from code.
+    // Pickpocketing: thefts and pickpockets caught (Stolen, Caught), the suspicion a theft adds (ModifySuspicion), and
+    // a pickpocket attempt from code.
     public static class Stealing
     {
+        // A pickpocket took an item (Thief, Victim, Item) / was caught at it (Thief, Victim; no Item).
+        public static readonly Hook<Action<Theft>> Stolen = new Hook<Action<Theft>>("Stealing.Stolen");
+        public static readonly Hook<Action<Theft>> Caught = new Hook<Action<Theft>>("Stealing.Caught");
+
         // thief tries to pickpocket victim the game's way (its Pickpocket ability: the window opens for the player,
         // with the game's checks: in reach, not in combat, the victim's suspicion). False if the game refuses.
         public static bool Pickpocket(Character thief, Character victim)
@@ -212,21 +229,14 @@ namespace UnderRailWorks
             return cp.b(proxy, t, victim.Entity) != null;
         }
 
+        // Before a theft adds suspicion: change Theft.Suspicion.
         public static readonly Hook<Action<Theft>> ModifySuspicion = new Hook<Action<Theft>>("ModifySuspicion");
     }
 
-    // Events of the game for mods: things that happen (items, dialogs, deaths, quests, crafting...), some of them with
-    // a veto.
     public static partial class GameEvents
     {
         // Game time passed this frame (not while paused): the scaled delta.
         public static readonly Hook<Action<TimeSpan>> GameTimeAdvanced = new Hook<Action<TimeSpan>>("GameTimeAdvanced");
-        // An item is about to be used (set Cancel to stop it), was used (consumed: the stack already taken).
-        public static readonly Hook<Action<ItemUse>> ItemUsing = new Hook<Action<ItemUse>>("ItemUsing");
-        public static readonly Hook<Action<ItemUse>> ItemUsed = new Hook<Action<ItemUse>>("ItemUsed");
-        public static readonly Hook<Action<Crafted>> ItemCrafted = new Hook<Action<Crafted>>("ItemCrafted");
-        public static readonly Hook<Action<Theft>> ItemStolen = new Hook<Action<Theft>>("ItemStolen");
-        public static readonly Hook<Action<Theft>> CaughtStealing = new Hook<Action<Theft>>("CaughtStealing");
     }
 }
 
@@ -273,12 +283,12 @@ namespace UnderRailWorks.Internal
 
         static bool Using(eu7 __0, c5x __1, object __2, ref ad5 __result)
         {
-            if (!GameEvents.ItemUsing.Any) return true;
+            if (!Items.Using.Any) return true;
             try
             {
                 var u = Use(__0, __1, __2);
                 if (u == null) return true;
-                GameEvents.ItemUsing.Run(h => h(u));
+                Items.Using.Run(h => h(u));
                 if (u.Cancel) { __result = null; return false; }     // nothing queued (the game's callers handle null)
             }
             catch (Exception ex) { Log.Write("items: " + ex.Message); }
@@ -287,13 +297,13 @@ namespace UnderRailWorks.Internal
 
         static void Used(dea __instance)
         {
-            if (!GameEvents.ItemUsed.Any) return;
+            if (!Items.Used.Any) return;
             try
             {
                 var action = __instance.vg() as a62;     // a consumable's action
                 if (action == null) return;
                 var u = Use(action.e(), action.q(), action.h());
-                if (u != null) GameEvents.ItemUsed.Run(h => h(u));
+                if (u != null) Items.Used.Run(h => h(u));
             }
             catch (Exception ex) { Log.Write("items: " + ex.Message); }
         }
@@ -303,12 +313,12 @@ namespace UnderRailWorks.Internal
         static void Craft(ahu __instance, cfe __result)
         {
             var items = __result == null ? null : CraftedItems.GetValue(__result) as List<coh>;     // cfe.a: a field/method name clash
-            if (!GameEvents.ItemCrafted.Any || __result == null || !__result.d || items == null) return;
+            if (!Crafting.Crafted.Any || __result == null || !__result.d || items == null) return;
             try
             {
                 var bp = Blueprint.GetValue(__instance) as cwp;
                 var c = new Crafted { Blueprint = bp == null ? null : bp.LocalizedName, Items = items.Select(i => new Item(i)).ToList() };
-                GameEvents.ItemCrafted.Run(h => h(c));
+                Crafting.Crafted.Run(h => h(c));
             }
             catch (Exception ex) { Log.Write("crafting: " + ex.Message); }
         }
@@ -331,13 +341,13 @@ namespace UnderRailWorks.Internal
         }
         static void Stolen(rc __instance, coh __0)
         {
-            if (!GameEvents.ItemStolen.Any) return;
-            try { var t = TheftOf(__instance, __0); GameEvents.ItemStolen.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
+            if (!Stealing.Stolen.Any) return;
+            try { var t = TheftOf(__instance, __0); Stealing.Stolen.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
         }
         static void Caught(rc __instance)
         {
-            if (!GameEvents.CaughtStealing.Any) return;
-            try { var t = TheftOf(__instance, null); GameEvents.CaughtStealing.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
+            if (!Stealing.Caught.Any) return;
+            try { var t = TheftOf(__instance, null); Stealing.Caught.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
         }
     }
 }

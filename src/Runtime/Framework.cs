@@ -505,7 +505,7 @@ namespace UnderRailWorks.Internal
         // ajk.b(path): the export is being written.
         static void Writing(ajk __instance, string __0)
         {
-            try { if (GameEvents.CharacterExporting.Any) GameEvents.CharacterExporting.Run(h => h(__0)); } catch (Exception ex) { Log.Write("export: " + ex.Message); }
+            try { if (CharacterCreation.Exporting.Any) CharacterCreation.Exporting.Run(h => h(__0)); } catch (Exception ex) { Log.Write("export: " + ex.Message); }
             try { ModStatusStore.Strip(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
             try { ModSlots.Strip(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
         }
@@ -560,9 +560,9 @@ namespace UnderRailWorks.Internal
             catch (Exception ex) { Log.Write("import: " + ex.Message); }
         }
 
-        // The game makes its new-game state before the creation screen (so before an import is chosen): the data goes in
-        // when the character is chosen, again if a new game's state is made after that, and CharacterImported fires
-        // when that game's first zone has loaded.
+        // The game makes its new-game state before the creation screen (so before an import is chosen): the data goes
+        // in when the character is chosen, again if a new game's state is made after that, and
+        // CharacterCreation.Imported fires when that game's first zone has loaded.
         static void Apply(Dictionary<string, object> ch) { foreach (var kv in ch) SaveFiles.Current[Prefix + kv.Key] = Json.Parse(Json.Write(kv.Value, false)); }
         static void Clear() { foreach (var k in SaveFiles.Current.Keys.Where(k => k.StartsWith(Prefix, StringComparison.Ordinal)).ToList()) SaveFiles.Current.Remove(k); }
         internal static void NewGame() { if (pending != null) Apply(pending); }
@@ -574,7 +574,7 @@ namespace UnderRailWorks.Internal
             var ch = pending; pending = null;
             if (ch == null) return;
             Log.Write("import: " + pendingName + " started with its character data");
-            if (GameEvents.CharacterImported.Any) GameEvents.CharacterImported.Run(h => h());
+            if (CharacterCreation.Imported.Any) CharacterCreation.Imported.Run(h => h());
         }
 
         // The import dialog's delete, confirmed (e7u.b.g0 "Y": m_b the .char path): the side file goes with it.

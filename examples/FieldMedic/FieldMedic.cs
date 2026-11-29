@@ -1,7 +1,7 @@
 // Field Medic: an UnderRailWorks mod. After a fight, if you're hurt, it treats you with what's in your bag, the way
 // the game's own characters do: a bandage when you're above 40 % health (bandages don't work below that), else a health
-// hypo. One item at a time, with the game's AP costs and checks. Built from Works' API only (CombatEnded, Items.Use,
-// ItemUsed, Assets.Sound).
+// hypo. One item at a time, with the game's AP costs and checks. Built from Works' API only (Combat.Ended, Items.Use,
+// Items.Used, Assets.Sound).
 using System;
 using System.Linq;
 using UnderRailWorks;
@@ -25,7 +25,7 @@ public sealed class FieldMedic : WorksMod
     public override void Load()
     {
         config = GetConfig<FieldMedicConfig>();
-        GameEvents.CombatEnded.Add(this, () => wait = 1.5);
+        Combat.Ended.Add(this, () => wait = 1.5);
         GameEvents.GameStarted.Add(this, () => wait = -1);
         GameEvents.Update.Add(this, seconds =>
         {

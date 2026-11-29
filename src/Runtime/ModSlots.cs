@@ -5,7 +5,7 @@
 //   var implant = EquipmentSlots.Add(this, "implant", "Implant", item => item.Code.StartsWith("works.MyMod."));
 //   UiEvents.WindowOpened.Add(this, w => { if (w.Kind == Window.Inventory) Ui.Add(w.Element, Ui.ItemSlot(implant, World.Player), 20, 300); });
 // An item in a mod's slot is worn: the game's list of everything worn includes it, so its bonuses count, Stats.Modify
-// sees it (Equipment.Worn), GameEvents.Equipped/Unequipped fire. Saves stay the stock game's: while the game writes a
+// sees it (Equipment.Worn), Equipment.Equipped/Unequipped fire. Saves stay the stock game's: while the game writes a
 // save, mod-slot items are in the bag, and the save's UnderRailWorks.json says which slot each was in. Without the mod
 // (or Works), the item is simply in the bag.
 using System;
@@ -184,8 +184,8 @@ static class ModSlots
             var old = e.b() as coh; var now = e.a() as coh;
             s.Owner.bl();     // its bonuses in or out (the game does this for its own slots: efk's equip handlers)
             if (who == null) return;
-            if (old != null && GameEvents.Unequipped.Any) { var x = new EquipChange { Character = who, Item = new Item(old) }; GameEvents.Unequipped.Run(h => h(x)); }
-            if (now != null && GameEvents.Equipped.Any) { var x = new EquipChange { Character = who, Item = new Item(now) }; GameEvents.Equipped.Run(h => h(x)); }
+            if (old != null && Equipment.Unequipped.Any) { var x = new EquipChange { Character = who, Item = new Item(old) }; Equipment.Unequipped.Run(h => h(x)); }
+            if (now != null && Equipment.Equipped.Any) { var x = new EquipChange { Character = who, Item = new Item(now) }; Equipment.Equipped.Run(h => h(x)); }
         }
         catch (Exception ex) { Log.Write("slots: " + ex.Message); }
     }

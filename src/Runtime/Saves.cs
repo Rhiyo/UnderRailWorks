@@ -21,6 +21,9 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
+// The game as a whole: a new game, a load, zones loaded and left, saving, game time, each update, the game ending.
+// Everything else happening in the game is an event in its own area: Items.Using, Trade.Opened, Combat.Started,
+// Dialogs.Started, StatusEffects.Applied... (the old GameEvents names of those still work; the reference lists them).
 public static partial class GameEvents
 {
     // A new game was created (before character creation).
@@ -33,39 +36,16 @@ public static partial class GameEvents
     // A zone was loaded (entering it, or loading a save), with the player in it: its id (World.ZoneId) and whether
     // this is the player's first visit.
     public static readonly Hook<Action<string, bool>> ZoneLoaded = new Hook<Action<string, bool>>("ZoneLoaded");
-    // A conversation opened (its name, and the character talked to) / closed (its name).
-    public static readonly Hook<Action<string, Character>> DialogStarted = new Hook<Action<string, Character>>("DialogStarted");
-    public static readonly Hook<Action<string>> DialogEnded = new Hook<Action<string>>("DialogEnded");
-    // An item went into the player's bag (any way: loot, trade, reward).
-    public static readonly Hook<Action<Item>> ItemAdded = new Hook<Action<Item>>("ItemAdded");
-    // The player gained XP (before the game's own multipliers for the classic system are known: the amount given).
-    public static readonly Hook<Action<int>> ExperienceGained = new Hook<Action<int>>("ExperienceGained");
-    // Any character with a player sheet gained XP (the player, and characters like co-op partners): who, how much.
-    public static readonly Hook<Action<Character, int>> CharacterExperienceGained = new Hook<Action<Character, int>>("CharacterExperienceGained");
+    // The player is about to leave the zone (an exit, a door between maps, a script, World.Travel): From, To, Entry.
+    // Cancel: they stay. (Zones.CharacterLeaving for anyone else taking an exit.)
+    public static readonly Hook<Action<ZoneLeave>> ZoneLeaving = new Hook<Action<ZoneLeave>>("ZoneLeaving");
     // Before and after the game writes a save; the argument is the save's folder name ("quicksave", "autosave"...).
     public static readonly Hook<Action<string>> Saving = new Hook<Action<string>>("Saving");
+    public static readonly Hook<Action<string>> Saved = new Hook<Action<string>>("Saved");
     // A zone the player arrived in (a new game, a transition, a loaded save) has had its first game update: what the
     // zone starts on arrival has started (triggers on the player's entry, a new game's intro). The earliest point a
     // save leaves that alone: a save before it (even at the arrival's last step) kept a new game's intro from opening.
     [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<string>> ZoneSettled = new Hook<Action<string>>("ZoneSettled");
-    public static readonly Hook<Action<string>> Saved = new Hook<Action<string>>("Saved");
-    // A quest changed state (started, completed, failed): its id and new state.
-    public static readonly Hook<Action<string, QuestState>> QuestChanged = new Hook<Action<string, QuestState>>("QuestChanged");
-    // The barter screen opened with a merchant.
-    public static readonly Hook<Action<Character>> TradeOpened = new Hook<Action<Character>>("TradeOpened");
-    // The player character is about to be exported (path: the .char being written): write what should travel with it
-    // into CharacterData. And a new game started with an imported character: its CharacterData is there now.
-    public static readonly Hook<Action<string>> CharacterExporting = new Hook<Action<string>>("CharacterExporting");
-    public static readonly Hook<Action> CharacterImported = new Hook<Action>("CharacterImported");
-    // A travelling follower arrived in the new zone with the player: (the new character, the one left behind).
-    public static readonly Hook<Action<Character, Character>> FollowerArrived = new Hook<Action<Character, Character>>("FollowerArrived");
-    public static readonly Hook<Action<Character>> CharacterDied = new Hook<Action<Character>>("CharacterDied");
-    // Just before the game handles a death: the character still has its status effects (the game clears them while
-    // it dies: measured, none left at CharacterDied) and gear. Killer: who dealt the blow, when known.
-    public static readonly Hook<Action<Character, Character>> CharacterDying = new Hook<Action<Character, Character>>("CharacterDying");
-    // Combat started / ended.
-    public static readonly Hook<Action> CombatStarted = new Hook<Action>("CombatStarted");
-    public static readonly Hook<Action> CombatEnded = new Hook<Action>("CombatEnded");
 }
 
 static class Saves
@@ -351,11 +331,11 @@ static class Saves
             bool creationOnly = World.CreationOnly;
             World.CreationOnly = false;
             if (screen == null || __1 == null || __1.a() != cku.a) return true;
-            if (!GameEvents.CharacterCreated.Any) { if (creationOnly) NewGameEvents(); return true; }
+            if (!CharacterCreation.Accepted.Any) { if (creationOnly) NewGameEvents(); return true; }
             var sheet = screen.g() as au2;
             if (sheet == null) return true;
             var e = new NewCharacter { Sheet = sheet, Name = sheet.Name };
-            GameEvents.CharacterCreated.Run(h => h(e));
+            CharacterCreation.Accepted.Run(h => h(e));
             if (!e.BackToMainMenu) { if (creationOnly) NewGameEvents(); return true; }     // the game starts after all: its events now
             Log.Write("saves: " + e.Name + " made in character creation; back to the main menu (no game started)");
             bpo.GetServiceOrThrow<d4m>().avp(dla.a(TimelapseVertigo.Common.TimelapseWorkflows.ReturnToMainMenu));
@@ -395,9 +375,9 @@ static class Saves
         return null;
     }
 
-    static void QuestBefore(string __0, out QuestState __state) { __state = QuestState.NotStarted; try { if (GameEvents.QuestChanged.Any) __state = Quests.State(__0); } catch { } }
+    static void QuestBefore(string __0, out QuestState __state) { __state = QuestState.NotStarted; try { if (Quests.Changed.Any) __state = Quests.State(__0); } catch { } }
     // Only when the quest's state changed (starting an active quest again, completing one that isn't active: nothing).
-    static void QuestHook(string __0, QuestState __state) { try { if (GameEvents.QuestChanged.Any) { var s = Quests.State(__0); if (s != __state) GameEvents.QuestChanged.Run(h => h(__0, s)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.QuestHook", ex_); }
+    static void QuestHook(string __0, QuestState __state) { try { if (Quests.Changed.Any) { var s = Quests.State(__0); if (s != __state) Quests.Changed.Run(h => h(__0, s)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.QuestHook", ex_); }
     }
 
     static string openDialog;
@@ -405,31 +385,31 @@ static class Saves
     { try {
         if (!__result) return;
         openDialog = __0.d() == null ? null : __0.d().e();
-        if (GameEvents.DialogStarted.Any) { var npc = Character.Of(__0.e()); var name = openDialog; GameEvents.DialogStarted.Run(h => h(name, npc)); }
+        if (Dialogs.Started.Any) { var npc = Character.Of(__0.e()); var name = openDialog; Dialogs.Started.Run(h => h(name, npc)); }
     } catch (Exception ex_) { PatchGuard.Failed("Saves.DialogOpened", ex_); }
     }
     static void DialogClosed()
     {
         var name = openDialog; openDialog = null;
-        if (GameEvents.DialogEnded.Any) GameEvents.DialogEnded.Run(h => h(name));
+        if (Dialogs.Ended.Any) Dialogs.Ended.Run(h => h(name));
     }
 
     static void TradeHook(bool __result, b0b __1)
     { try {
-        if (__result && GameEvents.TradeOpened.Any) { var merchant = Character.Of(__1); GameEvents.TradeOpened.Run(h => h(merchant)); }
+        if (__result && Trade.Opened.Any) { var merchant = Character.Of(__1); Trade.Opened.Run(h => h(merchant)); }
     } catch (Exception ex_) { PatchGuard.Failed("Saves.TradeHook", ex_); }
     }
 
     [ThreadStatic] internal static bool QuietItems;     // Works moving items into a bag for a save (mod slots): not "added"
     static void ItemAddedHook(dcw __instance, coh __0)
     { try {
-        if (!GameEvents.ItemAdded.Any || __0 == null || QuietItems) return;
+        if (!Inventory.ItemAdded.Any || __0 == null || QuietItems) return;
         var item = new Item(__0);
         var player = World.Player;
-        if (player != null && player.IsCharacter && __instance == PlayerBag()) { GameEvents.ItemAdded.Run(h => h(item)); return; }
+        if (player != null && player.IsCharacter && __instance == PlayerBag()) { Inventory.ItemAdded.Run(h => h(item)); return; }
         // A party member's bag: the same event, with that member as the player meanwhile.
         var owner = Party.Members.FirstOrDefault(c => !c.IsPlayer && c.IsCharacter && c.GameData.Bag == __instance);
-        if (owner != null) Party.As(owner, () => GameEvents.ItemAdded.Run(h => h(item)));
+        if (owner != null) Party.As(owner, () => Inventory.ItemAdded.Run(h => h(item)));
     } catch (Exception ex_) { PatchGuard.Failed("Saves.ItemAddedHook", ex_); }
     }
     static dcw PlayerBag() { var game = bpo.GetService<cnk>(); var p = game == null || game.aqu() == null ? null : game.aqu().v(); return p == null ? null : p.Bag; }
@@ -440,15 +420,15 @@ static class Saves
         if (__0 <= 0) return;
         var sheet = __instance as au2;
         var body = sheet == null ? null : sheet.b() as c5x;
-        if (body != null && body.IsPlayer) { if (GameEvents.ExperienceGained.Any) GameEvents.ExperienceGained.Run(h => h(__0)); }
-        else if (body != null && GameEvents.ExperienceGained.Any && Party.Contains(Character.Of(body))) Party.As(Character.Of(body), () => GameEvents.ExperienceGained.Run(h => h(__0)));
-        if (GameEvents.CharacterExperienceGained.Any && body != null) { var c = Character.Of(body); GameEvents.CharacterExperienceGained.Run(h => h(c, __0)); }
+        if (body != null && body.IsPlayer) { if (Progression.ExperienceGained.Any) Progression.ExperienceGained.Run(h => h(__0)); }
+        else if (body != null && Progression.ExperienceGained.Any && Party.Contains(Character.Of(body))) Party.As(Character.Of(body), () => Progression.ExperienceGained.Run(h => h(__0)));
+        if (Progression.CharacterExperienceGained.Any && body != null) { var c = Character.Of(body); Progression.CharacterExperienceGained.Run(h => h(c, __0)); }
     } catch (Exception ex_) { PatchGuard.Failed("Saves.XpHook", ex_); }
     }
 
     static void Dying(amc __instance, cwt __0)
     {
-        if (!GameEvents.CharacterDying.Any || __instance.aa() == null) return;     // (Dead is already set by the blow)
+        if (!Combat.CharacterDying.Any || __instance.aa() == null) return;     // (Dead is already set by the blow)
         try
         {
             var c = Character.Of(__instance.a8());
@@ -459,18 +439,18 @@ static class Saves
                 var uid = __0.i.d;
                 killer = World.Characters.FirstOrDefault(x => x.GameData != null && x.GameData.Uid == uid);
             }
-            GameEvents.CharacterDying.Run(h => h(c, killer));
+            Combat.CharacterDying.Run(h => h(c, killer));
         }
         catch (Exception ex) { Log.Write("dying: " + ex.Message); }
     }
-    static void Died(amc __instance) { try { if (GameEvents.CharacterDied.Any) { var c = Character.Of(__instance.a8()); GameEvents.CharacterDied.Run(h => h(c)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.Died", ex_); }
+    static void Died(amc __instance) { try { if (Combat.CharacterDied.Any) { var c = Character.Of(__instance.a8()); Combat.CharacterDied.Run(h => h(c)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.Died", ex_); }
     }
 
     static void CombatBefore(crp __instance, out bool __state) { try { __state = __instance.ahg(); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatBefore", ex_); __state = default(bool); }
     }
-    static void CombatStartedHook(crp __instance, bool __state) { try { if (!__state && __instance.ahg() && GameEvents.CombatStarted.Any) GameEvents.CombatStarted.Run(h => h()); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatStartedHook", ex_); }
+    static void CombatStartedHook(crp __instance, bool __state) { try { if (!__state && __instance.ahg() && Combat.Started.Any) Combat.Started.Run(h => h()); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatStartedHook", ex_); }
     }
-    static void CombatEnding(crp __instance) { try { if (__instance.ahg() && GameEvents.CombatEnded.Any) GameEvents.CombatEnded.Run(h => h()); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatEnding", ex_); }
+    static void CombatEnding(crp __instance) { try { if (__instance.ahg() && Combat.Ended.Any) Combat.Ended.Run(h => h()); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatEnding", ex_); }
     }
 }
 

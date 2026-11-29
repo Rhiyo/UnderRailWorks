@@ -180,10 +180,10 @@ public sealed partial class Coop
     void LoadGive()
     {
         GameEvents.Update.Add(this, MoveQuestItems);
-        GameEvents.ItemAdded.Add(this, ItemGot);
+        Inventory.ItemAdded.Add(this, ItemGot);
         // The host's own items: the game's own line (only real gains: rewards, gifts; not gear changes or loot), told
         // to the joiners with the host's name.
-        GameEvents.FeedLineAdded.Add(this, line =>
+        Notify.FeedLineAdded.Add(this, line =>
         {
             if (listener == null || World.Player == null) return;
             var t = line.Text ?? "";

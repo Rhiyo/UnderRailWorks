@@ -78,7 +78,7 @@ public sealed class ContractBoard : WorksMod
                 if (j.Progress == j.Count) Notify.OverPlayer("Bounty done: see the contractor", null);
             }
         });
-        GameEvents.ItemAdded.Add(this, item => RefreshTexts());
+        Inventory.ItemAdded.Add(this, item => RefreshTexts());
         GameEvents.GameLoaded.Add(this, RefreshTexts);
         GameEvents.ZoneLoaded.Add(this, (zone, first) => RefreshTexts());
     }

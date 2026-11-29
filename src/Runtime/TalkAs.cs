@@ -22,7 +22,7 @@ namespace UnderRailWorks
 {
     // One answer in a TalkLine: its index, text and whether it can be chosen.
     [Preview("multiplayer: built for Co-op so far")] public sealed class TalkChoice { public int Index { get; internal set; } public string Text { get; internal set; } public bool Enabled { get; internal set; } }
-    // A line of a conversation (GameEvents.ConversationLine, TalkAs): who speaks, the text and the answers.
+    // A line of a conversation (Dialogs.LineShown, TalkAs): who speaks, the text and the answers.
     [Preview("multiplayer: built for Co-op so far")] public sealed class TalkLine
     {
         // Who holds the conversation (the player, or TalkAs's speaker).
@@ -36,13 +36,6 @@ namespace UnderRailWorks
         public string RawText { get; internal set; }
         // Empty: the line only goes on (Choose(-1): Continue, or End when it's the last).
         public IList<TalkChoice> Choices { get; internal set; }
-    }
-
-    public static partial class GameEvents
-    {
-        // Every line any conversation shows (the player's own, or one held through TalkAs): who holds it, the line, the
-        // answers. For showing it elsewhere (co-op players listening, a log). GameEvents.DialogEnded when it closes.
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<TalkLine>> ConversationLine = new Hook<Action<TalkLine>>("ConversationLine");
     }
 
     // A conversation held by a character other than the player (a co-op partner), followed and answered from elsewhere.
@@ -204,8 +197,8 @@ namespace UnderRailWorks.Internal
         static void Shown(zq __instance)
         {
             shownBy = __instance;
-            if (!GameEvents.ConversationLine.Any) return;
-            try { var line = LineOf(__instance); if (line != null) GameEvents.ConversationLine.Run(h => h(line)); }
+            if (!Dialogs.LineShown.Any) return;
+            try { var line = LineOf(__instance); if (line != null) Dialogs.LineShown.Run(h => h(line)); }
             catch (Exception ex) { Log.Write("talk: conversation line: " + ex.Message); }
         }
 

@@ -59,7 +59,7 @@ public sealed partial class Character
     // Keeps near leader (within distance tiles) out of combat; null stops it. For spawned allies, pets, escorts.
     public void Follow(Character leader, int distance = 3) { World.SetFollow(this, leader, distance); }
     // travels: a spawned follower of the player comes along to other zones (spawned again next to the player, with its
-    // health; GameEvents.FollowerArrived gives the new character). Never saved: a loaded game has none.
+    // health; Party.FollowerArrived gives the new character). Never saved: a loaded game has none.
     public void Follow(Character leader, int distance, bool travels) { World.SetFollow(this, leader, distance, travels); }
     public void StopFollowing() { World.SetFollow(this, null, 0); }
     public bool IsFollowing { get { return World.IsFollowing(this); } }
@@ -93,7 +93,8 @@ public sealed partial class Character
     public bool IsDead { get { var d = Data; return d != null && d.Dead; } }
     // Its own "in combat" flag (efk.IsInCombat: a timer set by hostility, running down per turn). Note: in a fight
     // the whole zone is turn-based and every character with an AI is in the turn order (crp.ahx registers each one
-    // when it becomes active), flag or not.
+    // when it becomes active), flag or not: for "is there a fight" use Combat.InCombat, for "is it in the fight"
+    // Combat.IsFighting(c).
     public bool IsInCombat { get { return Need.IsInCombat; } }
     // Nothing for one already dead (the game would run its death a second time: loot, scripts, mods' death events).
     public void Kill() { if (!IsDead) Need.a((cwt)null, (cru)null, false); }

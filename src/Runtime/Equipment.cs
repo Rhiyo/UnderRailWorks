@@ -6,7 +6,7 @@
 // raise the events. Equipping the game's way is bn.a(character, item, AutoEquipMode, ref cursor) (it picks the slot by
 // item class and puts the slot's old item into the bag, but does not take the new one out of it).
 //   foreach (var kv in World.Player.Equipment.All) Log.Info(kv.Key + ": " + kv.Value.Name);
-//   GameEvents.Equipped.Add(this, e => { if (e.Item.Code == "...") ... });
+//   Equipment.Equipped.Add(this, e => { if (e.Item.Code == "...") ... });
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,23 +22,22 @@ namespace UnderRailWorks
 // The game's gear slots: helmet, armour, belt, boots, shield and the two weapon slots.
 public enum EquipSlot { Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon }
 
-// Arguments of GameEvents.Equipped and Unequipped: the character and the item.
+// Arguments of Equipment.Equipped and Unequipped: the character and the item.
 public sealed class EquipChange
 { internal EquipChange() { }
     public Character Character { get; internal set; }
     public Item Item { get; internal set; }
 }
 
-public static partial class GameEvents
-{
-    // An item went into one of a character's slots (gear or quick slot), or came out of one.
-    public static readonly Hook<Action<EquipChange>> Equipped = new Hook<Action<EquipChange>>("Equipped");
-    public static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Unequipped");
-}
-
 // What a character wears and wields, by slot and in its quick slots, and equipping from code.
 public sealed partial class Equipment
 {
+    // The player is about to put an item into a gear or quick slot (Cancel: it stays where it was).
+    public static readonly Hook<Action<EquipAttempt>> Equipping = new Hook<Action<EquipAttempt>>("Equipment.Equipping");
+    // An item went into one of a character's slots (gear or quick slot), or came out of one.
+    public static readonly Hook<Action<EquipChange>> Equipped = new Hook<Action<EquipChange>>("Equipment.Equipped");
+    public static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Equipment.Unequipped");
+
     readonly Func<efk> owner;
     internal Equipment(Func<efk> owner) { this.owner = owner; }
     efk Owner { get { var o = owner(); if (o == null) throw new InvalidOperationException("the character is gone"); return o; } }
@@ -137,9 +136,9 @@ static class EquipmentHooks
         harmony.Patch(notifier("b"), postfix: m("On"));      // its new one (c1.a())
     }
 
-    static void On(acd __instance, coh __0) { try { Raise(GameEvents.Equipped, __instance, __0); } catch (Exception ex_) { PatchGuard.Failed("Equipment.On", ex_); }
+    static void On(acd __instance, coh __0) { try { Raise(Equipment.Equipped, __instance, __0); } catch (Exception ex_) { PatchGuard.Failed("Equipment.On", ex_); }
     }
-    static void Off(acd __instance, coh __0) { try { Raise(GameEvents.Unequipped, __instance, __0); } catch (Exception ex_) { PatchGuard.Failed("Equipment.Off", ex_); }
+    static void Off(acd __instance, coh __0) { try { Raise(Equipment.Unequipped, __instance, __0); } catch (Exception ex_) { PatchGuard.Failed("Equipment.Off", ex_); }
     }
 
     static void Raise(Hook<Action<EquipChange>> hook, acd gear, coh item)

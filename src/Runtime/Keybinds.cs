@@ -44,16 +44,12 @@ public static class Keybinds
     const int First = 100000;
     static readonly List<Keybind> all = new List<Keybind>();
 
-    // On a copy of another game (Simulation.IsMirror): a mod key the player pressed whose handler then tried to change
-    // the world (Works refused it here). For a multiplayer mod to do it in the real game (Replay there). Keys that only
-    // change this screen (a window, a minimap) aren't reported.
-    [Preview("multiplayer: built for Co-op so far")] public static event Action<Keybind> NeedsTheRealGame;
     internal static Keybind Replaying;
     static readonly List<Keybind> pressed = new List<Keybind>();
     internal static void Tick()
     {
         pressed.Clear();
-        if (NeedsTheRealGame == null || !Simulation.IsMirror || Input.Typing) return;
+        if (!Simulation.KeyNeedsTheRealGame.Any || !Simulation.IsMirror || Input.Typing) return;
         foreach (var k in all) if (k.Key != Keys.None && Input.Pressed(k.Key)) pressed.Add(k);
         if (pressed.Count > 0) Simulation.RefusedBy.Clear();
     }
@@ -61,8 +57,7 @@ public static class Keybinds
     internal static void After()
     {
         if (pressed.Count == 0) return;
-        var h = NeedsTheRealGame;
-        foreach (var k in pressed.ToList()) if (h != null && Simulation.RefusedBy.Contains(k.Mod)) try { h(k); } catch (Exception ex) { Log.Write("keybinds: " + ex.Message); }
+        foreach (var k in pressed.ToList()) if (Simulation.RefusedBy.Contains(k.Mod)) Simulation.KeyNeedsTheRealGame.Run(h => h(k));
         pressed.Clear();
     }
 

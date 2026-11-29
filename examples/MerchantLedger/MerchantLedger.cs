@@ -2,7 +2,7 @@
 // ledger (key L, changeable in Options -> Controls) searches everything you've seen: type part of an item's name and it
 // lists who had it, where, and what they asked. Kept in the mod's save data (next to the save; one entry per merchant).
 // Version 1.0 kept it in game variables ("ml_..."): those are moved over when a game starts. Built from Works' API only
-// (TradeOpened, Character.Stock/Markup, Ui.TextBox, Keybinds, SaveData).
+// (Trade.Opened, Character.Stock/Markup, Ui.TextBox, Keybinds, SaveData).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +29,7 @@ public sealed class MerchantLedger : WorksMod
         openKey = Keybinds.Add(this, "open", "Ledger", Keys.L);
         UiEvents.HudCreated.Add(this, root => { hud = root; panel = null; });
         UiEvents.HudDestroyed.Add(this, () => hud = null);     // back to the main menu
-        GameEvents.TradeOpened.Add(this, merchant =>
+        Trade.Opened.Add(this, merchant =>
         {
             if (merchant == null) return;
             float markup = merchant.Markup;

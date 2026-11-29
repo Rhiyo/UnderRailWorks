@@ -17,7 +17,7 @@ namespace UnderRailWorks
             var c = Entity as c5x;
             var move = c == null ? null : c.GetAspect<ale>();
             var area = Area;
-            if (move == null || area == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height || (GameClock.InTurnBasedCombat && !IsTakingTurn)) return false;
+            if (move == null || area == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height || (Combat.InCombat && !IsTakingTurn)) return false;
             if (area.KindAt(x, y, false) != TileKind.Floor) return false;     // a wall or nothing to stand on: the game would quietly not walk
             return move.a(Areas.Tile(area.Game, x, y), 0.0, 1, 0, true) != null;
         }
@@ -82,7 +82,9 @@ namespace UnderRailWorks
         public DefenseStats Defense { get { var g = GameData; return g == null ? null : new DefenseStats(g.Defense); } }
         // In its secondary weapon set now (the game's swap: X). SwitchWeapons() swaps as the key does.
         public bool UsingSecondaryWeapon { get { var g = GameData; return g != null && Equals(Internal.CancelHooks.CurrentWeapon.GetValue(g.Offense), TimelapseVertigo.Rules.Characters.WeaponKey.Secondary); } }
-        public void SwitchWeapons() { var g = GameData; if (g != null && !Simulation.Refuses("SwitchWeapons")) g.Offense.k(); }
+        // Swaps primary and secondary weapon sets, as the X key does (efk.Offense k()). False: not a character, or
+        // refused (a copy of another game).
+        public bool SwitchWeapons() { var g = GameData; if (g == null || Simulation.Refuses("SwitchWeapons")) return false; g.Offense.k(); return true; }
         // Its initiative (efk.Offense ay(): what StatBonus.Initiative changes).
         public int Initiative { get { var g = GameData; return g == null ? 0 : g.Offense.ay(); } }
     }

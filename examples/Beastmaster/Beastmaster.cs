@@ -34,9 +34,9 @@ public sealed class Beastmaster : WorksMod
         call.Used += (user, target) => Call(user);
         config.Changed += () => { call.ApCost = config.ApCost; call.Cooldown = config.Cooldown; };
         GameEvents.Update.Add(this, s => Tick());
-        GameEvents.FollowerArrived.Add(this, (now, old) => { if (old == companion) companion = now; });
+        Party.FollowerArrived.Add(this, (now, old) => { if (old == companion) companion = now; });
         GameEvents.GameStarted.Add(this, () => { companion = null; leaveAt = 0; });     // spawns are never saved
-        GameEvents.CharacterDying.Add(this, (who, killer) => { if (who == companion) { Notify.OverPlayer(T("fell")); companion = null; } });
+        Combat.CharacterDying.Add(this, (who, killer) => { if (who == companion) { Notify.OverPlayer(T("fell")); companion = null; } });
         UiEvents.HudCreated.Add(this, root =>
         {
             panel = Ui.Custom(Ui.S(220), Ui.LineHeight + 6, c =>

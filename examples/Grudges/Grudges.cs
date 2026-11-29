@@ -47,8 +47,8 @@ public sealed class Grudges : WorksMod
             var bp = c.Blueprint;
             if (bp != null) hurt[c] = c.Name + "|" + bp;
         }, HookOrder.Late);
-        GameEvents.CharacterDying.Add(this, (who, killer) => { if (who != null) hurt.Remove(who); });
-        GameEvents.CombatEnded.Add(this, Remember);
+        Combat.CharacterDying.Add(this, (who, killer) => { if (who != null) hurt.Remove(who); });
+        Combat.Ended.Add(this, Remember);
         GameEvents.GameStarted.Add(this, () => hurt.Clear());
         GameEvents.ZoneLoaded.Add(this, (zone, first) => Return(zone));
         Mods.Provide(this, new GrudgesApi(this));     // other mods: Mods.Call("Grudges", "Hold", character)

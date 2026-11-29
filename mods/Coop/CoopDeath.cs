@@ -5,7 +5,7 @@
 //   Dead for good            they die, as in single player; a joined player then watches (no new character mid-game)
 // The host's character follows the same rule. Game over (the game's own) only when every player is down or dead, or
 // when the host is down or dead and nobody else is playing (the last one leaving ends it).
-// Works: GameEvents.Dying (cancel: left at 1 health), GameEvents.GameOver (cancel: the game goes on), World.EndGame.
+// Works: Combat.Dying (cancel: left at 1 health), GameEvents.GameOver (cancel: the game goes on), World.EndGame.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,14 +24,14 @@ public sealed partial class Coop
     {
         deathRule = 0;     // the only rule offered for now (not a host option; saves' "options" can't change it)
 
-        GameEvents.Dying.Add(this, d =>
+        Combat.Dying.Add(this, d =>
         {
             if (listener == null || d.Who == null || !Party.Contains(d.Who)) return;
             if (deathRule == 2) { Notify.Log("Co-op: " + d.Who.Name + " died", Bad); return; }
             d.Cancel = true;
             Down(d.Who);
         }, HookOrder.First);
-        GameEvents.CharacterDying.Add(this, (dead, killer) =>
+        Combat.CharacterDying.Add(this, (dead, killer) =>
         {
             // Dead for good: a joined player's character is gone. No new character mid-game (players only join in the
             // lobby): they stay connected and see the game, or leave.
@@ -47,11 +47,11 @@ public sealed partial class Coop
         });
         // The game's game over (a death in the player's faction): only when nobody's left playing.
         GameEvents.GameOver.Add(this, g => { if (listener != null && !ending && AnyoneStanding()) g.Cancel = true; }, HookOrder.First);
-        GameEvents.CombatEnded.Add(this, () => { if (listener != null && deathRule == 0 && !ending) foreach (var c in downed.ToList()) Revive(c, null); });
+        Combat.Ended.Add(this, () => { if (listener != null && deathRule == 0 && !ending) foreach (var c in downed.ToList()) Revive(c, null); });
         // Any damage wakes an incapacitated character (the game's rule: a hit clears incapacitation): a downed player
         // hit again (the rest of a burst, a bleed) lies down again at once.
         var knocked = new HashSet<Character>();
-        GameEvents.StatusRemoved.Add(this, s => { if (listener != null && s.Code == "incapacitated" && s.Character != null && downed.Contains(s.Character)) knocked.Add(s.Character); });
+        StatusEffects.Removed.Add(this, s => { if (listener != null && s.Code == "incapacitated" && s.Character != null && downed.Contains(s.Character)) knocked.Add(s.Character); });
         double outOfFight = 0;
         GameEvents.Update.Add(this, dt =>
         {
@@ -69,7 +69,7 @@ public sealed partial class Coop
         // A downed player's turn passes, the host's too (down means out of the fight: the host could still attack at 1
         // health before), and the host's clicks do nothing while down.
         Combat.TurnStarted.Add(this, c => { if (listener != null && c != null && downed.Contains(c)) c.EndTurn(); });
-        GameEvents.PlayerOrdering.Add(this, o => { var me = World.Player; if (listener != null && me != null && downed.Contains(me)) o.Cancel = true; }, HookOrder.First);
+        Simulation.PlayerOrdering.Add(this, o => { var me = World.Player; if (listener != null && me != null && downed.Contains(me)) o.Cancel = true; }, HookOrder.First);
     }
 
     void Down(Character c)

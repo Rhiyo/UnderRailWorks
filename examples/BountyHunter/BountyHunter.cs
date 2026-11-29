@@ -1,7 +1,7 @@
 // Bounty Hunter: an UnderRailWorks mod. An ability marks a hostile (a mod status with stat penalties); killing a
 // marked hostile pays charons, more with the Headhunter feat (requirements and stat bonuses). A ledger window lists the
 // bounties of this game (per-save data). Built from Works' API only: Abilities, ModStatuses, StatBonus, Feats,
-// CharacterDying, Inventory money, Ui.Window / Ui.List, translations, a decimal setting.
+// Combat.CharacterDying, Inventory money, Ui.Window / Ui.List, translations, a decimal setting.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,7 +41,7 @@ public sealed class BountyHunter : WorksMod
             marked.Apply(target, 6);
             Notify.Over(target, T("status.name"), new Microsoft.Xna.Framework.Color(230, 160, 60));
         };
-        GameEvents.CharacterDying.Add(this, (who, killer) => Died(who));     // statuses are still on while it dies
+        Combat.CharacterDying.Add(this, (who, killer) => Died(who));     // statuses are still on while it dies
         ledgerKey = Keybinds.Add(this, "ledger", T("ledger"), Keys.F10);
         GameEvents.Update.Add(this, s => { if (ledgerKey.Pressed) Ledger(); });
         config.Changed += () => mark.ApCost = config.ApCost;

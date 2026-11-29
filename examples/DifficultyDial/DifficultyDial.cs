@@ -35,7 +35,7 @@ public sealed class DifficultyDial : WorksMod
         // Announced on the player's first turn of a fight (at combat start the game's own "enters combat" lines follow
         // and push it out of the short log).
         bool announced = false;
-        GameEvents.CombatStarted.Add(this, () => announced = false);
+        Combat.Started.Add(this, () => announced = false);
         Combat.TurnStarted.Add(this, c =>
         {
             if (announced || c == null || !c.IsPlayer) return;

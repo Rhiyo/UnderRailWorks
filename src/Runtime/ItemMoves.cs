@@ -45,16 +45,15 @@ namespace UnderRailWorks
         public int Stacks { get; internal set; }
     }
 
-    public static partial class GameEvents
-    {
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemSplit>> ItemSplitting = new Hook<Action<ItemSplit>>("ItemSplitting");
-        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving");
-    }
-
     // Places in a character's inventory window (gear and quick slots, bag items), and moving or splitting items between
     // them.
     public static class ItemMoves
     {
+        // The player is about to split a stack / move an item between bag, gear and quick slots (Cancel: nothing
+        // happens). See ItemSplit, ItemMove.
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemSplit>> Splitting = new Hook<Action<ItemSplit>>("ItemMoves.Splitting");
+        [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemMove>> Moving = new Hook<Action<ItemMove>>("ItemMoves.Moving");
+
         // The key a place names a bag item by (the same items are interchangeable).
         public static string KeyOf(Item i) { return i == null ? "" : i.Code + "|" + i.Value + "|" + i.Stacks; }
 
@@ -279,8 +278,8 @@ namespace UnderRailWorks
         }
         static b3w FindBagView(euz c) { while (c != null && !(c is b3w)) c = c.Parent; return c as b3w; }
 
-        // The place of one end of a move the game is making (for ItemMoving): null when it isn't the player's own bag,
-        // gear or quick slot in an inventory window.
+        // The place of one end of a move the game is making (for ItemMoves.Moving): null when it isn't the player's own
+        // bag, gear or quick slot in an inventory window.
         internal static string PlaceOf(ebk e)
         {
             if (e == null) return null;
@@ -317,11 +316,11 @@ namespace UnderRailWorks.Internal
             try
             {
                 var popup = __0 as tg; var item = __instance.x6();
-                if (popup == null || item == null || !GameEvents.ItemSplitting.Any || World.Player == null) return true;
+                if (popup == null || item == null || !ItemMoves.Splitting.Any || World.Player == null) return true;
                 var place = ItemMoves.PlaceOf(Bag(__instance));
                 if (place == null) return true;
                 var e = new ItemSplit { Character = World.Player, Item = new Item(item), From = "bag:" + ItemMoves.KeyOf(new Item(item)), Stacks = popup.f() };
-                GameEvents.ItemSplitting.Run(h => h(e));
+                ItemMoves.Splitting.Run(h => h(e));
                 return !e.Cancel;
             }
             catch (Exception ex) { Log.Write("moves: split: " + ex.Message); return true; }
@@ -331,11 +330,11 @@ namespace UnderRailWorks.Internal
         // From Cancellable.Move (the prefix on c69.a): the player's moves inside their inventory window.
         internal static bool Allow(ebk from, ebk to, coh item)
         {
-            if (!GameEvents.ItemMoving.Any || item == null || World.Player == null) return true;
+            if (!ItemMoves.Moving.Any || item == null || World.Player == null) return true;
             var a = ItemMoves.PlaceOf(from); var b = ItemMoves.PlaceOf(to);
             if (a == null || b == null) return true;
             var e = new ItemMove { Character = World.Player, Item = new Item(item), From = a, To = b };
-            GameEvents.ItemMoving.Run(h => h(e));
+            ItemMoves.Moving.Run(h => h(e));
             return !e.Cancel;
         }
     }

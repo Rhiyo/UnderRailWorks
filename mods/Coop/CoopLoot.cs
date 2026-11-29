@@ -1,17 +1,17 @@
-// Co-op looting, in the game's own loot window on every screen. A joined character opening a container on the host
-// (its use, sent by the joiner's click): the host's game doesn't open its window (Works' ContainerOpening, cancelled)
-// and sends the container's items instead (packed with the game's serializer: every detail kept). The joiner's game
-// puts them in its copy of the container and opens the game's loot window on it (Container.ShowWindow), so taking,
-// Take all and dragging items in work as in the real game. Each take or put there already happened on the joiner's
-// screen; it goes to the host, which does it for real on its copy (the container's theft check with the joiner's
-// character as the taker), then answers with the sheet's new version only (the joiner has that bag already) and the
-// container's items again. Refused (gone, too far, the host's copy changed meanwhile): the joiner's character and the
-// container come back as the host has them.
-// Dropping on the ground: a joiner's drop goes to the host (DROP), which drops it where their character stands; bags on
-// the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then looted as any container.
-// Messages, host to joiner: LOOT <id> <items> <1: open the window>; ITEMS <bag> <slots> (after their MOVE); BAG <id> <x> <y> <items>; BAGGONE <id>.
-// Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet version>; DROP <code|value|stacks>; MOVE <from> <to>
-// (places in their inventory window, as Works' ItemMoves names them).
+// Co-op looting, in the game's own loot window on every screen. A joined character opening a container on the host (its
+// use, sent by the joiner's click): the host's game doesn't open its window (Works' Containers.Opening, cancelled) and
+// sends the container's items instead (packed with the game's serializer: every detail kept). The joiner's game puts
+// them in its copy of the container and opens the game's loot window on it (Container.ShowWindow), so taking, Take all
+// and dragging items in work as in the real game. Each take or put there already happened on the joiner's screen; it
+// goes to the host, which does it for real on its copy (the container's theft check with the joiner's character as the
+// taker), then answers with the sheet's new version only (the joiner has that bag already) and the container's items
+// again. Refused (gone, too far, the host's copy changed meanwhile): the joiner's character and the container come back
+// as the host has them. Dropping on the ground: a joiner's drop goes to the host (DROP), which drops it where their
+// character stands; bags on the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then
+// looted as any container. Messages, host to joiner: LOOT <id> <items> <1: open the window>; ITEMS <bag> <slots> (after
+// their MOVE); BAG <id> <x> <y> <items>; BAGGONE <id>. Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet
+// version>; DROP <code|value|stacks>; MOVE <from> <to> (places in their inventory window, as Works' ItemMoves names
+// them).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,7 +22,7 @@ public sealed partial class Coop
     // --- Host ---------------------------------------------------------------------------------------------------
     void LoadLoot()
     {
-        GameEvents.ContainerOpening.Add(this, e =>
+        Containers.Opening.Add(this, e =>
         {
             if (listener == null || e.Character == null || e.Character.IsPlayer) return;
             var seat = seats.Values.FirstOrDefault(s => s.Character == e.Character);
@@ -34,11 +34,11 @@ public sealed partial class Coop
         // Host: a container changed (the host's own loot window, a joiner's take done here): every joiner who opened it
         // gets its items again, once per update (Take all changes it item by item). Joiner: what this player did in the
         // game's loot window on the host's container.
-        GameEvents.ItemTaken.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("TAKE", box, item, who); });
-        GameEvents.ItemPut.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("PUT", box, item, who); });
+        Containers.ItemTaken.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("TAKE", box, item, who); });
+        Containers.ItemPut.Add(this, (box, item, who) => { if (listener != null) lootChanged.Add(box.EntityId); else LootDone("PUT", box, item, who); });
         // Joiner: a move between our own bag, gear and quick slots is the host's to make (with the game's rules and our
         // AP there): it doesn't happen here; our character comes back from the host as it made it.
-        GameEvents.ItemMoving.Add(this, e =>
+        ItemMoves.Moving.Add(this, e =>
         {
             if (host == null || !inWorld || e.Character == null || e.Character != World.Player) return;
             e.Cancel = true;
@@ -46,31 +46,32 @@ public sealed partial class Coop
         });
         // Objects that show their user something: a joined character watching a monitor's camera (the game shows its
         // view only to the player): their player sees it (VIEW <monitor> <1/0>).
-        GameEvents.MonitorViewing.Add(this, (who, monitor, start) =>
+        Monitors.Viewing.Add(this, (who, monitor, start) =>
         {
             if (listener == null) return;
             var seat = seats.Values.FirstOrDefault(s => s.Character == who && s.InWorld && s.Peer != null);
             Log.Info(who.Name + (start ? " watches " : " stops watching ") + monitor.Name + (seat != null ? ": shown to " + seat.Peer.Name : ""));
             if (seat != null) seat.Peer.Send("VIEW", monitor.EntityId, start ? 1 : 0);
         });
-        // Joiner: crafting is the host's (the crafting window here is where the player picks; the host crafts from their
-        // real bag with the game's rules). While the window is open its slots hold items out of the bag here: no MYSHEET.
-        GameEvents.Crafting.Add(this, e =>
+        // Joiner: crafting is the host's (the crafting window here is where the player picks; the host crafts from
+        // their real bag with the game's rules). While the window is open its slots hold items out of the bag here: no
+        // MYSHEET.
+        Crafting.Attempting.Add(this, e =>
         {
             if (host == null || !inWorld || e.BlueprintId == null || e.Components == null) return;
             e.Cancel = true;
             host.Send("CRAFT", e.BlueprintId, string.Join(";", e.Components.Select(kv => kv.Key + "=" + ItemMoves.KeyOf(kv.Value)).ToArray()));
         });
         // Joiner: a stack split (Shift-click) is the host's to make too.
-        GameEvents.ItemSplitting.Add(this, e =>
+        ItemMoves.Splitting.Add(this, e =>
         {
             if (host == null || !inWorld || e.Character == null || e.Character != World.Player) return;
             e.Cancel = true;
             host.Send("SPLIT", e.From, e.Stacks);
         });
-        // Joiner: an item dragged onto the ground is the host's to drop (where our character stands there): it stays in our
-        // bag until the host's answer (our character without it, and the bag on the ground).
-        GameEvents.ItemDropping.Add(this, e =>
+        // Joiner: an item dragged onto the ground is the host's to drop (where our character stands there): it stays in
+        // our bag until the host's answer (our character without it, and the bag on the ground).
+        Items.Dropping.Add(this, e =>
         {
             if (host == null || !inWorld || e.Item == null) return;
             e.Cancel = true;

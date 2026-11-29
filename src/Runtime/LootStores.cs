@@ -29,6 +29,9 @@ namespace UnderRailWorks
     // Items mods add to loot when it is rolled for a character or a container.
     public static class Loot
     {
+        // Loot was just rolled for a container or a character (once per entity per game): add or remove items.
+        public static readonly Hook<Action<LootTarget>> Generated = new Hook<Action<LootTarget>>("Loot.Generated");
+
         // When loot is rolled for a character or a container (once each, at its first appearance) and where holds,
         // add count of the item with chance (0..1). where gets the character (null for containers) and the container
         // (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were.

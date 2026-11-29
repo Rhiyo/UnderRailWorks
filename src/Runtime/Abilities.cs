@@ -67,7 +67,7 @@ namespace UnderRailWorks
                 if (target == null || target.IsDead) return Name + ": point at a target";
                 if (Range > 0) { var a = p.Position; var b = target.Position; if (Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) > Range) return Name + ": out of range"; }
             }
-            bool turnBased = GameClock.InTurnBasedCombat;
+            bool turnBased = Combat.InCombat;
             if (turnBased)
             {
                 var current = Combat.Current;
@@ -175,7 +175,7 @@ namespace UnderRailWorks.Internal
             if (a.Icon != null && !a.Icon.IsDisposed) c.DrawTexture(a.Icon, new Rectangle(b.X + 2, b.Y + 2, b.Width - 4, b.Height - 4), Color.White);
             else { var n = a.Name.Length > 3 ? a.Name.Substring(0, 3) : a.Name; c.Text(n, b.X + (b.Width - Ui.TextWidth(n)) / 2, a.ApCost > 0 ? b.Y + 2 : b.Y + (b.Height - Ui.LineHeight) / 2, Color.White); }     // above the AP cost
             double left = a.CooldownLeft;
-            bool apShort = GameClock.InTurnBasedCombat && World.Player != null && Combat.ActionPoints(World.Player) < a.ApCost;
+            bool apShort = Combat.InCombat && World.Player != null && Combat.ActionPoints(World.Player) < a.ApCost;
             if (left > 0 || apShort) c.Fill(b, new Color(0, 0, 0, 150));
             if (left > 0) { var t = Math.Ceiling(left).ToString(); c.Text(t, b.X + (b.Width - Ui.TextWidth(t)) / 2, b.Y + (b.Height - Ui.LineHeight) / 2, new Color(230, 160, 60)); }
             if (a.ApCost > 0) c.Text(a.ApCost.ToString(), b.X + 3, b.Bottom - Ui.LineHeight, apShort ? new Color(200, 60, 60) : new Color(215, 215, 205));

@@ -6,7 +6,7 @@
 // Saves: mod statuses never reach a save file. Works takes them out of every character's effects right before the game
 // writes global data or stores a zone and puts them back after; their owner, time left and stacks go into the save's
 // UnderRailWorks.json and are re-applied when it loads (the player's, and characters on the loaded map by Key).
-// Caveat: eating food removes every food effect in the game, mod statuses included (re-apply in GameEvents.ItemUsed
+// Caveat: eating food removes every food effect in the game, mod statuses included (re-apply in Items.Used
 // if that matters).
 //   var bleeding = StatusEffects.Add(this, "bleeding", "Bleeding", "Losing 5 health every turn.", "Status.Poison");
 //   bleeding.OnTick += (who, stacks) => who.Health -= 5 * stacks;
