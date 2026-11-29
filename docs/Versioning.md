@@ -131,6 +131,24 @@ limits the damage:
   before the change (as Android's targetSdkVersion), where Works knows which mod is calling (handlers, registrations).
   Not used so far.
 
+## Content packs: the data format
+
+A content pack's `content/*.json` (UnderRailWorks.md, "Content packs") is an API too: data files written by people and
+by tools (the campaign editor writes them) instead of code. The API check can't see it, so its rules are written here.
+
+- **Stable: the `quests` section** (Dec 2026, for campaigns made with the campaign editor, which writes it, and read
+  the same way by its BepInEx plugin):
+  `{ "quests": [ { "id": "...", "group": "...", "text": "...", "xp": 0, "oddityXp": 0 } ] }`. `id` and `text` are
+  required; `group` defaults to none, `xp` and `oddityXp` to 0. These keys keep their meaning; new optional keys may be
+  added (a reader ignores keys it doesn't know).
+- **Quest ids are global and used as written**: never prefixed with the mod's id. A quest is started, completed and
+  failed by its name from the game's own data (dialogs, triggers, a campaign's zones and scripts), so the id in the
+  pack is the name those files use. Unique ids are the author's job (the campaign editor checks its own against the
+  game's): a quest named like one of the game's or one another mod defined first is refused, logged with the file and
+  the entry, and the rest of the pack loads.
+- **The other sections** follow the API's 0.x rule until 1.0 (TODO.md, "Content-pack format"): they may still
+  change, and each change is in the release notes' "Behaviour changes:" line.
+
 ## Game updates
 
 Works reaches the game through readable wrappers tied to one game build (`MadeForGameVersion`). After a game update:

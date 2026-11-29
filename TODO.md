@@ -110,10 +110,12 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
   information comes as a new event or an args overload, never a changed delegate.
 - [x] `WorksMod.Load/PostLoad/Unload` stay public (Nov 14): as tModLoader's Mod.Load and SMAPI's Entry; protected
   would change every mod for little (a mod handed another's object could already do worse).
-- [ ] **Content-pack format** (frozen with the API): quest ids and flags are global and are written into saves
-  (`works_quest_<id>`, flags as global variables): prefix them with the mod's id automatically (with a way to name
-  another mod's or the game's), or keep them global with clashes logged (now)? Also `"is"` in conditions vs
-  `"state"` in triggers, and `give` taking a path while `take`/`has` take a code.
+- [ ] **Content-pack format** (frozen with the API): flags are global and are written into saves (as global
+  variables): prefix them with the mod's id automatically (with a way to name another mod's or the game's), or keep
+  them global with clashes logged (now)? Also `"is"` in conditions vs `"state"` in triggers, and `give` taking a path
+  while `take`/`has` take a code. **Decided (Dec 2026): the `quests` section is stable and quest ids stay global, as
+  written** (docs/Versioning.md, "Content packs"): the game's own data starts quests by name, and campaigns from the
+  campaign editor write this section (content\quests.json) for Works and for their BepInEx plugin alike.
 - [ ] Reference assemblies per API version for the SDK (a mod built against 1.0 can't use 1.1 members by accident);
   ModCheck already refuses such a mod at load, by name.
 
@@ -258,6 +260,10 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
 - [x] A mod template / SDK: sdk/template + UnderRailWorks.Mod.targets (references, mod.json check, copy into the game, PackMod zip); built and installed in a test (Nov 2026).
 - [x] Docs: docs/ModdingGuide.md (rules, a first mod), Cookbook.md (an example per area), FromBepInEx.md, API.md.
 - [ ] Maps and campaigns: klowd92's campaign editor (github.com/klowd92/underrail-campaign-editor) instead of our own.
+  Dec 2026, on the editor's `works` branch: its tools find the original game on a Works install (underrail.exe.backup;
+  ctool bindings 21/21 on a Works game folder), and it writes quests as content\quests.json in Works' format (read by
+  Works' JSON reader as written). Still to do: campaigns packaged as Works mods (mod.json), the installers on a Works
+  game, the item scripts (a named-script API in Works, then a campaign-runtime mod), in-game tests on Works.
   Measured Nov 29 (~/UnderRailWorks-research/campaign/FINDINGS.md): its campaigns run as plain Works mods (data
   overlay + ModWorldMap) except quests and its item scripts. Asks for klowd92: quests written as a Works content pack
   (content/quests.json, which their plugin reads too), find the original exe via underrail.exe.backup on a Works
