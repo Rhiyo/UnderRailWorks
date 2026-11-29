@@ -38,6 +38,7 @@ move into Works: resolution, zoom, UI scale and insets, frame rate, 64-bit mode,
 | Decision | Why |
 |---|---|
 | Harmony for mods, not a rebuilt game (tModLoader style) | Styg hasn't allowed shipping a rebuilt game; Harmony patches in memory |
+| Works can start without changing `underrail.exe` (Nov 29 2026, the patcher's `--keep-exe`, preview): Proton through a stand-in `mscoree.dll` switched on for underrail.exe only by a Wine per-program setting in UnderRail's prefix (`AppDefaults\underrail.exe\DllOverrides`, as r2modman sets BepInEx's winhttp), Windows through `underrail.exe.config` (an app-domain manager). The patched game lives in `UnderRailWorks.cache`, rebuilt by the launcher at start when the game or Works changed | Mod managers (r2modman, Thunderstore) can install Works with files and that one setting; game updates no longer undo Works. The earlier "proxy DLLs need a launch option" missed that the prefix's registry can hold the override; measured: the untouched exe started Works with only that setting |
 | Keep a small patcher that changes `underrail.exe` | Steam starts the exe directly; launch options, proxy DLLs and config tricks all fail under Proton (AGENTS.md, "Why a patcher") |
 | The loader starts from the existing startup hook (`FixStartup.Run`) | No new patch point; it runs before the window exists |
 | Harmony is loaded by reflection | Our runtime has no compile-time reference to Harmony, so a missing `0Harmony.dll` only turns mods off |

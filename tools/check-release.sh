@@ -135,6 +135,24 @@ nomono "$X/underrailworks-patcher" "$X" --uninstall >/dev/null || fail "uninstal
 uninstalled "$X" Linux
 echo "   ok: install, re-run, game update, over a patched exe, uninstall; $(echo "$EXPECTED64" | wc -l) hooks, no XNA references"
 
+echo "== Linux patcher --keep-exe (underrail.exe untouched; Works starts through underrail.exe.config / mscoree.dll)"
+K="$WORK/keep"; game_copy "$K"; KP="$WORK/keep-pfx"; mkdir -p "$KP"; printf 'WINE REGISTRY Version 2\n\n[Software\\\\Wine] 1\n"Version"="win10"\n' > "$KP/user.reg"
+printf '<configuration><!-- another mod --></configuration>\n' > "$K/underrail.exe.config"; OTHER=$(md5 "$K/underrail.exe.config")
+UNDERRAILWORKS_WINE_PREFIX="$KP" nomono "$K/underrailworks-patcher" "$K" --keep-exe >/dev/null || fail "keep-exe install"
+[ "$(md5 "$K/underrail.exe")" = "$STOCK" ] || fail "keep-exe: underrail.exe was changed"
+[ ! -e "$K/underrail.exe.backup" ] || fail "keep-exe: a backup of the untouched exe"
+grep -q UnderRailWorks.Start "$K/underrail.exe.config" && [ "$(md5 "$K/underrail.exe.config.backup")" = "$OTHER" ] || fail "keep-exe: the start config (or the other mod's, kept) is wrong"
+[ -f "$K/mscoree.dll" ] && [ -f "$K/UnderRailWorks.Start.dll" ] && [ -f "$K/UnderRailWorks.cache/UnderRail.Game.exe" ] || fail "keep-exe: start files or the patched game missing"
+[ "$(md5 "$K/UnderRailWorks.cache/UnderRail.Game.exe")" = "$FIRST" ] || fail "keep-exe: a different patched game"
+grep -A1 -F 'AppDefaults\\underrail.exe\\DllOverrides' "$KP/user.reg" | grep -qx '"mscoree"="native,builtin"' || fail "keep-exe: the Wine setting wasn't written"
+UNDERRAILWORKS_WINE_PREFIX="$KP" nomono "$K/underrailworks-patcher" "$K" --keep-exe >/dev/null || fail "keep-exe re-run"
+[ "$(grep -c -F 'AppDefaults\\underrail.exe\\DllOverrides' "$KP/user.reg")" = 1 ] || fail "keep-exe re-run: the Wine setting written twice"
+UNDERRAILWORKS_WINE_PREFIX="$KP" nomono "$K/underrailworks-patcher" "$K" --uninstall >/dev/null || fail "keep-exe uninstall"
+[ "$(md5 "$K/underrail.exe")" = "$STOCK" ] && [ "$(md5 "$K/underrail.exe.config")" = "$OTHER" ] || fail "keep-exe uninstall: the exe or the other mod's config not as before"
+grep -q '"mscoree"=' "$KP/user.reg" && fail "keep-exe uninstall: the Wine setting is still there"
+[ ! -e "$K/UnderRailWorks.cache" ] || fail "keep-exe uninstall left the cache"
+echo "   ok: exe untouched, start files and Wine setting in, re-run idempotent, uninstall takes them out"
+
 echo "== Windows patcher (run with mono)"
 Y="$WORK/windows"; game_copy "$Y"
 (cd "$Y" && mono UnderRailWorks-Patcher.exe "$Y" </dev/null >/dev/null) || fail "Windows patcher install"

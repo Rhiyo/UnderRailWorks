@@ -53,6 +53,7 @@ static class Patcher
             if (dir == null || !File.Exists(Path.Combine(dir, Exe)))
                 throw new Exception("Couldn't find " + Exe + ". Put the patcher in the UnderRail folder, or pass the folder as an argument.");
             if (args.Any(a => a == "--32bit" || a == "--32")) throw new Exception("UnderRailWorks only has the 64-bit mode; for a 32-bit install use UnderRailFixes 1.x.");
+            keepExe = args.Any(a => a == "--keep-exe");
             code = uninstall ? Uninstall(dir) : Install(dir);
         }
         catch (Exception ex)
@@ -110,8 +111,14 @@ static class Patcher
     static readonly string[] Files = { Runtime, "NVorbis.dll", "UnderrailSteamHost.exe", "FNA.dll", "0Harmony.dll",
         Path.Combine("x64", "FNA3D.dll"), Path.Combine("x64", "FAudio.dll"), Path.Combine("x64", "SDL3.dll"),
         LauncherExe, "UnderRailLauncher.dll", "UnderRailLauncher.runtimeconfig.json", "UnderRailLauncher.deps.json",
-        "System.Runtime.Serialization.Formatters.dll", "UnderRailWorks-Patcher.exe", "Mono.Cecil.dll" };
+        "System.Runtime.Serialization.Formatters.dll", "UnderRailWorks-Patcher.exe", "Mono.Cecil.dll", "UnderRailWorks.Start.dll", StartConfigSource, "mscoree.dll" };
     static readonly string[] Folders = { "dotnet", "Mods" };     // copied whole (Mods: only if a download brings one; Works itself ships none)
+
+    // --keep-exe: underrail.exe stays the original game; Works starts through underrail.exe.config +
+    // UnderRailWorks.Start.dll (Windows) and a stand-in mscoree.dll switched on for underrail.exe in UnderRail's Wine
+    // prefix (Proton) instead (src/Start). Game updates and "Verify files" leave it working.
+    static bool keepExe;
+    const string StartConfig = "underrail.exe.config", StartConfigSource = "UnderRailWorks.Start.config", StartMarker = "UnderRailWorks.Start";
 
     static int Install(string dir)
     {
@@ -122,7 +129,8 @@ static class Patcher
         // The source: the original game. underrail.exe is it on a first install, or after Steam put it back (an update or
         // "Verify files"): then it becomes the backup. Otherwise (our launcher, or a game patched by 1.x) the backup is.
         var kind = KindOf(exe);
-        if (kind == Kind.Stock)
+        if (kind == Kind.Stock && keepExe) { }
+        else if (kind == Kind.Stock)
         {
             File.Copy(exe, backup, true);
             Console.WriteLine("Backed up the original as " + Backup + ".");
@@ -152,7 +160,24 @@ static class Patcher
         // The launcher in underrail.exe's place, then the patched game into UnderRailWorks.cache (the launcher keeps it up
         // to date from then on). The game's own files stay as they are: the patched sfmlnet-*.dll live in the cache, and
         // an older install's in-place copies (and UnderRail.Game.exe) are put back / removed.
-        WriteSafely(exe, File.ReadAllBytes(Path.Combine(dir, LauncherExe)));
+        if (keepExe)
+        {
+            if (KindOf(exe) != Kind.Stock) { File.Copy(backup, exe, true); Console.WriteLine("Put the original " + Exe + " back (it starts Works now)."); }
+            if (File.Exists(backup)) File.Delete(backup);
+            string config = Path.Combine(dir, StartConfig);
+            if (File.Exists(config) && !File.ReadAllText(config).Contains(StartMarker))
+            {
+                File.Copy(config, config + ".backup", true);
+                Console.WriteLine("Warning: another mod's " + StartConfig + " was there (kept as " + StartConfig + ".backup); that mod won't load with Works.");
+            }
+            File.Copy(Path.Combine(dir, StartConfigSource), config, true);
+            if (Environment.OSVersion.Platform == PlatformID.Unix) Console.WriteLine(WineStart(dir, true));
+        }
+        else
+        {
+            WriteSafely(exe, File.ReadAllBytes(Path.Combine(dir, LauncherExe)));
+            RemoveStart(dir);
+        }
         EnsureCache(dir);
         foreach (string lib in SfmlNet)
         {
@@ -211,6 +236,60 @@ static class Patcher
         return Path.GetFileName(source);
     }
 
+    // The --keep-exe start taken away: our underrail.exe.config (another mod's put back), the Wine setting (Linux).
+    static void RemoveStart(string dir)
+    {
+        string config = Path.Combine(dir, StartConfig);
+        if (File.Exists(config) && File.ReadAllText(config).Contains(StartMarker))
+        {
+            File.Delete(config);
+            if (File.Exists(config + ".backup")) { File.Move(config + ".backup", config); Console.WriteLine("Put the other mod's " + StartConfig + " back."); }
+        }
+        if (Environment.OSVersion.Platform == PlatformID.Unix) { var r = WineStart(dir, false); if (r.StartsWith("Removed")) Console.WriteLine(r); }
+    }
+
+    // UnderRail's Proton prefix (Steam app 250520): its user.reg, or null. UNDERRAILWORKS_WINE_PREFIX overrides (tests).
+    static string UserReg(string dir)
+    {
+        var given = Environment.GetEnvironmentVariable("UNDERRAILWORKS_WINE_PREFIX");
+        var home = Environment.GetEnvironmentVariable("HOME") ?? "";
+        var candidates = new List<string>();
+        if (!string.IsNullOrEmpty(given)) candidates.Add(Path.Combine(given, "user.reg"));
+        candidates.Add(Path.Combine(dir, "..", "..", "compatdata", "250520", "pfx", "user.reg"));     // the game's own Steam library
+        foreach (var steam in new[] { ".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam" })
+            candidates.Add(Path.Combine(home, steam, "steamapps", "compatdata", "250520", "pfx", "user.reg"));
+        return candidates.Select(Path.GetFullPath).FirstOrDefault(File.Exists);
+    }
+
+    // The Wine setting that makes underrail.exe (only it) use the game folder's mscoree.dll: on, or taken away.
+    static string WineStart(string dir, bool on)
+    {
+        var reg = UserReg(dir);
+        if (reg == null) return on ? "Warning: UnderRail's Proton prefix wasn't found: start the game once from Steam (so Proton makes it), then run the patcher again." : "";
+        const string Section = "[Software\\\\Wine\\\\AppDefaults\\\\underrail.exe\\\\DllOverrides]";
+        const string Key = "\"mscoree\"=\"native,builtin\"";
+        var lines = File.ReadAllLines(reg).ToList();
+        int at = lines.FindIndex(l => l.StartsWith(Section));
+        int end = at < 0 ? -1 : lines.FindIndex(at + 1, l => l.StartsWith("[") || l.Length == 0);
+        if (end < 0 && at >= 0) end = lines.Count;
+        int key = at < 0 ? -1 : lines.FindIndex(at + 1, end - at - 1, l => l.StartsWith("\"mscoree\"="));
+        if (on)
+        {
+            if (key >= 0 && lines[key] == Key) return "Wine: underrail.exe already starts Works.";
+            if (key >= 0) lines[key] = Key;
+            else if (at >= 0) lines.Insert(at + 1, Key);
+            else { if (lines.Count > 0 && lines[lines.Count - 1].Length > 0) lines.Add(""); lines.Add(Section + " " + (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds); lines.Add(Key); }
+        }
+        else
+        {
+            if (key < 0) return "";
+            lines.RemoveAt(key);
+        }
+        File.Copy(reg, reg + ".underrailworks-before", true);
+        File.WriteAllText(reg, string.Join("\n", lines.ToArray()) + "\n");
+        return on ? "Wine: underrail.exe starts Works (UnderRail's Proton prefix, " + reg + ")." : "Removed Works' start from UnderRail's Proton prefix.";
+    }
+
     static int Uninstall(string dir)
     {
         string exe = Path.Combine(dir, Exe), backup = Path.Combine(dir, Backup);
@@ -235,6 +314,7 @@ static class Patcher
         foreach (string f in new[] { Game, LauncherExe }) if (File.Exists(Path.Combine(dir, f))) File.Delete(Path.Combine(dir, f));
         if (Directory.Exists(Path.Combine(dir, "dotnet"))) Directory.Delete(Path.Combine(dir, "dotnet"), true);
         if (Directory.Exists(Path.Combine(dir, Cache))) Directory.Delete(Path.Combine(dir, Cache), true);
+        RemoveStart(dir);
         Console.WriteLine("You can now delete UnderRailWorks' other files (see README.md). Mods\\, UnderRailWorks.ini and saves are kept.");
         return 0;
     }

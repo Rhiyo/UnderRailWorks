@@ -1,0 +1,68 @@
+/* UnderRailWorks start for Wine/Proton: a stand-in for mscoree.dll in the game folder, used for underrail.exe only (a
+ * per-program Wine setting: HKCU\Software\Wine\AppDefaults\underrail.exe\DllOverrides "mscoree"="native,builtin").
+ * The stock underrail.exe is a .NET program: Windows/Wine start it through mscoree's _CorExeMain. Here, when the
+ * program is underrail.exe and UnderRailWorks' launcher is next to it, it starts the launcher instead (the same
+ * command-line arguments, the game folder as working folder), waits for it and exits with its exit code: Steam sees
+ * the game running the whole time. Anything else, or no launcher: Wine's own mscoree. No game file is changed.
+ * Built with i686-w64-mingw32-gcc (the game is a 32-bit program). */
+#include <windows.h>
+#include <wchar.h>
+
+typedef int (WINAPI *CorExeMain)(void);
+
+static int run_builtin(void)
+{
+    wchar_t sys[MAX_PATH];
+    UINT n = GetSystemDirectoryW(sys, MAX_PATH);
+    if (n == 0 || n > MAX_PATH - 16) return 1;
+    wcscat(sys, L"\\mscoree.dll");
+    HMODULE real = LoadLibraryW(sys);
+    CorExeMain main = real ? (CorExeMain)GetProcAddress(real, "_CorExeMain") : NULL;
+    if (!main) { MessageBoxW(NULL, L"UnderRailWorks: Wine's mscoree.dll couldn't be loaded.", L"UnderRailWorks", MB_ICONERROR); return 1; }
+    return main();
+}
+
+/* The command line after the program's own name (quoted or not). */
+static const wchar_t *args_after_program(const wchar_t *cmd)
+{
+    if (*cmd == L'"') { cmd++; while (*cmd && *cmd != L'"') cmd++; if (*cmd) cmd++; }
+    else while (*cmd && *cmd != L' ' && *cmd != L'\t') cmd++;
+    while (*cmd == L' ' || *cmd == L'\t') cmd++;
+    return cmd;
+}
+
+__declspec(dllexport) int WINAPI _CorExeMain(void)
+{
+    wchar_t exe[MAX_PATH], dir[MAX_PATH], launcher[MAX_PATH];
+    if (!GetModuleFileNameW(NULL, exe, MAX_PATH)) return run_builtin();
+    wcscpy(dir, exe);
+    wchar_t *slash = wcsrchr(dir, L'\\');
+    if (!slash) return run_builtin();
+    const wchar_t *name = slash + 1;
+    if (_wcsicmp(name, L"underrail.exe") != 0) return run_builtin();
+    *slash = 0;
+    _snwprintf(launcher, MAX_PATH, L"%ls\\UnderRailLauncher.exe", dir);
+    if (GetFileAttributesW(launcher) == INVALID_FILE_ATTRIBUTES) return run_builtin();
+
+    const wchar_t *rest = args_after_program(GetCommandLineW());
+    size_t len = wcslen(launcher) + wcslen(rest) + 4;
+    wchar_t *cmd = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, len * sizeof(wchar_t));
+    if (!cmd) return run_builtin();
+    _snwprintf(cmd, len, L"\"%ls\" %ls", launcher, rest);
+
+    STARTUPINFOW si; PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
+    if (!CreateProcessW(launcher, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
+    {
+        MessageBoxW(NULL, L"UnderRailWorks: its launcher (UnderRailLauncher.exe) couldn't be started.", L"UnderRailWorks", MB_ICONERROR);
+        return 1;
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    ExitProcess(code);
+    return (int)code;
+}
+
+BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID reserved) { (void)h; (void)reason; (void)reserved; return TRUE; }
