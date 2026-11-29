@@ -193,7 +193,7 @@ public static class ModLoader
         {
             // As the game checks (dk2): a marker file data\Expansions\<id>. Its own check needs the game's services,
             // which don't exist yet when mods load.
-            var missing = m.Expansions.Where(x => !File.Exists(Path.Combine(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), "Expansions"), x))).ToList();
+            var missing = m.Expansions.Where(x => !UnderRailWorks.Expansions.IsInstalled(x)).ToList();
             if (missing.Count > 0) m.Error = "needs the expansion" + (missing.Count > 1 ? "s " : " ") + string.Join(" and ", missing.Select(ExpansionName).ToArray());
         }
         CheckRequirements(all);

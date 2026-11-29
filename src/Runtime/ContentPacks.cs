@@ -32,7 +32,8 @@
 //   itemAdded (item code), equipped (item code), statusApplied (status code; the player's), characterDied (character:
 //   id or name), dialogEnded (dialog), combatStarted, combatEnded, gameLoaded, newGame. "once": only the first time in
 //   each game (kept as a variable in the save).
-// More conditions: equipped item code, status code (the player has it), zone id, inCombat true/false.
+// More conditions: equipped item code, status code (the player has it), zone id, inCombat true/false, expansion
+// "Expedition" / "Heavy Duty" (installed and in use).
 // Code mods add their own for packs: ContentPack.AddCondition(this, "myCheck", args => () => ...) and
 // ContentPack.AddEffect(this, "myEffect", args => () => ...), used as { "myCheck": ..., other args }.
 // Packs load after every mod's code. Everything goes through Works' API, so packs get the same save rules: placed
@@ -400,7 +401,7 @@ static class ContentPacks
 
     // One condition or effect per object: { "flag": "a", "money": 5 } is an error (it used to check only the first),
     // and keys that belong to none are reported (a typo was ignored).
-    internal static readonly string[] CondMains = { "not", "all", "any", "flag", "atLeast", "equals", "quest", "money", "has", "skill", "ability", "level", "equipped", "status", "zone", "inCombat" };
+    internal static readonly string[] CondMains = { "not", "all", "any", "flag", "atLeast", "equals", "quest", "money", "has", "skill", "ability", "level", "equipped", "status", "zone", "inCombat", "expansion" };
     static readonly string[] CondParams = { "is", "count", "min" };
     internal static readonly string[] EffectMains = { "setFlag", "setInt", "addInt", "setString", "startQuest", "completeQuest", "failQuest", "give", "take", "giveMoney", "takeMoney", "xp", "log", "say", "effect" };
     static readonly string[] EffectParams = { "to", "by", "count", "turns" };
@@ -437,6 +438,7 @@ static class ContentPacks
         if (d.ContainsKey("status")) { var code = Str(d["status"]); return Condition.Code(() => World.Player != null && World.Player.HasStatusEffect(code)); }
         if (d.ContainsKey("zone")) { var zone = Str(d["zone"]); return Condition.Code(() => string.Equals(World.ZoneId, zone, StringComparison.OrdinalIgnoreCase)); }
         if (d.ContainsKey("inCombat")) { bool want = Bool(d["inCombat"]); return Condition.Code(() => Combat.InCombat == want); }
+        if (d.ContainsKey("expansion")) { var x = Str(d["expansion"]); return Condition.Code(() => Expansions.Has(x)); }
         foreach (var kv in ContentPack.Conditions) if (d.ContainsKey(kv.Key)) { var check = kv.Value(new PackArgs(d)); return Condition.Code(check); }
         throw new FormatException("unknown condition: " + string.Join(", ", d.Keys));
     }

@@ -590,13 +590,19 @@ Zone exits (the tiles World.ExitTiles lists) switched off and on. An exit that's
 
 ## Expansions  _(class, Expansions.cs)_
 
+Mods ask it to switch features on or off with the player's expansions: if (Expansions.Expedition) { ...Expedition content... }      Expansions.Has("Heavy Duty") GameEvents.ExpansionsChanged.Add(this, () => Refresh());      when the set in use changes (co-op can switch one off) Works in Load too (before the game has started: the marker files are read directly).
+
 - `static IList<string> Known` — Every expansion the game knows: "xpbl" (Expedition), "xphw" (Heavy Duty).
 - `static string Name(string id)` — Its name as the game shows it ("Expedition").
+- `static bool Has(string nameOrId)` — In use now (installed and not switched off), by name or id: "Expedition" / "xpbl", "Heavy Duty" / "xphw".
+- `static bool Expedition`
+- `static bool HeavyDuty`
+- `static bool IsInstalled(string nameOrId)` — Installed on this computer (switched off for the game being played or not).
 - `static IList<string> Installed` — Installed on this computer, whether switched off or not.
 - `static IList<string> Active` — What the game uses now: installed and not switched off.
-- `static IList<string> Off` — Switched off now.
-- `static bool SwitchOff(IEnumerable<string> ids)` — These switched off (ids not installed are ignored), every other installed one on. On the main menu only: a game under way keeps what it started with. False: in a game, or the game's caches weren't found.
-- `static bool AllOn()` — Every installed expansion on again.
+- `static IList<string> Off` **(preview)** — Switched off now.
+- `static bool SwitchOff(IEnumerable<string> ids)` **(preview)** — These switched off (ids not installed are ignored), every other installed one on. On the main menu only: a game under way keeps what it started with. False: in a game, or the game's caches weren't found.
+- `static bool AllOn()` **(preview)** — Every installed expansion on again.
 
 ## FeatRequirements  _(class, Feats.cs)_
 
@@ -683,6 +689,7 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `static readonly Hook<Action<GameOverAttempt>> GameOver = new Hook<Action<GameOverAttempt>>("GameOver")` **(preview)** — The game is about to end (a death in the player's faction: Who). Cancel: it goes on.
 - `static readonly Hook<Action<EquipChange>> Equipped = new Hook<Action<EquipChange>>("Equipped")` — An item went into one of a character's slots (gear or quick slot), or came out of one.
 - `static readonly Hook<Action<EquipChange>> Unequipped = new Hook<Action<EquipChange>>("Unequipped")`
+- `static readonly Hook<Action> ExpansionsChanged = new Hook<Action>("ExpansionsChanged")` — The expansions in use changed (Expansions.Active: co-op switches off one a player lacks, on the main menu).
 - `static readonly Hook<Action<FeedLine>> FeedLineAdded = new Hook<Action<FeedLine>>("FeedLineAdded")` **(preview)** — A line went into the game's feeds (Combat, Chat). Not raised for lines added with Notify.AddFeedLine.
 - `static readonly Hook<Action<ItemSplit>> ItemSplitting = new Hook<Action<ItemSplit>>("ItemSplitting")` **(preview)**
 - `static readonly Hook<Action<ItemMove>> ItemMoving = new Hook<Action<ItemMove>>("ItemMoving")` **(preview)**

@@ -34,6 +34,18 @@ public sealed class Cookbook : WorksMod
         });
     }
 
+    #region Expansions: switch a feature on or off with the player's expansions
+    void ExpansionsExample()
+    {
+        // Works in Load too. Has() takes names or the game's ids ("Expedition" / "xpbl", "Heavy Duty" / "xphw").
+        if (Expansions.Expedition) Log.Info("Expedition is here: its parts of this mod are on");
+        if (!Expansions.Has("Heavy Duty")) Log.Info("no Heavy Duty: leaving out what needs it");
+        // Co-op can switch an expansion off for a session (on the main menu): follow it.
+        GameEvents.ExpansionsChanged.Add(this, () => Log.Info("expansions in use now: " + string.Join(", ", Expansions.Active.Select(Expansions.Name).ToArray())));
+        // A mod that can't do without one says so in mod.json instead: "expansions": ["Expedition"] (not loaded otherwise).
+    }
+    #endregion
+
     #region Settings: a ModConfig class becomes the mod's page in Options -> Works and its settings.ini
     void SettingsExample()
     {

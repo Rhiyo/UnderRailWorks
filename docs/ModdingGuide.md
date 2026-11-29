@@ -141,8 +141,10 @@ against requirements. A handler that must run before other mods' uses `HookOrder
 Players can save the switched-on mods and their order as profiles (the Mods screen's Profiles button; files in `Mods/profiles/`, the same lines as `mods.ini`), as RimWorld's saved mod lists.
 `"expansions": ["Expedition", "Heavy Duty"]` (or the game's ids, `xpbl` / `xphw`) for a mod that needs the game's
 expansions (their zones, items, feats): a player without one doesn't get the mod loaded, and the Mods screen says
-which expansion is missing. A mod that only works with an expansion when it's there needs no entry: check
-`Expansions.Active` in code.
+which expansion is missing. A mod that only adds something when an expansion is there needs no entry: switch that
+part on or off in code (`if (Expansions.Expedition) ...`, `Expansions.Has("Heavy Duty")`, from `Load` on), and
+follow `GameEvents.ExpansionsChanged` (co-op can switch one off for a session). Content packs: the condition
+`{ "expansion": "Expedition" }`.
 `"multiplayer": "client"` for a mod that only changes this player's screen (a minimap, a HUD layout): co-op players
 needn't have it. The default, `"both"`, means every player needs it, same version (Co-op refuses a joiner otherwise,
 naming the differences).

@@ -15,7 +15,10 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    [Preview("multiplayer: built for Co-op so far")]
+    // Mods ask it to switch features on or off with the player's expansions:
+    //   if (Expansions.Expedition) { ...Expedition content... }      Expansions.Has("Heavy Duty")
+    //   GameEvents.ExpansionsChanged.Add(this, () => Refresh());      when the set in use changes (co-op can switch one off)
+    // Works in Load too (before the game has started: the marker files are read directly).
     public static class Expansions
     {
         const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly;
@@ -31,11 +34,21 @@ namespace UnderRailWorks
         // Its name as the game shows it ("Expedition").
         public static string Name(string id) { var n = id == null ? "" : dk2.d(id.ToLowerInvariant()); return string.IsNullOrEmpty(n) ? id : n; }
 
+        // In use now (installed and not switched off), by name or id: "Expedition" / "xpbl", "Heavy Duty" / "xphw".
+        public static bool Has(string nameOrId) { return Active.Contains(ModLoader.ExpansionId(nameOrId)); }
+        public static bool Expedition { get { return Has("xpbl"); } }
+        public static bool HeavyDuty { get { return Has("xphw"); } }
+        // Installed on this computer (switched off for the game being played or not).
+        public static bool IsInstalled(string nameOrId) { return Installed.Contains(ModLoader.ExpansionId(nameOrId)); }
+
         // Installed on this computer, whether switched off or not.
         public static IList<string> Installed
         {
             get
             {
+                // Before the game has started (a mod's Load): the marker files, as the game reads them (it can't answer yet).
+                if (installed == null && bpo.GetService<d67>() == null)
+                    return Known.Where(id => File.Exists(Path.Combine(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), "Expansions"), id))).ToList();
                 if (installed == null)
                 {
                     Reset();
@@ -48,23 +61,25 @@ namespace UnderRailWorks
         // What the game uses now: installed and not switched off.
         public static IList<string> Active { get { return Installed.Where(x => !off.Contains(x)).ToList(); } }
         // Switched off now.
-        public static IList<string> Off { get { return off.ToList(); } }
+        [Preview("multiplayer: built for Co-op so far")] public static IList<string> Off { get { return off.ToList(); } }
 
         // These switched off (ids not installed are ignored), every other installed one on. On the main menu only: a game
         // under way keeps what it started with. False: in a game, or the game's caches weren't found.
-        public static bool SwitchOff(IEnumerable<string> ids)
+        [Preview("multiplayer: built for Co-op so far")] public static bool SwitchOff(IEnumerable<string> ids)
         {
             if (Hud.Exists || SetG == null || SetH == null) return false;
             var had = Installed;
+            var before = string.Join(",", Active.ToArray());
             off.Clear();
             foreach (var id in ids ?? new string[0]) if (id != null && had.Contains(id.ToLowerInvariant())) off.Add(id.ToLowerInvariant());
             Reset();
             Apply();
+            if (string.Join(",", Active.ToArray()) != before && GameEvents.ExpansionsChanged.Any) GameEvents.ExpansionsChanged.Run(h => h());
             Log.Write("expansions: " + (off.Count == 0 ? "all installed on (" + string.Join(", ", had.ToArray()) + ")" : "switched off " + string.Join(", ", off.ToArray()) + "; on " + string.Join(", ", Active.ToArray())));
             return true;
         }
         // Every installed expansion on again.
-        public static bool AllOn() { return SwitchOff(new string[0]); }
+        [Preview("multiplayer: built for Co-op so far")] public static bool AllOn() { return SwitchOff(new string[0]); }
 
         // The game's caches emptied, so its next question reads the marker files again.
         static void Reset()
@@ -84,5 +99,11 @@ namespace UnderRailWorks
             if (FlagXpbl != null) FlagXpbl.SetValue(null, (bool?)g.Contains("xpbl"));
             if (FlagXphw != null) FlagXphw.SetValue(null, (bool?)g.Contains("xphw"));
         }
+    }
+
+    public static partial class GameEvents
+    {
+        // The expansions in use changed (Expansions.Active: co-op switches off one a player lacks, on the main menu).
+        public static readonly Hook<Action> ExpansionsChanged = new Hook<Action>("ExpansionsChanged");
     }
 }

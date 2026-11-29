@@ -4,6 +4,22 @@ Short examples, one per API area. They are compiled on every build (tools/cookbo
 the current API. Each is a method of a `WorksMod`: call it from `Load()`. The full list of types and members is
 [API.md](API.md); how each part works in the game is in UnderRailWorks.md.
 
+## Expansions
+
+Switch a feature on or off with the player's expansions.
+
+```csharp
+void ExpansionsExample()
+{
+    // Works in Load too. Has() takes names or the game's ids ("Expedition" / "xpbl", "Heavy Duty" / "xphw").
+    if (Expansions.Expedition) Log.Info("Expedition is here: its parts of this mod are on");
+    if (!Expansions.Has("Heavy Duty")) Log.Info("no Heavy Duty: leaving out what needs it");
+    // Co-op can switch an expansion off for a session (on the main menu): follow it.
+    GameEvents.ExpansionsChanged.Add(this, () => Log.Info("expansions in use now: " + string.Join(", ", Expansions.Active.Select(Expansions.Name).ToArray())));
+    // A mod that can't do without one says so in mod.json instead: "expansions": ["Expedition"] (not loaded otherwise).
+}
+```
+
 ## Settings
 
 A ModConfig class becomes the mod's page in Options -> Works and its settings.ini.
