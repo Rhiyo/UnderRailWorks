@@ -7,6 +7,7 @@
 #   ns-trap   a status effect on the player and a bear trap set on the floor (a new map entity)
 #   ns-fight  a fight started (if the game lets it save then)
 #   ns-zone   another zone entered (South Gate Station: a new zone's state)
+#   config.dat  the game's settings with a key binding changed, written by the game's own writer
 # then every one of those save folders through the stock game's loader (tools/savecheck/check-saves.sh --only).
 # Usage: tools/smoketest/newstate.sh   (after ./build.sh)
 set -uo pipefail
@@ -43,9 +44,12 @@ run 'wt.anger Waylon'; sleep 6
 saved ns-fight
 run 'wt.travelto lu-southgatestation elevatorEntrance'; waitfor "$LOG" "zone loaded: lu-southgatestation" 90; sleep 8
 saved ns-zone
+# config.dat written by the game on .NET 10 with a changed key binding (the game's own writer, as its options' Accept).
+run 'works.saveconfig Inventory F11'; sleep 2
+cp "$RUN_DIR/prefix/$GAME_DOCS/config.dat" "$OUT/config.dat" 2>/dev/null && echo "config.dat written" || echo "FAIL: no config.dat"
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
-grep -E "craftas|tradeaccept|settrap|wt.anger|wt.travelto" "$LOG" | grep 'console:' | sed 's/^/  /' | cut -c1-160
+grep -E "craftas|tradeaccept|settrap|wt.anger|wt.travelto|saveconfig" "$LOG" | grep 'console:' | sed 's/^/  /' | cut -c1-160
 n=$(ls "$OUT" | wc -l); echo "$n new-state saves; the stock game's loader on them:"
 [ "$n" -gt 0 ] || { echo "FAIL: no saves made"; exit 1; }
 bash "$REPO/tools/savecheck/check-saves.sh" --only "$OUT"/* 2>&1 | tail -15

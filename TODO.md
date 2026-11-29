@@ -51,11 +51,13 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
   - vehicles, crafting, merchants and their stores, quests at different stages, companions;
   - combat in progress, status effects, traps, mines, psi;
   - a new game straight after character creation, and an old long-running save.
-- [ ] **Scripted play on .NET 10 that creates new state**, not just load-and-save: new game through character creation,
-  picking up and crafting items, trading, an area transition (autosave), a fight. Today's StringEqualityComparer bug
-  only showed in objects .NET 10 created itself.
-- [ ] **config.dat written in game on .NET 10** (changing options, key bindings), then loaded by the stock game in game,
-  not only offline.
+- [x] **Scripted play on .NET 10 that creates new state** (Nov 29 2026: `tools/smoketest/newstate.sh`): crafting, a
+  purchase, a status effect, a bear trap set, a fight, another zone, each saved; all 15 files load in the stock loader,
+  no modern names. Still to add: a new game straight through character creation (DevTools -devtools-quickchar accept
+  fills it; the clicks from the main menu's New Game aren't scripted yet).
+- [x] **config.dat written in game on .NET 10** with a key binding changed (newstate.sh: `works.saveconfig`, the game's own
+  writer, as its options' Accept), loaded by the stock game's loader: passes. Not yet: the stock game itself starting
+  with it (a stock game copy launched in game).
 - [ ] **Saves from Steam's real launch** (inside Steam's runtime container), not only headless test runs. (The game
   itself was played from Steam on .NET 10 in Nov 2026; its autosaves were part of the checked set.)
 - [ ] **Real Windows**: .NET 10 on Windows writing saves, the stock game on Windows (Microsoft .NET Framework, XNA)

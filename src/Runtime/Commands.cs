@@ -341,6 +341,17 @@ namespace UnderRailWorks
             });
             Add("UnderRailWorks", "works.dialog", "works.dialog <name>: writes an outline of a game dialog (lines, conditions, effects), e.g. works.dialog characters\\cc_jyles", a => a.Length == 0 ? "which dialog?" : "written: " + (Dialogs.WriteDescription(a[0]) ?? "no such dialog"));
             Add("UnderRailWorks", "works.split", "works.split: the game's own split-stack popup (for comparing Ui.AskNumber)", a => { CloseConsole(); UiPopups.RawSplit(10); return "split"; });
+            Add("UnderRailWorks", "works.saveconfig", "works.saveconfig <hotkey> <key>: (tests) binds one of the game's actions to a key and saves the game's settings (config.dat) with the game's own writer, as Accept in its options does", a =>
+            {
+                var game = bpo.GetService<cnk>();
+                if (game == null || a.Length < 2) return "usage: works.saveconfig Inventory F11";
+                TimelapseVertigo.Common.Settings.Hotkey hk; Microsoft.Xna.Framework.Input.Keys key;
+                if (!Enum.TryParse(a[0], true, out hk) || !Enum.TryParse(a[1], true, out key)) return "unknown hotkey or key";
+                var settings = game.aq1();
+                settings.e().c()[hk] = key;
+                game.arb(settings);
+                return "config saved: " + hk + " = " + Keybinds.GameKey(a[0]);
+            });
             Add("UnderRailWorks", "works.gamecode", "works.gamecode <name> [member] | of <scrambled type> | check: the game's code under stable names (GameCode)", a =>
             {
                 if (a.Length == 0) return "map " + (GameCode.MapVersion ?? "none") + (GameCode.Available ? "" : " (unavailable)");
