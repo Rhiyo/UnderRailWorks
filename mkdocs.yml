@@ -54,6 +54,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Modding guide: ModdingGuide.md
+  - Coming from BepInEx: FromBepInEx.md
   - Cookbook: Cookbook.md
   - Drawing: Drawing.md
   - Multiplayer: Multiplayer.md

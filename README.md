@@ -112,6 +112,7 @@ unknown game version it stops before writing anything.
 The guides and the API reference are in [`docs/`](docs) (also built as a website, see `mkdocs.yml`):
 
 - [Modding guide](docs/ModdingGuide.md): setup, the rules, what to do when Works lacks something, making an API mod.
+- [Coming from BepInEx](docs/FromBepInEx.md): a plugin mapped onto a Works mod, line for line.
 - [Cookbook](docs/Cookbook.md): an example per API area, compiled on every build.
 - [Drawing](docs/Drawing.md): how a frame of the world is drawn, lighting, effects, and how drawing mods combine.
 - [Multiplayer](docs/Multiplayer.md), [Versions and API stability](docs/Versioning.md), [UI rules](UI.md).
