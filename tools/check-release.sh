@@ -4,7 +4,8 @@
 #   - the Linux patcher, with Mono hidden (it must be self-contained): install, re-run, simulated game update, an
 #     existing patched install, uninstall; the original exe and sfmlnet DLLs restored byte for byte, nothing of ours left
 #     but the files the player deletes by hand (README)
-#   - the layout: underrail.exe is the launcher, UnderRail.Game.exe the patched game, dotnet\ the runtime
+#   - the layout: underrail.exe is the launcher, UnderRailWorks.cache\ the patched game (and the patched sfmlnet DLLs:
+#     the game's own stay as they are), dotnet\ the runtime
 #   - the patched game calls exactly the expected set of hooks and references no XNA assembly
 #   - the Windows patcher (run with mono) produces the identical game and uninstalls too
 #   - the Linux patcher's bundled Mono has no AVX
@@ -99,14 +100,14 @@ LAUNCHER=$(md5 "$DIST/UnderRailLauncher.exe")
 layout() {     # <folder> <what>: an installed folder looks right
     [ "$(md5 "$1/underrail.exe")" = "$LAUNCHER" ] || fail "$2: underrail.exe is not the launcher"
     [ "$(md5 "$1/underrail.exe.backup")" = "$STOCK" ] || fail "$2: the backup is not the original exe"
-    [ -f "$1/UnderRail.Game.exe" ] && [ -f "$1/dotnet/dotnet.exe" ] && [ -d "$1/dotnet/shared/Microsoft.WindowsDesktop.App" ] || fail "$2: game or runtime missing"
+    [ -f "$1/UnderRailWorks.cache/UnderRail.Game.exe" ] && [ ! -e "$1/UnderRail.Game.exe" ] && [ -f "$1/dotnet/dotnet.exe" ] && [ -d "$1/dotnet/shared/Microsoft.WindowsDesktop.App" ] || fail "$2: game or runtime missing"
     [ ! -e "$1/Mods/WallVision" ] || fail "$2: Works installed a mod (mods are released on their own)"
 }
 uninstalled() {     # <folder> <what>
     [ "$(md5 "$1/underrail.exe")" = "$STOCK" ] || fail "$2: uninstall didn't restore the original exe"
     [ "$(sfml_sums "$1")" = "$SFML_STOCK" ] || fail "$2: uninstall didn't restore the sfmlnet DLLs"
     ls "$1"/*.backup >/dev/null 2>&1 && fail "$2: uninstall left backups"
-    [ ! -e "$1/UnderRail.Game.exe" ] && [ ! -e "$1/dotnet" ] && [ ! -e "$1/UnderRailLauncher.exe" ] || fail "$2: uninstall left the game copy, launcher or runtime"
+    [ ! -e "$1/UnderRail.Game.exe" ] && [ ! -e "$1/UnderRailWorks.cache" ] && [ ! -e "$1/dotnet" ] && [ ! -e "$1/UnderRailLauncher.exe" ] || fail "$2: uninstall left the game copy, launcher or runtime"
 }
 
 echo "== Linux patcher (Mono hidden)"
@@ -114,19 +115,20 @@ X="$WORK/linux"; game_copy "$X"
 SFML_STOCK="$(sfml_sums "$X")"
 nomono "$X/underrailworks-patcher" "$X" >/dev/null || fail "install"
 layout "$X" install
-diff <(echo "$EXPECTED64") <(hooks "$X/UnderRail.Game.exe") >/dev/null || { diff <(echo "$EXPECTED64") <(hooks "$X/UnderRail.Game.exe") >&2; fail "the patched game's hooks differ from the expected set"; }
-[ "$(xna_refs "$X/UnderRail.Game.exe")" = 0 ] || fail "the patched game still references XNA"
+diff <(echo "$EXPECTED64") <(hooks "$X/UnderRailWorks.cache/UnderRail.Game.exe") >/dev/null || { diff <(echo "$EXPECTED64") <(hooks "$X/UnderRailWorks.cache/UnderRail.Game.exe") >&2; fail "the patched game's hooks differ from the expected set"; }
+[ "$(xna_refs "$X/UnderRailWorks.cache/UnderRail.Game.exe")" = 0 ] || fail "the patched game still references XNA"
 [ "$(xna_refs "$X/UnderRailWorks.dll")" = 0 ] || fail "UnderRailWorks.dll references XNA"
-for f in $SFML; do [ "$(md5 "$X/$f.backup")" = "$(echo "$SFML_STOCK" | grep " $f" | cut -d' ' -f1)" ] || fail "$f.backup is not the original"; done
-FIRST=$(md5 "$X/UnderRail.Game.exe")
+[ "$(sfml_sums "$X")" = "$SFML_STOCK" ] || fail "the game's sfmlnet DLLs were changed (the patched ones belong in the cache)"
+for f in $SFML; do [ -f "$X/UnderRailWorks.cache/$f" ] && [ "$(md5 "$X/UnderRailWorks.cache/$f")" != "$(echo "$SFML_STOCK" | grep " $f" | cut -d' ' -f1)" ] || fail "no patched $f in the cache"; done
+FIRST=$(md5 "$X/UnderRailWorks.cache/UnderRail.Game.exe")
 nomono "$X/underrailworks-patcher" "$X" >/dev/null || fail "re-run"
-[ "$(md5 "$X/UnderRail.Game.exe")" = "$FIRST" ] || fail "re-running the patcher changed the result (patches stacking?)"
+[ "$(md5 "$X/UnderRailWorks.cache/UnderRail.Game.exe")" = "$FIRST" ] || fail "re-running the patcher changed the result (patches stacking?)"
 layout "$X" re-run
 cp "$X/underrail.exe.backup" "$X/underrail.exe"          # a game update / Verify files puts an original back
 nomono "$X/underrailworks-patcher" "$X" >/dev/null || fail "patch after game update"
 layout "$X" "after a game update"
-[ "$(md5 "$X/UnderRail.Game.exe")" = "$FIRST" ] || fail "after a game update: a different patched game"
-cp "$X/UnderRail.Game.exe" "$X/underrail.exe"            # an exe patched in place (as UnderRailFixes 1.x did)
+[ "$(md5 "$X/UnderRailWorks.cache/UnderRail.Game.exe")" = "$FIRST" ] || fail "after a game update: a different patched game"
+cp "$X/UnderRailWorks.cache/UnderRail.Game.exe" "$X/underrail.exe"            # an exe patched in place (as UnderRailFixes 1.x did)
 nomono "$X/underrailworks-patcher" "$X" >/dev/null || fail "install over a patched exe"
 layout "$X" "over a patched exe"
 nomono "$X/underrailworks-patcher" "$X" --uninstall >/dev/null || fail "uninstall"
@@ -137,7 +139,7 @@ echo "== Windows patcher (run with mono)"
 Y="$WORK/windows"; game_copy "$Y"
 (cd "$Y" && mono UnderRailWorks-Patcher.exe "$Y" </dev/null >/dev/null) || fail "Windows patcher install"
 layout "$Y" "Windows patcher"
-[ "$(md5 "$Y/UnderRail.Game.exe")" = "$FIRST" ] || fail "the Windows and Linux patchers produce different games"
+[ "$(md5 "$Y/UnderRailWorks.cache/UnderRail.Game.exe")" = "$FIRST" ] || fail "the Windows and Linux patchers produce different games"
 (cd "$Y" && mono UnderRailWorks-Patcher.exe "$Y" --uninstall </dev/null >/dev/null) || fail "Windows patcher uninstall"
 uninstalled "$Y" Windows
 echo "   ok: same patched game as Linux, uninstall restores the originals"

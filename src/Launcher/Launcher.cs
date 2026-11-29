@@ -1,7 +1,9 @@
-// underrail.exe on .NET 10: loads the patched game (UnderRail.Game.exe, the 64-bit FNA build) into the default load
-// context and runs its Main. The game's references resolve from the game folder: "underrail" is the game itself,
-// everything else (UnderrailFix64, FNA, NVorbis, 0Harmony, GalaxyCSharp...) a DLL next to it. Anything that goes
-// wrong before the game's own logging starts is written to UnderRailLauncher.log.
+// underrail.exe on .NET 10: makes sure the patched game in UnderRailWorks.cache is up to date (the patcher's
+// EnsureCache: rebuilt from the original game when the game or Works changed, e.g. after a game update), loads it (the
+// 64-bit FNA build) into the default load context and runs its Main. The game's references resolve from the cache
+// first (the patched sfmlnet-*.dll), then the game folder: "underrail" is the game itself, everything else (FNA,
+// NVorbis, 0Harmony, GalaxyCSharp...) a DLL next to it. Anything that goes wrong before the game's own logging starts
+// is written to UnderRailLauncher.log.
 using System;
 using System.IO;
 using System.Reflection;
@@ -24,20 +26,37 @@ static class Launcher
         Environment.CurrentDirectory = dir;
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Note("unhandled: " + e.ExceptionObject);
         Assembly game = null;
+        string cache = Path.Combine(dir, "UnderRailWorks.cache");
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
             if (name.Name == "underrail") return game;
-            foreach (string ext in new[] { ".dll", ".exe" })
-            {
-                string path = Path.Combine(dir, name.Name + ext);
-                if (File.Exists(path)) { Note("load " + name.Name + " from " + Path.GetFileName(path)); return context.LoadFromAssemblyPath(path); }
-            }
+            foreach (string folder in new[] { cache, dir })
+                foreach (string ext in new[] { ".dll", ".exe" })
+                {
+                    string path = Path.Combine(folder, name.Name + ext);
+                    if (File.Exists(path)) { Note("load " + name.Name + " from " + (folder == cache ? "UnderRailWorks.cache\\" : "") + Path.GetFileName(path)); return context.LoadFromAssemblyPath(path); }
+                }
             Note("not found: " + name);
             return null;
         };
         try
         {
-            game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(dir, "UnderRail.Game.exe"));
+            // The patched game, rebuilt when the game or Works changed (the patcher's code, so both patch the same way).
+            var t0 = DateTime.UtcNow;
+            var patcher = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(dir, "UnderRailWorks-Patcher.exe"));
+            var ensure = patcher.GetType("Patcher").GetMethod("EnsureCache", BindingFlags.Static | BindingFlags.NonPublic);
+            bool upToDate = (bool)ensure.Invoke(null, new object[] { dir });
+            Note(upToDate ? "patched game up to date" : "patched the game into UnderRailWorks.cache (" + (int)(DateTime.UtcNow - t0).TotalMilliseconds + " ms)");
+        }
+        catch (Exception ex)
+        {
+            Note("couldn't patch the game: " + (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException.Message : ex.Message));
+            if (!File.Exists(Path.Combine(cache, "UnderRail.Game.exe"))) return 1;
+            Note("running the last patched game");
+        }
+        try
+        {
+            game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(cache, "UnderRail.Game.exe"));
             Note("game: " + game.FullName);
             var main = game.EntryPoint;
             object result = main.Invoke(null, main.GetParameters().Length == 0 ? null : new object[] { args });

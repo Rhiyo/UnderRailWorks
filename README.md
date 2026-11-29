@@ -93,10 +93,11 @@ in a way Works doesn't know, the patcher says so and changes nothing.
 
 <details><summary>What the patcher changes</summary>
 
-It backs up `underrail.exe` as `underrail.exe.backup`, writes the patched game as `UnderRail.Game.exe` and puts a small
-.NET 10 launcher in `underrail.exe`'s place, so Steam starts it as usual (the runtime is in `dotnet`). The two
-`sfmlnet-*.dll` files get their 32-bit flag cleared (backed up too). Every place it changes is checked first; on an
-unknown game version it stops before writing anything.
+It backs up `underrail.exe` as `underrail.exe.backup` and puts a small .NET 10 launcher in its place, so Steam starts
+it as usual (the runtime is in `dotnet`). The patched game is built into `UnderRailWorks.cache`, from your original
+game, and the launcher keeps it up to date: when Works or the game changes, it builds it again at the next start.
+The game's own files stay as they are. Every place it changes is checked first; on an unknown game version it stops
+before writing anything.
 </details>
 
 ## Reporting a problem
