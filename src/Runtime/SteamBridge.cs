@@ -35,7 +35,7 @@ public static class SteamBridge
             {
                 if (host == null || host.HasExited)
                 {
-                    var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderrailSteamHost.exe"))
+                    var start = new ProcessStartInfo(WorksHome.File("UnderrailSteamHost.exe"))
                     {
                         UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true,
                         WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,

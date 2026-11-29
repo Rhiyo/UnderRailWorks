@@ -122,7 +122,7 @@ namespace UnderRailWorks
             {
                 if (loaded) return;
                 loaded = true;
-                var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderRailWorks-names.tsv");
+                var path = WorksHome.File("UnderRailWorks-names.tsv");
                 try
                 {
                     if (!File.Exists(path)) { Log.Write("gamecode: no name map (" + Path.GetFileName(path) + ")"); return; }

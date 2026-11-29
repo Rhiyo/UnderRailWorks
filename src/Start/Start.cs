@@ -16,7 +16,16 @@ public sealed class UnderRailWorksStart : AppDomainManager
         try
         {
             var dir = AppDomain.CurrentDomain.BaseDirectory;
-            var launcher = Path.Combine(dir, "UnderRailLauncher.exe");
+            // --works-root <folder>: Works kept elsewhere (a mod manager's profile); its launcher runs the game from here.
+            var all = Environment.GetCommandLineArgs();
+            var root = dir;
+            for (int i = 1; i < all.Length; i++)
+            {
+                if (all[i] == "--works-root" && i + 1 < all.Length) root = all[i + 1];
+                else if (all[i].StartsWith("--works-root=")) root = all[i].Substring("--works-root=".Length);
+            }
+            var launcher = Path.Combine(root, "UnderRailLauncher.exe");
+            Environment.SetEnvironmentVariable("UNDERRAILWORKS_GAME_DIR", dir);
             var exe = Path.GetFileName(Environment.GetCommandLineArgs()[0]);
             if (!File.Exists(launcher) || !exe.Equals("underrail.exe", StringComparison.OrdinalIgnoreCase)) return;
             var args = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(Quote).ToArray());

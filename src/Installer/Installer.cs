@@ -203,29 +203,33 @@ static class Patcher
     const string Cache = "UnderRailWorks.cache", StampFile = "stamp.txt";
     // What the patched game is made from: the game (underrail.exe and its backup), Works' runtime and this patcher.
     // The launcher rebuilds the cache when it differs (a game update, a Works update).
-    static string Stamp(string dir)
+    static string Stamp(string dir) { return Stamp(dir, dir); }
+    static string Stamp(string dir, string works)
     {
         Func<string, string> md5 = p => { if (!File.Exists(p)) return "-"; using (var h = System.Security.Cryptography.MD5.Create()) using (var f = File.OpenRead(p)) return BitConverter.ToString(h.ComputeHash(f)).Replace("-", ""); };
         // The patcher by its copy next to the game (the bundled Linux patcher has no file of its own to read).
-        return string.Join(" ", new[] { md5(Path.Combine(dir, Exe)), md5(Path.Combine(dir, Backup)), md5(Path.Combine(dir, Runtime)), md5(Path.Combine(dir, "UnderRailWorks-Patcher.exe")) });
+        return string.Join(" ", new[] { md5(Path.Combine(dir, Exe)), md5(Path.Combine(dir, Backup)), md5(Path.Combine(works, Runtime)), md5(Path.Combine(works, "UnderRailWorks-Patcher.exe")) });
     }
     // Up to date: true; else rebuilt (BuildInto into <dir>\UnderRailWorks.cache, then the stamp).
-    static bool EnsureCache(string dir)
+    static bool EnsureCache(string dir) { return EnsureCache(dir, dir); }
+    // works: where Works' files are (a mod manager's profile, --works-root); the cache goes there.
+    static bool EnsureCache(string dir, string works)
     {
-        string cache = Path.Combine(dir, Cache), stampPath = Path.Combine(cache, StampFile), stamp = Stamp(dir);
+        string cache = Path.Combine(works, Cache), stampPath = Path.Combine(cache, StampFile), stamp = Stamp(dir, works);
         if (File.Exists(Path.Combine(cache, Game)) && File.Exists(stampPath) && File.ReadAllText(stampPath) == stamp) return true;
-        BuildInto(dir, cache);
+        BuildInto(dir, works, cache);
         File.WriteAllText(stampPath, stamp);
         return false;
     }
 
-    static string BuildInto(string dir, string outDir)
+    static string BuildInto(string dir, string outDir) { return BuildInto(dir, dir, outDir); }
+    static string BuildInto(string dir, string works, string outDir)
     {
         string exe = Path.Combine(dir, Exe), backup = Path.Combine(dir, Backup);
         string source = KindOf(exe) == Kind.Stock ? exe : backup;
         if (!File.Exists(source) || KindOf(source) != Kind.Stock) throw new Exception("no original " + Exe + " to patch from (Steam's \"Verify integrity of game files\" puts it back)");
         Directory.CreateDirectory(outDir);
-        WriteSafely(Path.Combine(outDir, Game), Patch(source, Path.Combine(dir, Runtime)));
+        WriteSafely(Path.Combine(outDir, Game), Patch(source, Path.Combine(works, Runtime)));
         foreach (string lib in SfmlNet)
         {
             string orig = File.Exists(Path.Combine(dir, lib) + ".backup") ? Path.Combine(dir, lib) + ".backup" : Path.Combine(dir, lib);
@@ -352,6 +356,7 @@ static class Patcher
     {
         var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(Path.GetDirectoryName(exe));
+        if (!Same(Path.GetDirectoryName(exe), Path.GetDirectoryName(runtime))) resolver.AddSearchDirectory(Path.GetDirectoryName(runtime));
         byte[] original = File.ReadAllBytes(exe);
         var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(original), new ReaderParameters { AssemblyResolver = resolver });
         var module = asm.MainModule;

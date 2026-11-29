@@ -20,17 +20,29 @@ static class Launcher
     [STAThread]
     static int Main(string[] args)
     {
-        dir = AppContext.BaseDirectory;
+        // Works' folder (this launcher's) and the game's: the same for a normal install; a mod manager's profile can hold
+        // Works (--works-root, read by the start files, which pass the game folder as UNDERRAILWORKS_GAME_DIR).
+        string works = AppContext.BaseDirectory;
+        var given = Environment.GetEnvironmentVariable("UNDERRAILWORKS_GAME_DIR");
+        dir = !string.IsNullOrEmpty(given) && Directory.Exists(given) ? Path.GetFullPath(given) : works;
+        bool separate = !string.Equals(Path.GetFullPath(dir).TrimEnd('\\', '/'), Path.GetFullPath(works).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        if (separate)
+        {
+            // The game and Works see the game folder as their base (data\, saves, settings); Works finds its own files.
+            AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", dir.TrimEnd('\\', '/') + Path.DirectorySeparatorChar);
+            Environment.SetEnvironmentVariable("UNDERRAILWORKS_HOME", works);
+        }
         try { File.WriteAllText(Path.Combine(dir, "UnderRailLauncher.log"), ""); } catch { }
+        if (separate) Note("Works from " + works + ", the game in " + dir);
         Note(".NET " + Environment.Version + " (" + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription + "), " + (Environment.Is64BitProcess ? "64" : "32") + "-bit");
         Environment.CurrentDirectory = dir;
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Note("unhandled: " + e.ExceptionObject);
         Assembly game = null;
-        string cache = Path.Combine(dir, "UnderRailWorks.cache");
+        string cache = Path.Combine(works, "UnderRailWorks.cache");
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
             if (name.Name == "underrail") return game;
-            foreach (string folder in new[] { cache, dir })
+            foreach (string folder in separate ? new[] { cache, works, dir } : new[] { cache, dir })
                 foreach (string ext in new[] { ".dll", ".exe" })
                 {
                     string path = Path.Combine(folder, name.Name + ext);
@@ -43,9 +55,9 @@ static class Launcher
         {
             // The patched game, rebuilt when the game or Works changed (the patcher's code, so both patch the same way).
             var t0 = DateTime.UtcNow;
-            var patcher = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(dir, "UnderRailWorks-Patcher.exe"));
-            var ensure = patcher.GetType("Patcher").GetMethod("EnsureCache", BindingFlags.Static | BindingFlags.NonPublic);
-            bool upToDate = (bool)ensure.Invoke(null, new object[] { dir });
+            var patcher = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(works, "UnderRailWorks-Patcher.exe"));
+            var ensure = patcher.GetType("Patcher").GetMethod("EnsureCache", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(string) }, null);
+            bool upToDate = (bool)ensure.Invoke(null, new object[] { dir, works });
             Note(upToDate ? "patched game up to date" : "patched the game into UnderRailWorks.cache (" + (int)(DateTime.UtcNow - t0).TotalMilliseconds + " ms)");
         }
         catch (Exception ex)

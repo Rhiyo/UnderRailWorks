@@ -23,7 +23,7 @@ static class ModCheck
 {
     sealed class Resolver : DefaultAssemblyResolver
     {
-        public Resolver(string modFolder) { AddSearchDirectory(AppDomain.CurrentDomain.BaseDirectory); AddSearchDirectory(modFolder); }
+        public Resolver(string modFolder) { AddSearchDirectory(WorksHome.Folder); AddSearchDirectory(AppDomain.CurrentDomain.BaseDirectory); AddSearchDirectory(modFolder); }
     }
 
     internal static double Time; internal static int Count;

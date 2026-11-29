@@ -99,7 +99,7 @@ public static class FnaMode
     public static void Startup()
     {
         if (!Active) return;
-        SetDllDirectory(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "x64"));
+        SetDllDirectory(System.IO.Path.Combine(UnderRailWorks.Internal.WorksHome.Folder, "x64"));
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER"))) Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", "D3D11");
         Log.Write("64-bit FNA mode: " + Fna + ", FNA3D driver " + Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER"));
         DiagnosticsSettings();

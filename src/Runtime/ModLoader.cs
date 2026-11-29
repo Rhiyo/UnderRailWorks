@@ -207,7 +207,7 @@ public static class ModLoader
         foreach (var m in all.Where(m => !m.Enabled)) Log.Write("mods: " + m.Id + " is switched off");
 
         try { GameNames.Check(); } catch (Exception ex) { Log.Always("UnderRailWorks: game names check failed: " + ex); }
-        string harmonyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "0Harmony.dll");
+        string harmonyPath = WorksHome.File("0Harmony.dll");
         Assembly harmony;
         try { harmony = Assembly.LoadFrom(harmonyPath); }
         catch (Exception ex) { Log.Write("mods: can't load Harmony: " + ex.Message); foreach (var m in order) m.Error = "Harmony missing"; return; }

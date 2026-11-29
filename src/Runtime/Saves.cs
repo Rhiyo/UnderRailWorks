@@ -476,7 +476,7 @@ static class Saves
 static class SaveGuard
 {
     static readonly Assembly Works = typeof(SaveGuard).Assembly;
-    static readonly string ModsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mods");
+    static readonly string ModsFolder = ModLoader.ModsFolder;     // --mods-path too
 
     internal static void Check(Type type)
     {
