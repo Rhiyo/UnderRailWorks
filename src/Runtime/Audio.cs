@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using UnderRailWorks.Internal;
 
@@ -51,12 +52,101 @@ namespace UnderRailWorks
         public static void Replace(WorksMod mod, string id, string wavFile) { ModScope.Leaves(mod.Id, "sounds"); AudioHooks.Sounds[id] = ModFiles.Resolve(mod, wavFile, "sound " + id); AudioHooks.Reapply(); }
         // A new sound id the game's id-based paths (and Play) can use (the same call as Replace).
         public static void Add(WorksMod mod, string id, string wavFile) { Replace(mod, id, wavFile); }
-        // Plays a sound by id at volume 0..1 (as an interface sound); nothing before the game's audio is up.
-        public static void Play(string id, float volume = 1f) { var a = bpo.GetService<dd7>(); if (a != null) a.aeb(id, volume, false, c9z.e); }
+        // Plays a sound by id at volume 0..1 (as an interface sound, once); nothing before the game's audio is up.
+        // Intent-level: built on Sound.Start (SoundKind.Interface, not looped), the handle dropped.
+        public static void Play(string id, float volume = 1f) { Start(ModScope.Current, id, volume, false, SoundKind.Interface); }
+        // Low-level: plays a sound by id and returns its handle (pause, resume, change its volume, stop it). volume
+        // 0..1 is the sound's own; the game multiplies it by kind's slider, the master volume and the sound's own
+        // volume in the audio bank. loop: plays until stopped. Null when the id is unknown (the game logs it), the id
+        // is empty, or the game's audio isn't up. The mod's sounds still playing are stopped when it is reloaded or
+        // switched off.
+        public static SoundHandle Start(WorksMod mod, string id, float volume = 1f, bool loop = false, SoundKind kind = SoundKind.Effects)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            return Start(mod.Id, id, volume, loop, kind);
+        }
+        internal static SoundHandle Start(string owner, string id, float volume, bool loop, SoundKind kind)
+        {
+            var a = bpo.GetService<dd7>();
+            if (a == null || string.IsNullOrEmpty(id)) return null;
+            var guid = a.aeb(id, volume, loop, (c9z)(int)kind);
+            if (!guid.HasValue) return null;
+            var h = new SoundHandle(guid.Value, id, kind, volume, owner);
+            lock (started) { started.RemoveAll(x => !x.Active); if (owner != null) started.Add(h); }
+            return h;
+        }
+        static readonly List<SoundHandle> started = new List<SoundHandle>();
         // Wherever the game plays oldId, newId plays instead.
         public static void Remap(WorksMod mod, string oldId, string newId) { AudioHooks.Remaps[oldId] = newId; remappedBy[oldId] = mod.Id; }
         static readonly System.Collections.Generic.Dictionary<string, string> remappedBy = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        internal static void Forget(string mod) { foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(remappedBy, kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)))) { AudioHooks.Remaps.Remove(k.Key); remappedBy.Remove(k.Key); } }
+        internal static void Forget(string mod)
+        {
+            List<SoundHandle> mine;
+            lock (started) { mine = started.Where(h => string.Equals(h.Owner, mod, StringComparison.OrdinalIgnoreCase)).ToList(); started.RemoveAll(mine.Contains); }
+            int stopped = mine.Count(h => h.Stop());
+            if (stopped > 0) Log.Write("sound: " + mod + ": " + stopped + " sound(s) still playing stopped");
+            ForgetRemaps(mod);
+        }
+        static void ForgetRemaps(string mod) { foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(remappedBy, kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)))) { AudioHooks.Remaps.Remove(k.Key); remappedBy.Remove(k.Key); } }
+    }
+}
+
+namespace UnderRailWorks
+{
+    // Which of the game's volume sliders a sound follows (the game's categories, c9z; Options -> Sound). Each is
+    // multiplied by the master volume.
+    public enum SoundKind
+    {
+        // The Effects slider (most of the game's sounds: weapons, footsteps, abilities).
+        Effects = 0,
+        // The Ambient slider (area loops, e.g. the void torch's hum).
+        Ambient = 1,
+        // The Music slider (the game plays its songs through its own player, not as sounds).
+        Music = 2,
+        // No slider of its own: the master volume only (the game plays no sound in it).
+        Other = 3,
+        // The Interface slider (button clicks, the game's interface sounds; Sound.Play uses it).
+        Interface = 4,
+    }
+
+    // A sound started with Sound.Start: pause, resume, change its volume or stop it. Every member does nothing (or
+    // answers false / null) once the sound has stopped or finished; the game forgets finished sounds a few frames later.
+    public sealed class SoundHandle
+    {
+        readonly Guid guid;
+        internal readonly string Owner;
+        float volume;
+        internal SoundHandle(Guid guid, string id, SoundKind kind, float volume, string owner) { this.guid = guid; Id = id; Kind = kind; this.volume = volume; Owner = owner; }
+        static dd7 Audio { get { return bpo.GetService<dd7>(); } }
+        // The sound id it plays.
+        public string Id { get; private set; }
+        // The slider it follows.
+        public SoundKind Kind { get; private set; }
+        // The game's state of the sound (dd7.aec): Playing, Paused or Stopped; null once the game has forgotten it
+        // (stopped with Stop, or finished and cleared) or without the game's audio.
+        public SoundState? State { get { var a = Audio; return a == null ? null : a.aec(guid); } }
+        // Playing now (not paused, not finished).
+        public bool IsPlaying { get { return State == SoundState.Playing; } }
+        // Paused with Pause.
+        public bool IsPaused { get { return State == SoundState.Paused; } }
+        // Playing or paused: not stopped, not finished.
+        public bool Active { get { var s = State; return s == SoundState.Playing || s == SoundState.Paused; } }
+        // Stops it for good (dd7.ad7); false when it had already stopped or finished.
+        public bool Stop() { var a = Audio; return a != null && a.ad7(guid, false); }
+        // Pauses it (dd7.ad8); false when it has stopped or finished.
+        public bool Pause() { var a = Audio; return a != null && Active && a.ad8(guid); }
+        // Resumes it after Pause (dd7.ad9); false when it isn't paused.
+        public bool Resume() { var a = Audio; return a != null && a.ad9(guid); }
+        // Its own volume, 0..1 (as given to Sound.Start; the sliders and master volume multiply it). Setting it changes
+        // the playing sound (dd7.aea); a stopped one keeps the value and plays nothing.
+        public float Volume
+        {
+            get { return volume; }
+            set { volume = MathHelper.Clamp(value, 0f, 1f); var a = Audio; if (a != null) a.aea(guid, volume); }
+        }
+        // The volume it plays at now, with the slider, the master volume and the bank's volume applied (the game's
+        // SoundEffectInstance.Volume, dd7.aed); 0 once forgotten.
+        public float Heard { get { var a = Audio; return a == null ? 0f : a.aed(guid); } }
     }
 }
 

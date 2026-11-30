@@ -21,7 +21,8 @@ its tint, and which mod coloured, routed or drew it. `works.drawstats` counts th
 2. tiles, back of the view to the front
      each thing on the tile, each of its layers:
         LayerColour  ->  LayerStarting  ->  RouteLayer (hide, copy, split)  ->  DrawLayer (its look)  ->  drawn
-     after a tile's floor: its extras (the grid, transition tiles, TileMarks), through RouteTileExtras
+     after a tile's floor: its extras (the grid, transition tiles, then TileExtrasDrawn: TileMarks and mods'
+        own), through RouteTileExtras
 3. WorldDone .................... Wall Vision cuts its keyholes into its split picture here
    splits ....................... each split's picture onto the one below it (Works)
    PostProcess effects .......... in load order, each on the one before's result
@@ -52,10 +53,12 @@ Wall Vision's keyhole.
 | You want | Use |
 |---|---|
 | Tiles marked on the floor (a range, an area, a path) | `TileMarks` |
+| Your own drawing on a tile's floor (a decal), wherever its extras go | `WorldDraw.TileExtrasDrawn` ([Preview](Versioning.md)), `TileMarks.Draw` (TileMarks are Works' own handler on it) |
 | A character or scenery tinted, faded, darkened | `WorldDraw.LayerColour` (every mod's tints multiply) |
 | Text or icons over the world at a map position | `Ui.Overlay` with `World.ToScreen` / `World.TileBounds` / `Character.ScreenBounds` |
 | An effect over the finished world (lighting, colour grade, fog, blur) | `WorldDraw.PostProcess` |
 | The game's lighting read, turned down or off | `Lights` (`GameLighting`, `At`, `Ambient`, `Sources`) |
+| One thing's light changed (a character glowing, a prop darkened) | `Lights.ModifyLight` (GameLighting is Works' handler on it) |
 
 **The world pass itself ([Preview](Versioning.md): may change in any release): built for Wall Vision.** `LayerStarting`, `RouteLayer`, `RouteTileExtras`,
 `DrawLayer`, `WorldDone` (all on `WorldDraw`), `WorldDraw.Picture`, the shader-pass hooks, `Outlines` and the batch
@@ -118,3 +121,7 @@ and the interface come after and aren't processed.
 `works.drawstats` and a `works.drawtrace` that the other mods' looks, tints and marks reached Wall Vision's split
 picture, that the test mod's copies kept coming during the split and its picture has the characters in it, and that
 Lantern's effect ran after it.
+
+`tools/smoketest/extras.sh` checks the tile-extras hook and per-object light: a `TileExtrasDrawn` handler's decals
+(`TileMarks.Draw`) reach Wall Vision's keyhole picture (works.drawstats counts them), and a `Lights.ModifyLight`
+handler lights one character (screenshots with and without).

@@ -1,0 +1,15 @@
+{
+  "wtNotes": [
+    { "text": "plain note" },
+    { "text": "conditional note", "if": { "any": [ { "testAlways": true }, { "flag": "wt_d1_never" } ] } },
+    { "text": "never note", "if": { "flag": "wt_d1_never" } }
+  ],
+  "triggers": [
+    { "on": "wtPing", "name": "alpha", "do": [ { "testLog": "d1: trigger alpha fired" } ] },
+    { "on": "wtPing", "name": "beta", "if": { "testAlways": true }, "do": [ { "testLog": "d1: trigger beta fired" }, { "setFlag": "wt_d1_beta" } ] },
+    { "id": "d1once", "on": "wtPing", "once": true, "do": [ { "testLog": "d1: trigger once fired" } ] },
+    { "on": "zoneEntered", "do": [ { "testLog": "d1: built-in zoneEntered still fires" } ] },
+    { "on": "noSuchEvent", "do": [] }
+  ],
+  "wtMissing": []
+}

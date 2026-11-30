@@ -39,12 +39,21 @@ public static class Lights
     // How much of the game's own lighting is used for things in sight: 1 the game's, 0 none (everything at full light,
     // for a mod that lights the world itself, e.g. with LayerColour or a PostProcess effect). Every mod's request
     // multiplies (two mods at 0.5: 0.25), each clamped to 0-1; checked once per frame. A mod's requests go with it; a
-    // strength that throws is reported and that mod's requests are dropped.
+    // strength that throws is reported and that mod's requests are dropped. Intent-level: Works' own handler on
+    // Lights.ModifyLight (HookOrder.First, added while any request is there) applies it, so mods' ModifyLight
+    // handlers see the light after it.
     public static void GameLighting(WorksMod mod, Func<float> strength)
     {
         if (mod == null || strength == null) throw new ArgumentNullException(mod == null ? "mod" : "strength");
-        lock (requests) { requests.Add(new KeyValuePair<string, Func<float>>(mod.Id, strength)); snapshot = requests.ToArray(); }
+        lock (requests) { requests.Add(new KeyValuePair<string, Func<float>>(mod.Id, strength)); snapshot = requests.ToArray(); Listen(); }
     }
+
+    // Low-level: the light one thing on the map is about to be drawn with (a7m.a(b0b, bool); the world pass multiplies
+    // each of its layers' tint by it), every frame for every thing drawn: a character, a wall piece, a floor tile.
+    // Change light.Color to brighten, darken or tint that one thing (Color.White: full light). Every handler runs, in
+    // load order, each on what the one before left. Out of sight (light.InSight false) the color is the fog of war's
+    // remembered one. The argument is reused for every thing: don't keep it. A hot path: keep handlers cheap.
+    public static readonly Hook<Action<ObjectLight>> ModifyLight = new Hook<Action<ObjectLight>>("Lights.ModifyLight");
     // The strength in use this frame (1 without requests).
     public static float GameStrength { get { return strength; } }
 
@@ -121,7 +130,24 @@ public static class Lights
     static float strength = 1f;
     sealed class Owner : IModOwned
     {
-        public void RemoveOwner(string mod) { lock (requests) { requests.RemoveAll(r => string.Equals(r.Key, mod, StringComparison.OrdinalIgnoreCase)); snapshot = requests.ToArray(); } }
+        public void RemoveOwner(string mod) { lock (requests) { requests.RemoveAll(r => string.Equals(r.Key, mod, StringComparison.OrdinalIgnoreCase)); snapshot = requests.ToArray(); Listen(); } }
+    }
+    // Works' handler on ModifyLight only while there are GameLighting requests (without any, ModifyLight.Any stays
+    // false and the hook costs nothing).
+    static readonly Action<ObjectLight> gameLightingHandler = GameLightingOn;
+    static bool listening;
+    static void Listen()
+    {
+        bool want = requests.Count > 0;
+        if (want == listening) return;
+        listening = want;
+        if (want) ModifyLight.Add("UnderRailWorks", gameLightingHandler, HookOrder.First);
+        else { ModifyLight.Remove(gameLightingHandler); strength = 1f; }
+    }
+    static void GameLightingOn(ObjectLight light)
+    {
+        if (!light.InSight || strength >= 1f) return;
+        light.Color = Color.Lerp(Color.White, light.Color, strength);
     }
     static Lights() { lock (ModScope.Hooks) ModScope.Hooks.Add(new Owner()); }
 
@@ -138,12 +164,34 @@ public static class Lights
         strength = v;
     }
 
-    // a7m.a(b0b, bool inSight): the light a thing's layers are multiplied by.
-    internal static void Light(bool inSight, ref Color light)
+    // a7m.a(b0b, bool inSight): the light a thing's layers are multiplied by, through ModifyLight's handlers (no
+    // closure, one reused argument: every thing, every frame).
+    static readonly ObjectLight lightArgs = new ObjectLight();
+    internal static void Light(b0b thing, bool inSight, ref Color light)
     {
-        if (!inSight || strength >= 1f) return;
-        light = Color.Lerp(Color.White, light, strength);
+        var hook = ModifyLight;
+        if (!hook.Any) return;
+        var a = lightArgs;
+        a.Object = new MapObject(thing); a.InSight = inSight; a.Color = light;
+        var list = hook.Snapshot;
+        for (int i = 0; i < list.Length; i++) { long t = hook.Starting(); try { list[i](a); } catch (Exception ex) { hook.Failed(list, i, ex); } finally { hook.Done(i, t); } }
+        light = a.Color;
+        a.Object = default(MapObject);
     }
+}
+
+// One thing's light for Lights.ModifyLight: the thing, whether it's in sight, and the light it's drawn with (settable).
+// One object is reused for every thing: read and set it in the handler, don't keep it.
+public sealed class ObjectLight
+{
+    internal ObjectLight() { }
+    // The thing being lit: a character (Object.Character), a wall piece, a prop, a floor tile.
+    public MapObject Object { get; internal set; }
+    // In the player's sight: lit by the game's lighting. False: usually the fog of war's remembered color (Color is
+    // then that, not the light).
+    public bool InSight { get; internal set; }
+    // The light its layers are multiplied by (the game's, after earlier handlers); set it to change this thing's light.
+    public Color Color { get; set; }
 }
 
 static class LightsHooks
@@ -154,9 +202,9 @@ static class LightsHooks
         if (m == null || m.ReturnType != typeof(Color)) throw new MissingMethodException("a7m.a(b0b, bool) -> Color (a thing's light)");
         harmony.Patch(m, postfix: new HarmonyLib.HarmonyMethod(typeof(LightsHooks).GetMethod("Lit", BindingFlags.Static | BindingFlags.NonPublic)));
     }
-    static void Lit(bool __1, ref Color __result)
+    static void Lit(b0b __0, bool __1, ref Color __result)
     {
-        try { Lights.Light(__1, ref __result); } catch (Exception ex) { PatchGuard.Failed("Lights.Light", ex); }
+        try { Lights.Light(__0, __1, ref __result); } catch (Exception ex) { PatchGuard.Failed("Lights.Light", ex); }
     }
 }
 }

@@ -110,7 +110,6 @@ public static class Quests
     // the id is taken (a stock quest or another mod's). The game gives no XP at all, oddity included, when xp is 0.
     public static void Add(WorksMod mod, string id, string group, string journalText, int xp = 0, int oddityXp = 0) { Define(mod.Id, id, group, journalText, xp, oddityXp); }
     static readonly Dictionary<string, string> questOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    internal static void Define(string id, string group, string journalText, int xp = 0, int oddityXp = 0) { Define(ModScope.Current, id, group, journalText, xp, oddityXp); }
     internal static void Define(string owner, string id, string group, string journalText, int xp, int oddityXp)
     {
         ModScope.Leaves(owner, "quests");

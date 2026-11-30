@@ -937,6 +937,7 @@ public sealed partial class WorksTest : WorksMod
         RollsTest();
         ActorsTest();
         DialogCraftTest();
+        ExtrasTest();
         GameEvents.ZoneLoaded.Add(this, (zone, first) =>
         {
             var pp = World.Player.Position; int px = (int)pp.X, py = (int)pp.Y;

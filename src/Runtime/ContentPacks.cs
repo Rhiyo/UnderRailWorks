@@ -35,7 +35,10 @@
 // More conditions: equipped item code, status code (the player has it), zone id, inCombat true/false, expansion
 // "Expedition" / "Heavy Duty" (installed and in use).
 // Code mods add their own for packs: ContentPack.AddCondition(this, "myCheck", args => () => ...) and
-// ContentPack.AddEffect(this, "myEffect", args => () => ...), used as { "myCheck": ..., other args }.
+// ContentPack.AddEffect(this, "myEffect", args => () => ...), used as { "myCheck": ..., other args };
+// ContentPack.AddTrigger(this, "myEvent", t => ...) for "on": "myEvent"; ContentPack.AddSection(this, "mySection", s => ...)
+// for a top-level "mySection". Works' own sections and trigger events are registered through the same two calls.
+// ContentPack.ParseCondition / ParseEffects build pack conditions and effects from code.
 // Packs load after every mod's code. Everything goes through Works' API, so packs get the same save rules: placed
 // characters are never saved, quests and variables stay stock-loadable.
 using System;
@@ -62,30 +65,187 @@ public sealed class PackArgs
     public double Number(string key, double fallback = 0) { object v; return Values.TryGetValue(key, out v) && v != null ? (v is double ? (double)v : double.Parse(Convert.ToString(v, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)) : fallback; }
     // Number cut to an int (towards zero: 2.7 is 2); fallback when missing or null. Throws as Number.
     public int Int(string key, int fallback = 0) { return (int)Number(key, fallback); }
+    // The value as parsed JSON, for values that aren't a plain text or number (a condition or effect list to pass to
+    // ContentPack.ParseCondition / ParseEffects): a Dictionary<string, object> for an object, a List<object> for a
+    // list, a string, a double or a bool; null when missing or null.
+    public object Raw(string key) { object v; return Values.TryGetValue(key, out v) ? v : null; }
     // The value as a bool: a JSON bool, or true for a value whose text is "1" or "true" (any case; the number 1 too),
     // anything else false; fallback when missing or null.
     public bool Bool(string key, bool fallback = false) { object v; if (!Values.TryGetValue(key, out v) || v == null) return fallback; return v is bool ? (bool)v : Text(key) == "1" || string.Equals(Text(key), "true", StringComparison.OrdinalIgnoreCase); }
 }
 
-// Conditions and effects a code mod adds for content packs (mods written as data in content/*.json) to use.
+// Conditions, effects, trigger events and sections a code mod adds for content packs (mods written as data in
+// content/*.json) to use, and parsing pack conditions and effects from code. Works' own conditions, effects, trigger
+// events and sections are the built-in ones: a mod can't replace them (name yours after the mod). What a mod adds goes
+// when it is reloaded or switched off.
 public static class ContentPack
 {
     internal static readonly Dictionary<string, Func<PackArgs, Func<bool>>> Conditions = new Dictionary<string, Func<PackArgs, Func<bool>>>(StringComparer.OrdinalIgnoreCase);
     internal static readonly Dictionary<string, Func<PackArgs, Action>> Effects = new Dictionary<string, Func<PackArgs, Action>>(StringComparer.OrdinalIgnoreCase);
+    internal static readonly Dictionary<string, Action<PackTrigger>> Triggers = new Dictionary<string, Action<PackTrigger>>(StringComparer.OrdinalIgnoreCase);
+    internal static readonly Dictionary<string, Action<PackSection>> Sections = new Dictionary<string, Action<PackSection>>(StringComparer.OrdinalIgnoreCase);
+    // key -> its mod, per kind ("condition", "effect", "trigger event", "section"); Works' built-ins are "UnderRailWorks".
+    static readonly Dictionary<string, string> owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    const string Works = "UnderRailWorks";
+    sealed class Owner : IModOwned
+    {
+        public void RemoveOwner(string mod)
+        {
+            lock (owners)
+                foreach (var kv in owners.Where(o => string.Equals(o.Value, mod, StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    owners.Remove(kv.Key);
+                    var colon = kv.Key.IndexOf(':'); var kind = kv.Key.Substring(0, colon); var key = kv.Key.Substring(colon + 1);
+                    if (kind == "condition") Conditions.Remove(key); else if (kind == "effect") Effects.Remove(key);
+                    else if (kind == "trigger event") Triggers.Remove(key); else Sections.Remove(key);
+                }
+        }
+    }
+    static ContentPack()
+    {
+        lock (ModScope.Hooks) ModScope.Hooks.Add(new Owner());
+        ContentPacks.AddBuiltIns();
+    }
+    // Registers key for mod in one of the four tables; false (logged) when it's one of Works' built-ins.
+    static bool Claim<T>(string mod, string kind, string key, Dictionary<string, T> table, T value, bool builtInList)
+    {
+        if (string.IsNullOrEmpty(key)) throw new ArgumentException("a content pack " + kind + " needs a key");
+        string had;
+        lock (owners)
+        {
+            owners.TryGetValue(kind + ":" + key, out had);
+            if (builtInList || (had == Works && mod != Works)) { Log.Write("content: " + mod + ": \"" + key + "\" is a built-in " + kind + ": not added (name it after the mod)"); return false; }
+            if (had != null && !string.Equals(had, mod, StringComparison.OrdinalIgnoreCase)) Log.Write("content: " + mod + " replaces the " + kind + " " + key + " " + had + " added");
+            owners[kind + ":" + key] = mod;
+            table[key] = value;
+        }
+        if (mod != Works) Log.Write("content: " + mod + " adds the " + kind + " " + key);
+        return true;
+    }
+
     // A condition packs can use as { "key": ... }: make reads the arguments once (at load) and returns the check.
     // Not a built-in key (Works' own come first, so it would never be reached); another mod's key: replaced, logged.
     public static void AddCondition(WorksMod mod, string key, Func<PackArgs, Func<bool>> make)
     {
-        if (Array.Exists(ContentPacks.CondMains, k => k.Equals(key, StringComparison.OrdinalIgnoreCase))) { Log.Write("content: " + mod.Id + ": \"" + key + "\" is a built-in condition: not added (name it after the mod)"); return; }
-        if (Conditions.ContainsKey(key)) Log.Write("content: " + mod.Id + " replaces the condition " + key + " another mod added");
-        Conditions[key] = make; Log.Write("content: " + mod.Id + " adds the condition " + key);
+        if (mod == null || make == null) throw new ArgumentNullException(mod == null ? "mod" : "make");
+        Claim(mod.Id, "condition", key, Conditions, make, Array.Exists(ContentPacks.CondMains, k => k.Equals(key, StringComparison.OrdinalIgnoreCase)));
     }
-    // An effect packs can use in "do" lists: make reads the arguments and returns what to do.
+    // An effect packs can use in "do" lists: make reads the arguments and returns what to do. Not a built-in key;
+    // another mod's key: replaced, logged.
     public static void AddEffect(WorksMod mod, string key, Func<PackArgs, Action> make)
     {
-        if (Array.Exists(ContentPacks.EffectMains, k => k.Equals(key, StringComparison.OrdinalIgnoreCase))) { Log.Write("content: " + mod.Id + ": \"" + key + "\" is a built-in effect: not added (name it after the mod)"); return; }
-        if (Effects.ContainsKey(key)) Log.Write("content: " + mod.Id + " replaces the effect " + key + " another mod added");
-        Effects[key] = make; Log.Write("content: " + mod.Id + " adds the effect " + key);
+        if (mod == null || make == null) throw new ArgumentNullException(mod == null ? "mod" : "make");
+        Claim(mod.Id, "effect", key, Effects, make, Array.Exists(ContentPacks.EffectMains, k => k.Equals(key, StringComparison.OrdinalIgnoreCase)));
+    }
+    // A trigger event packs can use as "on": "key" in their "triggers" section. start runs once per trigger that uses
+    // it, while the pack loads: it reads the trigger's filters (trigger.Args, trigger.Matches) and adds a handler for
+    // its event, owned by trigger.Mod, that calls trigger.Fire() when they match. Fire checks the trigger's "if" and
+    // "once" and runs its "do" effects. Works' own events (zoneEntered, questChanged...) are built this way. Not a
+    // built-in key; another mod's key: replaced, logged.
+    public static void AddTrigger(WorksMod mod, string key, Action<PackTrigger> start)
+    {
+        if (mod == null || start == null) throw new ArgumentNullException(mod == null ? "mod" : "start");
+        Claim(mod.Id, "trigger event", key, Triggers, start, false);
+    }
+    // A section packs can have at their file's top level ("key": ...). load runs for each file that has it, after
+    // every mod's code has loaded, with its value (section.Value; section.Each / EachNamed go through a list or an
+    // object entry by entry, each error reported with the file and entry). Works' own sections (items, quests,
+    // dialogs...) are built this way. Not a built-in key; another mod's key: replaced, logged.
+    public static void AddSection(WorksMod mod, string key, Action<PackSection> load)
+    {
+        if (mod == null || load == null) throw new ArgumentNullException(mod == null ? "mod" : "load");
+        Claim(mod.Id, "section", key, Sections, load, false);
+    }
+    internal static void AddSection(string key, Action<PackSection> load) { Claim(Works, "section", key, Sections, load, false); }
+    internal static void AddTrigger(string key, Action<PackTrigger> start) { Claim(Works, "trigger event", key, Triggers, start, false); }
+    // The keys known now (built-in and mods'), for messages.
+    internal static string Known<T>(Dictionary<string, T> table) { lock (owners) return string.Join(", ", table.Keys.ToArray()); }
+
+    // A pack condition (as in "if", "when", "enabledIf") built from code: json is the parsed JSON (an object, as from
+    // PackArgs.Raw or a PackSection's Value) or JSON text ("{ \"flag\": \"met\" }"). Throws FormatException for a bad
+    // or unknown condition, its message starting with where (e.g. "MyMod/quests.json, quest 3") when given. Use it in
+    // dialogs, or check it now with Condition.Holds().
+    public static Condition ParseCondition(object json, string where)
+    {
+        return Parsing(where, () => ContentPacks.Cond(json is string ? Json.Parse((string)json) : json));
+    }
+    // Pack effects (as in "do") built from code: json is a list of effect objects, one effect object, or JSON text of
+    // either; null gives none. Run them with each Outcome's Apply(). Throws as ParseCondition.
+    public static Outcome[] ParseEffects(object json, string where)
+    {
+        return Parsing(where, () =>
+        {
+            var v = json is string ? Json.Parse((string)json) : json;
+            if (v == null) return new Outcome[0];
+            var one = v as Dictionary<string, object>;
+            if (one != null) return new[] { ContentPacks.Effect(one) };
+            var list = v as List<object>;
+            if (list == null) throw new FormatException("effects must be a list [ { ... } ] or one object { ... }");
+            return list.Select(o => { var d = o as Dictionary<string, object>; if (d == null) throw new FormatException("an effect must be an object { ... }"); return ContentPacks.Effect(d); }).ToArray();
+        });
+    }
+    static T Parsing<T>(string where, Func<T> parse)
+    {
+        var was = ContentPacks.Where;
+        if (where != null) ContentPacks.Where = where;
+        try { return parse(); }
+        catch (Exception ex) when (where != null && (ex is FormatException || ex is InvalidCastException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is ArgumentOutOfRangeException || ex is KeyNotFoundException))
+        { throw new FormatException(where + ": " + ex.Message, ex); }
+        catch (Exception ex) when (ex is InvalidCastException || ex is ArgumentOutOfRangeException || ex is KeyNotFoundException) { throw new FormatException(ex.Message, ex); }
+        finally { ContentPacks.Where = was; }
+    }
+}
+
+// One trigger of a content pack using an event added with ContentPack.AddTrigger: its filters and firing it.
+public sealed class PackTrigger
+{
+    readonly Action fire;
+    internal PackTrigger(WorksMod mod, string id, string on, PackArgs args, Action fire) { Mod = mod; Id = id; On = on; Args = args; this.fire = fire; }
+    // The pack's mod (a stand-in for a pack without code): add the event's handler with it, so it goes with the pack.
+    public WorksMod Mod { get; private set; }
+    // The trigger's "id"; null when it has none.
+    public string Id { get; private set; }
+    // Its "on": the event's key as the pack wrote it.
+    public string On { get; private set; }
+    // The trigger's JSON object (its filters: e.g. "zone", "item").
+    public PackArgs Args { get; private set; }
+    // True when the trigger has no such filter, or it equals value (any case).
+    public bool Matches(string key, string value)
+    {
+        var want = Args.Text(key);
+        return want == null || string.Equals(want, value, StringComparison.OrdinalIgnoreCase);
+    }
+    // The event happened and the filters matched: checks "once" (only the first time in each game, a variable in the
+    // save) and "if", then runs the "do" effects (one failing effect is logged, the others still run).
+    public void Fire() { fire(); }
+}
+
+// One section of one content pack file, for a loader added with ContentPack.AddSection.
+public sealed class PackSection
+{
+    internal PackSection(WorksMod mod, string key, object value, string where) { Mod = mod; Key = key; Value = value; Where = where; }
+    // The pack's mod (a stand-in for a pack without code): pass it to the API calls the section makes, so what it
+    // adds is the pack's (and goes with it).
+    public WorksMod Mod { get; private set; }
+    // The section's key as the file wrote it.
+    public string Key { get; private set; }
+    // Its value, parsed JSON (as PackArgs.Raw: Dictionary<string, object>, List<object>, string, double, bool or null).
+    public object Value { get; private set; }
+    // The file, for messages ("MyMod/content/things.json").
+    public string Where { get; private set; }
+    // How many entries the section loaded (logged per file); Each and EachNamed count theirs; add yours.
+    public int Entries { get; set; }
+    // Each object of a list section in turn (what: the entry's name in messages, e.g. "quest"). An entry that throws
+    // is logged with the file, its number and its "id", and the rest still load; a section that isn't a list is
+    // logged. Counts the loaded ones in Entries.
+    public void Each(string what, Action<PackArgs> load)
+    {
+        Entries += ContentPacks.Each(Value, Where, what, d => load(new PackArgs(d)));
+    }
+    // Each "name": { ... } of an object section in turn; errors and counting as Each.
+    public void EachNamed(string what, Action<string, PackArgs> load)
+    {
+        Entries += ContentPacks.EachNamed(Value, Where, what, (n, d) => load(n, new PackArgs(d)));
     }
 }
 
@@ -98,7 +258,7 @@ static class ContentPacks
         foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             var where = mod.Id + "/content/" + Path.GetFileName(file);
-            current = where;
+            Where = where;
             Dictionary<string, object> root;
             try { root = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>; }
             catch (Exception ex) { Log.Write("content: " + where + ": not valid JSON: " + ex.Message); continue; }
@@ -106,38 +266,64 @@ static class ContentPacks
             int count = 0;
             foreach (var kv in root)
             {
-                try
-                {
-                    switch (kv.Key.ToLowerInvariant())
-                    {
-                        case "text": count += LoadText(kv.Value as Dictionary<string, object>); break;
-                        case "quests": count += Each(kv.Value, where, "quest", LoadQuest); break;
-                        case "dialogs": count += EachNamed(kv.Value, where, "dialog", (name, d) => LoadDialog(name, d, where)); break;
-                        case "placements": count += Each(kv.Value, where, "placement", LoadPlacement); break;
-                        case "dialogpatches": count += EachNamed(kv.Value, where, "dialog patch", (name, d) => LoadDialogPatch(mod.Id, name, d)); break;
-                        case "triggers": count += Each(kv.Value, where, "trigger", t => LoadTrigger(mod.Id, t)); break;
-                        case "items": count += Each(kv.Value, where, "item", i => LoadItem(mod, i)); break;
-                        case "itemedits": count += Each(kv.Value, where, "item edit", i => LoadItemEdit(mod, i)); break;
-                        case "stores": count += Each(kv.Value, where, "store entry", i => LoadStore(mod, i)); break;
-                        case "loot": count += Each(kv.Value, where, "loot rule", i => LoadLoot(mod, i)); break;
-                        case "music": count += Each(kv.Value, where, "song", i => LoadMusic(mod, i)); break;
-                        case "sounds": count += Each(kv.Value, where, "sound", i => LoadSound(mod, i)); break;
-                        case "recipes": count += Each(kv.Value, where, "recipe", i => LoadRecipe(mod, i)); break;
-                        default: Log.Write("content: " + where + ": unknown section \"" + kv.Key + "\" (text, quests, dialogs, dialogPatches, placements, triggers, items, itemEdits, stores, loot, music, sounds, recipes)"); break;
-                    }
-                }
+                Action<PackSection> load;
+                if (!ContentPack.Sections.TryGetValue(kv.Key, out load)) { Log.Write("content: " + where + ": unknown section \"" + kv.Key + "\" (" + ContentPack.Known(ContentPack.Sections) + ")"); continue; }
+                var section = new PackSection(Mod(mod), kv.Key, kv.Value, where);
+                var was = ModScope.Current; ModScope.Current = mod.Id;
+                try { load(section); }
                 catch (Exception ex) { Log.Write("content: " + where + ": " + kv.Key + ": " + ex.Message); }
+                finally { ModScope.Current = was; Where = where; }
+                count += section.Entries;
             }
             Log.Write("content: " + where + ": " + count + " entries");
         }
     }
 
+    // Works' own sections and trigger events, registered through ContentPack.AddSection / AddTrigger as a mod's would be.
+    internal static void AddBuiltIns()
+    {
+        ContentPack.AddSection("text", s => s.Entries += LoadText(s.Value as Dictionary<string, object>, s.Mod));
+        ContentPack.AddSection("quests", s => s.Each("quest", q => LoadQuest(s.Mod, q.Values)));
+        ContentPack.AddSection("dialogs", s => s.EachNamed("dialog", (name, d) => LoadDialog(s.Mod, name, d.Values)));
+        ContentPack.AddSection("placements", s => s.Each("placement", p => LoadPlacement(p.Values)));
+        ContentPack.AddSection("dialogPatches", s => s.EachNamed("dialog patch", (name, d) => LoadDialogPatch(s.Mod, name, d.Values)));
+        ContentPack.AddSection("triggers", s => s.Each("trigger", t => LoadTrigger(s.Mod, t.Values)));
+        ContentPack.AddSection("items", s => s.Each("item", i => LoadItem(s.Mod, i.Values)));
+        ContentPack.AddSection("itemEdits", s => s.Each("item edit", i => LoadItemEdit(s.Mod, i.Values)));
+        ContentPack.AddSection("stores", s => s.Each("store entry", i => LoadStore(s.Mod, i.Values)));
+        ContentPack.AddSection("loot", s => s.Each("loot rule", i => LoadLoot(s.Mod, i.Values)));
+        ContentPack.AddSection("music", s => s.Each("song", i => LoadMusic(s.Mod, i.Values)));
+        ContentPack.AddSection("sounds", s => s.Each("sound", i => LoadSound(s.Mod, i.Values)));
+        ContentPack.AddSection("recipes", s => s.Each("recipe", i => LoadRecipe(s.Mod, i.Values)));
+
+        ContentPack.AddTrigger("zoneEntered", t =>
+        {
+            bool? first = t.Args.Has("firstVisit") ? Bool(t.Args.Raw("firstVisit")) : (bool?)null;
+            GameEvents.ZoneLoaded.Add(t.Mod, (zone, firstVisit) => { if (t.Matches("zone", zone) && (first == null || first == firstVisit)) t.Fire(); });
+        });
+        ContentPack.AddTrigger("questChanged", t => Quests.Changed.Add(t.Mod, (quest, state) => { if (t.Matches("quest", quest) && t.Matches("state", state.ToString())) t.Fire(); }));
+        ContentPack.AddTrigger("levelUp", t => { int min = Int(t.Args.Values, "level"); Progression.LeveledUp.Add(t.Mod, level => { if (level >= min) t.Fire(); }); });
+        ContentPack.AddTrigger("itemAdded", t => Inventory.ItemAdded.Add(t.Mod, item => { if (t.Matches("item", item.Code)) t.Fire(); }));
+        ContentPack.AddTrigger("equipped", t => Equipment.Equipped.Add(t.Mod, e => { if (e.Character.IsPlayer && t.Matches("item", e.Item.Code)) t.Fire(); }));
+        ContentPack.AddTrigger("statusApplied", t => StatusEffects.Applied.Add(t.Mod, s => { if (s.Character != null && s.Character.IsPlayer && t.Matches("status", s.Code)) t.Fire(); }));
+        ContentPack.AddTrigger("characterDied", t => Combat.CharacterDied.Add(t.Mod, c =>
+        {
+            var want = t.Args.Text("character");
+            if (want == null || string.Equals(want, c.Key, StringComparison.OrdinalIgnoreCase) || string.Equals(want, c.Name, StringComparison.OrdinalIgnoreCase)) t.Fire();
+        }));
+        ContentPack.AddTrigger("dialogEnded", t => Dialogs.Ended.Add(t.Mod, d => { if (t.Matches("dialog", d)) t.Fire(); }));
+        ContentPack.AddTrigger("combatStarted", t => Combat.Started.Add(t.Mod, t.Fire));
+        ContentPack.AddTrigger("combatEnded", t => Combat.Ended.Add(t.Mod, t.Fire));
+        ContentPack.AddTrigger("gameLoaded", t => GameEvents.GameLoaded.Add(t.Mod, t.Fire));
+        ContentPack.AddTrigger("newGame", t => GameEvents.NewGame.Add(t.Mod, t.Fire));
+    }
+
     // Each entry on its own: a bad one is reported (file, which entry) and the rest still load.
     // Item paths the packs name (give, stores, loot, recipe results, new items' bases), checked once every pack and code
     // mod has loaded (CheckReferences): a typo is said at start, with its file, not found out in game.
-    static string current;
+    internal static string Where;
     static readonly List<KeyValuePair<string, string>> itemRefs = new List<KeyValuePair<string, string>>();
-    static string ItemRef(string path) { if (!string.IsNullOrEmpty(path)) itemRefs.Add(new KeyValuePair<string, string>(path, current ?? "?")); return path; }
+    static string ItemRef(string path) { if (!string.IsNullOrEmpty(path)) itemRefs.Add(new KeyValuePair<string, string>(path, Where ?? "?")); return path; }
     internal static void CheckReferences()
     {
         int bad = 0;
@@ -151,7 +337,7 @@ static class ContentPacks
         if (bad > 0) Log.Write("content: " + bad + " unknown item path(s) (see above)");
     }
 
-    static int Each(object list, string where, string what, Action<Dictionary<string, object>> load)
+    internal static int Each(object list, string where, string what, Action<Dictionary<string, object>> load)
     {
         int n = 0, i = 0;
         if (list != null && !(list is List<object>)) { Log.Write("content: " + where + ": the " + what + " section must be a list [ ... ]"); return 0; }
@@ -165,7 +351,7 @@ static class ContentPacks
         }
         return n;
     }
-    static int EachNamed(object map, string where, string what, Action<string, Dictionary<string, object>> load)
+    internal static int EachNamed(object map, string where, string what, Action<string, Dictionary<string, object>> load)
     {
         int n = 0;
         var d = map as Dictionary<string, object>;
@@ -180,21 +366,21 @@ static class ContentPacks
 
     // --- Sections --------------------------------------------------------------------------------------------------
 
-    static int LoadText(Dictionary<string, object> text)
+    static int LoadText(Dictionary<string, object> text, WorksMod mod)
     {
         int n = 0;
         foreach (var kv in text ?? new Dictionary<string, object>())
         {
             int slash = kv.Key.IndexOf('/');
             if (slash <= 0) throw new FormatException("text keys are \"category/key\": " + kv.Key);
-            Text.Set(kv.Key.Substring(0, slash), kv.Key.Substring(slash + 1), Str(kv.Value)); n++;
+            Text.Set(mod, kv.Key.Substring(0, slash), kv.Key.Substring(slash + 1), Str(kv.Value)); n++;
         }
         return n;
     }
 
-    static void LoadQuest(Dictionary<string, object> q)
+    static void LoadQuest(WorksMod mod, Dictionary<string, object> q)
     {
-        Quests.Define(Req(q, "id"), Opt(q, "group") ?? "", Req(q, "text"), Int(q, "xp"), Int(q, "oddityXp"));
+        Quests.Add(mod, Req(q, "id"), Opt(q, "group") ?? "", Req(q, "text"), Int(q, "xp"), Int(q, "oddityXp"));
     }
 
     static void LoadPlacement(Dictionary<string, object> p)
@@ -208,7 +394,7 @@ static class ContentPacks
         });
     }
 
-    static void LoadDialog(string name, Dictionary<string, object> d, string where)
+    static void LoadDialog(WorksMod mod, string name, Dictionary<string, object> d)
     {
         if (d == null) throw new FormatException("dialog " + name + " must be an object");
         var nodes = d.ContainsKey("nodes") ? d["nodes"] as Dictionary<string, object> : null;
@@ -216,7 +402,7 @@ static class ContentPacks
         // Parsed once into a plan; the builder runs it each time the dialog opens (conditions are checked then).
         var start = Opt(d, "start");
         bool cancellable = !d.ContainsKey("cancellable") || Bool(d["cancellable"]);
-        Dialogs.Define(name, b =>
+        Dialogs.Add(mod, name, b =>
         {
             b.Cancellable(cancellable);
             AddNodes(b, nodes);
@@ -254,7 +440,7 @@ static class ContentPacks
 
     // "dialogPatches": { "characters\\abram": { "add": [ { "at": "line text", "text": "...", "goto": "node" or "@",
     //   "if" / "enabledIf": condition, "do": [effects] } ], "nodes": { lines and branches, as in dialogs } } }
-    static void LoadDialogPatch(string mod, string dialog, Dictionary<string, object> d)
+    static void LoadDialogPatch(WorksMod mod, string dialog, Dictionary<string, object> d)
     {
         if (d == null || !d.ContainsKey("add")) throw new FormatException("a dialog patch needs \"add\"");
         var adds = ((List<object>)d["add"]).Cast<Dictionary<string, object>>().ToList();
@@ -275,7 +461,7 @@ static class ContentPacks
     // A WorksMod stand-in for packs without code (the APIs take a mod for its id and folder).
     sealed class PackMod : WorksMod { }
     static readonly Dictionary<string, WorksMod> packMods = new Dictionary<string, WorksMod>(StringComparer.OrdinalIgnoreCase);
-    static WorksMod Mod(ModInfo info)
+    internal static WorksMod Mod(ModInfo info)
     {
         if (info.Instance != null) return info.Instance;
         WorksMod m;
@@ -285,18 +471,17 @@ static class ContentPacks
 
     // "items": [ { "id": "stim", "base": "consumables\\medicine\\healthhypo", "name": "...", "description": "...",
     //   "value": 300, "weight": 0.2, "icon": "art/stim.png", "stats": { ... as itemEdits } } ]
-    static void LoadItem(ModInfo info, Dictionary<string, object> i)
+    static void LoadItem(WorksMod mod, Dictionary<string, object> i)
     {
-        var mod = Mod(info);
         var icon = Opt(i, "icon");
         var path = Items.Add(mod, Req(i, "id"), ItemRef(Req(i, "base")), d => { Edit(d, i); if (i.ContainsKey("stats")) Edit(d, (Dictionary<string, object>)i["stats"]); });
-        if (icon != null) Icons.SetItemIcon(mod, "works." + info.Id + "." + Req(i, "id"), icon);
-        Log.Write("content: " + info.Id + " item " + path);
+        if (icon != null) Icons.SetItemIcon(mod, "works." + mod.Id + "." + Req(i, "id"), icon);
+        Log.Write("content: " + mod.Id + " item " + path);
     }
 
     // "itemEdits": [ { "path": "weapons\\...", "name": "...", "value": 500, "critChance": 0.1, "damage": [ { "type": "Mechanical", "min": 10, "max": 20 } ],
     //   "resistances": { "Heat": [5, 20] } } ]
-    static void LoadItemEdit(ModInfo info, Dictionary<string, object> i) { Items.EditDefinition(Mod(info), Req(i, "path"), d => Edit(d, i)); }
+    static void LoadItemEdit(WorksMod mod, Dictionary<string, object> i) { Items.EditDefinition(mod, Req(i, "path"), d => Edit(d, i)); }
 
     static void Edit(ItemDefinition d, Dictionary<string, object> v)
     {
@@ -317,32 +502,32 @@ static class ContentPacks
     }
 
     // "stores": [ { "store": "bigbret", "item": "path", "count": 3, "once": false } ]
-    static void LoadStore(ModInfo info, Dictionary<string, object> s)
+    static void LoadStore(WorksMod mod, Dictionary<string, object> s)
     {
-        var mod = Mod(info); var path = ItemRef(Req(s, "item")); int n = Math.Max(1, Int(s, "count"));
+        var path = ItemRef(Req(s, "item")); int n = Math.Max(1, Int(s, "count"));
         if (s.ContainsKey("once") && Bool(s["once"])) Stores.AddOnce(mod, Req(s, "store"), path, n); else Stores.AddRestock(mod, Req(s, "store"), path, n);
     }
 
     // "loot": [ { "item": "path", "chance": 0.5, "count": 2, "character": "Rathound" (name contains), "container": true } ]
-    static void LoadLoot(ModInfo info, Dictionary<string, object> l)
+    static void LoadLoot(WorksMod mod, Dictionary<string, object> l)
     {
         var who = Opt(l, "character"); bool boxes = l.ContainsKey("container") && Bool(l["container"]);
-        Loot.Add(Mod(info), (c, box) => box != null ? boxes : c != null && (who == null || c.Name.IndexOf(who, StringComparison.OrdinalIgnoreCase) >= 0),
+        Loot.Add(mod, (c, box) => box != null ? boxes : c != null && (who == null || c.Name.IndexOf(who, StringComparison.OrdinalIgnoreCase) >= 0),
             ItemRef(Req(l, "item")), l.ContainsKey("chance") ? Num(l["chance"]) : 1.0, Math.Max(1, Int(l, "count")));
     }
 
     // "music": [ { "replace": "Junkyard", "file": "music/junk.ogg" } or { "add": "myTrack", "file": "..." } ]
-    static void LoadMusic(ModInfo info, Dictionary<string, object> m)
+    static void LoadMusic(WorksMod mod, Dictionary<string, object> m)
     {
-        if (m.ContainsKey("replace")) Music.Replace(Mod(info), Req(m, "replace"), Req(m, "file")); else Music.Add(Mod(info), Req(m, "add"), Req(m, "file"));
+        if (m.ContainsKey("replace")) Music.Replace(mod, Req(m, "replace"), Req(m, "file")); else Music.Add(mod, Req(m, "add"), Req(m, "file"));
     }
 
     // "sounds": [ { "id": "Interface.ButtonClick", "file": "sounds/click.wav" } ]
-    static void LoadSound(ModInfo info, Dictionary<string, object> m) { Sound.Replace(Mod(info), Req(m, "id"), Req(m, "file")); }
+    static void LoadSound(WorksMod mod, Dictionary<string, object> m) { Sound.Replace(mod, Req(m, "id"), Req(m, "file")); }
 
     // "recipes": [ { "id", "name", "category": "Medicine", "result": item path, "count": 1, "known": true,
     //   "slots": [ { "label", "code" | "codes": [...], "skill": 0, "count": 1, "optional": false } ] } ]
-    static void LoadRecipe(ModInfo info, Dictionary<string, object> r)
+    static void LoadRecipe(WorksMod mod, Dictionary<string, object> r)
     {
         var slots = r.ContainsKey("slots") ? ((List<object>)r["slots"]).Cast<Dictionary<string, object>>().Select(s =>
         {
@@ -350,20 +535,24 @@ static class ContentPacks
             var slot = RecipeSlot.AnyOf(Req(s, "label"), codes, Int(s, "skill"), Math.Max(1, Int(s, "count")));
             return s.ContainsKey("optional") && Bool(s["optional"]) ? slot.AsOptional() : slot;
         }).ToArray() : new RecipeSlot[0];
-        var recipe = Crafting.AddRecipe(Mod(info), Req(r, "id"), Req(r, "name"), Opt(r, "category") ?? "Devices", ItemRef(Req(r, "result")), slots);
+        var recipe = Crafting.AddRecipe(mod, Req(r, "id"), Req(r, "name"), Opt(r, "category") ?? "Devices", ItemRef(Req(r, "result")), slots);
         if (r.ContainsKey("count")) recipe.Count = Math.Max(1, Int(r, "count"));
         if (r.ContainsKey("known")) recipe.KnownByDefault = Bool(r["known"]);
     }
 
-    static void LoadTrigger(string mod, Dictionary<string, object> t)
+    // A trigger: its event's start (ContentPack.AddTrigger; Works' own events are built in the same way) adds the
+    // handler, which calls Fire when its filters match.
+    static void LoadTrigger(WorksMod mod, Dictionary<string, object> t)
     {
         var on = Req(t, "on");
+        Action<PackTrigger> start;
+        if (!ContentPack.Triggers.TryGetValue(on, out start)) throw new FormatException("unknown trigger event \"" + on + "\" (" + ContentPack.Known(ContentPack.Triggers) + ")");
         var id = Opt(t, "id");
         bool once = t.ContainsKey("once") && Bool(t["once"]);
         if (once && id == null) throw new FormatException("a trigger with \"once\" needs an \"id\"");
         var when = t.ContainsKey("if") ? Cond(t["if"]) : null;
         var effects = Effects(t);
-        var onceVar = "cp_" + mod + "_" + id;
+        var onceVar = "cp_" + mod.Id + "_" + id;
         Action fire = () =>
         {
             if (once && Variables.Global.Get(onceVar, false)) return;
@@ -372,37 +561,10 @@ static class ContentPacks
             foreach (var e in effects)
             {
                 try { e.Run(); }     // one failing effect doesn't stop the others (nor, after ten, the trigger)
-                catch (Exception ex) { Log.Write("content: " + mod + ": trigger " + (id ?? on) + ": an effect failed: " + ex.Message); }
+                catch (Exception ex) { Log.Write("content: " + mod.Id + ": trigger " + (id ?? on) + ": an effect failed: " + ex.Message); }
             }
         };
-        Func<string, string> f = k => Opt(t, k);
-        Func<string, string, bool> match = (want, got) => want == null || string.Equals(want, got, StringComparison.OrdinalIgnoreCase);
-        switch (on.ToLowerInvariant())
-        {
-            case "zoneentered":
-                bool? first = t.ContainsKey("firstVisit") ? Bool(t["firstVisit"]) : (bool?)null;
-                GameEvents.ZoneLoaded.Add(mod, (zone, firstVisit) => { if (match(f("zone"), zone) && (first == null || first == firstVisit)) fire(); }); break;
-            case "questchanged":
-                Quests.Changed.Add(mod, (quest, state) => { if (match(f("quest"), quest) && match(f("state"), state.ToString())) fire(); }); break;
-            case "levelup":
-                int min = Int(t, "level");
-                Progression.LeveledUp.Add(mod, level => { if (level >= min) fire(); }); break;
-            case "itemadded":
-                Inventory.ItemAdded.Add(mod, item => { if (match(f("item"), item.Code)) fire(); }); break;
-            case "equipped":
-                Equipment.Equipped.Add(mod, e => { if (e.Character.IsPlayer && match(f("item"), e.Item.Code)) fire(); }); break;
-            case "statusapplied":
-                StatusEffects.Applied.Add(mod, s => { if (s.Character != null && s.Character.IsPlayer && match(f("status"), s.Code)) fire(); }); break;
-            case "characterdied":
-                Combat.CharacterDied.Add(mod, c => { var want = f("character"); if (want == null || string.Equals(want, c.Key, StringComparison.OrdinalIgnoreCase) || string.Equals(want, c.Name, StringComparison.OrdinalIgnoreCase)) fire(); }); break;
-            case "dialogended":
-                Dialogs.Ended.Add(mod, d => { if (match(f("dialog"), d)) fire(); }); break;
-            case "combatstarted": Combat.Started.Add(mod, fire); break;
-            case "combatended": Combat.Ended.Add(mod, fire); break;
-            case "gameloaded": GameEvents.GameLoaded.Add(mod, fire); break;
-            case "newgame": GameEvents.NewGame.Add(mod, fire); break;
-            default: throw new FormatException("unknown trigger event \"" + on + "\"");
-        }
+        start(new PackTrigger(mod, id, on, new PackArgs(t), fire));
     }
 
     // --- Conditions and effects ------------------------------------------------------------------------------------
@@ -425,7 +587,7 @@ static class ContentPacks
         }
     }
 
-    static Condition Cond(object o)
+    internal static Condition Cond(object o)
     {
         var d = o as Dictionary<string, object>;
         if (d == null || d.Count == 0) throw new FormatException("a condition must be an object like { \"flag\": \"name\" }");
@@ -457,7 +619,7 @@ static class ContentPacks
         return ((node["do"] as List<object>) ?? new List<object>()).Select(o => Effect((Dictionary<string, object>)o)).ToArray();
     }
 
-    static Outcome Effect(Dictionary<string, object> d)
+    internal static Outcome Effect(Dictionary<string, object> d)
     {
         OneKey(d, "effect", EffectMains, EffectParams, ContentPack.Effects.Keys);
         // No player yet (a newGame trigger runs before the character exists): effects on the player do nothing.

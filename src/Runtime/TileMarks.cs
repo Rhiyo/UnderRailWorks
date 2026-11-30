@@ -1,6 +1,6 @@
 // UnderRailWorks: tile marks (coloured tiles on the floor: a range, an area, a path) and map-to-screen positions. The
 // composing part of the drawing API: marks are drawn in each tile's extras step, where the game draws its own tile
-// grid, so they lie on the floor under characters and scenery, and Wall Vision's keyhole carries them into its picture
+// grid (Works' handler on WorldDraw.TileExtrasDrawn; TileMarks.Draw draws one), so they lie on the floor under characters and scenery, and Wall Vision's keyhole carries them into its picture
 // like the game's own. Every mod's marks show together.
 using System;
 using System.Collections.Generic;
@@ -67,7 +67,7 @@ public sealed class TileMarks
     static TileMarks[] snapshot = new TileMarks[0];
     static void Publish() { snapshot = all.ToArray(); }
     sealed class Owner : IModOwned { public void RemoveOwner(string mod) { Forget(mod); } }
-    static TileMarks() { lock (ModScope.Hooks) ModScope.Hooks.Add(new Owner()); }
+    static TileMarks() { lock (ModScope.Hooks) ModScope.Hooks.Add(new Owner()); WorldDraw.TileExtrasDrawn.Add("UnderRailWorks", DrawOn, HookOrder.First); }
     internal static void Forget(string mod) { lock (all) { all.RemoveAll(m => string.Equals(m.mod, mod, StringComparison.OrdinalIgnoreCase)); Publish(); } }
 
     // The game's tile size at zoom 1, half of it each way (a7m.as, an esj: the grid texture's source rectangle is
@@ -108,30 +108,42 @@ public sealed class TileMarks
         return t;
     }
 
-    // a7m's tile-extras step, after the game's: this tile's marks, with the world batch (begun), as the game draws its grid.
-    internal static void DrawOn(a7m view, cp9 context, ak1 tile)
+    // Works' handler on WorldDraw.TileExtrasDrawn (each tile's extras step, after the game's): this tile's marks of
+    // every set, with the world batch (begun), as the game draws its grid.
+    static void DrawOn(TileExtras e)
     {
         var list = snapshot;
-        if (list.Length == 0 || broken || tile == null) return;
+        if (list.Length == 0 || broken) return;
+        var p = e.Tile.Location;
+        for (int i = 0; i < list.Length; i++)
+        {
+            var m = list[i];
+            Color c;
+            if (!m.shown || !m.tiles.TryGetValue(p, out c)) continue;
+            Draw(e.View, e.Context, p, c, m.style);
+        }
+    }
+
+    // Draws one tile mark now (as TileMarks draw theirs): the tile's floor diamond in colour (premultiplied; alpha is
+    // the strength), with context.Batch, which must be begun (the world batch: in a WorldDraw.TileExtrasDrawn handler,
+    // where it lies on the floor under what's drawn after it, or in a DrawLayer look). Nothing is drawn for an empty
+    // view or context, or after an error (logged once; marks are off until the game restarts).
+    [Preview("draws with the world pass's DrawContext, itself Preview")]
+    public static void Draw(WorldView view, DrawContext context, Point tile, Color colour, TileMarkStyle style = TileMarkStyle.Fill)
+    {
+        if (broken || view.IsNull || context.IsNull) return;
         try
         {
             int hw, hh;
-            if (!Size(view, out hw, out hh)) return;
-            var p = tile.Location;
-            Vector2 at = Vector2.Zero; bool placed = false; float zoom = 1f;
-            for (int i = 0; i < list.Length; i++)
-            {
-                var m = list[i];
-                Color c;
-                if (!m.shown || !m.tiles.TryGetValue(p, out c)) continue;
-                if (!placed) { at = view.vq(p.X, p.Y, 0f); zoom = WorldViews.Zoom(view); placed = true; }
-                var device = DrawContexts.Device(context);
-                Texture2D t;
-                if (m.style == TileMarkStyle.Outline) t = outline != null && !outline.IsDisposed ? outline : (outline = Make(device, false, hw, hh));
-                else t = fill != null && !fill.IsDisposed ? fill : (fill = Make(device, true, hw, hh));
-                context.b().w7(t, at, null, c, 0f, Vector2.Zero, zoom, SpriteEffects.None, 0f);
-                WorldDraw.MarksDrawn++; if (Passes.InModPicture) WorldDraw.MarksInPicture++;
-            }
+            if (!Size(view.Game, out hw, out hh)) return;
+            var at = view.Game.vq(tile.X, tile.Y, 0f);
+            float zoom = WorldViews.Zoom(view.Game);
+            var device = DrawContexts.Device(context.Game);
+            Texture2D t;
+            if (style == TileMarkStyle.Outline) t = outline != null && !outline.IsDisposed ? outline : (outline = Make(device, false, hw, hh));
+            else t = fill != null && !fill.IsDisposed ? fill : (fill = Make(device, true, hw, hh));
+            context.Game.b().w7(t, at, null, colour, 0f, Vector2.Zero, zoom, SpriteEffects.None, 0f);
+            WorldDraw.MarksDrawn++; if (Passes.InModPicture) WorldDraw.MarksInPicture++;
         }
         catch (Exception ex) { broken = true; Log.Always("tile marks: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)"); }
     }

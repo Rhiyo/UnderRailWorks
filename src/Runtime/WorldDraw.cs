@@ -28,7 +28,7 @@ public static class WorldDraw
     //   2. tiles from the back of the view to the front; on each, its things' layers (floors, walls, props, creatures:
     //      a floor tile next to a character is often drawn after it), each through LayerColour -> LayerStarting ->
     //      RouteLayer (hide, copy, split) -> DrawLayer (its look); after each tile's floor, its extras (the grid,
-    //      transition tiles, TileMarks) through RouteTileExtras
+    //      transition tiles, then TileExtrasDrawn: TileMarks and mods' own) through RouteTileExtras
     //   3. WorldDone (Wall Vision cuts its keyholes here), splits onto the pictures below them, then PostProcess effects
     //   4. the shader pass: Tab outlines (ShaderPassStarting / ShaderPassDone), over the processed world
     //   5. the interface (Ui, Hud, Ui.Overlay)
@@ -45,7 +45,7 @@ public static class WorldDraw
     {
         foreach (var h in All) h.SetOnFailure(StopDrawing);
     }
-    static HookOwner[] All { get { return new HookOwner[] { LayerColour, PostProcess, LayerStarting, RouteLayer, DrawLayer, RouteTileExtras, WorldDone, ShaderPassStarting, ShaderPassDone, InterfaceOffset }; } }
+    static HookOwner[] All { get { return new HookOwner[] { LayerColour, PostProcess, LayerStarting, RouteLayer, DrawLayer, RouteTileExtras, TileExtrasDrawn, WorldDone, ShaderPassStarting, ShaderPassDone, InterfaceOffset }; } }
     static readonly HashSet<string> stopped = new HashSet<string>();
     internal static void StopDrawing(string mod)
     {
@@ -114,15 +114,33 @@ public static class WorldDraw
     [Preview("the world pass, built for Wall Vision")]
     public static readonly ReplaceHook<OffsetHandler> InterfaceOffset = new ReplaceHook<OffsetHandler>("InterfaceOffset");
 
+    // Step 2, in each tile's extras step, right after the game's own extras (the grid, transition tiles), into the same
+    // picture: draw on the tile's floor with extras.Context.Batch (the world batch, begun), e.g. TileMarks.Draw. Runs
+    // wherever the extras go: the screen, a split's picture (Wall Vision's keyhole carries them), a mod's copy
+    // (RouteTileExtras), and TileExtrasStep. Works' TileMarks are drawn by Works' own handler here (HookOrder.First).
+    // Don't begin or end batches or change render targets; a handler that throws stops its mod's drawing as the other
+    // drawing hooks do. The argument is reused for every tile: don't keep it.
+    [Preview("draws with the world pass's DrawContext, itself Preview")]
+    public static readonly Hook<Action<TileExtras>> TileExtrasDrawn = new Hook<Action<TileExtras>>("TileExtrasDrawn");
+
     // The game's own tile-extras step.
     internal static readonly Action<a7m, cp9, ak1> GameTileExtras = (Action<a7m, cp9, ak1>)Delegate.CreateDelegate(typeof(Action<a7m, cp9, ak1>),
         typeof(a7m).GetMethod("b", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(cp9), typeof(ak1) }, null));
-    // A tile's extras drawn into whatever is set: the game's, then mods' tile marks.
+    // A tile's extras drawn into whatever is set: the game's, then every TileExtrasDrawn handler (TileMarks among them).
     [Preview("the world pass, built for Wall Vision")]
-    public static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile)
+    public static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile) { TileExtrasNow(view.Game, context.Game, tile.Game); }
+    // The step itself: the game's extras, then the TileExtrasDrawn handlers (no closure per tile: a hot path).
+    static readonly TileExtras extrasArgs = new TileExtras();
+    internal static void TileExtrasNow(a7m view, cp9 context, ak1 tile)
     {
-        GameTileExtras(view.Game, context.Game, tile.Game);
-        TileMarks.DrawOn(view.Game, context.Game, tile.Game);
+        GameTileExtras(view, context, tile);
+        var hook = TileExtrasDrawn;
+        if (!hook.Any || tile == null) return;
+        var a = extrasArgs;
+        a.View = new WorldView(view); a.Context = new DrawContext(context); a.Tile = new MapTile(tile);
+        var list = hook.Snapshot;
+        for (int i = 0; i < list.Length; i++) { long t = hook.Starting(); try { list[i](a); } catch (Exception ex) { hook.Failed(list, i, ex); } finally { hook.Done(i, t); } }
+        a.View = default(WorldView); a.Context = default(DrawContext); a.Tile = default(MapTile);
     }
     // A layer drawn into whatever is set, with its look: the mod's whose DrawLayer takes it, else the game's way.
     [Preview("the world pass, built for Wall Vision")]
@@ -151,6 +169,19 @@ public static class WorldDraw
         Passes.Hidden = Passes.Copies = Passes.Splits = 0; Passes.HiddenBy.Clear(); Passes.CopiedBy.Clear(); Passes.SplitBy.Clear();
         return s;
     }
+}
+
+// One tile's extras step, for WorldDraw.TileExtrasDrawn: the view, the draw context (its batch begun) and the tile.
+// One object is reused for every tile: read it in the handler, don't keep it.
+public sealed class TileExtras
+{
+    internal TileExtras() { }
+    // The world view being drawn.
+    public WorldView View { get; internal set; }
+    // The draw context: draw with Context.Batch (begun), into whatever is set.
+    public DrawContext Context { get; internal set; }
+    // The tile whose extras these are (Tile.Location: its tile coordinates).
+    public MapTile Tile { get; internal set; }
 }
 
 // Creature outlines (eg0 builds them while Tab or the reverse-highlight key is held, or a creature is hovered, or in

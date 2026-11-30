@@ -338,8 +338,12 @@ the file and skipped.
 **Triggers** (CDDA's effect-on-condition, in small): `{ "on": event, filters, "if": condition, "do": effects,
 "once": true }` for zoneEntered, questChanged, levelUp, itemAdded, equipped, statusApplied, characterDied,
 dialogEnded, combatStarted/Ended, gameLoaded, newGame. Code mods extend the vocabulary with
-`ContentPack.AddCondition` / `AddEffect` (`PackArgs` reads the arguments); packs load after all mods' code so they
-can use them. Tested: status, equip (with a DLL condition) and zone triggers fired; a "once" trigger did not fire
+`ContentPack.AddCondition` / `AddEffect` (`PackArgs` reads the arguments), `AddTrigger` (a new "on" event: the mod
+adds the event's handler and calls `PackTrigger.Fire`) and `AddSection` (a new top-level section; `PackSection.Each`
+goes entry by entry); Works' own sections and trigger events are registered through those two (Nov 30 2026), and
+`ContentPack.ParseCondition` / `ParseEffects` build pack conditions and effects from code (`Condition.Holds`,
+`Outcome.Apply` run them). Packs load after all mods' code so they can use them. Tested (tools/smoketest/extras.sh):
+a custom section with parsed conditions, a custom trigger event with filters, "if" and "once", parsing from code. Tested: status, equip (with a DLL condition) and zone triggers fired; a "once" trigger did not fire
 again after a quicksave and quickload.
 Research on what else those games offer, ranked (per-save data, item/status/feat definitions, cancellable hooks,
 equipment, loot, stealth, AI, crafting, dialog patches, a content registry): see TODO.md.
@@ -661,8 +665,12 @@ share a cached definition per path and save only the path; crafted items (and `c
 - `Music.Replace(mod, id, ogg)`, `Music.Add(mod, id, ogg)` (the song table built in `b6d.c()`: `za.SourcePath` may
   be absolute), `Music.Override(mod, () => id or null)` (prefix on `c4m.ai6()`, the per-frame choice; ours is marked
   `works:<id>` in its current choice; the game takes over again when no mod answers), `Music.Songs`, `Music.Current`.
-- `Sound.Replace(mod, id, wav)` / `Add` (the sound table: `d6c`'s SoundEffect set to the WAV's), `Sound.Play(id)`,
-  `Sound.Remap(mod, old, new)` (prefix on `b6d.aeb`), `Sound.Ids` (638).
+- `Sound.Replace(mod, id, wav)` / `Add` (the sound table: `d6c`'s SoundEffect set to the WAV's), `Sound.Play(id)`
+  (intent-level, on `Sound.Start(mod, id, volume, loop, kind)`: a `SoundHandle` over the Guid `b6d.aeb` returns:
+  `ad7` stop, `ad8` pause, `ad9` resume, `aea` volume, `aec` SoundState, `aed` heard volume; a mod's handles still
+  playing are stopped when it is reloaded or switched off). `SoundKind` = the game's `c9z`: a Effects, b Ambient,
+  c Music, e Interface (the options sliders, t1), d no slider (master only). Measured: one sound at volume 1 heard
+  0.6 / 0.3 / 0.24 / 0.6 / 0.18 by kind = the bank's 0.6 x the config's 1 / 0.5 / 0.4 / 1 / 0.3. `Sound.Remap(mod, old, new)` (prefix on `b6d.aeb`), `Sound.Ids` (638).
 - Trap hit while building it: `"x".StartsWith("\u0001")` is true under ICU culture comparison (control characters
   are ignored): the marker cleared the game's choice every frame and the menu music restarted ~50 times a second.
   Always compare game strings Ordinal.
@@ -2024,8 +2032,10 @@ layer hid it from the keyhole (holes, scenery that never faded).
   targets; false = unchanged), then the result is drawn onto what was bound before (screen or save screenshot).
 - **Lights** (stable): the game lights per tile (ak1.d: Guid -> c3y stamps, alr.aej() -> ae8 colour/kind; ak1.Lightning
   = area start light with stamps, clamped min/max); a thing's light = its tiles' average; a7m.a(b0b, bool inSight)
-  returns it and a7m.ir multiplies each layer's tint by it. `Lights.GameLighting` is a Harmony postfix on that method
-  (only for things in sight: the fog of war's remembered colour is left). `Lights.Sources` groups stamps by source Guid
+  returns it and a7m.ir multiplies each layer's tint by it. A Harmony postfix on that method runs
+  `Lights.ModifyLight` (`ObjectLight`: the thing, in sight, its settable colour; nothing when no handler); `Lights.GameLighting`
+  is Works' handler on it while any request is there (only for things in sight: the fog of war's remembered colour is
+  left). Measured with works.perf: a handler sees ~150 objects a frame in a small room. `Lights.Sources` groups stamps by source Guid
   (the game keeps no other position for a light): light-weighted centre, reach, brightest colour; cached 0.5 s/area.
 - **Helpers:** `Layer.Kind` (LayerKind), `Layer.IsInFrontOf(character)` / `Covers` (Wall Vision's measured rule).
 - **`works.drawtrace [frames]`:** drawtrace.txt in the game folder; each layer's requests (hidden by, copied into,

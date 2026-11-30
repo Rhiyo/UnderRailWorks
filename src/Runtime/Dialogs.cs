@@ -32,6 +32,9 @@ public sealed class Condition
 
     // Your own test, run each time the game checks it. If it throws, it counts as false (logged).
     public static Condition Code(Func<bool> test) { return new Condition(test); }
+    // Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that
+    // throws counts as false (logged).
+    public bool Holds() { try { return Test(); } catch (Exception ex) { Log.Write("condition: " + ex.Message); return false; } }
     // A global variable (Variables.Global) has this bool value; an unset one counts as false.
     public static Condition Flag(string variable, bool value = true) { return new Condition(() => Variables.Global.Get(variable, false) == value); }
     // A global int variable is at least value; an unset one counts as 0.
@@ -56,6 +59,8 @@ public sealed class Outcome
 
     // Your own code. If it throws, the conversation goes on (logged).
     public static Outcome Code(Action run) { return new Outcome(run); }
+    // Does it now, as a dialog line would (e.g. one from ContentPack.ParseEffects). Throws what it throws.
+    public void Apply() { Run(); }
     // Sets a global bool variable (Variables.Global).
     public static Outcome SetFlag(string variable, bool value = true) { return new Outcome(() => Variables.Global.Set(variable, value)); }
     // Sets a global int variable.
@@ -184,7 +189,6 @@ public static partial class Dialogs
     // A conversation, by name (prefix it with the mod's id). The builder runs each time it is opened, so it may read
     // game state (but conditions are the cleaner way).
     public static void Add(WorksMod mod, string name, Action<DialogBuilder> build) { Define(mod.Id, name, build); }
-    internal static void Define(string name, Action<DialogBuilder> build) { Define(ModScope.Current, name, build); }
     static readonly Dictionary<string, string> definedBy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     internal static void Define(string owner, string name, Action<DialogBuilder> build)
     {

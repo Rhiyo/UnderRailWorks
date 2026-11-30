@@ -61,7 +61,7 @@ public static class WorldDrawHooks
     static readonly LayerRoute route = new LayerRoute();
     static a2f lookLayer; static cp9 lookContext; static bkx lookView; static a7m extrasView; static ak1 extrasTile;
     static readonly Action LookNow = () => Look(lookLayer, lookContext, lookView);
-    static readonly Action ExtrasNow = () => { WorldDraw.GameTileExtras(extrasView, lookContext, extrasTile); TileMarks.DrawOn(extrasView, lookContext, extrasTile); };
+    static readonly Action ExtrasNow = () => WorldDraw.TileExtrasNow(extrasView, lookContext, extrasTile);
     static readonly Action<string> TraceLine = DrawTrace.Line;
     public static void DrawLayer(a2f layer, cp9 context, bkx view)
     {
@@ -130,7 +130,7 @@ public static class WorldDrawHooks
     {
         if (DrawTrace.On) DrawTrace.Line("    tile " + tile.Location.X + "," + tile.Location.Y + " extras");
         var hook = WorldDraw.RouteTileExtras;
-        if (!hook.Any) { WorldDraw.GameTileExtras(view, context, tile); TileMarks.DrawOn(view, context, tile); return; }
+        if (!hook.Any) { WorldDraw.TileExtrasNow(view, context, tile); return; }
         try
         {
             route.Reset(); route.Layer = default(Layer); route.Tile = new MapTile(tile);

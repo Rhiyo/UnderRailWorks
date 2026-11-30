@@ -56,11 +56,11 @@ Windows, Window, OpenWindow, MainMenu, MainMenu.GameButton, MainMenuPage, Escape
 
 [World drawing] How the world is drawn, layer by layer, and how drawing mods add to it (docs/Drawing.md).
 WorldDraw, WorldPicture, WorldView, LayerView, Layer, LayerKind, LayerSet, LayerShader, LayerRoute, PassPicture
-MapObject, MapTile, DrawContext, GameBatch, Outlines, TileMarks, TileMarkStyle, Lights, LightSource
+MapObject, MapTile, DrawContext, GameBatch, Outlines, TileMarks, TileMarkStyle, TileExtras, Lights, LightSource, ObjectLight
 WorldDraw.ColourHandler, WorldDraw.OffsetHandler
 
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.
-Assets, Icons, Music, Sound, DataOverlay, ContentPack, PackArgs, ContentIndex, Commands, GameCode
+Assets, Icons, Music, Sound, SoundHandle, SoundKind, DataOverlay, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, GameCode
 
 [Multiplayer (preview)] What the Co-op mod is built on: sessions, players, mirrored screens and orders. May change.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind

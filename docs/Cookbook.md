@@ -300,6 +300,18 @@ void DrawingExample()
         var c = layer.Entity.Character;
         if (c != null && c.IsHostile) colour = new Color(colour.R, (byte)(colour.G * 0.6f), (byte)(colour.B * 0.6f), colour.A);
     });
+    // The player's light: a warm glow on them alone (every thing's light passes through ModifyLight each frame).
+    Lights.ModifyLight.Add(this, light =>
+    {
+        if (light.InSight && light.Object.Character != null && light.Object.Character.IsPlayer) light.Color = new Color(255, 230, 190);
+    });
+    // A decal on the floor under the player, drawn in the tile's extras step (so it lies under what stands on it).
+    WorldDraw.TileExtrasDrawn.Add(this, e =>
+    {
+        var p = World.Player;
+        if (p != null && e.Tile.Location == new Point((int)Math.Floor(p.Position.X), (int)Math.Floor(p.Position.Y)))
+            TileMarks.Draw(e.View, e.Context, e.Tile.Location, Color.Gold * 0.4f, TileMarkStyle.Outline);
+    });
     // Text at a map position, over the world (Ui.Overlay draws above it each frame).
     Ui.Overlay(canvas =>
     {
@@ -398,6 +410,40 @@ void TrapsExample()
     Traps.Disarming.Add(this, d => { if (d.Character.IsPlayer) d.Difficulty -= 5; });     // this attempt only
     Traps.Disarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.Recovered) Notify.OverPlayer("Got it back"); });
     Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer) t.Score += 10; });
+}
+```
+
+## Sounds
+
+A looping sound you control (pause, volume, stop), following one of the game's volume sliders.
+
+```csharp
+SoundHandle hum;
+void Sounds()
+{
+    hum = Sound.Start(this, "AcidBlob", 0.6f, loop: true, kind: SoundKind.Ambient);     // null: unknown id
+    Combat.Started.Add(this, () => { if (hum != null) hum.Pause(); });
+    Combat.Ended.Add(this, () => { if (hum != null) { hum.Resume(); hum.Volume = 0.3f; } });
+    // Stopped by Works if the mod is reloaded or switched off; hum.Stop() to stop it yourself.
+}
+```
+
+## Content packs
+
+A section, a trigger event and a condition of your own for data mods.
+
+```csharp
+void PackVocabulary()
+{
+    // In a pack: "bounties": [ { "id": "rat", "reward": 50, "if": { "level": 3 } } ]
+    ContentPack.AddSection(this, "bounties", s => s.Each("bounty", b =>
+    {
+        var when = b.Has("if") ? ContentPack.ParseCondition(b.Raw("if"), s.Where + ", bounty " + b.Text("id")) : null;
+        Log.Info("bounty " + b.Text("id") + " for " + b.Int("reward") + (when != null && !when.Holds() ? " (not yet)" : ""));
+    }));
+    // In a pack: { "on": "lockOpened", "do": [ { "xp": 10 } ] }
+    ContentPack.AddTrigger(this, "lockOpened", t => Locks.Attempted.Add(t.Mod, a => { if (a.Success) t.Fire(); }));
+    foreach (var effect in ContentPack.ParseEffects("[ { \"giveMoney\": 5 }, { \"log\": \"Found 5 charons.\" } ]", "my code")) effect.Apply();
 }
 ```
 

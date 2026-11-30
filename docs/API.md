@@ -379,6 +379,7 @@ A condition on game state, for options, branches and lines.
 - `static Condition Code(Func<bool> test)` — Your own test, run each time the game checks it. If it throws, it counts as false (logged).
 - `static Condition Equals(string variable, string value)` — A global string variable equals value (case matters); an unset one counts as null.
 - `static Condition Flag(string variable, bool value = true)` — A global variable (Variables.Global) has this bool value; an unset one counts as false.
+- `bool Holds()` — Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that throws counts as false (logged).
 - `static Condition Not(Condition c)` — Holds when c doesn't.
 - `static Condition Quest(string id, QuestState state)` — A quest is in this state (Quests.State).
 
@@ -436,10 +437,14 @@ The game's content, listed for modders: item paths with their codes and names, e
 
 ## ContentPack  _(class, ContentPacks.cs)_
 
-Conditions and effects a code mod adds for content packs (mods written as data in content/*.json) to use.
+Conditions, effects, trigger events and sections a code mod adds for content packs (mods written as data in content/*.json) to use, and parsing pack conditions and effects from code. Works' own conditions, effects, trigger events and sections are the built-in ones: a mod can't replace them (name yours after the mod). What a mod adds goes when it is reloaded or switched off.
 
 - `static void AddCondition(WorksMod mod, string key, Func<PackArgs, Func<bool>> make)` — A condition packs can use as { "key": ... }: make reads the arguments once (at load) and returns the check. Not a built-in key (Works' own come first, so it would never be reached); another mod's key: replaced, logged.
-- `static void AddEffect(WorksMod mod, string key, Func<PackArgs, Action> make)` — An effect packs can use in "do" lists: make reads the arguments and returns what to do.
+- `static void AddEffect(WorksMod mod, string key, Func<PackArgs, Action> make)` — An effect packs can use in "do" lists: make reads the arguments and returns what to do. Not a built-in key; another mod's key: replaced, logged.
+- `static void AddSection(WorksMod mod, string key, Action<PackSection> load)` — A section packs can have at their file's top level ("key": ...). load runs for each file that has it, after every mod's code has loaded, with its value (section.Value; section.Each / EachNamed go through a list or an object entry by entry, each error reported with the file and entry). Works' own sections (items, quests, dialogs...) are built this way. Not a built-in key; another mod's key: replaced, logged.
+- `static void AddTrigger(WorksMod mod, string key, Action<PackTrigger> start)` — A trigger event packs can use as "on": "key" in their "triggers" section. start runs once per trigger that uses it, while the pack loads: it reads the trigger's filters (trigger.Args, trigger.Matches) and adds a handler for its event, owned by trigger.Mod, that calls trigger.Fire() when they match. Fire checks the trigger's "if" and "once" and runs its "do" effects. Works' own events (zoneEntered, questChanged...) are built this way. Not a built-in key; another mod's key: replaced, logged.
+- `static Condition ParseCondition(object json, string where)` — A pack condition (as in "if", "when", "enabledIf") built from code: json is the parsed JSON (an object, as from PackArgs.Raw or a PackSection's Value) or JSON text ("{ \"flag\": \"met\" }"). Throws FormatException for a bad or unknown condition, its message starting with where (e.g. "MyMod/quests.json, quest 3") when given. Use it in dialogs, or check it now with Condition.Holds().
+- `static Outcome[] ParseEffects(object json, string where)` — Pack effects (as in "do") built from code: json is a list of effect objects, one effect object, or JSON text of either; null gives none. Run them with each Outcome's Apply(). Throws as ParseCondition.
 
 ## CraftAttempt  _(class, Cancellable.cs)_
 
@@ -1336,12 +1341,13 @@ Arguments of Progression.ModifyLevelPoints: the level just reached and the abili
 
 The game's lighting: a tile's light, an area's light sources and limits, and turning it down for mods that light the world.
 
+- `static readonly Hook<Action<ObjectLight>> ModifyLight` — Low-level: the light one thing on the map is about to be drawn with (a7m.a(b0b, bool); the world pass multiplies each of its layers' tint by it), every frame for every thing drawn: a character, a wall piece, a floor tile. Change light.Color to brighten, darken or tint that one thing (Color.White: full light). Every handler runs, in load order, each on what the one before left. Out of sight (light.InSight false) the color is the fog of war's remembered one. The argument is reused for every thing: don't keep it. A hot path: keep handlers cheap.
 - `static float GameStrength { get; }` — The strength in use this frame (1 without requests).
 - `static Color Ambient(Area area)` — The area's light where no source reaches (white for a null area).
 - `static Color? At(Area area, int x, int y)` — The game's light on a tile of an area (the result of its sources, the colour things there are multiplied by); null outside the area.
 - `static Color Brightest(Area area)` — The brightest light the game lets any tile of the area have (white for a null area).
 - `static Color Darkest(Area area)` — The darkest light the game lets any tile of the area have (black for a null area).
-- `static void GameLighting(WorksMod mod, Func<float> strength)` — How much of the game's own lighting is used for things in sight: 1 the game's, 0 none (everything at full light, for a mod that lights the world itself, e.g. with LayerColour or a PostProcess effect). Every mod's request multiplies (two mods at 0.5: 0.25), each clamped to 0-1; checked once per frame. A mod's requests go with it; a strength that throws is reported and that mod's requests are dropped.
+- `static void GameLighting(WorksMod mod, Func<float> strength)` — How much of the game's own lighting is used for things in sight: 1 the game's, 0 none (everything at full light, for a mod that lights the world itself, e.g. with LayerColour or a PostProcess effect). Every mod's request multiplies (two mods at 0.5: 0.25), each clamped to 0-1; checked once per frame. A mod's requests go with it; a strength that throws is reported and that mod's requests are dropped. Intent-level: Works' own handler on Lights.ModifyLight (HookOrder.First, added while any request is there) applies it, so mods' ModifyLight handlers see the light after it.
 - `static IList<LightSource> Sources(Area area)` — The light sources of an area, from the stamps on its tiles (worked out again at most every half second per area; a light switched off disappears from the list); empty for a null area.
 
 ## LightSource  _(class, Lights.cs)_
@@ -1819,6 +1825,14 @@ Arguments of Ai.TakingTurn: the NPC whose combat turn it is; EndTurn ends it.
 - `bool EndTurn { get; set; }` — True: the NPC's turn ends now, before it acts further.
 - `Character Npc { get; }` — The NPC whose combat turn is being stepped.
 
+## ObjectLight  _(class, Lights.cs)_
+
+One thing's light for Lights.ModifyLight: the thing, whether it's in sight, and the light it's drawn with (settable). One object is reused for every thing: read and set it in the handler, don't keep it.
+
+- `Color Color { get; set; }` — The light its layers are multiplied by (the game's, after earlier handlers); set it to change this thing's light.
+- `bool InSight { get; }` — In the player's sight: lit by the game's lighting. False: usually the fog of war's remembered color (Color is then that, not the light).
+- `MapObject Object { get; }` — The thing being lit: a character (Object.Character), a wall piece, a prop, a floor tile.
+
 ## Online  _(class, Online.cs)_  **Preview**: may change in any Works release
 
 Playing together through Steam: friends-only lobbies, hosting, joining and messages between players.
@@ -1870,6 +1884,7 @@ An open window of the game with a title bar (a9t: the title, the close button at
 Something a line or option does when reached.
 
 - `static Outcome AddInt(string variable, int amount)` — Adds amount to a global int variable (an unset one counts as 0).
+- `void Apply()` — Does it now, as a dialog line would (e.g. one from ContentPack.ParseEffects). Throws what it throws.
 - `static Outcome Code(Action run)` — Your own code. If it throws, the conversation goes on (logged).
 - `static Outcome CompleteQuest(string id)` — Completes an active quest, announced and with its XP (Quests.Complete).
 - `static Outcome FailQuest(string id)` — Fails an active quest, announced (Quests.Fail).
@@ -1898,7 +1913,31 @@ A condition's or effect's arguments, for ContentPack.AddCondition / AddEffect.
 - `bool Has(string key)` — The condition's or effect's JSON object has this key (any case; the condition's or effect's own key counts too).
 - `int Int(string key, int fallback = 0)` — Number cut to an int (towards zero: 2.7 is 2); fallback when missing or null. Throws as Number.
 - `double Number(string key, double fallback = 0)` — The value as a number (a JSON number, or text that parses as one); fallback when missing or null. Throws FormatException for any other value (e.g. true, "abc").
+- `object Raw(string key)` — The value as parsed JSON, for values that aren't a plain text or number (a condition or effect list to pass to ContentPack.ParseCondition / ParseEffects): a Dictionary<string, object> for an object, a List<object> for a list, a string, a double or a bool; null when missing or null.
 - `string Text(string key, string fallback = null)` — The value as text (numbers and bools converted); fallback when missing or null.
+
+## PackSection  _(class, ContentPacks.cs)_
+
+One section of one content pack file, for a loader added with ContentPack.AddSection.
+
+- `int Entries { get; set; }` — How many entries the section loaded (logged per file); Each and EachNamed count theirs; add yours.
+- `string Key { get; }` — The section's key as the file wrote it.
+- `WorksMod Mod { get; }` — The pack's mod (a stand-in for a pack without code): pass it to the API calls the section makes, so what it adds is the pack's (and goes with it).
+- `object Value { get; }` — Its value, parsed JSON (as PackArgs.Raw: Dictionary<string, object>, List<object>, string, double, bool or null).
+- `string Where { get; }` — The file, for messages ("MyMod/content/things.json").
+- `void Each(string what, Action<PackArgs> load)` — Each object of a list section in turn (what: the entry's name in messages, e.g. "quest"). An entry that throws is logged with the file, its number and its "id", and the rest still load; a section that isn't a list is logged. Counts the loaded ones in Entries.
+- `void EachNamed(string what, Action<string, PackArgs> load)` — Each "name": { ... } of an object section in turn; errors and counting as Each.
+
+## PackTrigger  _(class, ContentPacks.cs)_
+
+One trigger of a content pack using an event added with ContentPack.AddTrigger: its filters and firing it.
+
+- `PackArgs Args { get; }` — The trigger's JSON object (its filters: e.g. "zone", "item").
+- `string Id { get; }` — The trigger's "id"; null when it has none.
+- `WorksMod Mod { get; }` — The pack's mod (a stand-in for a pack without code): add the event's handler with it, so it goes with the pack.
+- `string On { get; }` — Its "on": the event's key as the pack wrote it.
+- `void Fire()` — The event happened and the filters matched: checks "once" (only the first time in each game, a variable in the save) and "if", then runs the "do" effects (one failing effect is logged, the others still run).
+- `bool Matches(string key, string value)` — True when the trigger has no such filter, or it equals value (any case).
 
 ## Party  _(class, Party.cs)_
 
@@ -2268,9 +2307,32 @@ The game's sound effects by id: playing them, and mods' new, replaced or remappe
 
 - `static IList<string> Ids { get; }` — Every sound id the game has (e.g. "Interface.ButtonClick").
 - `static void Add(WorksMod mod, string id, string wavFile)` — A new sound id the game's id-based paths (and Play) can use (the same call as Replace).
-- `static void Play(string id, float volume = 1)` — Plays a sound by id at volume 0..1 (as an interface sound); nothing before the game's audio is up.
+- `static void Play(string id, float volume = 1)` — Plays a sound by id at volume 0..1 (as an interface sound, once); nothing before the game's audio is up. Intent-level: built on Sound.Start (SoundKind.Interface, not looped), the handle dropped.
 - `static void Remap(WorksMod mod, string oldId, string newId)` — Wherever the game plays oldId, newId plays instead.
 - `static void Replace(WorksMod mod, string id, string wavFile)` — The sound id plays the mod's WAV (16-bit PCM) instead. Throws ArgumentException for no file or one outside the mod's folder; a missing file is logged.
+- `static SoundHandle Start(WorksMod mod, string id, float volume = 1, bool loop = false, SoundKind kind = 0)` — Low-level: plays a sound by id and returns its handle (pause, resume, change its volume, stop it). volume 0..1 is the sound's own; the game multiplies it by kind's slider, the master volume and the sound's own volume in the audio bank. loop: plays until stopped. Null when the id is unknown (the game logs it), the id is empty, or the game's audio isn't up. The mod's sounds still playing are stopped when it is reloaded or switched off.
+
+## SoundHandle  _(class, Audio.cs)_
+
+A sound started with Sound.Start: pause, resume, change its volume or stop it. Every member does nothing (or answers false / null) once the sound has stopped or finished; the game forgets finished sounds a few frames later.
+
+- `bool Active { get; }` — Playing or paused: not stopped, not finished.
+- `float Heard { get; }` — The volume it plays at now, with the slider, the master volume and the bank's volume applied (the game's SoundEffectInstance.Volume, dd7.aed); 0 once forgotten.
+- `string Id { get; }` — The sound id it plays.
+- `bool IsPaused { get; }` — Paused with Pause.
+- `bool IsPlaying { get; }` — Playing now (not paused, not finished).
+- `SoundKind Kind { get; }` — The slider it follows.
+- `SoundState? State { get; }` — The game's state of the sound (dd7.aec): Playing, Paused or Stopped; null once the game has forgotten it (stopped with Stop, or finished and cleared) or without the game's audio.
+- `float Volume { get; set; }` — Its own volume, 0..1 (as given to Sound.Start; the sliders and master volume multiply it). Setting it changes the playing sound (dd7.aea); a stopped one keeps the value and plays nothing.
+- `bool Pause()` — Pauses it (dd7.ad8); false when it has stopped or finished.
+- `bool Resume()` — Resumes it after Pause (dd7.ad9); false when it isn't paused.
+- `bool Stop()` — Stops it for good (dd7.ad7); false when it had already stopped or finished.
+
+## SoundKind  _(enum, Audio.cs)_
+
+Which of the game's volume sliders a sound follows (the game's categories, c9z; Options -> Sound). Each is multiplied by the master volume.
+
+Values: `Effects, Ambient, Music, Other, Interface`
 
 ## SpawnSide  _(enum, Characters.cs)_
 
@@ -2499,6 +2561,14 @@ Arguments of Stealing.ModifySuspicion, Stealing.Stolen and Stealing.Caught: thie
 - `Character Thief { get; }` — The pickpocket.
 - `Character Victim { get; }` — The character stolen from.
 
+## TileExtras  _(class, WorldDraw.cs)_
+
+One tile's extras step, for WorldDraw.TileExtrasDrawn: the view, the draw context (its batch begun) and the tile. One object is reused for every tile: read it in the handler, don't keep it.
+
+- `DrawContext Context { get; }` — The draw context: draw with Context.Batch (begun), into whatever is set.
+- `MapTile Tile { get; }` — The tile whose extras these are (Tile.Location: its tile coordinates).
+- `WorldView View { get; }` — The world view being drawn.
+
 ## TileKind  _(enum, World.cs)_
 
 What a tile holds, as a map would show it.
@@ -2514,6 +2584,7 @@ A mod's set of marked tiles in the area on screen (tile coordinates as World.Hov
 - `bool Shown { get; set; }` — Drawn while true (the default); hidden marks are kept, not drawn.
 - `TileMarkStyle Style { get; set; }` — Fill: a soft fill with a bright edge; Outline: the edge only.
 - `void Clear()` — Every mark taken away.
+- `static void Draw(WorldView view, DrawContext context, Point tile, Color colour, TileMarkStyle style = 0)` **(preview)** — Draws one tile mark now (as TileMarks draw theirs): the tile's floor diamond in colour (premultiplied; alpha is the strength), with context.Batch, which must be begun (the world batch: in a WorldDraw.TileExtrasDrawn handler, where it lies on the floor under what's drawn after it, or in a DrawLayer look). Nothing is drawn for an empty view or context, or after an error (logged once; marks are off until the game restarts).
 - `bool Has(Point tile)` — The tile has a mark in this set (hidden or not).
 - `void Remove(Point tile)` — That tile's mark taken away (nothing happens when it has none).
 - `void Replace(IEnumerable<Point> tiles, Color colour)` — All marks replaced by these at once (null: no marks left).
@@ -2986,10 +3057,11 @@ World-drawing events: each layer's colour, drawing and route, the finished world
 - `static readonly Hook<Action<MapTile, LayerRoute>> RouteTileExtras` **(preview)** — Step 2, after each tile's floor: where its extras go (a7m.b(cp9, ak1): the tile grid, transition tiles, Works' tile marks), as RouteLayer (route.Tile is the tile, route.Layer is null).
 - `static readonly Hook<Action<WorldView, DrawContext>> ShaderPassDone` **(preview)** — Step 4, its end: the shader pass has drawn its layers; Outlines.All still answers for this frame here.
 - `static readonly Hook<Action<WorldView>> ShaderPassStarting` **(preview)** — Step 4: start / end of the pass for layers with their own shader (a7m.b(cp9): outlines), on the screen. Outline layers are in view.ShaderLayers["Outline"]; outlines built only for mods are already taken out (Outlines.IsHidden).
+- `static readonly Hook<Action<TileExtras>> TileExtrasDrawn` **(preview)** — Step 2, in each tile's extras step, right after the game's own extras (the grid, transition tiles), into the same picture: draw on the tile's floor with extras.Context.Batch (the world batch, begun), e.g. TileMarks.Draw. Runs wherever the extras go: the screen, a split's picture (Wall Vision's keyhole carries them), a mod's copy (RouteTileExtras), and TileExtrasStep. Works' TileMarks are drawn by Works' own handler here (HookOrder.First). Don't begin or end batches or change render targets; a handler that throws stops its mod's drawing as the other drawing hooks do. The argument is reused for every tile: don't keep it.
 - `static readonly Hook<Action<WorldView, DrawContext>> WorldDone` **(preview)** — Step 3: the world pass is done (world batch ended; the current picture, a split's if any, still set), before splits are put onto the pictures below them, before PostProcess and before the screen is set again.
 - `static void LayerStep(Layer layer, DrawContext context, LayerView view)` **(preview)** — A layer drawn into whatever is set, with its look: the mod's whose DrawLayer takes it, else the game's way.
 - `static PassPicture Picture(WorksMod mod, string name)` **(preview)** — A screen-sized picture of your mod's for RouteLayer's AlsoInto (e.g. characters copied for a glow), kept between frames and cleared at its first drawing in each frame (DrawnThisFrame). Read it from WorldDone or PostProcess.
-- `static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile)` **(preview)** — A tile's extras drawn into whatever is set: the game's, then mods' tile marks.
+- `static void TileExtrasStep(WorldView view, DrawContext context, MapTile tile)` **(preview)** — A tile's extras drawn into whatever is set: the game's, then every TileExtrasDrawn handler (TileMarks among them).
 
 ## WorldDraw.ColourHandler  _(delegate, WorldDraw.cs)_
 
