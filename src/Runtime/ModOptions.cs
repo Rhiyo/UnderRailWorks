@@ -374,7 +374,7 @@ static class ModOptions
 
     static void Gap(t1 options, int px) { UnderrailOptions.SetRowY(options, UnderrailOptions.RowY(options) + px); }
 
-    // The whole tab: Works' own settings in an Engine fixes section under its heading (fixes: their rows, from
+    // The whole tab: Works' own settings in a Works settings section under its heading (fixes: their rows, from
     // Options.AddTab), then a Mod settings heading and a section per loaded mod with settings, in load order, closed until its title is clicked (sections stay as the
     // player left them while the game runs).
     internal static void ListView(t1 options, cvh page, Action fixes)
@@ -387,7 +387,7 @@ static class ModOptions
 
         // Works' own settings fold away as a section too (Sean, Nov 30 2026: both parts matter, so both show at the top).
         UnderrailOptions.HeadingRow(options, "UnderRailWorks " + FixVersion.Value);
-        if (fixes != null) Section(options, page, "Engine fixes", null, "works:engine", fixes);
+        if (fixes != null) Section(options, page, "Works settings", null, "works:engine", fixes);
         Gap(options, 6);
         UnderrailOptions.SeparatorRow(options);
         UnderrailOptions.HeadingRow(options, "Mod settings");
