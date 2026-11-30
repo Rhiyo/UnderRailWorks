@@ -103,6 +103,10 @@ How it runs:
   patches, and then runs each switched-on mod's patcher, in load order (`requires`, `optional`, `sortAfter` /
   `sortBefore` and the player's order among the mods with patchers). The game module it gets is Works' 64-bit one: XNA
   types are FNA's, and Works' hooks are already in.
+- **Only "switched on" is checked before a patcher runs:** `requires`, `incompatible`, `works`, `game` and
+  `expansions` are read later, when Works loads the mods. A patcher runs even when its mod then doesn't load for one of
+  them (a missing requirement, another Works or game version), so it must not assume they hold: check what it needs in
+  the game module itself, and change nothing when it isn't there.
 - The patched game is rebuilt only when something changed: each patcher DLL's contents, a patcher switched on or off,
   the game or Works. Rebuilding takes a second or two.
 - **A patcher that throws is left out:** the game is patched again from the original without it (nothing it changed

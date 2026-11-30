@@ -52,7 +52,9 @@ public static class Lights
     // each of its layers' tint by it), every frame for every thing drawn: a character, a wall piece, a floor tile.
     // Change light.Color to brighten, darken or tint that one thing (Color.White: full light). Every handler runs, in
     // load order, each on what the one before left. Out of sight (light.InSight false) the color is the fog of war's
-    // remembered one. The argument is reused for every thing: don't keep it. A hot path: keep handlers cheap.
+    // remembered one. The argument is reused for every thing: don't keep it. A hot path: keep handlers cheap. Errors
+    // follow the hooks' rule, counted per call: a handler that throws for every thing reaches the 10 failures that
+    // remove it within its first frame (each reported as its mod's error); light.Color keeps what it held then.
     public static readonly Hook<Action<ObjectLight>> ModifyLight = new Hook<Action<ObjectLight>>("Lights.ModifyLight");
     // The strength in use this frame (1 without requests).
     public static float GameStrength { get { return strength; } }

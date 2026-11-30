@@ -262,7 +262,8 @@ public sealed class SettingsPage
     }
 
     // A button on its own row (label at the left, the game's button with text); click runs on the options screen, as
-    // the mod, with this page (e.g. to put rows back with Set, then MarkChanged).
+    // the mod, with this page (e.g. to put rows back with Set, then MarkChanged). It isn't a setting: no key, and When
+    // can't grey or hide its row.
     public void Button(string label, string text, Action<SettingsPage> click)
     {
         var button = UnderrailOptions.NewButton(Options, text, () => { try { ModScope.As(mod, click, () => click(this)); } catch (Exception ex) { ModErrors.Report(mod, "a settings button", ex); } });
@@ -346,6 +347,8 @@ public sealed class SettingsPage
     // A folding section inside the page: a header row the width of the page (Works' accordion, as each mod's own
     // section) and the rows build adds to this page, shown while it is open. A click on the header opens or closes it;
     // it stays as the player left it while the game runs, open at first when open is true. Sections can hold sections.
+    // If build throws, the rows it added before that still fold under the header (the error goes where the page's
+    // own build errors go).
     public void Section(string title, Action<SettingsPage> build, bool open = false)
     {
         if (build == null) throw new ArgumentNullException("build");
@@ -354,12 +357,9 @@ public sealed class SettingsPage
     }
 
     // Shows value in key's row now (in settings.ini's form; saved on Accept, dropped on Cancel), e.g. for a reset
-    // button. It doesn't call edited. Nothing happens when this page has no row for key.
-    public void Set(string key, string value)
-    {
-        var b = bindings.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-        if (b != null) b.Show(value);
-    }
+    // button. It doesn't call edited (the row's new value counts as already seen). Nothing happens when this page has
+    // no row for key, or value is null.
+    public void Set(string key, string value) { SetValue(key, value); }
 
     // Counts as changed on Accept even if no row's value differs, so accepted runs (Restore defaults on values that
     // were defaults already: the mod still hears of it).
@@ -609,10 +609,17 @@ static class ModOptions
         });
         UnderrailOptions.PlaceRow(options, header.Control);
         int start = UnderrailOptions.RowY(options);
-        Gap(options, 4);
-        build();
-        Gap(options, 10);
-        fold = TabScroll.AddFold(page, start, UnderrailOptions.RowY(options), !open);
+        try
+        {
+            Gap(options, 4);
+            build();
+        }
+        finally
+        {
+            // Also when build threw: the header must still open and close what it did add.
+            Gap(options, 10);
+            fold = TabScroll.AddFold(page, start, UnderrailOptions.RowY(options), !open);
+        }
     }
 
     internal static void Save(t1 options)

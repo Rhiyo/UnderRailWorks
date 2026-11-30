@@ -212,7 +212,11 @@ namespace UnderRailWorks.Internal
                 }
             }
             finally { ModScope.Reloading = null; ModScope.Current = was; }
-            if (!mod.Loaded) return mod.Id + " failed to load again: " + mod.Error;
+            if (!mod.Loaded)
+            {
+                try { DataOverlayFiles.ForgetFolder(mod.Id); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }     // as for a mod that failed at the start
+                return mod.Id + " failed to load again: " + mod.Error;
+            }
             if (mod.LoadIndex < 0) mod.LoadIndex = ModLoader.Mods.Max(m => m.LoadIndex) + 1;     // it had failed: after the others
             CatchUp(mod.Id);
             var reloaded = mod.Id;
@@ -258,15 +262,18 @@ namespace UnderRailWorks.Internal
             return null;
         }
 
-        // Loaded mods that require mod.
+        // Loaded mods that require mod, and mods switched on for the next start that do.
         internal static List<ModInfo> Dependents(ModInfo mod)
         {
-            return ModLoader.Mods.Where(m => m.Loaded && m != mod && m.Requires.Any(d => d.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase))).ToList();
+            return ModLoader.Mods.Where(m => (m.Loaded || (m.Enabled && m.RestartPending)) && m != mod && m.Requires.Any(d => d.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase))).ToList();
         }
 
-        // On: what it requires first (switched on too), then its code, content pack, texture pack and PostLoad, after the
-        // mods already loaded. Null when it's loaded, else why not (it stays switched on, as after a start where it
-        // failed, so the Mods screen shows the reason).
+        // On: what it requires first (switched on too, also one that is still running but switched off for the next
+        // start), then its code, content pack, texture pack and PostLoad, after the mods already loaded. When a
+        // requirement only starts with the game (NeedsRestart, not running yet), this mod is switched on for the next
+        // start as well (RestartPending) instead of loading without it. Null when it's loaded or waits for the next
+        // start, else why not (it stays switched on, as after a start where it failed, so the Mods screen shows the
+        // reason).
         internal static string SwitchOn(ModInfo mod, List<ModInfo> alsoOn = null)
         {
             if (Hud.Exists) return "mods are switched on and off from the main menu";
@@ -283,12 +290,21 @@ namespace UnderRailWorks.Internal
                 var dep = ModLoader.Find(d.Id);
                 if (dep == null) return "needs " + d.Id + " (not installed)";
                 if (d.Min != null && (dep.Version == null || dep.Version < d.Min)) return "needs " + dep.Name + " " + d.Min + "+ (" + (dep.Version == null ? "?" : dep.VersionText) + " installed)";
-                if (dep.Loaded) continue;
+                if (dep.Loaded && dep.Enabled) continue;     // (loaded but not Enabled: switched off for the next start, so it's switched on again)
                 var r = SwitchOn(dep, alsoOn);
                 if (r != null) return "needs " + dep.Name + ": " + r;
                 if (alsoOn != null) alsoOn.Add(dep);
             }
             if (IntPtr.Size != 8) return "needs the 64-bit mode";
+            var waits = mod.Requires.Select(d => ModLoader.Find(d.Id)).FirstOrDefault(d => d != null && d.RestartPending && !d.Loaded);
+            if (waits != null && !mod.Loaded)
+            {
+                // A requirement starts only with the game: so does this mod, after it.
+                ModLoader.SetEnabled(mod.Id, true);
+                mod.Enabled = true; mod.Error = null; mod.RestartPending = true;
+                Log.Always("mods: switched on " + mod.Id + " for the next start (it needs " + waits.Id + ", which starts only with the game)");
+                return null;
+            }
             if (mod.NeedsRestart)
             {
                 // Its entry or patcher runs only when the game starts.

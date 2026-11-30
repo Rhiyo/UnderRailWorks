@@ -47,9 +47,10 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
     read as duplicates. Proposal: `Dying(DeathAttempt { Character, Killer })` + `Died(Death { Character, Killer })`,
     old ones obsolete. (Same as 8 above.)
   - *C# events on mods' registration types* break the "Hook, never event" rule and have loose arguments:
-    `ModAbility.Used`, `ModFeat.OnGain/OnLose`, `ModStatus.OnTick`, `ModConfig.Changed`; the UI widgets' events too.
-    Proposal: hooks with argument objects (`Used(AbilityUse)`, `Gained/Lost(FeatChange)`, `Ticked(StatusTick)`), or
-    an explicit exemption for UI widgets in API-RULES.md.
+    `ModFeat.OnGain/OnLose`, `ModConfig.Changed`; the UI widgets' events too. Proposal: hooks with argument objects
+    (`Gained/Lost(FeatChange)`), or an explicit exemption for UI widgets in API-RULES.md. Done Nov 30:
+    `ModAbility.Activated(AbilityUse)` and `ModStatus.Ticked(StatusTick)`, the events kept as [Obsolete] forwarders
+    (`Activated` because `Used` is the old event's name: rename when the old one goes).
   - *HUD/menu events in `UiEvents`* (HudCreated 15 uses, HudDestroyed, MainMenuCreated, OptionsCreated,
     WindowOpened) while `Hud.VisibilityChanged/PartAdded/WhenReady` are in `Hud`: move to `Hud.Created/Destroyed`,
     `MainMenu.Created`, `Windows.Opened` with obsolete forwarders.

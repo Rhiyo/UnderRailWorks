@@ -74,7 +74,6 @@ namespace UnderRailWorks
         // are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the
         // same text again replaces it. For something to do in the game, use EscapeMenu.AddModAction instead: Works
         // places those. Returns the row, to change its text or tooltip later. Throws ArgumentNullException without a mod.
-        [Preview("new Nov 30 2026: no mod uses it yet; EscapeMenu.AddModAction is built on it")]
         public static MenuButton AddButton(WorksMod mod, string text, Action onClick, GameButton after, string tooltip = null, Func<bool> availableWhen = null)
         {
             if (mod == null) throw new ArgumentNullException("mod");

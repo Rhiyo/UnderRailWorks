@@ -48,9 +48,10 @@ public sealed class Keybind
 
     // Binds the action to key (Keys.None: unbound) and saves it in the mod's settings.ini (key.<id>), as rebinding it
     // in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another
-    // mod's action or one of the game's own already uses is bound anyway (both act, as with a key the player chose:
-    // Keybinds.Add) and the clash is logged. Returns false then; true when no other action uses the key, or for
-    // Keys.None.
+    // action already uses (any other mod action, the same mod's other actions included, or one of the game's own) is
+    // bound anyway (both act, as with a key the player chose: Keybinds.Add) and the clash is logged. Returns false
+    // then; true when no other action uses the key, or for Keys.None. The game's own keys can only be checked once its
+    // settings are loaded: before that (early in a mod's Load) only mods' actions count.
     public bool Rebind(Keys key)
     {
         Keybinds.Set(this, key, false);

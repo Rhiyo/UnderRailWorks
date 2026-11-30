@@ -124,12 +124,13 @@ public sealed class TileMarks
         }
     }
 
-    // Draws one tile mark now (as TileMarks draw theirs): the tile's floor diamond in colour (premultiplied; alpha is
+    // Draws one tile mark now (as TileMarks draw theirs): the tile's floor diamond in color (premultiplied; alpha is
     // the strength), with context.Batch, which must be begun (the world batch: in a WorldDraw.TileExtrasDrawn handler,
     // where it lies on the floor under what's drawn after it, or in a DrawLayer look). Nothing is drawn for an empty
-    // view or context, or after an error (logged once; marks are off until the game restarts).
+    // view or context, or after an error (logged once). One error turns off every tile mark, of every mod (TileMarks
+    // sets and Draw calls alike), until the game restarts.
     [Preview("draws with the world pass's DrawContext, itself Preview")]
-    public static void Draw(WorldView view, DrawContext context, Point tile, Color colour, TileMarkStyle style = TileMarkStyle.Fill)
+    public static void Draw(WorldView view, DrawContext context, Point tile, Color color, TileMarkStyle style = TileMarkStyle.Fill)
     {
         if (broken || view.IsNull || context.IsNull) return;
         try
@@ -142,7 +143,7 @@ public sealed class TileMarks
             Texture2D t;
             if (style == TileMarkStyle.Outline) t = outline != null && !outline.IsDisposed ? outline : (outline = Make(device, false, hw, hh));
             else t = fill != null && !fill.IsDisposed ? fill : (fill = Make(device, true, hw, hh));
-            context.Game.b().w7(t, at, null, colour, 0f, Vector2.Zero, zoom, SpriteEffects.None, 0f);
+            context.Game.b().w7(t, at, null, color, 0f, Vector2.Zero, zoom, SpriteEffects.None, 0f);
             WorldDraw.MarksDrawn++; if (Passes.InModPicture) WorldDraw.MarksInPicture++;
         }
         catch (Exception ex) { broken = true; Log.Error("tile marks: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)"); }

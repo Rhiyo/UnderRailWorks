@@ -742,7 +742,7 @@ args => reply)` is answered in a prefix on `bdg.c(string)` before the game's tab
 ## Mod status effects (Nov 2026)
 
 `StatusEffects.Add(mod, id, name, description, icon)` -> `ModStatus` (`Apply(who, turns[, stacks])` -> ApplyResult,
-`MaxStacks`, `Has`, `Remove`, `OnTick(who, stacks)`; code `mod:<mod>:<id>`). A food buff (`c9i`, whose name, icon and
+`MaxStacks`, `Has`, `Remove`, `Ticked` (a hook with `StatusTick`; `OnTick(who, stacks)` obsolete); code `mod:<mod>:<id>`). A food buff (`c9i`, whose name, icon and
 description are data) with its code field rewritten and its MaxStacks (protected setter) set from the ModStatus (c9i's
 own is 1, so br5.a capped every carrier at 1 stack before). Ticks: Works' handler on `StatusEffects.Ticked` (postfix
 `els.o()`: an owner's combat turn; `els.e(double)`: true = a tick, every 5 s outside combat). **Never in a save file:** Works takes every `mod:` effect out of the player's and the loaded
@@ -858,7 +858,7 @@ set 0 / 1 / 9 -> 0 / 1 / 2; Second Wind off the bar and its icon on the HUD (scr
 
 The game's own abilities (`c3n` and co.) are saved in the character and would crash the stock game, so a mod ability
 is Works' own: `Abilities.Add(mod, id, name, description, icon, apCost, cooldown, target, key)` -> `ModAbility`
-(`Available`, `Range`, `Used(user, target)`, `CooldownLeft`, `Use(target)`). Each mod with abilities gets an ability
+(`Available`, `Range`, `Activated` (a hook with `AbilityUse`; the `Used(user, target)` event obsolete), `CooldownLeft`, `Use(target)`). Each mod with abilities gets an ability
 bar (a HUD part "Abilities", anchored bottom, so HUD Layout moves it): icons with AP cost, cooldown count, greyed when
 short of AP, tooltips; a click or the key uses it. Character targets: point at the character and press the key
 (Works never has to swallow a world click). AP is spent in turn-based combat on the player's turn; cooldowns in

@@ -40,7 +40,8 @@ public sealed class LogLine
     // Its level.
     public LogLevel Level { get; internal set; }
     // Who wrote it, as the file shows it before the text: a Works area ("saves", "ui"), "mods: <id>" for a mod's
-    // ModLog, "game" for the game's own Trace output, or what WorksLog.Write was given.
+    // ModLog, "game" for the game's own Trace output, or what WorksLog.Write was given (as given; empty when it was
+    // given null or empty, its whole text then being Text). Empty for a Works line without an "area: " start.
     public string Source { get; internal set; }
     // The text after the source.
     public string Text { get; internal set; }
@@ -67,7 +68,7 @@ public static class WorksLog
     // empty writes the text alone.
     public static void Write(LogLevel level, string source, string text)
     {
-        Log.Add(level, string.IsNullOrEmpty(source) ? null : source, text ?? "");
+        Log.Add(level, source ?? "", text ?? "");     // "": no source (LogLine.Source stays empty, the text isn't split)
     }
     // Runs for each line written to the log (any level written, from any thread), on the game's thread once a frame
     // after it was written, in order. A line written by a handler comes on the next frame. Only lines written while a
@@ -119,7 +120,7 @@ public static class Log
 
     internal static string Format(DateTime time, LogLevel lv, string source, string text)
     {
-        return time.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + Tag(lv) + " " + (source == null ? text : source + ": " + text);
+        return time.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + Tag(lv) + " " + (string.IsNullOrEmpty(source) ? text : source + ": " + text);
     }
     static string Tag(LogLevel lv)
     {

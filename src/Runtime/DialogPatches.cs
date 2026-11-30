@@ -48,7 +48,8 @@ public sealed class DialogPatch
 
     // An option on every stock NPC line whose text contains atLine, ignoring case (or whose node name is atLine), after
     // the game's own options. The text is as loaded: in the game's language when it runs translated. On a line without
-    // options that goes on to lines with them, the option goes on those (StockLine.OptionLines). when: shown only while
+    // options that goes on to lines with them, the option goes on those (StockLine.OptionLines; once on a line that
+    // several matching lines lead to, "@" then going back to the first). when: shown only while
     // it holds. Intent-level: built on StockLines / StockLine.InsertOption, applied after the patch function returns.
     public DialogPatch AddOption(string atLine, string text, string goTo, Condition when = null, params Outcome[] effects)
     {
@@ -224,8 +225,10 @@ public static partial class Dialogs
     }
 
     // The NPC lines of a stock dialog (in the game's language, as AddOption matches them), for finding where to patch;
-    // empty when there is no such dialog. Loads it from disk, mods' patches included. Inside a patch,
-    // DialogPatch.StockLines gives the lines themselves.
+    // empty when there is no such dialog. Loads it from disk, mods' patches included; called from inside a patch
+    // function (any dialog's), no patches run on the copy it loads, so it lists the stock lines only (a patch reading
+    // its own dialog would otherwise run itself again, without end). Inside a patch, DialogPatch.StockLines gives the
+    // lines themselves.
     public static IList<string> StockLines(string dialog)
     {
         var model = bpo.GetServiceOrThrow<eve>().y3(dialog);
@@ -233,6 +236,9 @@ public static partial class Dialogs
         aji.a(model, dialog);
         return Questions(model).Select(q => q.g() ?? "").ToList();
     }
+
+    // Patches running (Patched): a dialog loaded meanwhile (Dialogs.StockLines from a patch function) isn't patched.
+    [ThreadStatic] static int patching;
 
     static string Norm(string name) { return (name ?? "").Replace('/', '\\').Trim('\\'); }
 
@@ -287,8 +293,14 @@ public static partial class Dialogs
     internal static void Patched(azm __0, string __1)
     {
         List<KeyValuePair<string, Action<DialogPatch>>> list;
-        if (__0 == null || __1 == null || !patches.TryGetValue(Norm(__1), out list)) return;
-        foreach (var entry in list)
+        if (__0 == null || __1 == null || patching > 0 || !patches.TryGetValue(Norm(__1), out list)) return;
+        patching++;
+        try { foreach (var entry in list.ToList()) Apply(entry, __0, __1); }
+        finally { patching--; }
+    }
+
+    static void Apply(KeyValuePair<string, Action<DialogPatch>> entry, azm __0, string __1)
+    {
         {
             try
             {
@@ -300,12 +312,14 @@ public static partial class Dialogs
                     foreach (var add in p.Added)
                     {
                         int added = 0;
+                        var done = new HashSet<StockLine>();     // two matching lines may lead to one holder: it gets the option once
                         foreach (var line in lines.Where(x => Matches(x.Game, add.Key)).ToList())
                             // A line without options of its own that goes on (Continue, or straight on) to the line that
                             // shows them (Jyles' "What room...?" -> an empty line with the rooms): the option goes there,
-                            // and "@" still leads back to the line that matched.
+                            // and "@" still leads back to the line that matched (the first one, for a shared holder).
                             foreach (var holder in line.OptionLines)
                             {
+                                if (!done.Add(holder)) continue;
                                 p.Insert(holder, int.MaxValue, add.Value, line.Game);
                                 added++;
                             }

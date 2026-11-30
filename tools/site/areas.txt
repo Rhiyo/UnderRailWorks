@@ -22,7 +22,7 @@ Character, Attitude, SpawnSide, Placement, DefenseStats, Resistance, Party, Part
 [Stats, progression & effects] Abilities, skills, feats, XP and levels, status effects, special abilities.
 Stats, StatRebuild, StatBonus, Skills, CustomStats, CustomStat, ModBaseAbility, ModSkill, Feats, ModFeat, FeatRequirements
 Progression, XpGain, XpNeeded, LevelPoints, StatusEffects, StatusEffect, StatusChange, StatusTick, ModStatus, ApplyResult
-Abilities, ModAbility, AbilityTarget
+Abilities, ModAbility, AbilityTarget, AbilityUse
 
 [Combat & AI] Turns, hit chance, damage, attacks, death, and how NPCs act.
 Combat, AttackKind, AttackOutcome, DamagePart, HitChance, IncomingDamage, TurnPoints, Shot, Reload, WeaponSwitch

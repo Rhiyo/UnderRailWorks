@@ -31,7 +31,7 @@ public sealed class Beastmaster : WorksMod
         config = GetConfig<BeastmasterConfig>();
         call = Abilities.Add(this, "call", T("ability.name"), T("ability.desc", config.Turns), "art/paw.png", apCost: config.ApCost, cooldown: config.Cooldown, key: Keys.J);
         call.Available = p => companion == null;
-        call.Used += (user, target) => Call(user);
+        call.Activated.Add(this, u => Call(u.User));
         config.Changed += () => { call.ApCost = config.ApCost; call.Cooldown = config.Cooldown; };
         GameEvents.Update.Add(this, s => Tick());
         Party.FollowerArrived.Add(this, (now, old) => { if (old == companion) companion = now; });

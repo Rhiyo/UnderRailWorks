@@ -51,10 +51,10 @@ namespace UnderRailWorks
         public IList<StoreShipment> Shipments { get { return Game.b().Where(d => d != null).Select(d => new StoreShipment(d)).ToList(); } }
         // Adds a shipment with one stock item: name it uniquely (the merchant notes delivered shipments by name, in the
         // save; a stock game ignores a name it doesn't know). once: delivered once per game and kept through restocks
-        // (else delivered again at every restock). Null: unknown item path or no name. StoreShipment.AddItem adds more.
+        // (else delivered again at every restock). Null: unknown, empty or null item path, or no name. StoreShipment.AddItem adds more.
         public StoreShipment Add(string name, string itemPath, int count = 1, bool once = false)
         {
-            if (string.IsNullOrEmpty(name)) return null;
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(itemPath)) return null;
             var item = ez2.a(itemPath);
             if (item == null) return null;
             item.Stacks = Math.Max(1, count);
@@ -89,9 +89,10 @@ namespace UnderRailWorks
         public bool ClearsStock { get { return Game.b(); } }
         // It is only delivered while a condition holds (the store file's; Works can't read it).
         public bool HasCondition { get { return Game.h() != null; } }
-        // Adds a stock item by path to its fixed items. False: unknown path.
+        // Adds a stock item by path to its fixed items. False: unknown, empty or null path.
         public bool AddItem(string itemPath, int count = 1)
         {
+            if (string.IsNullOrEmpty(itemPath)) return false;
             var item = ez2.a(itemPath);
             if (item == null) return false;
             item.Stacks = Math.Max(1, count);
@@ -134,10 +135,10 @@ namespace UnderRailWorks
         // The rolled items, in order (a copy of the list; each item is live: changes reach the bag).
         public IList<Item> Items { get { return List.Where(b => b.Item != null).Select(b => new Item(b.Item)).ToList(); } }
         // Adds a stock item by path to the roll, marked lootable and stealable. The game then gives it durability, as
-        // every rolled item, and for a character equips it as equip says. False: unknown path or stacks below 1.
+        // every rolled item, and for a character equips it as equip says. False: unknown, empty or null path, or stacks below 1.
         public bool Add(string itemPath, int stacks = 1, LootEquip equip = LootEquip.None)
         {
-            if (stacks < 1) return false;
+            if (stacks < 1 || string.IsNullOrEmpty(itemPath)) return false;
             var item = ez2.a(itemPath);
             if (item == null) return false;
             item.Stacks = stacks;

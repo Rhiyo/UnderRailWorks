@@ -8,7 +8,7 @@
 //   var bash = Abilities.Add(this, "bash", "Shield Bash", "Knocks the target back.", "art/bash.png",
 //       apCost: 20, cooldown: 3, target: AbilityTarget.Character, key: Keys.G);
 //   bash.Available = c => c.HasFeat(feat.Key);
-//   bash.Used += (user, target) => Combat.Damage(target, 10, "Mechanical", user);
+//   bash.Activated.Add(this, u => Combat.Damage(u.Target, 10, "Mechanical", u.User));
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,6 +22,18 @@ namespace UnderRailWorks
     // What a mod ability is used on: the user itself, or a character the player picks.
     public enum AbilityTarget { Self, Character }
 
+    // What ModAbility.Activated passes: the ability, who used it and on whom.
+    public sealed class AbilityUse
+    { internal AbilityUse() { }
+        // The ability used.
+        public ModAbility Ability { get; internal set; }
+        // Who used it (the player from its bar, its key or Use; any character through UseAs).
+        public Character User { get; internal set; }
+        // What it was used on: the character picked for a Character ability (null if none was given to UseAs), the
+        // user itself for a Self one.
+        public Character Target { get; internal set; }
+    }
+
     // An ability a mod added with Abilities.Add: its cost, cooldown, key and when it is available.
     public sealed class ModAbility
     { internal ModAbility() { }
@@ -34,10 +46,10 @@ namespace UnderRailWorks
         public string Name { get; internal set; }
         // Its description, as given to Abilities.Add.
         public string Description { get; internal set; }
-        // AP it costs in turn-based combat (taken after Used, never below 0 AP); nothing outside combat.
+        // AP it costs in turn-based combat (taken after Activated, never below 0 AP); nothing outside combat.
         public int ApCost { get; set; }
         public int Cooldown { get; set; }          // in turns (5 s of game time out of combat)
-        // What it is used on (Self: Used gets the user as the target).
+        // What it is used on (Self: Activated gets the user as the target).
         public AbilityTarget Target { get; internal set; }
         public int Range { get; set; }                      // tiles, for Character targets (0: any distance)
         // Its keybind (players change it in Controls; the default key from Abilities.Add).
@@ -49,8 +61,21 @@ namespace UnderRailWorks
         // Shown and usable only while true for the user (the player on Works' bar; null: always), e.g.
         // c => c.HasFeat(feat.Key).
         public Func<Character, bool> Available { get; set; }
-        // It was used: (the user, the target: the user itself for Self). The mod's effect goes here.
-        public event Action<Character, Character> Used;
+        // It was used (UseAs, the player's Use, Works' bar and key, Ui.AbilityIcon), after CanUse's checks and before its
+        // AP and cooldown are taken: the mod's effect goes here (AbilityUse: the user, and the target, the user itself
+        // for Self). Handlers run in load order, each as its mod. One that throws is reported as its mod's error and
+        // the use fails ("<Name> failed": no AP, no cooldown); after 10 failures it is removed, as on every hook. The
+        // hook belongs to the ability's mod: it goes, with every handler, when that mod is reloaded or switched off.
+        public Hook<Action<AbilityUse>> Activated { get { return activated ?? (activated = new Hook<Action<AbilityUse>>(Owner, "ModAbility.Activated (" + Id + ")")); } }
+        Hook<Action<AbilityUse>> activated;
+        // Replaced by Activated: the same handler there, given (user, target).
+        [Obsolete("Moved: ModAbility.Activated (a Hook with AbilityUse)")]
+        public event Action<Character, Character> Used
+        {
+            add { if (value != null) LegacyEvents.Add(legacyUsed, Activated, value, ModErrors.ModOf(value.Method.DeclaringType) ?? Mod, u => value(u.User, u.Target)); }
+            remove { LegacyEvents.Remove(legacyUsed, Activated, value); }
+        }
+        readonly List<KeyValuePair<Delegate, Action<AbilityUse>>> legacyUsed = new List<KeyValuePair<Delegate, Action<AbilityUse>>>();
         // On Works' ability bar for its mod (true, the default). False: off the bar, for a mod that shows it elsewhere
         // (Ui.AbilityIcon); its key still uses it.
         public bool OnBar { get { return onBar; } set { if (onBar != value) { onBar = value; AbilityBars.Dirty = true; } } }
@@ -106,16 +131,21 @@ namespace UnderRailWorks
             return null;
         }
 
-        // Uses it as user, any character (an NPC's or a companion's use, a mod's own AI): CanUse's checks, then Used,
+        // Uses it as user, any character (an NPC's or a companion's use, a mod's own AI): CanUse's checks, then Activated,
         // then in turn-based combat ApCost AP off the user, and the cooldown started. Returns why not (a line for the
         // player), or null when done. The low-level way; Use (the player's) and Works' bar are built on it.
         public string UseAs(Character user, Character target = null)
         {
             var why = WhyNot(user, target);
             if (why != null) return why;
-            bool turnBased = Combat.InCombat;
-            try { var u = Used; if (u != null) u(user, Target == AbilityTarget.Character ? target : user); }
-            catch (Exception ex) { ModErrors.Report(Mod, "ability " + Id, ex); return Name + " failed"; }
+            bool turnBased = Combat.InCombat, failed = false;
+            var hook = activated;
+            if (hook != null && hook.Any)
+            {
+                var use = new AbilityUse { Ability = this, User = user, Target = Target == AbilityTarget.Character ? target : user };
+                hook.Run(h => { try { h(use); } catch { failed = true; throw; } });     // (the hook reports it as the handler's mod's)
+            }
+            if (failed) return Name + " failed";
             if (turnBased && ApCost > 0) Combat.SetActionPoints(user, Math.Max(0, Combat.ActionPoints(user) - ApCost));     // the handler may have spent some itself
             if (Cooldown > 0) SaveData.Of(Owner).Set(CooldownKey, GameClock.Turns);
             return null;
@@ -154,7 +184,8 @@ namespace UnderRailWorks
     {
         // An ability's icon as Works' bar shows it (its picture, AP cost, cooldown, the AP-short shade, its tooltip): a
         // click uses a Self ability for the player as the bar's does (a Character one says to point at the target and press
-        // its key). Place it anywhere (Ui.Add), e.g. for an ability taken off the bar (ModAbility.OnBar = false). size:
+        // its key); as with its key, a click does nothing while the game has hidden its HUD (the game menu, Options or
+        // the character sheet open, or the HUD toggled off), the game is paused, or the ability isn't Available. Place it anywhere (Ui.Add), e.g. for an ability taken off the bar (ModAbility.OnBar = false). size:
         // its square's side (as Ui.Custom takes it; 0: the bar's, Ui.S(44)). Throws ArgumentNullException without ability.
         public static UiElement AbilityIcon(ModAbility ability, int size = 0)
         {
@@ -171,6 +202,30 @@ namespace UnderRailWorks
 
 namespace UnderRailWorks.Internal
 {
+    // An [Obsolete] C# event kept as a forwarder to the Hook that replaced it: each handler added to the event goes on
+    // the hook (wrapped), as the mod whose code it is; -= takes the wrapper off again (by the delegate's equality, as
+    // events do). The pairs live on the object that has the event, so nothing outlives it.
+    static class LegacyEvents
+    {
+        internal static void Add<T>(List<KeyValuePair<Delegate, T>> pairs, Hook<T> hook, Delegate old, string mod, T wrapper) where T : class
+        {
+            lock (pairs) pairs.Add(new KeyValuePair<Delegate, T>(old, wrapper));
+            hook.Add(mod, wrapper);
+        }
+        internal static void Remove<T>(List<KeyValuePair<Delegate, T>> pairs, Hook<T> hook, Delegate old) where T : class
+        {
+            if (old == null) return;
+            T wrapper = null;
+            lock (pairs)
+            {
+                int i = pairs.FindLastIndex(kv => kv.Key.Equals(old));
+                if (i < 0) return;
+                wrapper = pairs[i].Value; pairs.RemoveAt(i);
+            }
+            hook.Remove(wrapper);
+        }
+    }
+
     static class AbilityBars
     {
         internal static bool Dirty = true;
@@ -206,7 +261,7 @@ namespace UnderRailWorks.Internal
         internal static void Clicked(ModAbility a)
         {
             var p = World.Player;
-            if (p == null || GameClock.Paused || !a.IsAvailable(p)) return;
+            if (p == null || Hud.Hidden || GameClock.Paused || !a.IsAvailable(p)) return;     // as for its key (Tick)
             if (a.Target == AbilityTarget.Character) { Say(a.Name + ": point at a target and press " + Keybinds.Name(a.Key.Key)); return; }
             var why = a.Use();
             if (why != null) Say(why);

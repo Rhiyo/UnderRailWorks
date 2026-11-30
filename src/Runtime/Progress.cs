@@ -47,13 +47,37 @@ public sealed class StatusTick
     public int Stacks { get; internal set; }
     // Its turns left after this tick (a turn is 5 s outside combat; 0 or less: it ends now; 0 for permanent effects).
     public double TurnsLeft { get; internal set; }
-    // The effect itself: set StatusEffect.Stacks or StatusEffect.TurnsLeft to change it, StatusEffect.Remove to end it.
+    // The effect itself: set StatusEffect.Stacks or StatusEffect.TurnsLeft to change it, StatusEffect.Remove to end it
+    // (it comes off once the game has ticked every effect, so the others still tick; one that expires on this tick
+    // comes off once, as the game takes it off).
     public StatusEffect Effect { get; internal set; }
 }
 
-// Changing an effect that is on a character in place (StatusEffect.Stacks's setter).
+// Changing an effect that is on a character in place (StatusEffect.Stacks's setter), and taking one off.
 static class StatusEdit
 {
+    // Inside the game's tick loops (ProgressHooks.LoopStart/LoopEnd), which go over the effect list by index: a
+    // removal there would skip the next effect's tick, and an effect that expires on that tick would come off twice
+    // (StatusEffects.Removed twice). Removals wait in Deferred until the outermost loop is done.
+    internal static int Looping;
+    static readonly List<KeyValuePair<els, br5>> Deferred = new List<KeyValuePair<els, br5>>();
+    internal static void Remove(els e, br5 owner)
+    {
+        if (e == null || owner == null) return;
+        if (Looping > 0) { if (!Deferred.Any(kv => kv.Key == e)) Deferred.Add(new KeyValuePair<els, br5>(e, owner)); return; }
+        owner.d(e);     // (br5.d: only if it's still on)
+    }
+    internal static void LoopDone()
+    {
+        if (--Looping > 0) return;
+        if (Looping < 0) Looping = 0;
+        while (Deferred.Count > 0)
+        {
+            var list = Deferred.ToList(); Deferred.Clear();
+            foreach (var kv in list) kv.Value.d(kv.Key);
+        }
+    }
+
     static readonly FieldInfo Owner = typeof(br5).GetField("m_a", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(br5).GetField("a", BindingFlags.Instance | BindingFlags.NonPublic);
     // efk.a(IEnumerable<d3e>) takes static effects off the character's list, efk.a(IEnumerable<d3e>, object, c6m) puts
     // them on (both internal: what br5 does when an effect comes off and goes on).
@@ -88,6 +112,10 @@ static class ProgressHooks
         // Ticks: els.o() (its owner's combat turn, every effect) and els.e(ms) (real time; true when its tick period passed).
         harmony.Patch(typeof(els).GetMethod("o", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), postfix: m("TurnTick"));
         harmony.Patch(typeof(els).GetMethod("e", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(double) }, null), postfix: m("TimeTick"));
+        // The loops that tick them (br5.b() each combat turn, br5.a(ms, bool) in real time) go by index over the
+        // character's effects: Works' removals asked for meanwhile wait until the loop is done (StatusEdit.Remove).
+        harmony.Patch(typeof(br5).GetMethod("b", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), prefix: m("LoopStart"), finalizer: m("LoopEnd"));
+        harmony.Patch(typeof(br5).GetMethod("a", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(double), typeof(bool) }, null), prefix: m("LoopStart"), finalizer: m("LoopEnd"));
         harmony.Patch(typeof(amm).GetMethods(any).First(x => x.Name == "a" && x.DeclaringType == typeof(amm) && x.GetParameters().Length == 1 && x.GetParameters()[0].ParameterType == typeof(cku)), postfix: m("ScreenClosed"));     // amm: every window's close-with-result
     }
 
@@ -125,6 +153,13 @@ static class ProgressHooks
     {
         if (!StatusEffects.Removed.Any || __0 == null) return;
         try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
+    }
+
+    static void LoopStart() { StatusEdit.Looping++; }
+    static Exception LoopEnd(Exception __exception)
+    {
+        try { StatusEdit.LoopDone(); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
+        return __exception;
     }
 
     static readonly PropertyInfo Context = typeof(els).GetProperty("Context", BindingFlags.Instance | BindingFlags.NonPublic);

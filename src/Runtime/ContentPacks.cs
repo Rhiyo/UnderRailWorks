@@ -165,7 +165,9 @@ public static class ContentPack
 
     // A pack condition (as in "if", "when", "enabledIf") built from code: json is the parsed JSON (an object, as from
     // PackArgs.Raw or a PackSection's Value) or JSON text ("{ \"flag\": \"met\" }"). Throws FormatException for a bad
-    // or unknown condition, its message starting with where (e.g. "MyMod/quests.json, quest 3") when given. Use it in
+    // or unknown condition (whatever went wrong reading it), its message starting with where (e.g. "MyMod/quests.json,
+    // quest 3") when given. Item paths it names join Works' check of the packs' item paths (made once, when the game's
+    // item data is first there), reported under where, else the pack file being loaded, else "code". Use it in
     // dialogs, or check it now with Condition.Holds().
     public static Condition ParseCondition(object json, string where)
     {
@@ -188,12 +190,13 @@ public static class ContentPack
     }
     static T Parsing<T>(string where, Func<T> parse)
     {
+        // Where item paths it names are noted (CheckReferences): where, else the pack file being loaded, else "code".
         var was = ContentPacks.Where;
-        if (where != null) ContentPacks.Where = where;
+        ContentPacks.Where = where ?? was ?? "code";
         try { return parse(); }
-        catch (Exception ex) when (where != null && (ex is FormatException || ex is InvalidCastException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is ArgumentOutOfRangeException || ex is KeyNotFoundException))
-        { throw new FormatException(where + ": " + ex.Message, ex); }
-        catch (Exception ex) when (ex is InvalidCastException || ex is ArgumentOutOfRangeException || ex is KeyNotFoundException) { throw new FormatException(ex.Message, ex); }
+        catch (FormatException) when (where == null) { throw; }
+        catch (Exception ex) when (ex is FormatException || ex is InvalidCastException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is KeyNotFoundException || ex is NullReferenceException)
+        { throw new FormatException(where == null ? ex.Message : where + ": " + ex.Message, ex); }     // (ArgumentOutOfRangeException is an ArgumentException)
         finally { ContentPacks.Where = was; }
     }
 }
@@ -257,6 +260,11 @@ static class ContentPacks
     {
         var dir = Path.Combine(mod.Folder, "content");
         if (!Directory.Exists(dir)) return;
+        try { LoadFiles(mod, dir); }
+        finally { Where = null; }     // outside a pack's load: ContentPack.ParseCondition from code must not note its items under the last file
+    }
+    static void LoadFiles(ModInfo mod, string dir)
+    {
         foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             var where = mod.Id + "/content/" + Path.GetFileName(file);

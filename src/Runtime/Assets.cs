@@ -81,7 +81,9 @@ namespace UnderRailWorks
         }
         // A new icon name ("works:<mod>:<id>") for a texture the mod has (made or loaded itself, or one of the game's
         // from Assets.Game): source, the part of it to show (null: all of it), drawn scaled into the icon's square.
-        // The texture is used as given (not premultiplied). Throws ArgumentNullException for no texture.
+        // The texture is used as given (not premultiplied), not copied: the mod keeps it alive (undisposed) while it
+        // is loaded; the name goes when the mod is reloaded or switched off (a disposed texture draws nothing). Throws
+        // ArgumentNullException for no texture.
         public static string Add(WorksMod mod, string id, Texture2D texture, Rectangle? source = null)
         {
             if (texture == null) throw new ArgumentNullException("texture");
@@ -350,8 +352,8 @@ namespace UnderRailWorks.Internal
         internal static void ItemIcon(string code, string icon, string mod) { itemIcons[code] = icon; itemIconOwners[code] = mod; }
 
         // A mod switched off or reloaded: its texture replacements go back to the game's own (dropped from the game's
-        // cache, so the next request loads the original), its item icons and replaced game icons too. Reloaded: Load and the texture pack put
-        // them back.
+        // cache, so the next request loads the original), its item icons, replaced game icons and its own icon names
+        // (Icons.Add) too. Reloaded: Load and the texture pack put them back.
         internal static void Forget(string mod)
         {
             foreach (var kv in replaced.Where(kv => string.Equals(kv.Value.Mod, mod, StringComparison.OrdinalIgnoreCase)).ToList())
@@ -365,6 +367,10 @@ namespace UnderRailWorks.Internal
             }
             foreach (var code in itemIconOwners.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { itemIcons.Remove(code); itemIconOwners.Remove(code); }
             foreach (var name in aliases.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { aliases.Remove(name); iconFiles.Remove(name); icons.Remove(name); }
+            // Its own icon names (Icons.Add, "works:<mod>:<id>"): a texture it gave may be disposed with its code.
+            var own = "works:" + mod + ":";
+            foreach (var name in iconTextures.Keys.Concat(iconFiles.Keys).Concat(icons.Keys).Where(n => n.StartsWith(own, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            { iconTextures.Remove(name); iconFiles.Remove(name); icons.Remove(name); }
             dirty = true;
         }
         internal static bool Replaces(string mod) { return replaced.Values.Any(p => string.Equals(p.Mod, mod, StringComparison.OrdinalIgnoreCase)); }

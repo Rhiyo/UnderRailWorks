@@ -497,14 +497,14 @@ public sealed partial class WorksTest : WorksMod
         Ai.Acting.Add(this, a => Log.Info("ai: " + a.Npc + " uses " + a.Action + (a.Target is Character ? " on " + ((Character)a.Target).Name : "")));
         Ai.ShouldFlee.Add(this, f => { if (aiFlee && f.Npc.Name.Contains("Rathound")) { if (++aiLogs < 40) Log.Info("ai: rathound flees (game: " + f.Fleeing + ")"); return true; } return null; });
         var wind = Abilities.Add(this, "wind", "Second Wind", "Heals 20 health.", "art/wind.png", cooldown: 3, key: Microsoft.Xna.Framework.Input.Keys.F12);
-        wind.Used += (user, target) => { user.Health += 20; Log.Info("ability: second wind, health " + user.Health); };
+        wind.Activated.Add(this, u => { u.User.Health += 20; Log.Info("ability: second wind, health " + u.User.Health); });
         var zap = Abilities.Add(this, "zap", "Zap", "10 damage to the target.", "art/zap.png", apCost: 15, cooldown: 2, target: AbilityTarget.Character, key: Microsoft.Xna.Framework.Input.Keys.OemQuotes);
         zap.Range = 12;
         bool zapped = false;
         Combat.TurnStarted.Add(this, c => { if (!aiHold || zapped || !c.IsPlayer) return; zapped = true;
             Log.Info("turn start: paused " + GameClock.Paused + ", in TB combat " + Combat.InCombat);
             int before = Combat.ActionPoints(c); var why = zap.Use(c); Log.Info("ability in combat: AP " + before + " -> " + Combat.ActionPoints(c) + (why == null ? "" : " (" + why + ")") + "; again: " + zap.Use(c)); });
-        zap.Used += (user, target) => { var before = target.Health; var dealt = Combat.Damage(target, 10, "Electricity", user); Log.Info("ability: zap " + target.Name + " for " + dealt + ", health " + before + " -> " + target.Health); };
+        zap.Activated.Add(this, u => { var target = u.Target; var before = target.Health; var dealt = Combat.Damage(target, 10, "Electricity", u.User); Log.Info("ability: zap " + target.Name + " for " + dealt + ", health " + before + " -> " + target.Health); });
         Commands.Add(this, "wt.recurse", "wt.recurse: a damage handler that deals damage itself (Works must stop the loop)", a =>
         {
             var target = World.Characters.FirstOrDefault(c => !c.IsPlayer && !c.IsDead);
@@ -935,13 +935,14 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.lever", "wt.lever: the player uses the test lever", args => { Commands.CloseConsole(); return "use: " + World.Use(World.Player, "wt_lever"); });
         Commands.Add(this, "wt.glow", "wt.glow: the test status on the player", args => { glow.Apply(World.Player, 40); Commands.CloseConsole(); Log.Info("agility after glow: " + World.Player.Ability("Agility")); return "glow on: " + glow.Has(World.Player); });
-        glow.OnTick += (who, stacks) => Log.Info("glow tick on " + who.Name + " (" + stacks + ")");
+        glow.Ticked.Add(this, t => Log.Info("glow tick on " + t.Character.Name + " (" + t.Stacks + ")"));
         RollsTest();
         ActorsTest();
         DialogCraftTest();
         ExtrasTest();
         PlumbingTest();
         NoiseTest();
+        KFixTest();
         GameEvents.ZoneLoaded.Add(this, (zone, first) =>
         {
             var pp = World.Player.Position; int px = (int)pp.X, py = (int)pp.Y;

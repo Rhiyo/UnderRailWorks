@@ -106,7 +106,8 @@ namespace UnderRailWorks
         // items by Code: an edited result keeping its base's code merges into stacks of the stock item (measured), so
         // give it a code of its own (ItemDefinition.Code) after MakeUnique. Null: nothing is made (as with missing
         // components). make also runs for the crafting window's preview of the result (the window builds the result
-        // each time its slots change: read from its code, not seen in game yet), so it must not change the game.
+        // each time its slots change: read from its code, not seen in game yet), so it must not change the game. It
+        // runs as the mod; an exception is reported as the mod's error (ModErrors) and makes nothing.
         // Everything else as the overload with an item path; Result is null.
         public static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, Func<RecipeCraft, Item> make, params RecipeSlot[] slots)
         {
@@ -148,10 +149,12 @@ namespace UnderRailWorks.Internal
                     Recipe = Recipe, Crafter = Combat.OfData(A_0),
                     Components = A_1 == null ? new Dictionary<string, Item>() : A_1.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => new Item(kv.Value)),
                 };
-                var item = Recipe.Make(craft);
+                Item item = null;
+                var mod = Recipe.Owner == null ? null : Recipe.Owner.Id;
+                ModScope.As(mod, Recipe.Make, () => item = Recipe.Make(craft));     // as the mod (what it adds is its own)
                 return item == null ? null : item.Game;
             }
-            catch (Exception ex) { Log.Warn("recipes: " + Recipe.Id + "'s result failed: " + ex.Message); return null; }
+            catch (Exception ex) { ModErrors.Report(Recipe.Owner == null ? null : Recipe.Owner.Id, "recipe " + Recipe.Id + "'s result", ex); return null; }
         }
 
         static Type impl;

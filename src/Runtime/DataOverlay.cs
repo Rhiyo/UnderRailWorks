@@ -143,10 +143,24 @@ namespace UnderRailWorks.Internal
             Log.Write("data: " + mod + " lays " + file + " over data\\" + rel);
         }
 
-        // A mod reloaded, switched off or failed: the files it added go (its data folder goes with Use).
+        // A mod reloaded, switched off or failed: the files it added go (its data folder goes with Use, or ForgetFolder).
         internal static void Forget(string mod)
         {
             lock (added) { if (added.RemoveAll(e => e.Mod.Equals(mod, Ci)) > 0) Rebuild(); }
+        }
+
+        // A mod that failed after Use took its data folder (its PostLoad, a requirement that failed, a reload that
+        // failed): its folder's files go too.
+        internal static void ForgetFolder(string mod)
+        {
+            lock (added)
+            {
+                if (!roots.Any(r => r.Key.Equals(mod, Ci))) return;
+                roots = roots.Where(r => !r.Key.Equals(mod, Ci)).ToList();
+                folderEntries = folderEntries.Where(e => !e.Mod.Equals(mod, Ci)).ToList();
+                Rebuild();
+            }
+            Log.Write("data: " + mod + "'s data folder no longer counts (it failed to load)");
         }
 
         // Ranks by load order (LoadIndex; a mod still loading, -1, after the others), folder entries before added ones.

@@ -4,7 +4,9 @@
 //     public static void Patch(Mono.Cecil.ModuleDefinition game)   (or Patch(Mono.Cecil.AssemblyDefinition game))
 // The launcher runs them while it builds the patched game (EnsureCache, on .NET 10 before the game starts), after
 // Works' own patches, for the mods switched on (mods.ini, startsOff, a mod manager's *.old), in load order
-// (requires, optional, sortAfter / sortBefore and the player's @order among them). The installer (UnderRailWorks-
+// (requires, optional, sortAfter / sortBefore and the player's @order among them). Only mods.ini decides: the rest of
+// mod.json isn't checked first (a requirement missing or switched off, incompatible, works, game or expansions that
+// don't match): such a mod's patcher still runs, though Works then doesn't load the mod. The installer (UnderRailWorks-
 // Patcher) runs none: the cache it makes is rebuilt at the first start when a mod has a patcher.
 // Each patcher DLL's MD5, its mod and type are part of the cache's stamp: changing, adding or switching one rebuilds
 // the patched game at the next start (nothing changes while the game runs).
@@ -34,7 +36,9 @@ static partial class Patcher
 
     const string PatchersFolder = "patchers", PatchersReport = "patchers.txt";
 
-    // The mods with a patcher that will run (switched on), in load order. Nothing (and no error) without a Mods folder.
+    // The mods with a patcher that will run (switched on in mods.ini, by startsOff, mod.json present), in load order;
+    // requires / incompatible / works / game / expansions aren't checked here. Nothing (and no error) without a Mods
+    // folder.
     static List<ModPatcher> FindModPatchers(string mods)
     {
         var found = new List<ModPatcher>();

@@ -8,8 +8,9 @@
  * The stock game instead (no Works): with --vanilla on the command line (a mod manager's "start vanilla"), or when
  * there is no launcher (a mod manager left these files in the game folder and the game was started from Steam, or Works
  * was removed but this file wasn't). Wine Mono can't run the game from here (loaded through this file it looks for its
- * class library in the wrong place, measured), so underrail.exe is started again with WINEDLLOVERRIDES naming Wine's
- * builtin mscoree for that process, which then never loads this file. No game file is changed.
+ * class library in the wrong place, measured), so underrail.exe is started again while this file is renamed aside
+ * (mscoree.dll.stock), so Wine gives that process its own mscoree; it is put back as soon as the game has loaded that
+ * (run_stock). No game file is changed.
  * --works-root <folder> on the command line: the launcher in that folder (a mod manager's profile) instead of the game
  * folder's; the game folder goes to it as UNDERRAILWORKS_GAME_DIR.
  * Built with i686-w64-mingw32-gcc (the game is a 32-bit program). */

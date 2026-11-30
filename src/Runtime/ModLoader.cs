@@ -121,13 +121,16 @@ public sealed class ModInfo
     // mod.json "patcher": "Namespace.Type", a class in a DLL in the mod's patchers folder whose static
     // Patch(Mono.Cecil.ModuleDefinition) (or Patch(Mono.Cecil.AssemblyDefinition)) rewrites the game's code before
     // the game loads (a preloader patcher; the launcher runs it when it builds the patched game, while the mod is
-    // switched on; src/Installer/ModPatchers.cs). Null: none. It runs only at the game's start (NeedsRestart).
+    // switched on; src/Installer/ModPatchers.cs). Null: none. It runs only at the game's start (NeedsRestart). It runs
+    // for every mod switched on in mods.ini, before Works reads the rest of mod.json: requires, incompatible, works,
+    // game and expansions aren't checked first, so it runs even when Works then doesn't load the mod for one of them.
     public string Patcher { get; internal set; }
     // True when the mod's code starts only when the game starts (an Entry or a Patcher): switching it on or off
     // (ModLoader.SwitchOn / SwitchOff, the Mods screen) takes effect at the next start, and it can't be reloaded while
     // the game runs when it has an Entry.
     public bool NeedsRestart { get { return Entry != null || Patcher != null; } }
-    // Switched on or off since the game started, waiting for a restart (NeedsRestart): Enabled is what the next start does.
+    // Switched on or off since the game started, waiting for a restart (NeedsRestart, or a requirement that is): Enabled
+    // is what the next start does.
     internal bool RestartPending;
     // Where it is in the load order (0 first); -1 not loaded.
     public int LoadIndex { get; internal set; } = -1;
@@ -719,7 +722,13 @@ public static class ModLoader
     // Saves a profile as given: mods, mod id -> on; order, mod ids first to last (null or empty: none, the mods' own
     // order when it is applied). Ids aren't checked against the mods found (a profile may name mods not installed
     // here). False: an empty name, or the file couldn't be written (logged). It becomes CurrentProfile.
-    public static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order)
+    public static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order) { return SaveProfile(name, mods, order, true); }
+    // The mods as they run now saved as a profile that doesn't become CurrentProfile (Mods.Match's backup).
+    internal static bool SaveProfileAside(string name)
+    {
+        return SaveProfile(name, All.Select(m => new KeyValuePair<string, bool>(m.Id, m.Loaded)), All.Where(m => m.Loaded).OrderBy(m => m.LoadIndex).Select(m => m.Id).ToList(), false);
+    }
+    static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order, bool current)
     {
         name = ProfileName(name);
         if (name == null) return false;
@@ -730,8 +739,8 @@ public static class ModLoader
             lines.AddRange((mods ?? new KeyValuePair<string, bool>[0]).Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
             if (order != null && order.Count > 0) lines.Add(OrderKey + "=" + string.Join(",", order.ToArray()));
             File.WriteAllText(Path.Combine(ProfileFolder, name + ".ini"), string.Join("\n", lines) + "\n");
-            SetLine("@profile", name);
-            Log.Write("mods: profile " + name + " saved");
+            if (current) SetLine("@profile", name);
+            Log.Write("mods: profile " + name + " saved" + (current ? "" : " (not made the current profile)"));
             return true;
         }
         catch (Exception ex) { Log.Warn("mods: profile " + name + ": " + ex.Message); return false; }
@@ -756,8 +765,9 @@ public static class ModLoader
     }
     // On the main menu: the mods switched to the profile now, as SwitchOff / SwitchOn do (and so written to mods.ini):
     // first each mod it names as off, then each it names as on, in its order; then its order is written for the next
-    // start (mods it doesn't name stay as they are) and it becomes CurrentProfile. Null when every switch was made, else
-    // why not (no such profile, in a game, or each mod that couldn't switch as "id: why"; the rest are still made).
+    // start (mods it doesn't name stay as they are) and it becomes CurrentProfile. Mod ids ignore case, as everywhere.
+    // Null when every switch was made, else why not (no such profile, in a game, or each mod that couldn't switch as
+    // "id: why"; the rest are still made). Mods.RestoreProfile is built on it (going back after Mods.Match).
     public static string ApplyProfile(string name)
     {
         if (Hud.Exists) return "mods are switched on and off from the main menu";
@@ -772,7 +782,7 @@ public static class ModLoader
             if (r != null) failed.Add(m.Id + ": " + r);
         }
         var order = p.Order;
-        foreach (var kv in p.Switches.Where(kv => kv.Value).OrderBy(kv => { int i = order.IndexOf(kv.Key); return i < 0 ? int.MaxValue : i; }))
+        foreach (var kv in p.Switches.Where(kv => kv.Value).OrderBy(kv => { int i = order.ToList().FindIndex(x => x.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)); return i < 0 ? int.MaxValue : i; }))
         {
             var m = Find(kv.Key);
             if (m == null || m.Loaded) continue;
@@ -810,8 +820,9 @@ public static class ModLoader
     // switched on with it. Null when it is loaded (or already was), else why not: no such mod, in a game, a missing
     // or incompatible mod, or its load failed (it stays switched on then, as after a start where it failed, and
     // ModInfo.Error says why). What the game reads only at its start (items, most data files) needs a restart. A mod
-    // that starts only with the game (ModInfo.NeedsRestart: an entry or a patcher) is only switched on in mods.ini: null
-    // then means it starts at the next start.
+    // that starts only with the game (ModInfo.NeedsRestart: an entry or a patcher), or that requires one not running
+    // yet, is only switched on in mods.ini: null then means it starts at the next start. A requirement still running
+    // but switched off for the next start is switched on again.
     public static string SwitchOn(string id, IList<string> alsoSwitched = null)
     {
         var m = Find(id);
@@ -879,11 +890,12 @@ public static class ModLoader
     }
 
     // A mod that failed while loading: whatever it registered before the failure (handlers, Harmony patches, commands,
-    // UI...) goes, so a mod shown as failed never half-runs.
+    // UI..., its data folder in DataOverlay) goes, so a mod shown as failed never half-runs.
     static void Unregister(ModInfo mod)
     {
         try { int ui = ModReloader.Forget(mod); mod.Instance = null; Log.Write("mods: " + mod.Id + ": what it registered before failing was removed"); }
         catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": removing what it registered failed: " + ex.Message); }
+        try { DataOverlayFiles.ForgetFolder(mod.Id); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }     // and its data folder
     }
 
     // A mod's DLLs (collectible: from memory into a context that can be unloaded, for reloading: ModReload.cs).

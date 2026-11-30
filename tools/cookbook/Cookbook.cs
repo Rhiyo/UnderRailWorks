@@ -211,7 +211,7 @@ public sealed class Cookbook : WorksMod
         var shove = Abilities.Add(this, "shove", "Shove", "8 damage to the target.", "art/shove.png", apCost: 15, cooldown: 2,
             target: AbilityTarget.Character, key: Keys.F11);
         shove.Range = 1;
-        shove.Used += (user, target) => Combat.Damage(target, 8, "Mechanical", user);
+        shove.Activated.Add(this, u => Combat.Damage(u.Target, 8, "Mechanical", u.User));
     }
     #endregion
 

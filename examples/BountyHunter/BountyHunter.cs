@@ -35,12 +35,13 @@ public sealed class BountyHunter : WorksMod
         mark = Abilities.Add(this, "mark", T("ability.name"), T("ability.desc"), "art/mark.png", apCost: config.ApCost, cooldown: 3,
             target: AbilityTarget.Character, key: Keys.F4);
         mark.Range = 15;
-        mark.Used += (user, target) =>
+        mark.Activated.Add(this, u =>
         {
+            var target = u.Target;
             if (!target.IsHostile) { Notify.OverPlayer(T("notHostile")); return; }
             marked.Apply(target, 6);
             Notify.Over(target, T("status.name"), new Microsoft.Xna.Framework.Color(230, 160, 60));
-        };
+        });
         Combat.CharacterDying.Add(this, (who, killer) => Died(who));     // statuses are still on while it dies
         ledgerKey = Keybinds.Add(this, "ledger", T("ledger"), Keys.F10);
         GameEvents.Update.Add(this, s => { if (ledgerKey.Pressed) Ledger(); });

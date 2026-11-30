@@ -680,8 +680,10 @@ public sealed class StatusEffect
     }
     // It has no duration (it stays until removed).
     public bool Permanent { get { return Game.Duration == 0; } }
-    // Takes it off the character, as the game removes one (StatusEffects.Removed runs).
-    public void Remove() { owner.d(Game); }
+    // Takes it off the character, as the game removes one (StatusEffects.Removed runs); nothing if it is off already.
+    // Called while the game ticks the character's effects (a StatusEffects.Ticked handler, ModStatus ticks), it comes
+    // off right after that round of ticks, so every other effect still ticks.
+    public void Remove() { StatusEdit.Remove(Game, owner); }
     // Name, " xN" for stacks, and the turns left rounded up ("Poisoned x2 (3)").
     public override string ToString() { return Name + (Stacks > 1 ? " x" + Stacks : "") + (Permanent ? "" : " (" + Math.Ceiling(TurnsLeft) + ")"); }
 }
@@ -696,10 +698,11 @@ public static class StatusEffects
     public static readonly Hook<Action<StatusChange>> Applied = new Hook<Action<StatusChange>>("StatusEffects.Applied");
     // A status effect came off a character: removed, expired, or replaced by a new application of it (br5.c).
     public static readonly Hook<Action<StatusChange>> Removed = new Hook<Action<StatusChange>>("StatusEffects.Removed");
-    // A status effect on a character ticked, stock or a ModStatus (whose ModStatus.OnTick runs from Works' handler
+    // A status effect on a character ticked, stock or a ModStatus (whose ModStatus.Ticked runs from Works' handler
     // here): on its owner's combat turn (every effect on it; the game counts its time down first, so a last turn shows
     // 0 left) and, outside combat, each time its own tick period passes (effects without one don't tick there). The
-    // game's own per-tick effects (damage, healing) have run. StatusTick.Effect can change its stacks and turns left.
+    // game's own per-tick effects (damage, healing) have run. StatusTick.Effect can change its stacks and turns left;
+    // removing an effect here (StatusEffect.Remove, ModStatus.Remove) takes it off after the game has ticked them all.
     public static readonly Hook<Action<StatusTick>> Ticked = new Hook<Action<StatusTick>>("StatusEffects.Ticked");
 
     // A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows
@@ -707,7 +710,7 @@ public static class StatusEffects
     public static ModStatus Add(WorksMod mod, string id, string name, string description, string icon, params StatBonus[] bonuses)
     {
         ModScope.Leaves(mod.Id, "status effects");
-        var s = new ModStatus { Mod = mod.Id, Id = id, Name = name, Description = description, Icon = icon, Bonuses = bonuses ?? new StatBonus[0] };
+        var s = new ModStatus { Owner = mod, Mod = mod.Id, Id = id, Name = name, Description = description, Icon = icon, Bonuses = bonuses ?? new StatBonus[0] };
         UnderRailWorks.Internal.ModStatusStore.Types[s.Code] = s;
         return s;
     }
@@ -727,9 +730,12 @@ public static class StatusEffects
     public static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false) { return Apply(c, code, turns, 0, refresh); }
 
     // The same with stacks: the stacks this application brings (0 or less: the effect's own, 1 for a ModStatus). The
-    // game's stacking rules apply: re-applied over one already on (which must be refreshable, or refresh: else
-    // Refused), a stackable effect adds the stacks on to these, capped at its maximum (AppliedAtMaxStacks), and keeps
-    // the longer of the two durations. code may be a ModStatus's
+    // game's stacking rules apply (br5.a), by the effect's kind of stacking. Most effects (one per code, or one per
+    // code and origin) replace the one already on: it must be refreshable, or refresh given (else Refused); a stronger
+    // one on stays (WeakerThanExisting); a stackable one adds the old stacks on to these; the stacks are capped at the
+    // effect's maximum (AppliedAtMaxStacks); and it keeps the longer of the two times left, or the old time left for
+    // an effect that doesn't refresh its duration. Effects of the game's third kind are added beside the ones on, as
+    // they are, with no check and no cap. code may be a ModStatus's
     // code ("mod:<mod>:<id>"; ModStatus.Code): turns 0 makes it permanent, its stacks are capped at ModStatus.MaxStacks,
     // and it never reaches the save file (Works keeps it, as for ModStatus.Apply). StatusEffects.Applying can change
     // or refuse it. UnknownCode: no such code, or not a character. ModStatus.Apply is the intent-level way for a

@@ -331,9 +331,10 @@ namespace UnderRailWorks
         // mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods
         // stay as they are. A mod here at another version is left as it is and listed as missing. Before anything
         // changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching
-        // twice keeps the player's own set; null: no backup); RestoreProfile switches back to it. In a game nothing
-        // changes (Failed says why). Built on ModLoader.SaveProfile / SwitchOff / SwitchOn (mods switched with another
-        // because of a requirement are listed too).
+        // twice keeps the player's own set; null: no backup); it doesn't become ModLoader.CurrentProfile.
+        // RestoreProfile switches back to it. In a game nothing changes (Failed says why). Built on
+        // ModLoader.SaveProfile / SwitchOff / SwitchOn (mods switched with another because of a requirement are listed
+        // too).
         [Preview("multiplayer: built for Co-op so far")]
         public static ModMatch Match(IEnumerable<string> theirs, string backupProfile)
         {
@@ -346,7 +347,7 @@ namespace UnderRailWorks
                 int at = x.LastIndexOf('@');
                 want[at < 0 ? x : x.Substring(0, at)] = at < 0 ? "" : x.Substring(at + 1);
             }
-            if (backupProfile != null && !ModLoader.HasProfile(backupProfile)) ModLoader.SaveProfile(backupProfile);
+            if (backupProfile != null && !ModLoader.HasProfile(backupProfile)) ModLoader.SaveProfileAside(backupProfile);     // not "In use": the matched set is
             foreach (var m in ModLoader.Mods.Where(m => m.Loaded && !m.ClientOnly && !want.ContainsKey(m.Id)).ToList())
             {
                 if (!m.Loaded) continue;     // went with a mod switched off before it

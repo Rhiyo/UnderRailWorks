@@ -129,8 +129,9 @@ namespace UnderRailWorks
         public bool IsPaused { get { return State == SoundState.Paused; } }
         // Playing or paused: not stopped, not finished.
         public bool Active { get { var s = State; return s == SoundState.Playing || s == SoundState.Paused; } }
-        // Stops it for good (dd7.ad7); false when it had already stopped or finished.
-        public bool Stop() { var a = Audio; return a != null && a.ad7(guid, false); }
+        // Stops it for good (dd7.ad7); false when it had already stopped or finished (not Active: the game keeps a
+        // finished sound in its table for a few frames, and stopping it there would still answer true).
+        public bool Stop() { var a = Audio; return a != null && Active && a.ad7(guid, false); }
         // Pauses it (dd7.ad8); false when it has stopped or finished.
         public bool Pause() { var a = Audio; return a != null && Active && a.ad8(guid); }
         // Resumes it after Pause (dd7.ad9); false when it isn't paused.

@@ -1,7 +1,7 @@
 // UnderRailWorks: status effects defined by mods (tModLoader's ModBuff). The game's side (measured from its code;
 // ~/UnderRailWorks-research/specs/music-console-feats-ai.md section 5): a status effect is a saved object of a stock
 // class; the food buff (c9i) is the one whose name, icon and description are plain data. A mod status is such an
-// effect with the code "mod:<mod>:<id>", shown in the status bar like any other; its behaviour is the mod's (OnTick,
+// effect with the code "mod:<mod>:<id>", shown in the status bar like any other; its behaviour is the mod's (ModStatus.Ticked,
 // or Works' events and combat hooks checking Has).
 // Saves: mod statuses never reach a save file. Works takes them out of every character's effects right before the game
 // writes global data or stores a zone and puts them back after; their owner, time left and stacks go into the save's
@@ -9,11 +9,11 @@
 // Caveat: eating food removes every food effect in the game, mod statuses included (re-apply in Items.Used
 // if that matters).
 //   var bleeding = StatusEffects.Add(this, "bleeding", "Bleeding", "Losing 5 health every turn.", "Status.Poison");
-//   bleeding.OnTick += (who, stacks) => who.Health -= 5 * stacks;
+//   bleeding.Ticked.Add(this, t => t.Character.Health -= 5 * t.Stacks);
 //   bleeding.Apply(target, turns: 3);
 // ModStatus.Apply is the intent-level way (one at a time: it replaces the one on). StatusEffects.Apply takes a
 // ModStatus's code too, with the game's stacking rules (stacks add up to MaxStacks); StatusEffects.Ticked sees its
-// ticks as it sees the stock effects', and OnTick is Works' own handler there.
+// ticks as it sees the stock effects', and ModStatus.Ticked runs from Works' own handler there.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +26,7 @@ namespace UnderRailWorks
     // A status effect a mod added with StatusEffects.Add: its code, name, icon and bonuses.
     public sealed class ModStatus
     { internal ModStatus() { }
+        internal WorksMod Owner;
         // The id of the mod that added it.
         public string Mod { get; internal set; }
         // The id the mod gave it in StatusEffects.Add (Code is the game's name for it).
@@ -44,10 +45,23 @@ namespace UnderRailWorks
         // caps an application's stacks at it, and re-applying it with StatusEffects.Apply adds the stacks up to it.
         public int MaxStacks { get { return maxStacks; } set { maxStacks = Math.Max(1, value); } }
         int maxStacks = 1;
-        // Each turn it is on a character (each owner's turn in combat, every 5 s outside): the character, its stacks.
-        // Raised by Works' handler on StatusEffects.Ticked (which has the turns left and can change the effect).
-        public event Action<Character, int> OnTick;
-        internal void Tick(Character c, int stacks) { var t = OnTick; if (t != null) try { t(c, stacks); } catch (Exception ex) { ModErrors.Report(Mod, "status " + Id + " tick", ex); } }
+        // Each tick of this status on a character (as StatusEffects.Ticked has them: each owner's turn in combat, every
+        // 5 s outside), with StatusTick: the character, its stacks and turns left, and the effect to change or remove.
+        // Raised by Works' handler on StatusEffects.Ticked (which runs first there, so mods' StatusEffects.Ticked
+        // handlers see what these did). Handlers run in load order, each as its mod; errors follow the hooks' rule
+        // (reported as its mod's, removed after 10). The hook belongs to the status's mod: it goes, with every
+        // handler, when that mod is reloaded or switched off.
+        public Hook<Action<StatusTick>> Ticked { get { return ticked ?? (ticked = new Hook<Action<StatusTick>>(Owner, "ModStatus.Ticked (" + Id + ")")); } }
+        Hook<Action<StatusTick>> ticked;
+        // Replaced by Ticked: the same handler there, given (the character, its stacks).
+        [Obsolete("Moved: ModStatus.Ticked (a Hook with StatusTick)")]
+        public event Action<Character, int> OnTick
+        {
+            add { if (value != null) LegacyEvents.Add(legacyTick, Ticked, value, ModErrors.ModOf(value.Method.DeclaringType) ?? Mod, t => value(t.Character, t.Stacks)); }
+            remove { LegacyEvents.Remove(legacyTick, Ticked, value); }
+        }
+        readonly List<KeyValuePair<Delegate, Action<StatusTick>>> legacyTick = new List<KeyValuePair<Delegate, Action<StatusTick>>>();
+        internal void Tick(StatusTick t) { var h = ticked; if (h != null && h.Any) h.Run(x => x(t)); }
 
         // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent) with 1 stack; applying
         // again replaces the one on (one at a time). UnknownCode for a non-character; StatusEffects.Applying can
@@ -63,7 +77,8 @@ namespace UnderRailWorks
         }
         // who has it on now.
         public bool Has(Character who) { return who != null && who.HasStatusEffect(Code); }
-        // Takes it off who (nothing if it isn't on).
+        // Takes it off who (nothing if it isn't on). Called while the game ticks who's effects (ModStatus.Ticked,
+        // StatusEffects.Ticked), it comes off right after that round of ticks (StatusEffect.Remove).
         public void Remove(Character who) { ModStatusStore.Remove(this, who); }
     }
 
@@ -102,7 +117,7 @@ namespace UnderRailWorks.Internal
         {
             var fx = Effects(who);
             if (fx == null) return;
-            foreach (var e in fx.d().Where(e => e.Code == s.Code).ToList()) fx.d(e);
+            foreach (var e in fx.d().Where(e => e.Code == s.Code).ToList()) StatusEdit.Remove(e, fx);     // (after the round of ticks while one runs)
         }
 
         // Every mod status on the player and the characters of the loaded map, with its owner's effects. Found by code:
@@ -187,11 +202,10 @@ namespace UnderRailWorks.Internal
         {
             ModStatus s;
             if (t.Character == null || t.Code == null || !t.Code.StartsWith("mod:", StringComparison.Ordinal) || !Types.TryGetValue(t.Code, out s)) return;
-            var was = ModScope.Current; ModScope.Current = s.Mod;     // what OnTick adds is its mod's
-            try { s.Tick(t.Character, t.Stacks); } finally { ModScope.Current = was; }
+            s.Tick(t);     // (each handler runs as its own mod)
         }
 
-        // Works' own handler, first, so mods' Ticked handlers see what OnTick did.
+        // Works' own handler, first, so mods' Ticked handlers see what ModStatus.Ticked did.
         internal static void Install(HarmonyLib.Harmony harmony) { StatusEffects.Ticked.Add("UnderRailWorks", Ticked, HookOrder.First); }
     }
 }
