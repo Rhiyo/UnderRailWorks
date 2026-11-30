@@ -105,6 +105,13 @@ In this order:
    class, and never touch saves this way. Make your own Harmony instance
    (`new HarmonyLib.Harmony("YourMod")`, with `<UseHarmony>true</UseHarmony>` in the project); the Mods screen notes that
    the mod may break with a game update.
+5. **Rewriting the game's code before it loads: a preloader patcher** (mod.json `"patcher"`), as BepInEx's preloader
+   patchers. Only for what Harmony can't do at run time; it has rules that keep saves loadable and other mods working
+   ([Preloader patchers](ModJson.md#preloader-patchers)), and switching such a mod needs a restart.
+
+A plain Harmony mod without a `WorksMod` class (a port of a stock-game mod) starts from mod.json's `"entry":
+"Namespace.Type.Method"` (a public static method taking nothing, a `Harmony` or a `string`): see [mod.json](ModJson.md).
+It has no Unload, so it is switched on and off with a restart and isn't hot-reloaded.
 
 Load order and multiplayer, in `mod.json` (every key: [mod.json](ModJson.md)): `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
 minimum version); `sortAfter` / `sortBefore` only order; `incompatible` (`"Rival >= 2.0"`) keeps your mod from loading

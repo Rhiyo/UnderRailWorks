@@ -35,6 +35,8 @@
 //   tb.Draw save screenshot: 1080p picture of the screen's centre -> SaveScreenshot.Limit / Target / Taken
 //   b5r zoom label, mv SHIFT+wheel and ci3 zoom-button steps -> UnderrailDisplayModes.ShownZoom / ZoomStep
 //   the 64-bit mode (Patch64): XNA -> FNA, SFML music, Steam and GOG calls, the WinForms window
+// Then the mods' preloader patchers (ModPatchers.cs; launcher builds only), and the write keeps every stock metadata
+// token (Tokens.cs).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,7 +44,7 @@ using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-static class Patcher
+static partial class Patcher
 {
     const string Exe = "underrail.exe", Backup = "underrail.exe.backup", Game = "UnderRail.Game.exe", Runtime = "UnderRailWorks.dll";
     const string LauncherExe = "UnderRailLauncher.exe";
@@ -188,19 +190,28 @@ static class Patcher
         return string.Join(" ", new[] { md5(Path.Combine(dir, Exe)), md5(Path.Combine(dir, Backup)), md5(Path.Combine(works, Runtime)), md5(Path.Combine(works, "UnderRailWorks-Patcher.exe")) });
     }
     // Up to date: true; else rebuilt (BuildInto into <dir>\UnderRailWorks.cache, then the stamp).
-    static bool EnsureCache(string dir) { return EnsureCache(dir, dir); }
+    static bool EnsureCache(string dir) { return EnsureCache(dir, dir, null); }
     // works: where Works' files are (a mod manager's profile, --works-root); the cache goes there.
-    static bool EnsureCache(string dir, string works)
+    static bool EnsureCache(string dir, string works) { return EnsureCache(dir, works, null); }
+    // mods: the Mods folder whose switched-on mods' patchers run (ModPatchers.cs; the launcher passes it, the installer
+    // doesn't). Their DLLs are part of the stamp. LastBuildNotes says what happened, for the launcher's log.
+    static bool EnsureCache(string dir, string works, string mods)
     {
-        string cache = Path.Combine(works, Cache), stampPath = Path.Combine(cache, StampFile), stamp = Stamp(dir, works);
+        LastBuildNotes = new List<string>();
+        var patchers = FindModPatchers(mods);
+        string cache = Path.Combine(works, Cache), stampPath = Path.Combine(cache, StampFile), stamp = Stamp(dir, works) + PatchersStamp(patchers);
         if (File.Exists(Path.Combine(cache, Game)) && File.Exists(stampPath) && File.ReadAllText(stampPath) == stamp) return true;
-        BuildInto(dir, works, cache);
+        BuildInto(dir, works, cache, patchers);
         File.WriteAllText(stampPath, stamp);
+        foreach (var p in patchers)
+            LastBuildNotes.Add("patcher " + p.Id + " (" + p.Type + "): " + (p.Failed != null ? "failed, left out (the game starts without it, and the mod isn't loaded): " + p.Failed : p.Warning != null ? "ran; warning: " + p.Warning : "ran"));
+        if (TokenReport != null) LastBuildNotes.Add("stock metadata tokens not all kept: " + TokenReport);
         return false;
     }
 
-    static string BuildInto(string dir, string outDir) { return BuildInto(dir, dir, outDir); }
-    static string BuildInto(string dir, string works, string outDir)
+    static string BuildInto(string dir, string outDir) { return BuildInto(dir, dir, outDir, new List<ModPatcher>()); }
+    static string BuildInto(string dir, string works, string outDir) { return BuildInto(dir, works, outDir, new List<ModPatcher>()); }
+    static string BuildInto(string dir, string works, string outDir, List<ModPatcher> patchers)
     {
         // Tests only (tools/smoketest/unpatchable.sh): as a game version Works doesn't know.
         if (Environment.GetEnvironmentVariable("UNDERRAILWORKS_TEST_UNPATCHABLE") == "1") throw new Exception("test: a game version Works doesn't know");
@@ -208,7 +219,8 @@ static class Patcher
         string source = KindOf(exe) == Kind.Stock ? exe : backup;
         if (!File.Exists(source) || KindOf(source) != Kind.Stock) throw new Exception("no original " + Exe + " to patch from (Steam's \"Verify integrity of game files\" puts it back)");
         Directory.CreateDirectory(outDir);
-        WriteSafely(Path.Combine(outDir, Game), Patch(source, Path.Combine(works, Runtime)));
+        WriteSafely(Path.Combine(outDir, Game), Patch(source, Path.Combine(works, Runtime), patchers));
+        WritePatchersReport(outDir, patchers);
         foreach (string lib in SfmlNet)
         {
             string orig = File.Exists(Path.Combine(dir, lib) + ".backup") ? Path.Combine(dir, lib) + ".backup" : Path.Combine(dir, lib);
@@ -239,7 +251,12 @@ static class Patcher
                 Version have;
                 try { have = System.Reflection.AssemblyName.GetAssemblyName(from).Version; } catch { continue; }
                 if (have < wanted.Version) { Console.WriteLine(name + ".dll in " + works + " is " + have + " (another mod's?); Works needs " + wanted.Version + ": reinstall Works to put its own back."); continue; }
-                File.Copy(from, Path.Combine(outDir, name + ".dll"), true);
+                // The launcher runs this patcher on the cache's copy (loaded, so locked on Windows and under Wine): the
+                // same file isn't copied again (measured: every rebuild with a cache already there failed on it).
+                string to = Path.Combine(outDir, name + ".dll");
+                if (File.Exists(to) && File.ReadAllBytes(to).SequenceEqual(File.ReadAllBytes(from))) continue;
+                try { File.Copy(from, to, true); }
+                catch (IOException ex) when (File.Exists(to)) { Console.WriteLine(name + ".dll in the cache is in use (" + ex.Message + "): kept until the next start"); }
             }
         }
         finally { runtime.Dispose(); }
@@ -302,7 +319,20 @@ static class Patcher
         foreach (var r in module.AssemblyReferences.Where(r => r.Name.StartsWith("Microsoft.Xna.Framework")).ToList()) module.AssemblyReferences.Remove(r);
     }
 
-    static byte[] Patch(string exe, string runtime)
+    static byte[] Patch(string exe, string runtime) { return Patch(exe, runtime, new List<ModPatcher>()); }
+    // Works' patches, then the mods' patchers; a patcher that fails is left out and the game patched again from the
+    // original (so nothing it changed stays).
+    static byte[] Patch(string exe, string runtime, List<ModPatcher> patchers)
+    {
+        while (true)
+        {
+            byte[] image = PatchOnce(exe, runtime, patchers);
+            if (image != null) return image;
+        }
+    }
+
+    // Null: a patcher failed (marked in patchers): again without it.
+    static byte[] PatchOnce(string exe, string runtime, List<ModPatcher> patchers)
     {
         var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(Path.GetDirectoryName(exe));
@@ -310,6 +340,7 @@ static class Patcher
         byte[] original = File.ReadAllBytes(exe);
         var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(original), new ReaderParameters { AssemblyResolver = resolver });
         var module = asm.MainModule;
+        var stockTokens = StockTokens(module);
         var fix = ModuleDefinition.ReadModule(runtime, new ReaderParameters { AssemblyResolver = resolver });
         Func<string, string, MethodReference> hook = (type, name) => module.ImportReference(RuntimeType(fix, type).Methods.Single(m => m.Name == name));
 
@@ -604,9 +635,18 @@ static class Patcher
 
         Patch64(module, hook, fix);
 
-        var ms = new MemoryStream();
-        asm.Write(ms);
-        byte[] image = ms.ToArray();
+        // The mods' preloader patchers (ModPatchers.cs), after Works' own patches.
+        var running = patchers.Where(p => p.Failed == null).ToList();
+        if (!RunModPatchers(asm, patchers, stockTokens)) return null;
+        byte[] image;
+        try { image = WriteKeepingTokens(asm, stockTokens); }
+        catch (Exception ex)
+        {
+            if (running.Count == 0) throw;
+            // Which one made the game unwritable isn't known: all of them are left out.
+            foreach (var p in running) p.Failed = "the patched game couldn't be written after " + string.Join(", ", running.Select(r => r.Id).ToArray()) + " patched it: " + ex.Message;
+            return null;
+        }
         // Cecil drops IMAGE_FILE_LARGE_ADDRESS_AWARE and friends; keep the original COFF characteristics.
         Array.Copy(original, Coff(original), image, Coff(image), 2);
         return image;

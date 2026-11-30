@@ -1,0 +1,3 @@
+{ "id": "EntryTest", "name": "Entry test", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.9",
+  "entry": "EntryTest.Start.Run",
+  "description": "Test only (patchers.sh): a plain Harmony mod with no WorksMod class, started from mod.json's entry." }

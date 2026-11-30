@@ -147,6 +147,18 @@ mod Hologram "$HERE/build/Mods" "$HERE/examples/Hologram"
 mod WorksTest "$HERE/build/Mods" "$HERE/tools/testmods/WorksTest"
 mod HalfBroken "$HERE/build/Mods" "$HERE/tools/testmods/HalfBroken"
 mod NeedsGoneCode "$HERE/build/Mods" "$HERE/tools/testmods/NeedsGoneCode"
+# mod.json "entry" (a plain Harmony mod) and "patcher" (preloader patchers in patchers/, against Works' Mono.Cecil):
+# tools/smoketest/patchers.sh.
+for t in EntryTest EntryBad; do
+    mkdir -p "$HERE/build/Mods/$t"
+    mcs -nologo -target:library -d:TRACE -out:"$HERE/build/Mods/$t/$t.dll" -r:"$HARMONY" "$HERE/tools/testmods/$t/$t.cs"     # TRACE: their Trace.WriteLine lines (else compiled out)
+    cp "$HERE/tools/testmods/$t/mod.json" "$HERE/build/Mods/$t/"
+done
+for t in PatcherTest BadPatcher ShiftPatcher; do
+    rm -rf "$HERE/build/Mods/$t"; mkdir -p "$HERE/build/Mods/$t/patchers"
+    mcs -nologo -target:library -out:"$HERE/build/Mods/$t/patchers/$t.dll" -r:"$CECIL" -r:System.Core.dll "$HERE/tools/testmods/$t/$t.cs"
+    cp "$HERE/tools/testmods/$t/mod.json" "$HERE/build/Mods/$t/"
+done
 mkdir -p "$HERE/build/stub" "$HERE/build/Mods/NeedsNewer"     # built against a stand-in for a newer Works (tools/testmods/NeedsNewer)
 mcs -nologo -target:library -out:"$HERE/build/stub/UnderRailWorks.dll" "$HERE/tools/testmods/NeedsNewer/FutureWorks.cs"
 mcs -nologo -target:library -out:"$HERE/build/Mods/NeedsNewer/NeedsNewer.dll" -r:"$HERE/build/stub/UnderRailWorks.dll" "$HERE/tools/testmods/NeedsNewer/NeedsNewer.cs"
@@ -209,7 +221,7 @@ fi
 # src/Bundle/mono.config maps System.Native to the file.
 patchers() {     # <dist folder> <Windows exe name> <Linux name> [mcs flags]
     local dir="$1" exe="$2" name="$3"; shift 3
-    mcs -nologo -optimize+ "$@" -out:"$dir/$exe" -r:"$CECIL" -r:System.Core.dll "$HERE"/src/Installer/*.cs
+    mcs -nologo -optimize+ "$@" -out:"$dir/$exe" -r:"$CECIL" -r:System.Core.dll "$HERE"/src/Installer/*.cs "$HERE/src/Runtime/Json.cs"
     mkdir -p "$dir/linux"
     mkbundle --simple --runtime "$MONO_GENERIC/mono-sgen" --i18n none --deps --machine-config /etc/mono/4.5/machine.config --config "$HERE/src/Bundle/mono.config" \
         -L "$(dirname "$CECIL")" -L /usr/lib/mono/4.5 -L /usr/lib/mono/4.5/Facades -o "$dir/linux/$name.bin" "$dir/$exe" "$dir/Mono.Cecil.dll" >/dev/null

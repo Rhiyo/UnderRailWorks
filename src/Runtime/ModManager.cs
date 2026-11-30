@@ -29,12 +29,13 @@ static class ModManager
     static string profile;     // a profile used: in use (mods.ini @profile) once accepted
     static readonly Dictionary<ModInfo, string> messages = new Dictionary<ModInfo, string>();     // per mod: why it changed, or what went wrong
 
-    static bool IsOn(ModInfo m) { return m.Loaded || m.Enabled; }
+    // A mod that starts only with the game (ModInfo.NeedsRestart), switched since the start: what the next start does.
+    static bool IsOn(ModInfo m) { return m.RestartPending ? m.Enabled : m.Loaded || m.Enabled; }
     static bool Wants(ModInfo m) { bool w; return want.TryGetValue(m, out w) ? w : IsOn(m); }
     static bool Changed(ModInfo m) { return Wants(m) != IsOn(m); }
     // Switched on but it didn't load (an error): not in the load order; switching it off and on again (or Refresh after
     // fixing it) tries again.
-    static bool Failed(ModInfo m) { return m.Enabled && !m.Loaded && !Changed(m); }
+    static bool Failed(ModInfo m) { return m.Enabled && !m.Loaded && !Changed(m) && !m.RestartPending; }
 
     internal static void Open()
     {
@@ -130,6 +131,7 @@ static class ModManager
             var m = shown[i];
             bool on = Wants(m);
             if (Changed(m)) { items.Add((on ? (i + 1) + ". " : "    ") + m.Name + (on ? "  (on when accepted)" : "  (off when accepted)")); colours.Add(Pending); }
+            else if (m.RestartPending) { items.Add((on ? (i + 1) + ". " : "    ") + m.Name + (on ? "  (on after a restart)" : "  (off after a restart)")); colours.Add(Pending); }
             else if (m.Loaded) { items.Add((i + 1) + ". " + m.Name); colours.Add(m.Failures > 0 ? Bad : White); }
             else if (m.ManagedOff) { items.Add("    " + m.Name + "  (off in mod manager)"); colours.Add(Quiet); }
             else if (!m.Enabled) { items.Add("    " + m.Name + "  (off)"); colours.Add(Quiet); }
@@ -166,7 +168,9 @@ static class ModManager
             if (Changed(m)) add(Wants(m) ? "Switched on when you accept" : "Switched off when you accept", Pending);
             string status = m.Loaded ? "Loaded" + (order.Contains(m) && !orderChanged ? ", " + Ordinal(order.IndexOf(m) + 1) + " in the load order" : "")
                 : m.ManagedOff ? "Off in your mod manager (switch it on there)" : !m.Enabled ? "Off" : "Not loaded" + (m.Error != null ? ": " + m.Error : "");
-            add(status, m.Loaded ? Good : !m.Enabled || m.ManagedOff ? Quiet : Bad);
+            if (m.RestartPending) status = m.Enabled ? "Switched on: it starts when you next start the game" : "Switched off: it keeps running until you restart the game";
+            add(status, m.RestartPending ? Pending : m.Loaded ? Good : !m.Enabled || m.ManagedOff ? Quiet : Bad);
+            if (m.NeedsRestart) add("It starts only with the game (" + (m.Patcher != null ? "it changes the game's code before the game loads" : "it has no way to stop") + "): switching it on or off needs a restart.", Quiet);
             string message;
             if (messages.TryGetValue(m, out message)) add(message, message.StartsWith("Couldn't") ? Bad : Quiet);
             if (Wants(m))
@@ -308,7 +312,7 @@ static class ModManager
 
     static void Accept()
     {
-        bool menu = false, failed = false;
+        bool menu = false, failed = false, restart = false;
         if (profile != null) ModLoader.UseProfile(profile);
         foreach (var m in ModLoader.Mods.Where(m => !Wants(m) && IsOn(m)).ToList())
         {
@@ -316,20 +320,23 @@ static class ModManager
             bool touched = TouchesMenu(m);
             var r = ModReloader.SwitchOff(m);
             if (r != null) { messages[m] = "Couldn't switch it off: " + r; failed = true; }
+            else if (m.RestartPending) restart = true;
             else { menu |= touched; var left = ModScope.LeftBy(m.Id); if (left.Length > 0) messages[m] = "Its " + string.Join(", ", left) + " stay in the game until you restart it."; else if (HasData(m)) messages[m] = DataNote; }
         }
-        foreach (var m in order.Where(m => !m.Loaded && Wants(m)).ToList())
+        Func<ModInfo, bool> off = m => !m.Loaded || (m.RestartPending && !m.Enabled);     // (a NeedsRestart mod switched off for the next start is still loaded)
+        foreach (var m in order.Where(m => off(m) && Wants(m)).ToList())
         {
-            if (m.Loaded) continue;     // came with a mod switched on before it
+            if (!off(m)) continue;     // came with a mod switched on before it
             var r = ModReloader.SwitchOn(m);
             if (r != null) { messages[m] = "Couldn't switch it on: " + r; failed = true; }
-            else { messages.Remove(m); if (HasData(m)) messages[m] = DataNote; menu |= TouchesMenu(m); }
+            else { messages.Remove(m); if (HasData(m)) messages[m] = DataNote; menu |= TouchesMenu(m); if (m.RestartPending) restart = true; }
         }
         // Data folders (DataOverlay): what's read from now on follows the switch; what the game read at start (items,
         // characters, textures...) stays as it was until a restart.
         try { DataOverlayFiles.Use(ModLoader.All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
         if (orderChanged) ModLoader.SetPlayerOrder(automatic ? null : order.Where(IsOn).Select(m => m.Id).ToList());
         Log.Write("mods: Mods screen accepted" + (failed ? " (some failed)" : ""));
+        if (restart) Notify.Log("Mods: some of these start only with the game: restart it for them to switch.");
         if (menu) rebuildMenu = true;
         if (failed)
         {

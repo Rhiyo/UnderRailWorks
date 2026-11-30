@@ -29,6 +29,27 @@ static class Launcher
         catch { return false; }
     }
 
+    // The Mods folder, as Works finds it (ModLoader.ModsFolder): --mods-path <folder> (a Linux path under Proton is
+    // Wine's Z: drive), else the game folder's Mods.
+    static string ModsFolder(string[] args)
+    {
+        try
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                string v = null;
+                if (args[i] == "--mods-path" && i + 1 < args.Length) v = args[i + 1];
+                else if (args[i].StartsWith("--mods-path=")) v = args[i].Substring("--mods-path=".Length);
+                if (string.IsNullOrEmpty(v)) continue;
+                v = v.Trim('"');
+                if (v.StartsWith("/") && Path.DirectorySeparatorChar == '\\') v = "Z:" + v.Replace('/', '\\');
+                return Path.GetFullPath(v);
+            }
+        }
+        catch { }
+        return Path.Combine(dir, "Mods");
+    }
+
     // A game version Works can't patch (after a game update, until Works is updated): the player is told, and how to
     // play without Works meanwhile; the game doesn't start (as SMAPI does). Never the last patched game: that's the
     // old game version, which mustn't run on the new game's data.
@@ -85,9 +106,13 @@ static class Launcher
             // The patched game, rebuilt when the game or Works changed (the patcher's code, so both patch the same way).
             var t0 = DateTime.UtcNow;
             var patcher = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(works, "UnderRailWorks-Patcher.exe"));
-            var ensure = patcher.GetType("Patcher").GetMethod("EnsureCache", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(string) }, null);
-            bool upToDate = (bool)ensure.Invoke(null, new object[] { dir, works });
+            // With the Mods folder: the switched-on mods' preloader patchers run too (src/Installer/ModPatchers.cs).
+            var type = patcher.GetType("Patcher");
+            var ensure = type.GetMethod("EnsureCache", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(string), typeof(string) }, null);
+            bool upToDate = (bool)ensure.Invoke(null, new object[] { dir, works, ModsFolder(Environment.GetCommandLineArgs()) });
             Note(upToDate ? "patched game up to date" : "patched the game into UnderRailWorks.cache (" + (int)(DateTime.UtcNow - t0).TotalMilliseconds + " ms)");
+            if (type.GetField("LastBuildNotes", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) is System.Collections.Generic.List<string> notes)
+                foreach (var line in notes) Note(line);
         }
         catch (Exception ex)
         {

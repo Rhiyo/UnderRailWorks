@@ -79,6 +79,16 @@ name for it in docs, code comments and talk, so it isn't confused with installin
     (`--works-root`, `--mods-path` for mod managers).
 - **The launcher** builds the patched game into `UnderRailWorks.cache` (`EnsureCache`/`BuildInto`, Cecil) at the
   first start and whenever the game or Works changes (`stamp.txt` starts with the MD5 of `underrail.exe`), in ~1 s.
+- **The patched game keeps the stock metadata tokens** (src/Installer/Tokens.cs): every TypeDef, Field and MethodDef
+  has its stock token, so stock-game mods that recognise the game by `MethodBase.MetadataToken` (VaultVox) still do.
+  Cecil numbers nested types right after their parent; the stock exe doesn't, so the write lists every type flat in
+  stock order and fixes the NestedClass rows in place afterwards (placeholder types at the end hold the rows).
+  Works' patches add no member to a game type: keep it so (a new member goes in a new type). check-release.sh checks
+  all ~80,000 tokens.
+- **Mods' preloader patchers** (mod.json `patcher`, src/Installer/ModPatchers.cs) run inside `EnsureCache` after
+  Works' patches, only when the launcher builds (not the installer); their DLLs are in the stamp. One that throws is
+  left out (the game patched again without it) and listed in `UnderRailWorks.cache\patchers.txt`, which the mod
+  loader reads. Test: tools/smoketest/patchers.sh (with mod.json `entry` mods).
 - **A game version it can't patch:** a message saying a Works update is needed and how to play without Works (move
   the three start files out), and the game doesn't start, as SMAPI does. Never the last patched game against new
   game files, and never "start the stock game instead": under Wine Mono calling the builtin mscoree from the stand-in

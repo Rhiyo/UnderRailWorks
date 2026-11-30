@@ -21,6 +21,7 @@ carry over; two things change.
 | `[HarmonyPatch(typeof(c58), nameof(c58.wx))]` | `GameCode.Method("T01234", "M7")`: a stable name (`works.gamecode of c58` in the game's console gives it; `GameCode` is [Preview](Versioning.md)) |
 | `BepInEx/plugins/YourPlugin.dll` | `Mods/YourMod/YourMod.dll` + `mod.json` |
 | `BepInEx/config/guid.cfg` | `Mods/YourMod/settings.ini` |
+| a preloader patcher in `BepInEx/patchers/` (`Patch(AssemblyDefinition)`) | `Mods/YourMod/patchers/*.dll` + `"patcher": "Namespace.Type"` in mod.json, with `static void Patch(ModuleDefinition)` or `Patch(AssemblyDefinition)` ([Preloader patchers](ModJson.md#preloader-patchers)) |
 | started from `BepInEx.NET.Framework.Launcher.exe` | started from Steam as usual (Works' start files, copied into the game folder, start it) |
 | a whole replaced game file | the mod's `data` folder: `Mods/YourMod/data/<path>` is read instead of the game's `data/<path>` |
 
@@ -79,9 +80,10 @@ capture worked. What has to change:
 
 - **The entry point, and no `underrail.exe.config`.** Works runs the game on .NET 10, which doesn't read that file, and
   Works uses `underrail.exe.config` itself: it's one of its start files on Windows. A mod's zip that brings its own
-  replaces Works' (Works then doesn't start). So the mod needs a `mod.json` and a public class with
-  `public static void OnLoad(HarmonyLib.Harmony harmony)`, or a `WorksMod`, in `Mods/YourMod/`. Start your existing
-  bootstrap from there.
+  replaces Works' (Works then doesn't start). So the mod needs a `mod.json` in `Mods/YourMod/` naming your existing
+  bootstrap as its `"entry": "Namespace.Type.Method"` (a public static method taking nothing, a `Harmony` or a string;
+  [mod.json](ModJson.md)), or a public class with `public static void OnLoad(HarmonyLib.Harmony harmony)`, or a
+  `WorksMod`.
 - **Your files go in your folder,** not the game folder: `Path.GetDirectoryName(typeof(YourMod).Assembly.Location)`,
   not `AppDomain.CurrentDomain.BaseDirectory` (that's the game folder). With a mod manager, your folder isn't even
   inside the game folder.
@@ -90,10 +92,11 @@ capture worked. What has to change:
   `UnderRailWorks.cache`.
 - **64-bit only.** Native DLLs you load (a speech engine, a hook library) need 64-bit builds; a 32-bit one fails with
   error 193.
-- **Don't identify the game by metadata tokens.** `underrail.exe` stays the stock exe under Works (its hash is the
-  stock game's), but the code that runs is Works' patched copy (`UnderRailWorks.cache\UnderRail.Game.exe`), whose
-  metadata tokens differ from the stock exe's. Better still, check that the members you patch exist (as `GameCode`
-  does).
+- **Metadata tokens are the stock game's.** `underrail.exe` stays the stock exe under Works (its hash is the stock
+  game's), and the code that runs, Works' patched copy (`UnderRailWorks.cache\UnderRail.Game.exe`), keeps every type,
+  field and method at its stock metadata token, so a version check on `MethodBase.MetadataToken` sees the stock values
+  (since Nov 30 2026: every one is checked on each build; VaultVox itself not tried again yet. A mod's preloader patcher that adds members to the game's types can still move them, with a warning in the
+  log.) Better still, check that the members you patch exist (as `GameCode` does).
 - **XNA lives in `FNA`.** XNA types such as `Microsoft.Xna.Framework.Game` and `GameTime` are in the assembly `FNA`, not
   `Microsoft.Xna.Framework.Game` / `Microsoft.Xna.Framework`. Find them with `typeof` (compile against FNA) or by
   searching every loaded assembly for the type's full name, never by assembly name.

@@ -14,7 +14,10 @@
 // it isn't loaded, and the Mods screen says which is missing.
 // The id defaults to the folder name, the version to the DLL's.
 // A mod's code: one public class deriving from WorksMod (WorksMod.cs: Load, then PostLoad once every mod has
-// loaded), or, minimal, any public class with a static OnLoad(Harmony) or OnLoad(Harmony, Action<string> log).
+// loaded), or, minimal, any public class with a static OnLoad(Harmony) or OnLoad(Harmony, Action<string> log), or
+// the static method mod.json's "entry" names (Namespace.Type.Method; no Unload, so switched only with a restart).
+// mod.json "patcher": a preloader patcher in the mod's patchers\ folder, run by the launcher before the game loads
+// (src/Installer/ModPatchers.cs); its result is in UnderRailWorks.cache\patchers.txt (PatcherResults).
 // Mods\mods.ini switches mods on and off (<id>=0; the main menu's Mods screen writes it, and switches them at once).
 // A mod whose requirements aren't met, or that fails, is skipped with the reason shown in the Mods tab.
 using System;
@@ -110,6 +113,22 @@ public sealed class ModInfo
     // mod.json "multiplayer": "client": only changes this player's own screen (a minimap, the HUD's layout), so players
     // in one multiplayer game needn't all have it. "both" (the default): everyone in the game needs it, same version.
     public bool ClientOnly { get; internal set; }
+    // mod.json "entry": "Namespace.Type.Method", the public static method Works calls once to start a mod that has no
+    // WorksMod class (a plain Harmony mod), taking nothing, a HarmonyLib.Harmony (its own, "UnderRailWorks.<id>") or a
+    // string ("UnderRailWorks"). Null: not given (Works looks for a WorksMod class or OnLoad). Such a mod has no
+    // Unload: it starts and stops only with the game (NeedsRestart).
+    public string Entry { get; internal set; }
+    // mod.json "patcher": "Namespace.Type", a class in a DLL in the mod's patchers folder whose static
+    // Patch(Mono.Cecil.ModuleDefinition) (or Patch(Mono.Cecil.AssemblyDefinition)) rewrites the game's code before
+    // the game loads (a preloader patcher; the launcher runs it when it builds the patched game, while the mod is
+    // switched on; src/Installer/ModPatchers.cs). Null: none. It runs only at the game's start (NeedsRestart).
+    public string Patcher { get; internal set; }
+    // True when the mod's code starts only when the game starts (an Entry or a Patcher): switching it on or off
+    // (ModLoader.SwitchOn / SwitchOff, the Mods screen) takes effect at the next start, and it can't be reloaded while
+    // the game runs when it has an Entry.
+    public bool NeedsRestart { get { return Entry != null || Patcher != null; } }
+    // Switched on or off since the game started, waiting for a restart (NeedsRestart): Enabled is what the next start does.
+    internal bool RestartPending;
     // Where it is in the load order (0 first); -1 not loaded.
     public int LoadIndex { get; internal set; } = -1;
     // The mod's icon (icon.png in its folder), or null.
@@ -258,6 +277,7 @@ public static class ModLoader
             var missing = m.Expansions.Where(x => !UnderRailWorks.Expansions.IsInstalled(x)).ToList();
             if (missing.Count > 0) m.Error = "needs the expansion" + (missing.Count > 1 ? "s " : " ") + string.Join(" and ", missing.Select(ExpansionName).ToArray());
         }
+        PatcherResults(all);
         CheckRequirements(all);
         PlayerOrder = ReadPlayerOrder();
         var order = Order(all.Where(m => m.Enabled && m.Error == null).ToList());
@@ -347,7 +367,7 @@ public static class ModLoader
             Log.Always("mods:   " + m.Id + " " + m.VersionText + (m.Loaded ? "" : !m.Enabled ? " (off)" : " (not loaded: " + (m.Error ?? "?") + ")"));
     }
 
-    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "updateKeys", "startsOff", "multiplayer" };
+    static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "updateKeys", "startsOff", "multiplayer", "entry", "patcher" };
 
     static ModInfo Read(string folder)
     {
@@ -405,6 +425,9 @@ public static class ModLoader
             m.Expansions = list("expansions").Select(ExpansionId).ToList();
             foreach (var x in m.Expansions.Where(x => !UnderRailWorks.Expansions.Known.Contains(x))) Log.Write("mods: " + m.Id + "/mod.json: expansion \"" + x + "\" isn't one the game knows (Expedition, Heavy Duty)");
             m.Game = str("game");     // the game versions it was made for, e.g. "1.3.1.2" (shown, not enforced)
+            m.Entry = string.IsNullOrEmpty(str("entry")) ? null : str("entry").Trim();
+            m.Patcher = string.IsNullOrEmpty(str("patcher")) ? null : str("patcher").Trim();
+            if (m.Entry != null && m.Entry.LastIndexOf('.') <= 0) Log.Write("mods: " + m.Id + "/mod.json: entry \"" + m.Entry + "\" isn't Namespace.Type.Method");
             if (str("version") != null && m.Version == null) Log.Write("mods: " + m.Id + "/mod.json: version \"" + str("version") + "\" isn't a version (like 1.2.0)");
             if (str("works") != null && m.Works == null) Log.Write("mods: " + m.Id + "/mod.json: works \"" + str("works") + "\" isn't a version (like 1.0)");
         }
@@ -434,6 +457,34 @@ public static class ModLoader
 
     // Requirements: each required mod installed, switched on, new enough and itself loadable; repeated until stable,
     // so a mod whose requirement is skipped is skipped too.
+    // What the launcher's build did with the mods' patchers (src/Installer/ModPatchers.cs writes
+    // UnderRailWorks.cache\patchers.txt): a mod whose patcher failed (left out of the game) isn't loaded either, so it
+    // never half-runs; a patcher that moved the game's stock metadata tokens is a warning.
+    static void PatcherResults(List<ModInfo> all)
+    {
+        var results = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var path = WorksHome.File(Path.Combine("UnderRailWorks.cache", "patchers.txt"));
+            if (File.Exists(path))
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    var parts = line.Split(new[] { '\t' }, 3);
+                    if (parts.Length == 3) results[parts[0]] = parts;
+                }
+        }
+        catch (Exception ex) { Log.Warn("mods: reading the patchers' results: " + ex.Message); }
+        string[] r;
+        if (results.TryGetValue("tokens", out r)) Log.Warn("mods: the patched game's stock metadata tokens weren't all kept: " + r[2]);
+        foreach (var m in all.Where(m => m.Patcher != null && m.Enabled && m.Error == null))
+        {
+            if (!results.TryGetValue(m.Id, out r)) { m.Error = "its patcher didn't run (it runs when the game starts: restart the game)"; continue; }
+            if (r[1] == "failed") m.Error = "its patcher failed: " + r[2];
+            else if (r[1] == "warning") { m.Warning = "its patcher: " + r[2]; Log.Warn("mods: " + m.Id + ": its patcher: " + r[2]); }
+            else Log.Write("mods: " + m.Id + ": its patcher " + m.Patcher + " ran");
+        }
+    }
+
     static void CheckRequirements(List<ModInfo> all)
     {
         bool changed = true;
@@ -758,7 +809,9 @@ public static class ModLoader
     // DataOverlay, and the main menu is built again (its buttons). alsoSwitched, when given, gets the ids of the mods
     // switched on with it. Null when it is loaded (or already was), else why not: no such mod, in a game, a missing
     // or incompatible mod, or its load failed (it stays switched on then, as after a start where it failed, and
-    // ModInfo.Error says why). What the game reads only at its start (items, most data files) needs a restart.
+    // ModInfo.Error says why). What the game reads only at its start (items, most data files) needs a restart. A mod
+    // that starts only with the game (ModInfo.NeedsRestart: an entry or a patcher) is only switched on in mods.ini: null
+    // then means it starts at the next start.
     public static string SwitchOn(string id, IList<string> alsoSwitched = null)
     {
         var m = Find(id);
@@ -775,7 +828,8 @@ public static class ModLoader
     // placements, its data folder from DataOverlay); mods.ini keeps it off for the next start; the main menu is built
     // again. What the game itself already holds (item definitions, feats, pictures...) stays until a restart.
     // alsoSwitched, when given, gets the ids of the mods switched off with it. Null when it is off (or already was),
-    // else why not: no such mod, or in a game.
+    // else why not: no such mod, or in a game. A mod that starts only with the game (ModInfo.NeedsRestart) is only
+    // switched off in mods.ini: it keeps running until the game restarts.
     public static string SwitchOff(string id, IList<string> alsoSwitched = null)
     {
         var m = Find(id);
@@ -861,9 +915,44 @@ public static class ModLoader
         }
         var was = ModScope.Current;
         ModScope.Current = mod.Id;
-        try { foreach (var kv in loaded) LoadEntries(mod, kv.Key, kv.Value, harmonyType); }
+        try
+        {
+            if (mod.Entry != null) CallEntry(mod, loaded.Select(kv => kv.Value).ToList(), harmonyType);
+            else foreach (var kv in loaded) LoadEntries(mod, kv.Key, kv.Value, harmonyType);
+        }
         finally { ModScope.Current = was; }
         if (!mod.Loaded && mod.Error == null) mod.Error = "no WorksMod class in its DLL";
+    }
+
+    // mod.json "entry": "Namespace.Type.Method" in one of the mod's DLLs, public static, taking nothing, a Harmony or a
+    // string; called once. Its exceptions are the mod's failure (with what it registered through Works removed).
+    static void CallEntry(ModInfo mod, List<Assembly> assemblies, Type harmonyType)
+    {
+        int dot = mod.Entry.LastIndexOf('.');
+        string typeName = dot > 0 ? mod.Entry.Substring(0, dot) : null, methodName = dot > 0 ? mod.Entry.Substring(dot + 1) : null;
+        Type type = typeName == null ? null : assemblies.Select(a => a.GetType(typeName, false)).FirstOrDefault(t => t != null);
+        if (type == null) { mod.Error = "entry " + mod.Entry + ": no class " + (typeName ?? mod.Entry) + " in its DLLs"; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); return; }
+        MethodInfo method = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == methodName)
+            .FirstOrDefault(m => { var p = m.GetParameters(); return p.Length == 0 || (p.Length == 1 && (p[0].ParameterType == harmonyType || p[0].ParameterType == typeof(string))); });
+        if (method == null) { mod.Error = "entry " + mod.Entry + ": no public static " + methodName + "() (or " + methodName + "(Harmony), " + methodName + "(string)) in " + typeName; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); return; }
+        try
+        {
+            var p = method.GetParameters();
+            object harmony = null;
+            object[] args = p.Length == 0 ? null : p[0].ParameterType == typeof(string) ? new object[] { "UnderRailWorks" } : new[] { harmony = Activator.CreateInstance(harmonyType, "UnderRailWorks." + mod.Id) };
+            method.Invoke(null, args);
+            mod.Loaded = true;
+            var patched = harmony == null ? new string[0] : ((IEnumerable<MethodBase>)harmonyType.GetMethod("GetPatchedMethods", Type.EmptyTypes).Invoke(harmony, null)).Select(m => m.DeclaringType.Name + "." + m.Name).ToArray();
+            Log.Write("mods: loaded " + mod.Id + " " + mod.VersionText + " (entry " + mod.Entry + ")" + (patched.Length > 0 ? ", patched: " + string.Join(", ", patched) : ""));
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+            mod.Error = "failed: " + inner.Message;
+            mod.Loaded = false;
+            Log.Write("mods: " + mod.Id + " failed (entry " + mod.Entry + "): " + inner);
+            Unregister(mod);
+        }
     }
 
     static void LoadEntries(ModInfo mod, string dll, Assembly assembly, Type harmonyType)

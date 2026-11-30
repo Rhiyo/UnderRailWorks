@@ -7,6 +7,8 @@
 // Always: Keybinds.Changed logs "lowlevel: key changed ...", and WorksTest's settings page has a key field for its
 // gift key (SettingsPage.KeyField).
 //   wt.rebind <key>: Keybind.Rebind on the gift key (e.g. wt.rebind J, wt.rebind None); logs the result.
+//   wt.patched: the types the test patchers added to the running game and the entry/patcher test mods' states
+//   (tools/smoketest/patchers.sh).
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -29,6 +31,37 @@ public sealed partial class WorksTest
             return r;
         });
         SettingsPage.Add(this, p => { p.Heading("Keys (test)"); p.KeyField(Gift(), "Gift key"); }, accepted: () => Log.Info("lowlevel: key page accepted, gift " + Gift().Key));
+        // Preloader patchers (tools/smoketest/patchers.sh): the types PatcherTest added (and BadPatcher's, which must be
+        // gone with its failure), read from the running game; the mods' states.
+        Commands.Add(this, "wt.patched", "wt.patched: types the test patchers added to the game (PatcherTest.Marker, BadPatcher.Marker) and the entry/patcher test mods' states", a =>
+        {
+            var game = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == "underrail");
+            Func<string, string> marker = name =>
+            {
+                var t = game == null ? null : game.GetType(name, false);
+                if (t == null) return name + " absent";
+                var text = t.GetMethod("Text");
+                return name + " present" + (text != null ? ": " + text.Invoke(null, null) : "");
+            };
+            var mods = new[] { "PatcherTest", "BadPatcher", "ShiftPatcher", "EntryTest", "EntryBad" }.Select(ModLoader.Find).Where(m => m != null)
+                .Select(m => m.Id + " " + (m.Loaded ? "loaded" : m.Enabled ? "not loaded" : "off") + (m.NeedsRestart ? " (needs restart)" : "") + (m.Error != null ? " [" + m.Error + "]" : "") + (m.Warning != null ? " {" + m.Warning + "}" : ""));
+            // The running game's Main against the stock underrail.exe's entry point token (CLI header + 20): kept unless a
+            // patcher moved the game's own members.
+            string tokens = "?";
+            try
+            {
+                var pe = System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "underrail.exe"));
+                int h = BitConverter.ToInt32(pe, 0x3C), dirs = h + 24 + (BitConverter.ToUInt16(pe, h + 24) == 0x10b ? 96 : 112), rva = BitConverter.ToInt32(pe, dirs + 14 * 8);
+                int sections = BitConverter.ToUInt16(pe, h + 6), table = h + 24 + BitConverter.ToUInt16(pe, h + 20), cli = -1;
+                for (int i = 0; i < sections; i++) { int at = table + i * 40, va = BitConverter.ToInt32(pe, at + 12); if (rva >= va && rva < va + BitConverter.ToInt32(pe, at + 8)) cli = rva - va + BitConverter.ToInt32(pe, at + 20); }
+                int stock = BitConverter.ToInt32(pe, cli + 20), now = game.EntryPoint.MetadataToken;
+                tokens = "Main token 0x" + now.ToString("X8") + (now == stock ? " = stock" : " != stock 0x" + stock.ToString("X8"));
+            }
+            catch (Exception ex) { tokens = "token check failed: " + ex.Message; }
+            var r = marker("PatcherTest.Marker") + "; " + marker("BadPatcher.Marker") + "; " + tokens + "; " + string.Join("; ", mods.ToArray());
+            Log.Info("wt.patched: " + r);
+            return r;
+        });
 
         if (!System.IO.File.Exists(System.IO.Path.Combine(Info.Folder, "lowlevel.txt"))) return;
         MainMenu.AddButton(this, "WT after Load", () => Log.Info("lowlevel: menu WT after Load clicked"), MainMenu.GameButton.LoadGame);

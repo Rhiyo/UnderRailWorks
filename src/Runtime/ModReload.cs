@@ -177,12 +177,13 @@ namespace UnderRailWorks.Internal
         // Loaded, or its code failed (Load, PostLoad, a DLL that wouldn't load) at start or at the last reload: a fixed
         // build is tried. Not a mod kept out by its requirements, its Works version or the player.
         static bool FailedInCode(ModInfo m) { return !m.Loaded && m.Enabled && m.Instance == null && m.Error != null && ModCode.Stamps.ContainsKey(m.Id) && (m.Error.StartsWith("failed") || m.Error.StartsWith("PostLoad failed") || m.Error.StartsWith("no WorksMod")); }
-        static bool Reloadable(ModInfo m) { return m.Loaded || FailedInCode(m); }
+        static bool Reloadable(ModInfo m) { return (m.Loaded || FailedInCode(m)) && m.Entry == null; }
 
         internal static string Reload(string id)
         {
             var mod = ModLoader.Find(id);
             if (mod == null) return "no mod " + id;
+            if (mod.Entry != null) return mod.Id + " starts from its mod.json entry and has no Unload: restart the game to load it again";
             if (!Reloadable(mod)) return mod.Id + " isn't loaded" + (mod.Error != null ? " (" + mod.Error + ")" : "");
             if (!ModCode.CanReload) return "this runtime can't load code again";
             if (!Directory.GetFiles(mod.Folder, "*.dll").Any()) return mod.Id + " has no code";
@@ -231,7 +232,14 @@ namespace UnderRailWorks.Internal
             foreach (var d in Dependents(mod)) { var r = SwitchOff(d, alsoOff); if (r != null) return r; if (alsoOff != null) alsoOff.Add(d); }
             ModLoader.SetEnabled(mod.Id, false);
             mod.Enabled = false;
-            if (!mod.Loaded) { if (mod.ReadError == null) mod.Error = null; return null; }
+            if (mod.NeedsRestart && mod.Loaded)
+            {
+                // Its entry has no Unload, its patcher is in the game's code: it stops at the next start.
+                mod.RestartPending = true;
+                Log.Always("mods: switched off " + mod.Id + " for the next start (it starts and stops only with the game: " + (mod.Entry != null ? "entry" : "patcher") + ")");
+                return null;
+            }
+            if (!mod.Loaded) { if (mod.ReadError == null) mod.Error = null; mod.RestartPending = false; return null; }
             var was = ModScope.Current;
             try
             {
@@ -262,7 +270,7 @@ namespace UnderRailWorks.Internal
         internal static string SwitchOn(ModInfo mod, List<ModInfo> alsoOn = null)
         {
             if (Hud.Exists) return "mods are switched on and off from the main menu";
-            if (mod.Loaded) return null;
+            if (mod.Loaded && mod.Enabled) return null;     // (Loaded and not Enabled: a NeedsRestart mod switched off for the next start)
             if (mod.ReadError != null) return mod.ReadError;
             foreach (var m in ModLoader.Mods.Where(m => m.Loaded))
             {
@@ -281,6 +289,15 @@ namespace UnderRailWorks.Internal
                 if (alsoOn != null) alsoOn.Add(dep);
             }
             if (IntPtr.Size != 8) return "needs the 64-bit mode";
+            if (mod.NeedsRestart)
+            {
+                // Its entry or patcher runs only when the game starts.
+                ModLoader.SetEnabled(mod.Id, true);
+                mod.Enabled = true; mod.Error = null;
+                mod.RestartPending = !mod.Loaded;     // switched off and on again before a restart: it's still running
+                Log.Always("mods: switched on " + mod.Id + (mod.Loaded ? " (still running)" : " for the next start (it starts only with the game: " + (mod.Entry != null ? "entry" : "patcher") + ")"));
+                return null;
+            }
             ModLoader.SetEnabled(mod.Id, true);
             mod.Enabled = true; mod.Error = null; mod.Instance = null;
             ModLoader.AddFolder(mod.Folder);

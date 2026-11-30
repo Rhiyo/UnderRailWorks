@@ -9,6 +9,8 @@
 #     mscoree.dll) next to it, UnderRailWorks.cache\ the patched game (and the patched sfmlnet DLLs: the game's own
 #     stay as they are), dotnet\ the runtime
 #   - the patched game calls exactly the expected set of hooks and references no XNA assembly
+#   - the patched game keeps every stock TypeDef, Field and MethodDef token (src/Installer/Tokens.cs: mods for the
+#     stock game recognise its version by method tokens)
 #   - the Windows patcher (run with mono) produces the identical game and uninstalls too
 #   - the Linux patcher's bundled Mono has no AVX
 set -euo pipefail
@@ -23,6 +25,7 @@ ORIG="$GAME/underrail.exe"; [ -f "$GAME/underrail.exe.backup" ] && ORIG="$GAME/u
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 mcs -nologo -out:"$WORK/ListHooks.exe" -r:"$CECIL_DIR/Mono.Cecil.dll" -r:System.Core.dll "$HERE/src/Build/ListHooks.cs"
+mcs -nologo -out:"$WORK/CheckTokens.exe" -r:"$CECIL_DIR/Mono.Cecil.dll" -r:System.Core.dll "$HERE/src/Build/CheckTokens.cs"
 hooks() { MONO_PATH="$CECIL_DIR" mono "$WORK/ListHooks.exe" "$1"; }
 fail() { echo "CHECK FAILED: $*" >&2; exit 1; }
 md5() { md5sum "$1" | cut -d' ' -f1; }
@@ -122,6 +125,7 @@ layout "$X" install
 diff <(echo "$EXPECTED64") <(hooks "$X/UnderRailWorks.cache/UnderRail.Game.exe") >/dev/null || { diff <(echo "$EXPECTED64") <(hooks "$X/UnderRailWorks.cache/UnderRail.Game.exe") >&2; fail "the patched game's hooks differ from the expected set"; }
 [ "$(xna_refs "$X/UnderRailWorks.cache/UnderRail.Game.exe")" = 0 ] || fail "the patched game still references XNA"
 [ "$(xna_refs "$X/UnderRailWorks.dll")" = 0 ] || fail "UnderRailWorks.dll references XNA"
+MONO_PATH="$CECIL_DIR" mono "$WORK/CheckTokens.exe" "$ORIG" "$X/UnderRailWorks.cache/UnderRail.Game.exe" >"$WORK/tokens.txt" || { cat "$WORK/tokens.txt" >&2; fail "the patched game's stock metadata tokens moved"; }
 [ "$(sfml_sums "$X")" = "$SFML_STOCK" ] || fail "the game's sfmlnet DLLs were changed (the patched ones belong in the cache)"
 for f in $SFML; do [ -f "$X/UnderRailWorks.cache/$f" ] && [ "$(md5 "$X/UnderRailWorks.cache/$f")" != "$(echo "$SFML_STOCK" | grep " $f" | cut -d' ' -f1)" ] || fail "no patched $f in the cache"; done
 FIRST=$(md5 "$X/UnderRailWorks.cache/UnderRail.Game.exe")
@@ -140,7 +144,7 @@ nomono "$X/underrailworks-patcher" "$X" >/dev/null || fail "install over a patch
 layout "$X" "over a patched exe"
 nomono "$X/underrailworks-patcher" "$X" --uninstall >/dev/null || fail "uninstall"
 uninstalled "$X" Linux
-echo "   ok: install, re-run, game update, an older install, over a patched exe, uninstall; $(echo "$EXPECTED64" | wc -l) hooks, no XNA references"
+echo "   ok: install, re-run, game update, an older install, over a patched exe, uninstall; $(echo "$EXPECTED64" | wc -l) hooks, no XNA references, $(cut -d' ' -f1 "$WORK/tokens.txt") stock tokens kept"
 
 echo "== Windows patcher (run with mono)"
 Y="$WORK/windows"; game_copy "$Y"
