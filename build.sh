@@ -121,7 +121,7 @@ RELEASED=(); for d in "$HERE"/mods/*/; do RELEASED+=("$(basename "$d")"); done
 for m in "${RELEASED[@]}"; do mod "$m" "$MODS_OUT" "$HERE/mods/$m"; done
 # Example mods (examples/: full mods kept as examples, not released): into build/Mods for testing and the test games
 # (tools/smoketest/gamecopy.sh installs the ones listed in build/example-mods.txt).
-EXAMPLE_MODS=(Minimap QuestTracker WordGetsAround DifficultyDial AfterActionReport ContractBoard VendorDirectory FairTrade NeuralReallocation MerchantLedger StatusBoard Loadouts Pacing WatchfulEyes ThePit Scanner FieldMedic BountyHunter Beastmaster Hunger Ambushes Scavenger CharacterBuilder HousePets PackMule WorkbenchPlanner ShotBreakdown StealthLens SurveyPins Gauntlet Grudges CollectorsChecklist)
+EXAMPLE_MODS=(Minimap QuestTracker WordGetsAround DifficultyDial AfterActionReport ContractBoard VendorDirectory FairTrade NeuralReallocation MerchantLedger StatusBoard Loadouts Pacing WatchfulEyes ThePit Scanner FieldMedic BountyHunter Beastmaster Hunger Ambushes Scavenger CharacterBuilder HousePets PackMule WorkbenchPlanner ShotBreakdown StealthLens SurveyPins Gauntlet Grudges CollectorsChecklist Noisemaker)
 for m in "${EXAMPLE_MODS[@]}"; do mod "$m" "$HERE/build/Mods" "$HERE/examples/$m"; done
 # Content packs (JSON only, no code).
 for m in CampfireCooking; do rm -rf "$HERE/build/Mods/$m"; cp -r "$HERE/examples/$m" "$HERE/build/Mods/$m"; EXAMPLE_MODS+=("$m"); done
