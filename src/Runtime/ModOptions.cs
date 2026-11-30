@@ -344,11 +344,11 @@ static class ModOptions
         if (moved) TabScroll.Refold(tab.Page);
     }
 
-    static readonly Color Bad = new Color(225, 90, 70), Quiet = new Color(150, 140, 125);
+    internal static readonly Color Bad = new Color(225, 90, 70), Quiet = new Color(150, 140, 125);
     const int TopMargin = 10;
 
     // A line of text at the left column, as wide as the page allows.
-    static avo Text(t1 options, cvh page, string text, Color? color = null)
+    internal static avo Text(t1 options, cvh page, string text, Color? color = null)
     {
         int width = UnderrailDropdownScroll.W(page.Size) - 2 * UnderrailOptions.Left(options) - 40;
         var label = UnderrailOptions.Label(options, width);
@@ -359,14 +359,23 @@ static class ModOptions
         return label;
     }
 
+    // Text over as many lines as the page's width needs, each a Text line.
+    internal static void Paragraph(t1 options, cvh page, string text, Color? color = null)
+    {
+        int width = UnderrailDropdownScroll.W(page.Size) - 2 * UnderrailOptions.Left(options) - 40;
+        // Ui.Wrap measures in Works' interface font; the options page's labels use a wider one (measured: a line Ui.Wrap
+        // fitted was cut off at about 90% of the width), so it wraps with room to spare.
+        foreach (var line in Ui.Wrap(text, width * 3 / 4)) Text(options, page, line, color);
+    }
+
     // avo.Color is typed with the game's XNA reference (CS0012 here), so it is set by reflection.
     static readonly System.Reflection.PropertyInfo ColorProperty = typeof(avo).GetProperty("Color");
     static void Paint(avo label, Color colour) { ColorProperty.SetValue(label, colour, null); }
 
     static void Gap(t1 options, int px) { UnderrailOptions.SetRowY(options, UnderrailOptions.RowY(options) + px); }
 
-    // The whole tab: Works' own settings under its heading (fixes: their rows, from Options.AddTab), then a Mods heading
-    // and a section per loaded mod with settings, in load order, closed until its title is clicked (sections stay as the
+    // The whole tab: Works' own settings in an Engine fixes section under its heading (fixes: their rows, from
+    // Options.AddTab), then a Mod settings heading and a section per loaded mod with settings, in load order, closed until its title is clicked (sections stay as the
     // player left them while the game runs).
     internal static void ListView(t1 options, cvh page, Action fixes)
     {
@@ -376,11 +385,12 @@ static class ModOptions
         Gap(options, TopMargin);
         tab.WithSettings = ModLoader.Mods.Where(m => m.Loaded && Pages.ContainsKey(m.Id)).OrderBy(m => m.LoadIndex).ToList();
 
+        // Works' own settings fold away as a section too (Sean, Nov 30 2026: both parts matter, so both show at the top).
         UnderrailOptions.HeadingRow(options, "UnderRailWorks " + FixVersion.Value);
-        if (fixes != null) fixes();
+        if (fixes != null) Section(options, page, "Engine fixes", null, "works:engine", fixes);
         Gap(options, 6);
         UnderrailOptions.SeparatorRow(options);
-        UnderrailOptions.HeadingRow(options, "Mods");
+        UnderrailOptions.HeadingRow(options, "Mod settings");
         Text(options, page, "Switch mods on and off, and change their order, with the main menu's Mods button.", Quiet);
         var troubled = ModLoader.Mods.Where(m => m.Loaded && m.Failures > 0).ToList();
         if (troubled.Count > 0) Text(options, page, "Errors this session: " + string.Join(", ", troubled.Select(m => m.Name + " (" + m.Failures + ")").ToArray()) + "; see UnderRailWorks.log", Bad);
@@ -417,10 +427,14 @@ static class ModOptions
         TabScroll.Fold fold = null;
         int width = UnderrailDropdownScroll.W(page.Size) - 2 * UnderrailOptions.Left(options) - 40;
         UiElement header = null;
+        long lastDraw = -1;
         header = Ui.Custom(width, Ui.LineHeight + Ui.S(10), c =>
         {
             var b = c.Bounds;
             bool hot = Ui.IsHot(header);
+            long prevDraw = lastDraw; lastDraw = Input.Ticks;
+            // A press since the last frame drawn here, on the header (drawing can fall between a press's one update).
+            bool pressed = prevDraw >= 0 && Input.LeftPressTick > prevDraw && Input.Ticks - Input.LeftPressTick < 10 && header.Bounds.Contains(Input.LeftPressAt);
             bool closed = fold == null || fold.Closed;
             if (hot) c.Fill(b, HotFill);
             var colour = hot ? TitleHot : Title;
@@ -431,7 +445,7 @@ static class ModOptions
             c.Text(title, b.X + Ui.S(8) + s + Ui.S(12), textY, colour);
             if (meta != null) c.Text(meta, b.Right - Ui.S(8) - Ui.TextWidth(meta), textY, Meta);
             c.Fill(new Rectangle(b.X, b.Bottom - 1, b.Width, 1), Rule);
-            if (hot && fold != null && Input.MousePressed(MouseButton.Left))
+            if (pressed && fold != null)
             {
                 fold.Closed = !fold.Closed;
                 if (fold.Closed) Open.Remove(key); else Open.Add(key);

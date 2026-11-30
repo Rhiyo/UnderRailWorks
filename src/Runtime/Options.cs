@@ -152,6 +152,8 @@ public static class UnderrailOptions
                 {
                     group("Misc");
                     rows.Screenshots = TickBox(options, "1080p save screenshots", FixSettings.SaveScreenshots);
+                    // What it's for, in grey under it: the label alone doesn't say.
+                    ModOptions.Paragraph(options, page, "The picture in the save list. On screens wider or taller than 2048 pixels the game keeps only their top-left corner; this shows what a 1920x1080 screen would.", ModOptions.Quiet);
                 }
                 catch (Exception ex) { Failed("Misc", ex); }
                 };

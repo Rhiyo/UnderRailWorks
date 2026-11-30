@@ -580,9 +580,18 @@ public static class Input
     static KeyboardState now, before;
     static WeakReference lastFocus;     // the last focused control that wasn't a mod's text box
     static MouseState mouseNow, mouseBefore;
+    // Updates so far: a press is seen once per update, so code that runs more often (drawing) acts on it once.
+    internal static long Ticks;
+    // The update of the last left press, and where it was: drawing code can miss a press's one update (several updates
+    // run between two frames when the game is slow: measured 2 in a test run), so it looks for a press since the
+    // update it last drew in.
+    internal static long LeftPressTick;
+    internal static Point LeftPressAt;
     internal static void Tick()
     {
+        Ticks++;
         before = now; now = Keyboard.GetState(); mouseBefore = mouseNow; mouseNow = UiScaleFix.GetMouse();
+        if (Pressed(mouseNow, MouseButton.Left) && !Pressed(mouseBefore, MouseButton.Left)) { LeftPressTick = Ticks; LeftPressAt = new Point(mouseNow.X, mouseNow.Y); }
         // A click outside a mod's focused text box takes its focus away (the game's text fields are in modal dialogs; a box
         // on the HUD otherwise kept the keyboard after a click on the world, and no key reached the game).
         // Focus goes back to what had it before the box (the game's hotkeys arrive through the focused control: with none,
