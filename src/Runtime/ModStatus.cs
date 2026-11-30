@@ -205,7 +205,11 @@ namespace UnderRailWorks.Internal
             s.Tick(t);     // (each handler runs as its own mod)
         }
 
-        // Works' own handler, first, so mods' Ticked handlers see what ModStatus.Ticked did.
-        internal static void Install(HarmonyLib.Harmony harmony) { StatusEffects.Ticked.Add("UnderRailWorks", Ticked, HookOrder.First); }
+        // Works' own handler, first, so mods' Ticked handlers see what ModStatus.Ticked did. Added with the first
+        // ModStatus (Use), not at install: with no mod status, StatusEffects.Ticked has no handler and the tick patches
+        // return at once (tools/smoketest/passthrough.sh).
+        static bool handling;
+        internal static void Use() { if (handling) return; handling = true; StatusEffects.Ticked.Add("UnderRailWorks", Ticked, HookOrder.First); }
+        internal static void Install(HarmonyLib.Harmony harmony) { }
     }
 }

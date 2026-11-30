@@ -519,7 +519,7 @@ namespace UnderRailWorks.Internal
             {
                 var empty = Current.Where(kv => kv.Value is Dictionary<string, object> && ((Dictionary<string, object>)kv.Value).Count == 0).Select(kv => kv.Key).ToList();
                 foreach (var k in empty) Current.Remove(k);
-                // Written with or without mod data: the mods that were running, for the Load Game warning (LoadWarning).
+                // Written with mod data or with mods running: the mods that were running, for the Load Game warning (LoadWarning).
                 // Who wrote each section: installed mods their version now; a missing mod's data keeps the version it had.
                 foreach (var key in Current.Keys)
                 {
@@ -529,6 +529,9 @@ namespace UnderRailWorks.Internal
                 }
                 var versions = Versions.Where(kv => Current.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => (object)kv.Value);
                 var running = Mods.Running().Cast<object>().ToList();
+                // No mod data and no mod running: no file (a game with Works and no mods leaves the save folder as the
+                // stock game does; LoadWarning reads a missing file as "no mods").
+                if (Current.Count == 0 && running.Count == 0) { if (File.Exists(file)) File.Delete(file); return; }
                 var root = new Dictionary<string, object> { { "format", 1.0 }, { "works", FixVersion.Value }, { "mods", Current }, { "versions", versions }, { "running", running } };
                 // Through a temporary file: a crash mid-write leaves the old file whole, never a cut one.
                 var temp = file + ".tmp";

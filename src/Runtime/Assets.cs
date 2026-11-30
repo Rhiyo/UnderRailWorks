@@ -318,7 +318,11 @@ namespace UnderRailWorks.Internal
         // Puts the replacements into the game's cache (each frame until all are in, then whenever one is added).
         internal static void Apply()
         {
-            if (!dirty || !Ready() || Device == null) return;
+            if (!dirty) return;
+            // Nothing replaced: the game's cache stays the game's own (Ready swaps it for a case-insensitive copy), so
+            // with no mod replacing a texture Works leaves the game's resource manager as it is.
+            if (replaced.Count == 0) { dirty = false; return; }
+            if (!Ready() || Device == null) return;
             dirty = false;
             foreach (var kv in replaced)
             {

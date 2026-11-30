@@ -167,10 +167,10 @@ namespace UnderRailWorks
         // (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where
         // the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped.
         // Intent-level: Works' handler on Loot.Rolling adds it (into the bag, not equipped).
-        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1) { LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, Chance = chance, Count = count }); }
+        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1) { LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, Chance = chance, Count = count }); }
         // The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container
         // (rolled at its first appearance, not at its death).
-        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1) { LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, ChanceOf = chance, Count = count }); }
+        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1) { LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, ChanceOf = chance, Count = count }); }
     }
 }
 
@@ -184,6 +184,7 @@ namespace UnderRailWorks.Internal
         internal static void Forget(string mod) { foreach (var l in entries.Values) l.RemoveAll(e => e.Mod == mod); }
         internal static void Add(string mod, string store, string path, int count, bool once)
         {
+            Use();
             List<Entry> list;
             if (!entries.TryGetValue(store, out list)) entries[store] = list = new List<Entry>();
             list.Add(new Entry { Mod = mod, Path = path, Count = Math.Max(1, count), Once = once });
@@ -217,8 +218,11 @@ namespace UnderRailWorks.Internal
         {
             harmony.Patch(typeof(c8j).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(string) }, null),
                 postfix: new HarmonyLib.HarmonyMethod(typeof(StoreHooks).GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic)));
-            Stores.Restocking.Add("UnderRailWorks", Restocking, HookOrder.First);
         }
+        // Works' handler on Stores.Restocking, added with the first AddRestock / AddOnce (not at install: with none,
+        // the hook has no handler and the store read's patch returns at once; tools/smoketest/passthrough.sh).
+        static bool handling;
+        static void Use() { if (handling) return; handling = true; Stores.Restocking.Add("UnderRailWorks", Restocking, HookOrder.First); }
     }
 
     static class LootHooks
@@ -274,7 +278,10 @@ namespace UnderRailWorks.Internal
             Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(LootHooks).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
             harmony.Patch(typeof(ery).GetMethod("mx", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null), prefix: m("Before"), finalizer: m("After"));
             harmony.Patch(typeof(c9y).GetMethod("c", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), postfix: m("Rolled"));
-            Loot.Rolling.Add("UnderRailWorks", AddRules, HookOrder.First);
         }
+        // Works' handler on Loot.Rolling, added with the first Loot.Add (not at install: with no rule, the hook has no
+        // handler and the roll's patches return at once; tools/smoketest/passthrough.sh).
+        static bool handling;
+        internal static void Use() { if (handling) return; handling = true; Loot.Rolling.Add("UnderRailWorks", AddRules, HookOrder.First); }
     }
 }

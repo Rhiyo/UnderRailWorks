@@ -712,6 +712,7 @@ public static class StatusEffects
         ModScope.Leaves(mod.Id, "status effects");
         var s = new ModStatus { Owner = mod, Mod = mod.Id, Id = id, Name = name, Description = description, Icon = icon, Bonuses = bonuses ?? new StatBonus[0] };
         UnderRailWorks.Internal.ModStatusStore.Types[s.Code] = s;
+        UnderRailWorks.Internal.ModStatusStore.Use();
         return s;
     }
 
