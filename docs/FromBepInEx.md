@@ -98,7 +98,8 @@ capture worked. What has to change:
   `Microsoft.Xna.Framework.Game` / `Microsoft.Xna.Framework`. Find them with `typeof` (compile against FNA) or by
   searching every loaded assembly for the type's full name, never by assembly name.
 - **The Escape menu's free row** (between Options and Quit) is shared: a button you put there stays where you put it,
-  and Works' own mod rows go below it. With Works you can use `EscapeMenu.AddModAction` instead.
+  and Works' own mod rows go below it. With Works, use `EscapeMenu.AddModAction` (Works places it), or
+  `EscapeMenu.AddButton` to put a row right after one of the game's buttons.
 
 ## Things BepInEx users look for
 

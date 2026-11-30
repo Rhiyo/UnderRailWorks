@@ -1,13 +1,19 @@
 // UnderRailWorks: mods' buttons in the game's Escape menu (in a game: Resume, Save, Load, Export Character, Options,
-// Quit). Each mod action is a row of its own between Options and Quit, shown only while it applies:
+// Quit). Two ways in:
 //   EscapeMenu.AddModAction(this, "Co-op", OpenWindow, "Players, Give, Leave", () => Hosting || Joined);
-// Call it once, in Load. The last argument says when the button shows (null: always in a game); it's asked each time
-// the menu opens. Buttons are in the mods' load order; clicking one closes the menu and runs it.
+// is what a mod usually wants: something to do in the game being played. Works decides where mod actions go (today:
+// rows between Options and Quit), so moving them later is a change in Works, not in every mod.
+//   EscapeMenu.AddButton(this, "Quick save", QuickSave, EscapeMenu.GameButton.Save);
+// puts a row at a place of the mod's choosing: right after one of the game's buttons. AddModAction is built on it.
+// Call either once, in Load. The last argument says when the row shows (null: always in a game); it's asked each time
+// the menu opens. Clicking one closes the menu and runs it.
 // Where things go: Main menu -> Mods (which mods are on), Options -> Works (each mod's settings), Escape menu (what to
 // do in the game being played).
 // The game's side: the menu is cef; its rows are cef.a(slot, text) at a fixed pitch, slots 0-4 and 6 used, 5 free, the
-// menu sized for 7. The first button takes slot 5; each further one moves Quit down a row and the menu grows by one.
-// A row another mod put there itself (Harmony mods use the free slot too, e.g. VaultVox) stays first, ours after it.
+// menu sized for 7 (cef.a(): always those six). With rows of ours, every row is laid out again from the top at the
+// same pitch: the first added row fills the free slot's space, each further one grows the menu by a row.
+// A row another mod put there itself (Harmony mods use the free slot too, e.g. VaultVox) stays after Options, before
+// the mod actions.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,43 +23,93 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    // Mods' own buttons in the game's Escape menu, between Options and Quit.
+    // Mods' own buttons in the game's Escape menu: mod actions (AddModAction, placed by Works) and rows placed after
+    // one of the game's buttons (AddButton).
     public static class EscapeMenu
     {
-        // A mod's button in the Escape menu (EscapeMenu.AddModAction): its text and tooltip.
-        public sealed class ModAction
+        // The game's own buttons in the Escape menu, top to bottom: where EscapeMenu.AddButton puts a row after.
+        public enum GameButton
+        {
+            // Resume: the first row.
+            Resume,
+            // Save.
+            Save,
+            // Load.
+            Load,
+            // Export Character.
+            ExportCharacter,
+            // Options.
+            Options,
+            // Quit: the last of the game's rows (rows after it are the menu's last).
+            Quit,
+        }
+
+        // A mod's row in the Escape menu (EscapeMenu.AddButton): its text and tooltip.
+        public sealed class MenuButton
         {
             internal string Mod; internal Action Click; internal Func<bool> When; internal int Order;
-            // The button's text; a change shows the next time the menu opens.
+            internal GameButton After; internal bool IsAction;
+            // The row's text; a change shows the next time the menu opens.
             public string Text { get; set; }
             // Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
             public string Tooltip { get; set; }
+            internal MenuButton() { }
+        }
+
+        // A mod's action in the Escape menu (EscapeMenu.AddModAction): its text and tooltip. Where it shows is
+        // Works' choice (today a row between Options and Quit).
+        public sealed class ModAction
+        {
+            internal MenuButton Row;
+            // The action's text; a change shows the next time the menu opens.
+            public string Text { get { return Row.Text; } set { Row.Text = value; } }
+            // Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
+            public string Tooltip { get { return Row.Tooltip; } set { Row.Tooltip = value; } }
             internal ModAction() { }
         }
-        static readonly List<ModAction> actions = new List<ModAction>();
+        static readonly List<MenuButton> rows = new List<MenuButton>();
 
-        // A button for the mod between Options and Quit, shown while availableWhen says so (null: always in a game;
-        // asked each time the menu opens). Clicking it closes the menu and runs onClick. Adding the same text again
-        // replaces it. Returns it, to change its text or tooltip later. Throws ArgumentNullException without a mod.
+        // A row for the mod right after the game's button `after` (GameButton.Quit: at the bottom), shown while
+        // availableWhen says so (null: always in a game; asked each time the menu opens). Rows after the same button
+        // are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the
+        // same text again replaces it. For something to do in the game, use EscapeMenu.AddModAction instead: Works
+        // places those. Returns the row, to change its text or tooltip later. Throws ArgumentNullException without a mod.
+        [Preview("new Nov 30 2026: no mod uses it yet; EscapeMenu.AddModAction is built on it")]
+        public static MenuButton AddButton(WorksMod mod, string text, Action onClick, GameButton after, string tooltip = null, Func<bool> availableWhen = null)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            return Add(mod.Id, text, onClick, after, false, tooltip, availableWhen);
+        }
+
+        // Something the mod offers to do in the game being played, shown in the Escape menu while availableWhen says
+        // so (null: always in a game; asked each time the menu opens). Works places mod actions: today a row each
+        // between Options and Quit, after rows other mods placed after Options, in the mods' load order. Clicking it
+        // closes the menu and runs onClick. Adding the same text again replaces it. Returns it, to change its text or
+        // tooltip later. Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
         public static ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)
         {
             if (mod == null) throw new ArgumentNullException("mod");
-            var a = new ModAction { Mod = mod.Id, Text = text, Tooltip = tooltip, Click = onClick, When = availableWhen };
-            lock (actions) { actions.RemoveAll(x => x.Mod == mod.Id && x.Text == text); a.Order = actions.Count; actions.Add(a); }
-            return a;
+            return new ModAction { Row = Add(mod.Id, text, onClick, GameButton.Options, true, tooltip, availableWhen) };
         }
-        internal static void Forget(string mod) { lock (actions) actions.RemoveAll(x => x.Mod == mod); }
 
-        // The actions that apply now, in load order.
-        internal static List<ModAction> Available()
+        static MenuButton Add(string mod, string text, Action onClick, GameButton after, bool isAction, string tooltip, Func<bool> when)
         {
-            List<ModAction> all;
-            lock (actions) all = actions.ToList();
+            var b = new MenuButton { Mod = mod, Text = text, Tooltip = tooltip, Click = onClick, When = when, After = after, IsAction = isAction };
+            lock (rows) { rows.RemoveAll(x => x.Mod == mod && x.Text == text && x.IsAction == isAction); b.Order = rows.Count; rows.Add(b); }
+            return b;
+        }
+        internal static void Forget(string mod) { lock (rows) rows.RemoveAll(x => x.Mod == mod); }
+
+        // The rows that apply now, in load order (then the order added).
+        internal static List<MenuButton> Available()
+        {
+            List<MenuButton> all;
+            lock (rows) all = rows.ToList();
             return all.Where(a =>
             {
                 if (a.When == null) return true;
                 try { bool ok = false; ModScope.As(a.Mod, a.When, () => ok = a.When()); return ok; }
-                catch (Exception ex) { ModErrors.Report(a.Mod, "its Escape menu action's condition", ex); return false; }
+                catch (Exception ex) { ModErrors.Report(a.Mod, a.IsAction ? "its Escape menu action's condition" : "its Escape menu button's condition", ex); return false; }
             }).OrderBy(a => { var m = ModLoader.Find(a.Mod); return m == null ? 0 : m.LoadIndex; }).ThenBy(a => a.Order).ToList();
         }
     }
@@ -72,12 +128,11 @@ namespace UnderRailWorks.Internal
         static Point At(euz c) { return (Point)Location.GetValue(c, null); }
         static void Put(euz c, Point p) { Location.SetValue(c, p, null); }
 
-        // One open menu: the game's own rows (as cef.a() built them), Works' mod rows, and where Quit, the menu and its
-        // size were before anything moved.
-        sealed class Layout { public List<euz> Game; public List<euz> Ours = new List<euz>(); public Point QuitAt, MenuAt; public esj Size; public int Pitch; }
+        // One open menu: the game's own rows (as cef.a() built them, top to bottom), Works' mod rows (each with the row
+        // it was added with), and where the first row, the menu and its size were before anything moved.
+        sealed class Layout { public List<euz> Game; public List<KeyValuePair<euz, EscapeMenu.MenuButton>> Ours = new List<KeyValuePair<euz, EscapeMenu.MenuButton>>(); public Point TopAt, MenuAt; public esj Size; public int Pitch; }
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<cef, Layout> layouts = new System.Runtime.CompilerServices.ConditionalWeakTable<cef, Layout>();
-
-        // After the menu built its rows: the mods' buttons that apply, from the free slot on.
+        // After the menu built its rows: the mods' rows that apply, each made in the free slot, then all laid out.
         static void Built(cef __instance)
         {
             try
@@ -86,8 +141,8 @@ namespace UnderRailWorks.Internal
                 var menu = __instance;
                 layouts.Remove(menu);
                 var rows = menu.Controls.Cast<euz>().OfType<zt>().Cast<euz>().OrderBy(r => At(r).Y).ToList();     // the game's six
-                if (rows.Count < 2) return;
-                var l = new Layout { Game = rows, QuitAt = At(rows.Last()), MenuAt = At(menu), Size = menu.Size, Pitch = At(rows[1]).Y - At(rows[0]).Y };
+                if (rows.Count != 6) { Log.Write("escape menu: " + rows.Count + " rows, not the game's six: no mod buttons"); return; }
+                var l = new Layout { Game = rows, TopAt = At(rows[0]), MenuAt = At(menu), Size = menu.Size, Pitch = At(rows[1]).Y - At(rows[0]).Y };
                 layouts.Add(menu, l);
                 foreach (var action in EscapeMenu.Available())
                 {
@@ -96,11 +151,11 @@ namespace UnderRailWorks.Internal
                     row.c(new EventHandler<b25>((sender, e) =>
                     {
                         try { menu.z(); } catch (Exception ex) { Log.Write("escape menu: closing: " + ex.Message); }
-                        try { ModScope.As(a.Mod, a.Click, a.Click); } catch (Exception ex) { ModErrors.Report(a.Mod, "its Escape menu action", ex); }
+                        try { ModScope.As(a.Mod, a.Click, a.Click); } catch (Exception ex) { ModErrors.Report(a.Mod, a.IsAction ? "its Escape menu action" : "its Escape menu button", ex); }
                     }));
                     var mod = ModLoader.Find(a.Mod);
                     Ui.Tooltip(UiElement.Of(row), (string.IsNullOrEmpty(a.Tooltip) ? "" : a.Tooltip + "\n") + "From " + (mod == null ? a.Mod : mod.Name));
-                    l.Ours.Add(row);
+                    l.Ours.Add(new KeyValuePair<euz, EscapeMenu.MenuButton>(row, a));
                 }
                 Arrange(menu);
             }
@@ -108,21 +163,34 @@ namespace UnderRailWorks.Internal
         }
 
         // After the menu's constructor, last of everyone's patches: rows other code added (a Harmony mod that puts its
-        // button in the free slot, as the game's spare row invites) stay, ours go after them, Quit below all.
+        // button in the free slot, as the game's spare row invites) stay after Options, before the mod actions.
         static void Constructed(cef __instance) { try { Arrange(__instance); } catch (Exception ex) { Log.Write("escape menu: " + ex.Message); } }
 
+        // Every row from the top at the game's pitch: each game button, then the mods' rows added after it (after
+        // Options: those, then rows other code added, then the mod actions). The menu grows by a row for each row past
+        // the game's seven slots and stays centred. Nothing moves while there are no extra rows.
         static void Arrange(cef menu)
         {
             Layout l;
             if (!layouts.TryGetValue(menu, out l)) return;
-            var quit = l.Game.Last();
-            var others = menu.Controls.Cast<euz>().OfType<zt>().Cast<euz>().Where(r => !l.Game.Contains(r) && !l.Ours.Contains(r)).OrderBy(r => At(r).Y).ToList();
-            var extra = others.Concat(l.Ours).ToList();
-            if (extra.Count == 0) return;
-            int free = l.QuitAt.Y - l.Pitch;      // the free slot, between Options and Quit
-            for (int i = 0; i < extra.Count; i++) Put(extra[i], new Point(At(extra[i]).X, free + i * l.Pitch));
-            Put(quit, new Point(l.QuitAt.X, free + extra.Count * l.Pitch));
-            int was = UnderrailDropdownScroll.H(l.Size), h = was + (extra.Count - 1) * l.Pitch;
+            var ours = l.Ours.Select(p => p.Key).ToList();
+            var others = menu.Controls.Cast<euz>().OfType<zt>().Cast<euz>().Where(r => !l.Game.Contains(r) && !ours.Contains(r)).OrderBy(r => At(r).Y).ToList();
+            int extra = others.Count + ours.Count;
+            if (extra == 0) return;
+            var order = new List<euz>();
+            for (int g = 0; g < l.Game.Count; g++)
+            {
+                var after = (EscapeMenu.GameButton)g;
+                order.Add(l.Game[g]);
+                order.AddRange(l.Ours.Where(p => p.Value.After == after && !p.Value.IsAction).Select(p => p.Key));
+                if (after == EscapeMenu.GameButton.Options)
+                {
+                    order.AddRange(others);
+                    order.AddRange(l.Ours.Where(p => p.Value.IsAction).Select(p => p.Key));
+                }
+            }
+            for (int i = 0; i < order.Count; i++) Put(order[i], new Point(At(order[i]).X, l.TopAt.Y + i * l.Pitch));
+            int was = UnderrailDropdownScroll.H(l.Size), h = was + Math.Max(0, order.Count - 7) * l.Pitch;
             if (h != was)
             {
                 // As the game sizes it (cef.a: wj.a(ref height)): a whole number of the background's tiles (Classic:
@@ -133,7 +201,7 @@ namespace UnderRailWorks.Internal
             }
             menu.Size = new esj(UnderrailDropdownScroll.W(l.Size), h);
             Put(menu, new Point(l.MenuAt.X, l.MenuAt.Y - (h - was) / 2));     // stays centred where the game put it
-            if (others.Count > 0) Log.Write("escape menu: " + others.Count + " row(s) another mod added kept above the mods' buttons");
+            if (others.Count > 0) Log.Write("escape menu: " + others.Count + " row(s) another mod added kept after Options");
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

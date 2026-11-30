@@ -705,15 +705,29 @@ Values: `Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon`
 
 ## EscapeMenu  _(class, EscapeMenu.cs)_
 
-Mods' own buttons in the game's Escape menu, between Options and Quit.
+Mods' own buttons in the game's Escape menu: mod actions (AddModAction, placed by Works) and rows placed after one of the game's buttons (AddButton).
 
-- `static EscapeMenu.ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)` — A button for the mod between Options and Quit, shown while availableWhen says so (null: always in a game; asked each time the menu opens). Clicking it closes the menu and runs onClick. Adding the same text again replaces it. Returns it, to change its text or tooltip later. Throws ArgumentNullException without a mod.
+- `static EscapeMenu.MenuButton AddButton(WorksMod mod, string text, Action onClick, EscapeMenu.GameButton after, string tooltip = null, Func<bool> availableWhen = null)` **(preview)** — A row for the mod right after the game's button `after` (GameButton.Quit: at the bottom), shown while availableWhen says so (null: always in a game; asked each time the menu opens). Rows after the same button are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. For something to do in the game, use EscapeMenu.AddModAction instead: Works places those. Returns the row, to change its text or tooltip later. Throws ArgumentNullException without a mod.
+- `static EscapeMenu.ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)` — Something the mod offers to do in the game being played, shown in the Escape menu while availableWhen says so (null: always in a game; asked each time the menu opens). Works places mod actions: today a row each between Options and Quit, after rows other mods placed after Options, in the mods' load order. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. Returns it, to change its text or tooltip later. Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
+
+## EscapeMenu.GameButton  _(enum, EscapeMenu.cs)_
+
+The game's own buttons in the Escape menu, top to bottom: where EscapeMenu.AddButton puts a row after.
+
+Values: `Resume, Save, Load, ExportCharacter, Options, Quit`
+
+## EscapeMenu.MenuButton  _(class, EscapeMenu.cs)_
+
+A mod's row in the Escape menu (EscapeMenu.AddButton): its text and tooltip.
+
+- `string Text { get; set; }` — The row's text; a change shows the next time the menu opens.
+- `string Tooltip { get; set; }` — Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
 
 ## EscapeMenu.ModAction  _(class, EscapeMenu.cs)_
 
-A mod's button in the Escape menu (EscapeMenu.AddModAction): its text and tooltip.
+A mod's action in the Escape menu (EscapeMenu.AddModAction): its text and tooltip. Where it shows is Works' choice (today a row between Options and Quit).
 
-- `string Text { get; set; }` — The button's text; a change shows the next time the menu opens.
+- `string Text { get; set; }` — The action's text; a change shows the next time the menu opens.
 - `string Tooltip { get; set; }` — Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
 
 ## Exit  _(struct, World.cs)_

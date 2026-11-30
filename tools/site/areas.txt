@@ -52,7 +52,7 @@ QuestInfo, QuestState, Text, Translations, Notify
 [Interface] Building UI in the game's style, the HUD, the game's windows and menus, input.
 Ui, UiElement, UiPanel, UiWindow, UiCanvas, UiRows, UiList, UiChoice, UiSlider, UiTextBox, UiTickBox, UiDrag
 UiWorldView, UiEvents, Input, MouseButton, Interface, Hud, HudPart, HudAnchor, HudText, HudLines, HudModPart
-Windows, Window, OpenWindow, MainMenu, MainMenuPage, EscapeMenu, EscapeMenu.ModAction, UiRows.RowButton
+Windows, Window, OpenWindow, MainMenu, MainMenuPage, EscapeMenu, EscapeMenu.ModAction, EscapeMenu.MenuButton, EscapeMenu.GameButton, UiRows.RowButton
 
 [World drawing] How the world is drawn, layer by layer, and how drawing mods add to it (docs/Drawing.md).
 WorldDraw, WorldPicture, WorldView, LayerView, Layer, LayerKind, LayerSet, LayerShader, LayerRoute, PassPicture
