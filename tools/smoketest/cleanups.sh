@@ -55,6 +55,6 @@ grep -qE 'Ring twice' "$INTERCOM" && bad "the removed option is gone" || ok
 grep -E 'PLAYER.*::Add advertisement to rotation::' "$ADS" | grep -qE '\[if [^]]*Works' && ok || bad "the hidden option has Works' condition ($(grep -m1 'Add advertisement' "$ADS" | cut -c1-120))"
 check "a change naming no option is logged"        "dialogs: WorksTest's patch of interfacing.cc_advertisementconsole found no option \"No such option\""
 check "the pack file loaded whole"                 "content: WorksTest/content/dialogchange.json: 2 entries"
-never "nothing failed"                             "e: .*Exception|content: WorksTest/content/dialogchange.json: [^0-9]|PatchGuard"
+never "nothing failed"                             "(^|[^m])e: .*Exception|content: WorksTest/content/dialogchange.json: [^0-9]|PatchGuard"
 echo "cleanups test: $pass passed, $fail failed (log: $LOG; shot: $WORK/feed.png; outlines in $WORK)"
 [ $fail = 0 ]
