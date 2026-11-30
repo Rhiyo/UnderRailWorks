@@ -1,6 +1,7 @@
-// A "Fixes" tab in the game's Options, with a group (heading, rows) for each fix that is switched on. It is built at the end
-// of t1.h (where t1 builds its tabs), with t1's own row builder and dropdown factory through reflection, so it looks
-// like the game's tabs. Accept (end of t1.d) writes the values to UnderRailWorks.ini, and they apply at once: zoom
+// The Works tab in the game's Options: Works' own settings (a group per fix that is switched on) in a section built on
+// SettingsPage, as the mods' are, then the mods' sections (ModOptions). It is built at the end of t1.h (where t1 builds
+// its tabs), with t1's own row builders and dropdown factory through reflection, so it looks like the game's tabs.
+// Accept (end of t1.d) writes the values to UnderRailWorks.ini, and they apply at once: zoom
 // limits are read every frame; scale, insets and the default zoom need the interface laid out again, which is done
 // the way the game does it when Interface Size changes (bl9.b + ps.anc), after the game has applied its own options.
 using System;
@@ -30,14 +31,6 @@ public static class UnderrailOptions
 {
     const string TabName = "Works";
     internal const string TabTitle = TabName;
-    sealed class Rows
-    {
-        public oz InsetX, InsetY, ZoomDefault, ZoomMin, ZoomMax;
-        public int InsetXWas, InsetYWas;     // what the inset sliders started at (a pixel inset shows as the nearest %)
-        public cao Screenshots, Background;
-        public aw9 Scale, MaxFps;
-    }
-    static readonly ConditionalWeakTable<t1, Rows> Added = new ConditionalWeakTable<t1, Rows>();
     static bool relayout;
     static Dictionary<string, string> confirm;     // interface settings to put back unless the player keeps them
     const int ConfirmSeconds = 15;
@@ -82,8 +75,6 @@ public static class UnderrailOptions
 
     static FixChoice CurrentFps() { int f = FixSettings.MaxFps; return f > 0 ? new FixChoice(f + " FPS", f.ToString()) : new FixChoice("Unlimited", "0"); }
 
-    static FixChoice Zoom(int p) { return new FixChoice(p + "%", p.ToString()); }
-
     internal static aw9 Add(t1 options, string label, IEnumerable<FixChoice> standard, FixChoice current, FixChoice fallback)
     {
         var items = standard.ToList();
@@ -95,75 +86,120 @@ public static class UnderrailOptions
         return combo;
     }
 
-    // End of t1.h: one tab after the game's own (the tab row has no room for more): a group per fix that is switched
-    // on, then one per mod (ModOptions). Nothing to show: no tab.
+    // End of t1.h: one tab after the game's own (the tab row has no room for more): Works' own settings in a section
+    // (a group per fix that is switched on), then one per mod (ModOptions). Nothing to show: no tab.
     public static void AddTab(t1 options)
     {
         bool fixes = FixSettings.ResolutionFix || FixSettings.UiScaleFix || FixSettings.ZoomFix || FixSettings.FrameRateFix;
         if (!fixes && ModLoader.Mods.Count == 0) { UiHooks.Options(options); return; }
+        BuildTab(options, TabName, page =>
         {
-            var rows = new Rows();
-            BuildTab(options, TabName, page =>
-            {
-                // One view: Works' own settings under its heading, then each mod with settings in a section of its own.
-                Action fixRows = !fixes ? (Action)null : () =>
-                {
-                bool first = true;
-                Action<string> group = title =>
-                {
-                    if (!first) SeparatorRow(options);
-                    HeadingRow(options, title);
-                    first = false;
-                };
-                if (FixSettings.UiScaleFix)
-                try
-                {
-                    group("Interface");
-                    rows.Scale = Add(options, "Interface scale", new[] { new FixChoice("Auto", "auto") }.Concat(new[] { 100, 125, 150, 175, 200, 250, 300 }.Select(p => new FixChoice(p + "%", p.ToString()))),
-                        CurrentScale(), new FixChoice("Auto", "auto"));
-                    rows.InsetXWas = InsetPercent(FixSettings.UiInsetX, true);
-                    rows.InsetYWas = InsetPercent(FixSettings.UiInsetY, false);
-                    rows.InsetX = SliderRow(options, page, "underrailfix.insetX", "Interface inset, sides", rows.InsetXWas, 0, 50, 5);
-                    rows.InsetY = SliderRow(options, page, "underrailfix.insetY", "Interface inset, top and bottom", rows.InsetYWas, 0, 50, 5);
-                    rows.Background = TickBox(options, "Show whole menu backgrounds", FixSettings.BackgroundFit);
-                }
-                catch (Exception ex) { Failed("Interface", ex); }
-                if (FixSettings.ZoomFix)
-                try
-                {
-                    group("Zoom");
-                    rows.ZoomDefault = SliderRow(options, page, "underrailfix.zoomDefault", "Default zoom", FixSettings.ZoomDefault, 25, 400, 25);
-                    rows.ZoomMin = SliderRow(options, page, "underrailfix.zoomMin", "Zoom out limit", FixSettings.ZoomMin, 25, 400, 25);
-                    rows.ZoomMax = SliderRow(options, page, "underrailfix.zoomMax", "Zoom in limit", FixSettings.ZoomMax, 25, 400, 25);
-                }
-                catch (Exception ex) { Failed("Zoom", ex); }
-                if (FixSettings.FrameRateFix)
-                try
-                {
-                    group("Frame rate");
-                    var caps = new[] { new FixChoice("Unlimited", "0") }.Concat(new[] { 30, 60, 120, 144, 165, 240 }.Select(f => new FixChoice(f + " FPS", f.ToString()))).ToList();
-                    rows.MaxFps = Add(options, "Frame rate cap", caps, CurrentFps(), caps[0]);
-                }
-                catch (Exception ex) { Failed("Frame rate", ex); }
-                // The rest, last: the save screenshot option belongs to the Resolution group (its switch), which has no
-                // other rows in game.
-                if (FixSettings.ResolutionFix)
-                try
-                {
-                    group("Misc");
-                    rows.Screenshots = TickBox(options, "1080p save screenshots", FixSettings.SaveScreenshots);
-                    // What it's for, in grey under it: the label alone doesn't say.
-                    ModOptions.Paragraph(options, page, "The picture in the save list. On screens wider or taller than 2048 pixels the game keeps only their top-left corner; this shows what a 1920x1080 screen would.", ModOptions.Quiet);
-                }
-                catch (Exception ex) { Failed("Misc", ex); }
-                };
-                ModOptions.ListView(options, page, fixRows);
-                return null;
-            });
-            Added.Remove(options);
-            Added.Add(options, rows);
-        }
+            ModOptions.ListView(options, page, fixes ? (Action<SettingsPage>)WorksRows : null, WorksStore.Get, WorksStore.Set, WorksStore.Accepted);
+            return null;
+        });
         UiHooks.Options(options);
+    }
+
+    // Works' own settings, on SettingsPage as a mod's are: the page reads and writes UnderRailWorks.ini through WorksStore,
+    // which turns the ini's forms into what the rows show and back (a pixel inset as a %, "auto" scale).
+    static void WorksRows(SettingsPage p)
+    {
+        bool first = true;
+        Action<string> group = title =>
+        {
+            if (!first) p.Separator();
+            p.Heading(title);
+            first = false;
+        };
+        if (FixSettings.UiScaleFix)
+        try
+        {
+            group("Interface");
+            var scales = new[] { new FixChoice("Auto", "auto") }.Concat(new[] { 100, 125, 150, 175, 200, 250, 300 }.Select(v => new FixChoice(v + "%", v.ToString()))).ToList();
+            var scale = CurrentScale();
+            if (!scales.Contains(scale)) scales.Add(scale);     // a valid ini value the list doesn't have
+            p.Choice("UiScale", "Interface scale", scales.Select(c => c.Text).ToArray(), scales.Select(c => c.Value).ToArray(), scale.Value);
+            p.Slider("UiInsetX", "Interface inset, sides", 0, 50, 5, 0);
+            p.Slider("UiInsetY", "Interface inset, top and bottom", 0, 50, 5, 0);
+            p.Toggle("BackgroundFit", "Show whole menu backgrounds", false);
+        }
+        catch (Exception ex) { Failed("Interface", ex); }
+        if (FixSettings.ZoomFix)
+        try
+        {
+            group("Zoom");
+            p.Slider("ZoomDefault", "Default zoom", 25, 400, 25, FixSettings.ZoomDefault);
+            p.Slider("ZoomMin", "Zoom out limit", 25, 400, 25, FixSettings.ZoomMin);
+            p.Slider("ZoomMax", "Zoom in limit", 25, 400, 25, FixSettings.ZoomMax);
+        }
+        catch (Exception ex) { Failed("Zoom", ex); }
+        if (FixSettings.FrameRateFix)
+        try
+        {
+            group("Frame rate");
+            var caps = new[] { new FixChoice("Unlimited", "0") }.Concat(new[] { 30, 60, 120, 144, 165, 240 }.Select(f => new FixChoice(f + " FPS", f.ToString()))).ToList();
+            var cap = CurrentFps();
+            if (!caps.Contains(cap)) caps.Add(cap);
+            p.Choice("MaxFps", "Frame rate cap", caps.Select(c => c.Text).ToArray(), caps.Select(c => c.Value).ToArray(), cap.Value);
+        }
+        catch (Exception ex) { Failed("Frame rate", ex); }
+        // The rest, last: the save screenshot option belongs to the Resolution group (its switch), which has no other
+        // rows in game.
+        if (FixSettings.ResolutionFix)
+        try
+        {
+            group("Misc");
+            p.Toggle("SaveScreenshots", "1080p save screenshots", true);
+            // What it's for, in grey under it: the label alone doesn't say.
+            p.Note("The picture in the save list. On screens wider or taller than 2048 pixels the game keeps only their top-left corner; this shows what a 1920x1080 screen would.");
+        }
+        catch (Exception ex) { Failed("Misc", ex); }
+    }
+
+    // UnderRailWorks.ini as Works' settings rows see it: each key in the form its row shows (Get), and a row's value
+    // written back in the ini's form (Set). Accepted runs after Accept wrote the changed rows.
+    static class WorksStore
+    {
+        static readonly string[] Interface = { "UiScale", "UiInsetX", "UiInsetY" };
+        static Dictionary<string, string> before;     // the interface keys as they were before this Accept changed one
+        static readonly HashSet<string> changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        internal static string Get(string key)
+        {
+            switch (key)
+            {
+                case "UiScale": return CurrentScale().Value;
+                case "UiInsetX": return InsetPercent(FixSettings.UiInsetX, true).ToString(CultureInfo.InvariantCulture);
+                case "UiInsetY": return InsetPercent(FixSettings.UiInsetY, false).ToString(CultureInfo.InvariantCulture);
+                case "BackgroundFit": return FixSettings.BackgroundFit ? "1" : "0";
+                case "SaveScreenshots": return FixSettings.SaveScreenshots ? "1" : "0";
+                case "ZoomDefault": return FixSettings.ZoomDefault.ToString(CultureInfo.InvariantCulture);
+                case "ZoomMin": return FixSettings.ZoomMin.ToString(CultureInfo.InvariantCulture);
+                case "ZoomMax": return FixSettings.ZoomMax.ToString(CultureInfo.InvariantCulture);
+                case "MaxFps": return CurrentFps().Value;
+                default: return FixSettings.Raw(key);
+            }
+        }
+
+        // Only rows the player changed get here (a slider only when moved: a pixel inset, or a 75 % one the slider
+        // can't show, stays as it is otherwise).
+        internal static void Set(string key, string value)
+        {
+            if (key == "UiInsetX" || key == "UiInsetY") value = value == "0" ? "0" : value + "%";
+            if (before == null && Interface.Contains(key)) before = Interface.ToDictionary(k => k, k => FixSettings.Raw(k) ?? "");
+            FixSettings.SetValue(key, value);
+            changed.Add(key);
+            Log.Write("options: " + key + "=" + value);
+        }
+
+        internal static void Accepted()
+        {
+            // Interface scale and insets can leave the menus hard to use, so they are confirmed (see Applied).
+            if (before != null) { confirm = before; relayout = true; before = null; }
+            if (changed.Contains("BackgroundFit") || changed.Contains("ZoomDefault")) relayout = true;     // backgrounds rebuilt / the zoom set again; no confirmation needed
+            if (changed.Contains("MaxFps")) FrameRate.Reapply();     // applies at once
+            changed.Clear();     // SaveScreenshots is used at the next save; the zoom limits are read every frame
+        }
     }
 
     // A tab after the game's own: rows are added by build with t1's own row builders, then the tab scrolls. build
@@ -273,14 +309,6 @@ public static class UnderrailOptions
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<oz, object> SliderStart = new System.Runtime.CompilerServices.ConditionalWeakTable<oz, object>();
     internal static bool Moved(oz slider) { object start; return slider != null && (!SliderStart.TryGetValue(slider, out start) || (int)start != slider.l()); }
 
-    static bool WriteSlider(oz slider, string key, int current)
-    {
-        if (!Moved(slider)) return false;
-        FixSettings.SetValue(key, slider.l().ToString());
-        Log.Write("options: " + key + "=" + slider.l());
-        return true;
-    }
-
     // The game's key-capture field (cbx's ek3, as a row of the Controls tab builds it for a Hotkey: its style, size and
     // key d1o.a(hotkey)), taken out of the row it was built in (the row's own label isn't wanted). Its events go to that
     // row, which has no listeners: the Controls tab's conflict question isn't asked.
@@ -304,14 +332,6 @@ public static class UnderrailOptions
         return box;
     }
 
-    static bool WriteTick(cao box, string key, bool current)
-    {
-        if (box == null || box.Checked == current) return false;
-        FixSettings.SetValue(key, box.Checked ? "1" : "0");
-        Log.Write("options: " + key + "=" + (box.Checked ? "1" : "0"));
-        return true;
-    }
-
     // An inset as a whole percentage of the screen (a pixel value as the nearest one).
     static int InsetPercent(string text, bool sides)
     {
@@ -322,15 +342,6 @@ public static class UnderrailOptions
         int px, screen = sides ? UiScaleFix.ScreenWidth : UiScaleFix.ScreenHeight;
         if (choice.Value.EndsWith("px") && int.TryParse(choice.Value.Substring(0, choice.Value.Length - 2), out px) && screen > 0) return (int)Math.Round(px * 100.0 / screen);
         return 0;
-    }
-
-    // Only when the slider was moved: a pixel inset in the ini stays as it is otherwise.
-    static bool WriteInset(oz slider, int was, string key)
-    {
-        if (!Moved(slider)) return false;
-        FixSettings.SetValue(key, slider.l() == 0 ? "0" : slider.l() + "%");
-        Log.Write("options: " + key + "=" + slider.l() + "%");
-        return true;
     }
 
     static void AlignSlider(cvh page, oz slider)
@@ -374,38 +385,8 @@ public static class UnderrailOptions
         Log.Write("options: the " + what + " rows failed: " + ex);
     }
 
-    // End of t1.d (Accept saves the options): write what changed.
-    public static void Save(t1 options)
-    {
-        ModOptions.Save(options);
-        Rows rows;
-        if (!Added.TryGetValue(options, out rows)) return;
-        try
-        {
-            // Interface scale and insets can leave the menus hard to use, so they are confirmed (see Applied).
-            var before = new[] { "UiScale", "UiInsetX", "UiInsetY" }.ToDictionary(k => k, k => FixSettings.Raw(k) ?? "");
-            bool ui = Write(rows.Scale, "UiScale", CurrentScale());
-            ui |= WriteInset(rows.InsetX, rows.InsetXWas, "UiInsetX");
-            ui |= WriteInset(rows.InsetY, rows.InsetYWas, "UiInsetY");
-            if (ui) { confirm = before; relayout = true; }
-            WriteTick(rows.Screenshots, "SaveScreenshots", FixSettings.SaveScreenshots);     // used at the next save
-            relayout |= WriteTick(rows.Background, "BackgroundFit", FixSettings.BackgroundFit);     // only rebuilds the backgrounds; no confirmation needed
-            relayout |= WriteSlider(rows.ZoomDefault, "ZoomDefault", FixSettings.ZoomDefault);
-            WriteSlider(rows.ZoomMin, "ZoomMin", FixSettings.ZoomMin);
-            WriteSlider(rows.ZoomMax, "ZoomMax", FixSettings.ZoomMax);
-            if (Write(rows.MaxFps, "MaxFps", CurrentFps())) FrameRate.Reapply();     // applies at once
-        }
-        catch (Exception ex) { Log.Write("saving UnderRailWorks options failed: " + ex); }
-    }
-
-    static bool Write(aw9 combo, string key, FixChoice current)
-    {
-        var chosen = combo == null ? null : combo.l() as FixChoice;
-        if (chosen == null || chosen.Equals(current)) return false;
-        FixSettings.SetValue(key, chosen.Value);
-        Log.Write("options: " + key + "=" + chosen.Value);
-        return true;
-    }
+    // End of t1.d (Accept saves the options): write what changed (Works' own section and the mods', ModOptions.Save).
+    public static void Save(t1 options) { ModOptions.Save(options); }
 
     // End of d6f.a(ls) (the game applying its options after Accept): lay the interface out again if needed.
     public static void Applied()

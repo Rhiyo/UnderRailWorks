@@ -1,9 +1,8 @@
-// UnderRailWorks: the Mods tab in the game's Options: settings only. View 0 lists Works' engine fixes and a button per
-// loaded mod with settings; each mod's settings, and Works' own engine fixes, are views of their own with a Back button
-// (TabScroll shows one view at a time). Switching mods on and off, their order and profiles are on the main menu's Mods
-// screen (ModManager.cs). A mod describes its settings with a ModConfig class, or row by row with SettingsPage
-// (toggles, choices, sliders, text fields, buttons, subsections, folding sections, rows of its own UiElements); ModConfig
-// builds its rows on SettingsPage. Accept writes changed values to its settings.ini and calls its accepted callback.
+// UnderRailWorks: the Works tab in the game's Options: settings only. A folding section for Works' own settings (built
+// on SettingsPage over UnderRailWorks.ini, Options.cs), then one per loaded mod with settings. Switching mods on and off,
+// their order and profiles are on the main menu's Mods screen (ModManager.cs). A mod describes its settings with a
+// ModConfig class, or row by row with SettingsPage (toggles, choices, sliders, text fields, buttons, subsections,
+// folding sections, rows of its own UiElements); ModConfig builds its rows on SettingsPage. Accept writes changed values to its settings.ini and calls its accepted callback.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,8 +30,13 @@ public sealed class SettingsPage
 {
     internal readonly t1 Options;
     internal readonly cvh Page;
-    internal readonly ModSettings Settings;
+    // Where the rows' values come from and Accept writes them: the mod's settings.ini, or UnderRailWorks.ini for Works'
+    // own section (Options.cs). Values are in the store's text form ("1"/"0", a choice's value, a number, text).
+    readonly Func<string, string> read;
+    readonly Action<string, string> write;
     readonly string mod;
+    // Works' own section: its sliders show their value with "%" (a mod's show the plain number).
+    internal bool PercentSliders;
     int subsectionFrom = -1;
 
     // Adds a settings page for mod in Options -> Works, in the mod's section (titled with its name, closed until
@@ -178,8 +182,10 @@ public sealed class SettingsPage
     }
 
     internal SettingsPage(t1 options, cvh page, ModSettings settings, string mod)
+        : this(options, page, mod, settings.Get, (k, v) => { settings.Set(k, v); Log.Write("mods: " + mod + ": " + k + "=" + v); }) { }
+    internal SettingsPage(t1 options, cvh page, string owner, Func<string, string> read, Action<string, string> write)
     {
-        Options = options; Page = page; Settings = settings; this.mod = mod;
+        Options = options; Page = page; mod = owner; this.read = read; this.write = write;
     }
 
     void EndSubsection()
@@ -205,7 +211,7 @@ public sealed class SettingsPage
     // missing; Accept writes "1" or "0".
     public void Toggle(string key, string label, bool fallback)
     {
-        bool v = Settings.Bool(key, fallback);
+        bool v = ModSettings.ParseBool(read(key), fallback);
         BeginRow();
         var box = UnderrailOptions.TickBox(Options, label, v);
         bindings.Add(new Tick { Key = key, Was = v ? "1" : "0", Box = box });
@@ -218,7 +224,7 @@ public sealed class SettingsPage
     public void Choice(string key, string label, string[] texts, string[] values, string fallback)
     {
         var items = texts.Select((t, i) => new FixChoice(t, values[i])).ToList();
-        string v = Settings.Get(key);
+        string v = read(key);
         if (v == null || !items.Any(i => i.Value.Equals(v, StringComparison.OrdinalIgnoreCase))) v = fallback;
         if (items.Count == 0) return;
         var current = items.FirstOrDefault(i => i.Value.Equals(v, StringComparison.OrdinalIgnoreCase)) ?? items[0];     // a default that isn't one of them (an enum field left at 0)
@@ -232,9 +238,9 @@ public sealed class SettingsPage
     // fallback when missing. Accept writes it only when the slider was moved.
     public void Slider(string key, string label, int min, int max, int step, int fallback)
     {
-        int v = Settings.Int(key, fallback, min, max);
+        int v = ModSettings.ParseInt(read(key), fallback, min, max);
         BeginRow();
-        var slider = UnderrailOptions.SliderRow(Options, Page, "works." + mod + "." + key, label, v, min, max, step, false);
+        var slider = UnderrailOptions.SliderRow(Options, Page, "works." + mod + "." + key, label, v, min, max, step, PercentSliders);
         if (slider != null) bindings.Add(new Slide { Key = key, Was = v.ToString(System.Globalization.CultureInfo.InvariantCulture), Slider = slider });
         EndRow(key, slider);
     }
@@ -246,7 +252,7 @@ public sealed class SettingsPage
     {
         if (step <= 0) step = 0.1;
         double v = fallback; double parsed;
-        var raw = Settings.Get(key);
+        var raw = read(key);
         if (raw != null && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed)) v = Math.Max(min, Math.Min(max, parsed));
         BeginRow();
         var slider = UnderrailOptions.SliderRow(Options, Page, "works." + mod + "." + key, label, (int)Math.Round(v / step), (int)Math.Round(min / step), (int)Math.Round(max / step), 1,
@@ -268,7 +274,7 @@ public sealed class SettingsPage
     // Accept writes what it holds.
     public void TextField(string key, string label, string fallback, int maxLength = 100)
     {
-        string v = Settings.Get(key) ?? fallback ?? "";
+        string v = read(key) ?? fallback ?? "";
         var box = Ui.TextBox(360, maxLength);
         box.Text = v;
         bindings.Add(new Typed { Key = key, Was = box.Text, Box = box });
@@ -362,7 +368,12 @@ public sealed class SettingsPage
     // Button whose values were defaults already).
     public void MarkChanged() { Touched = true; }
 
-    // Accept: the changed values into the mod's settings.ini.
+    // A line under the rows before it (Works' own section: the game's options separator).
+    internal void Separator() { EndSubsection(); UnderrailOptions.SeparatorRow(Options); }
+    // A note in grey across the page's width, wrapped over as many lines as it needs (Works' own section).
+    internal void Note(string text) { ModOptions.Paragraph(Options, Page, text, ModOptions.Quiet); }
+
+    // Accept: the changed values into the store (the mod's settings.ini).
     internal bool Save()
     {
         bool changed = false;
@@ -372,8 +383,7 @@ public sealed class SettingsPage
             if (v == null || v == b.Was) continue;
             var capture = b as Capture;
             if (capture != null) { Keybinds.Set(capture.Bind, capture.Field.s(), true); changed = true; continue; }
-            Settings.Set(b.Key, v);
-            Log.Write("mods: " + mod + ": " + b.Key + "=" + v);
+            write(b.Key, v);
             changed = true;
         }
         return changed;
@@ -504,10 +514,13 @@ static class ModOptions
 
     static void Gap(t1 options, int px) { UnderrailOptions.SetRowY(options, UnderrailOptions.RowY(options) + px); }
 
-    // The whole tab: Works' own settings in a Works settings section under its heading (fixes: their rows, from
-    // Options.AddTab), then a Mod settings heading and a section per loaded mod with settings, in load order, closed until its title is clicked (sections stay as the
-    // player left them while the game runs).
-    internal static void ListView(t1 options, cvh page, Action fixes)
+    // The owner name of Works' own section's page (its rows' slider keys, errors, the Tick lists).
+    internal const string WorksOwner = "UnderRailWorks";
+    // The whole tab: Works' own settings in a Works settings section under its heading (works: their rows, from
+    // Options.AddTab, on a SettingsPage over worksRead / worksWrite, worksAccepted after Accept wrote them; null: no
+    // section), then a Mod settings heading and a section per loaded mod with settings, in load order, closed until its
+    // title is clicked (sections stay as the player left them while the game runs).
+    internal static void ListView(t1 options, cvh page, Action<SettingsPage> works, Func<string, string> worksRead, Action<string, string> worksWrite, Action worksAccepted)
     {
         var tab = new Tab { Page = page };
         Tabs.Remove(options);
@@ -517,7 +530,15 @@ static class ModOptions
 
         // Works' own settings fold away as a section too (Sean, Nov 30 2026: both parts matter, so both show at the top).
         UnderrailOptions.HeadingRow(options, "UnderRailWorks " + FixVersion.Value);
-        if (fixes != null) Section(options, page, "Works settings", null, "works:engine", fixes);
+        if (works != null) Section(options, page, "Works settings", null, "works:engine", () =>
+        {
+            // Built on SettingsPage as a mod's section is, on UnderRailWorks.ini instead of a settings.ini.
+            var worksPage = new SettingsPage(options, page, WorksOwner, worksRead, worksWrite) { PercentSliders = true };
+            try { works(worksPage); }
+            catch (Exception ex) { Log.Write("options: Works settings rows failed: " + ex); }
+            worksPage.Finish();
+            tab.Pages.Add(new Built { Mod = WorksOwner, Entry = new Entry { Changed = worksAccepted, Config = true }, Page = worksPage });
+        });
         Gap(options, 6);
         UnderrailOptions.SeparatorRow(options);
         UnderrailOptions.HeadingRow(options, "Mod settings");

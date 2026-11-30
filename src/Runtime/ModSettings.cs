@@ -78,21 +78,24 @@ public sealed class ModSettings
     public IList<string> Keys { get { return values.Keys.ToList(); } }
 
     // key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
-    public bool Bool(string key, bool fallback)
+    public bool Bool(string key, bool fallback) { return ParseBool(Get(key), fallback); }
+    // Bool's and Int's reading of a value (also for SettingsPage rows on another store).
+    internal static bool ParseBool(string value, bool fallback)
     {
-        string v = (Get(key) ?? "").Trim().ToLowerInvariant();
+        string v = (value ?? "").Trim().ToLowerInvariant();
         if (v == "1" || v == "on" || v == "true") return true;
         if (v == "0" || v == "off" || v == "false") return false;
         return fallback;
     }
+    internal static int ParseInt(string value, int fallback, int min, int max)
+    {
+        int n;
+        return int.TryParse((value ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
+    }
 
     // key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them)
     // when missing or not a number.
-    public int Int(string key, int fallback, int min, int max)
-    {
-        int n;
-        return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
-    }
+    public int Int(string key, int fallback, int min, int max) { return ParseInt(Get(key), fallback, min, max); }
 
     // Changes the value now and in the file (its "key=" line, however spaced, or a new line at the end; other lines and
     // comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig
