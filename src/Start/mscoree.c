@@ -4,14 +4,18 @@
  * GE-Proton 11, Valve's Proton 10.0 and 11.0; no launch option needed). For underrail.exe with UnderRailWorks'
  * launcher next to it, it starts the launcher instead (the same command-line arguments, the game folder as working
  * folder), waits for it and exits with its exit code: Steam sees the game running the whole time. Other programs (Works'
- * Steam helper, ...): Wine's own mscoree. underrail.exe without the launcher (Works removed, this file left behind):
- * a message saying to delete this file, as Wine Mono can't run the game from here (it looks for its class library in
- * the wrong place when loaded through this file, measured). No game file is changed.
+ * Steam helper, ...): Wine's own mscoree.
+ * The stock game instead (no Works): with --vanilla on the command line (a mod manager's "start vanilla"), or when
+ * there is no launcher (a mod manager left these files in the game folder and the game was started from Steam, or Works
+ * was removed but this file wasn't). Wine Mono can't run the game from here (loaded through this file it looks for its
+ * class library in the wrong place, measured), so underrail.exe is started again with WINEDLLOVERRIDES naming Wine's
+ * builtin mscoree for that process, which then never loads this file. No game file is changed.
  * --works-root <folder> on the command line: the launcher in that folder (a mod manager's profile) instead of the game
  * folder's; the game folder goes to it as UNDERRAILWORKS_GAME_DIR.
  * Built with i686-w64-mingw32-gcc (the game is a 32-bit program). */
 #include <windows.h>
 #include <wchar.h>
+#include <psapi.h>
 
 typedef int (WINAPI *CorExeMain)(void);
 
@@ -40,6 +44,99 @@ static int run_builtin(void)
     CorExeMain main = real ? (CorExeMain)GetProcAddress(real, "_CorExeMain") : NULL;
     if (!main) { MessageBoxW(NULL, L"UnderRailWorks: Wine's mscoree.dll couldn't be loaded.", L"UnderRailWorks", MB_ICONERROR); return 1; }
     return main();
+}
+
+/* Starts exe with the command line cmd in dir; FALSE: it couldn't be started. */
+static BOOL start(const wchar_t *exe, wchar_t *cmd, const wchar_t *dir, PROCESS_INFORMATION *pi)
+{
+    STARTUPINFOW si;
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(pi, sizeof *pi);
+    return CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, pi);
+}
+
+/* Waits for the process to end and returns its exit code (the caller exits with it: Steam sees the game running the
+ * whole time). */
+static int wait_for(PROCESS_INFORMATION *pi)
+{
+    WaitForSingleObject(pi->hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi->hProcess, &code);
+    CloseHandle(pi->hThread); CloseHandle(pi->hProcess);
+    return (int)code;
+}
+
+/* The process has a module named mscoree.dll loaded (Wine's, as this file is out of the way while it starts). */
+static BOOL has_mscoree(HANDLE process)
+{
+    HMODULE mods[512]; DWORD bytes = 0;
+    if (!K32EnumProcessModules(process, mods, sizeof mods, &bytes)) return FALSE;
+    for (DWORD i = 0; i < bytes / sizeof(HMODULE) && i < 512; i++)
+    {
+        wchar_t name[MAX_PATH];
+        if (K32GetModuleBaseNameW(process, mods[i], name, MAX_PATH) && _wcsicmp(name, L"mscoree.dll") == 0) return TRUE;
+    }
+    return FALSE;
+}
+
+static HINSTANCE self;     /* this DLL (DllMain) */
+
+/* The stock game, without Works: underrail.exe started again while this file is moved aside (renamed
+ * mscoree.dll.stock), so Wine gives that process its own mscoree; put back as soon as the game has loaded it (or after
+ * 60 s, or when the game ended), so the game folder is as it was. (Wine reads WINEDLLOVERRIDES for a new process from
+ * the environment it was started with, not from the Windows environment passed to it: an override set here doesn't
+ * reach the game, measured.) UNDERRAILWORKS_STOCK marks that process: should this file be loaded there anyway, it says
+ * so instead of starting the game again and again. */
+static int run_stock(const wchar_t *exe, const wchar_t *dir, const wchar_t *why)
+{
+    static const wchar_t fail[] = L"UnderRailWorks: the game couldn't be started without Works.\n\nTo play without Works, move mscoree.dll, underrail.exe.config and UnderRailWorks.Start.dll out of the game folder.";
+    if (GetEnvironmentVariableW(L"UNDERRAILWORKS_STOCK", NULL, 0) > 0)
+    {
+        note(L"the stock game couldn't be started: Wine loaded this mscoree.dll again%ls", L"", 0);
+        MessageBoxW(NULL, fail, L"UnderRailWorks", MB_ICONERROR);
+        return 1;
+    }
+    note(L"starting the stock game (%ls)", why, 0);
+    wchar_t me[MAX_PATH], aside[MAX_PATH + 8];
+    if (!GetModuleFileNameW(self, me, MAX_PATH)) return 1;
+    _snwprintf(aside, MAX_PATH + 8, L"%ls.stock", me); aside[MAX_PATH + 7] = 0;
+    if (!MoveFileExW(me, aside, MOVEFILE_REPLACE_EXISTING))
+    {
+        DWORD err = GetLastError();
+        note(L"couldn't move %ls aside (error %lu)", me, err);
+        MessageBoxW(NULL, fail, L"UnderRailWorks", MB_ICONERROR);
+        return 1;
+    }
+    SetEnvironmentVariableW(L"UNDERRAILWORKS_STOCK", L"1");
+    const wchar_t *line = GetCommandLineW();
+    wchar_t *cmd = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, (wcslen(line) + 1) * sizeof(wchar_t));
+    PROCESS_INFORMATION pi;
+    BOOL started = cmd && (wcscpy(cmd, line), start(exe, cmd, dir, &pi));
+    DWORD err = GetLastError();
+    if (started)
+        for (int i = 0; i < 600 && !has_mscoree(pi.hProcess); i++)
+            if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) break;
+    if (!MoveFileExW(aside, me, MOVEFILE_REPLACE_EXISTING)) note(L"couldn't put %ls back", me, 0);
+    if (!started)
+    {
+        note(L"the stock game couldn't be started%ls (error %lu)", L"", err);
+        MessageBoxW(NULL, fail, L"UnderRailWorks", MB_ICONERROR);
+        return 1;
+    }
+    int code = wait_for(&pi);
+    ExitProcess((UINT)code);
+    return code;
+}
+
+/* --vanilla on the command line (as its own argument): the stock game, as a mod manager's "start vanilla" asks. */
+static int vanilla(const wchar_t *args)
+{
+    for (const wchar_t *p = wcsstr(args, L"--vanilla"); p; p = wcsstr(p + 1, L"--vanilla"))
+    {
+        int starts = p == args || p[-1] == L' ' || p[-1] == L'\t' || p[-1] == L'"';
+        wchar_t after = p[9];
+        if (starts && (after == 0 || after == L' ' || after == L'\t' || after == L'"')) return 1;
+    }
+    return 0;
 }
 
 /* The command line after the program's own name (quoted or not). */
@@ -79,36 +176,32 @@ __declspec(dllexport) int WINAPI _CorExeMain(void)
     const wchar_t *name = slash + 1;
     if (_wcsicmp(name, L"underrail.exe") != 0) return run_builtin();
     *slash = 0;
+    const wchar_t *rest = args_after_program(GetCommandLineW());
+    if (vanilla(rest)) return run_stock(exe, dir, L"--vanilla");
     wchar_t root[MAX_PATH];
     if (!works_root(GetCommandLineW(), root, MAX_PATH)) wcscpy(root, dir);
     _snwprintf(launcher, MAX_PATH, L"%ls\\UnderRailLauncher.exe", root);
     if (GetFileAttributesW(launcher) == INVALID_FILE_ATTRIBUTES)
     {
-        note(L"no UnderRailLauncher.exe in %ls: Works was removed but this mscoree.dll wasn't", root, 0);
-        MessageBoxW(NULL, L"UnderRailWorks isn't installed here any more, but its file mscoree.dll is still in the game folder.\n\nDelete mscoree.dll (and underrail.exe.config, UnderRailWorks.Start.dll) from the game folder to play without Works.", L"UnderRailWorks", MB_ICONINFORMATION);
-        return 1;
+        note(L"no UnderRailLauncher.exe in %ls (Works not here: a mod manager's files, or Works removed but this mscoree.dll wasn't)", root, 0);
+        return run_stock(exe, dir, L"no launcher");
     }
 
-    const wchar_t *rest = args_after_program(GetCommandLineW());
     size_t len = wcslen(launcher) + wcslen(rest) + 4;
     wchar_t *cmd = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, len * sizeof(wchar_t));
     if (!cmd) return run_builtin();
     _snwprintf(cmd, len, L"\"%ls\" %ls", launcher, rest);
 
     SetEnvironmentVariableW(L"UNDERRAILWORKS_GAME_DIR", dir);     /* the launcher (in root) runs the game from here */
-    STARTUPINFOW si; PROCESS_INFORMATION pi;
-    ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
-    if (!CreateProcessW(launcher, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
+    PROCESS_INFORMATION pi;
+    if (!start(launcher, cmd, dir, &pi))
     {
         MessageBoxW(NULL, L"UnderRailWorks: its launcher (UnderRailLauncher.exe) couldn't be started.", L"UnderRailWorks", MB_ICONERROR);
         return 1;
     }
-    WaitForSingleObject(pi.hProcess, INFINITE);
-    DWORD code = 1;
-    GetExitCodeProcess(pi.hProcess, &code);
-    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    ExitProcess(code);
-    return (int)code;
+    int code = wait_for(&pi);
+    ExitProcess((UINT)code);
+    return code;
 }
 
-BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID reserved) { (void)h; (void)reason; (void)reserved; return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID reserved) { (void)reserved; if (reason == DLL_PROCESS_ATTACH) self = h; return TRUE; }

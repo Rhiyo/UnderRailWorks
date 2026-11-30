@@ -10,6 +10,9 @@
 #   UnderRailWorks: the release folder's contents at the root (as players copy them into the game folder).
 #   A mod: its folder's contents at the root (mod.json among them; players extract it into Mods/<Name>/, and a mod
 #   manager's mods folder takes one package per folder). Dependencies: UnderRailWorks, and each mod.json "requires".
+# Mod managers (r2modman, Gale; the "underrailworks" loader, tools/thunderstore/README.md) put UnderRailWorks into
+# <profile>/UnderRailWorks with its start files at the profile's root (copied into the game folder at each start) and
+# each mod into <profile>/mods/<Team>-<Name>/: so every mod.json must name its "id" (the folder's name isn't it there).
 # Nothing is uploaded: that is done on thunderstore.io (or with its CLI) under the team's account.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -54,6 +57,9 @@ pkg, name, version, team, works, site, short = sys.argv[1:8]
 mod = json.load(open(os.path.join(pkg, "mod.json"))) if os.path.exists(os.path.join(pkg, "mod.json")) else None
 desc = short or (mod or {}).get("description", "")
 if len(desc) > 250: sys.exit(f"{name}: description over 250 characters; add a short one in package.sh")
+# A mod manager names the mod's folder <Team>-<Name>: without "id" in mod.json that would become its id (settings,
+# saves, other mods' "requires" all use the id).
+if mod is not None and not mod.get("id"): sys.exit(f"{name}: mod.json has no \"id\" (a mod manager's folder name would become its id)")
 deps = []
 if mod is not None:
     deps.append(f"{team}-UnderRailWorks-{works}")
@@ -72,6 +78,9 @@ if mod is None:
 
 {desc}
 
+## Install with a mod manager
+In a mod manager that supports UnderRail (r2modman, Gale, the Thunderstore Mod Manager): pick UnderRail, install the mods you want (this comes with them), and start the game from the manager ("Start modded"). "Start vanilla" there, or starting from Steam, plays the unmodded game.
+
 ## Install (manual download)
 1. Close the game. Extract this zip and copy everything in it into the UnderRail folder (Steam: right-click UnderRail -> Manage -> Browse local files).
 2. Start the game from Steam as usual (Windows, Linux and Steam Deck alike; no launch options): the main menu has a **Mods** button.
@@ -89,6 +98,9 @@ else:
 {mod.get('description', '')}
 
 Needs [UnderRailWorks]({site}) {works} or newer (installed once into the game; see its page).
+
+## Install with a mod manager
+In a mod manager that supports UnderRail (r2modman, Gale, the Thunderstore Mod Manager): install it there (UnderRailWorks comes with it) and start the game from the manager. Switching it off in the manager keeps it from loading.
 
 ## Install (manual download)
 Extract this zip into a new folder in the game's `Mods` folder: `Mods/{name}/` (so `Mods/{name}/mod.json` exists).

@@ -1,7 +1,8 @@
 // UnderRailWorks start for Windows (.NET Framework): underrail.exe.config names this class as the program's app-domain
 // manager, so .NET Framework runs it before the game's own code. When UnderRailWorks' launcher is next to the game, it
 // starts the launcher (the same arguments, the game folder as working folder), waits for it and exits with its exit
-// code: Steam sees the game running the whole time. No launcher: the game runs as it is. No game file is changed.
+// code: Steam sees the game running the whole time. No launcher, or --vanilla on the command line (a mod manager's
+// "start vanilla"): the game runs as it is. No game file is changed.
 // (Under Wine/Proton the config isn't read: mscoree.c does the same there.)
 using System;
 using System.Diagnostics;
@@ -21,6 +22,7 @@ public sealed class UnderRailWorksStart : AppDomainManager
             var root = dir;
             for (int i = 1; i < all.Length; i++)
             {
+                if (all[i] == "--vanilla") return;
                 if (all[i] == "--works-root" && i + 1 < all.Length) root = all[i + 1];
                 else if (all[i].StartsWith("--works-root=")) root = all[i].Substring("--works-root=".Length);
             }

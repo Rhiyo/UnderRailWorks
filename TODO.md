@@ -278,9 +278,11 @@ startsOff, works.perf. Mods: Bounty Hunter, Beastmaster, Hunger, Ambushes.
 
 - [ ] Thunderstore: the UnderRail community (Sean: #game-requests on Thunderstore's Discord; draft in
   tools/thunderstore/README.md), then upload under the team Rhiyo (tools/thunderstore/package.sh).
-- [ ] One-click installs from r2modman / Gale / the Thunderstore Mod Manager: a loader entry of our own in
-  Thunderstore's ecosystem schema plus launcher support in the managers; the start files (src/Start, shipped in every
-  install since Nov 30) and --works-root / --mods-path are ready, profile.sh tests them.
+- [ ] One-click installs from r2modman / Gale / the Thunderstore Mod Manager: prepared Nov 30 (Sean submits): the
+  ecosystem-schema entry with the `underrailworks` loader, r2modman's and Gale's support, as local branches;
+  tools/thunderstore/README.md lists the PRs, branches and descriptions. Works side done and tested (profile.sh with
+  Z: paths and the real packages, vanilla.sh: --vanilla and the start files left by a manager start the stock game).
+  Not yet: r2modman's own tests (no node here), a real r2modman / Gale launch through Steam.
 - [ ] The start files on real Windows (the config + UnderRailWorks.Start.dll route has only run under Wine's tests)
   and on a Steam Deck: needs a tester before the release.
 - [ ] Ask Styg before the announcement (the name map ships the game's type and member names; no game code or assets).

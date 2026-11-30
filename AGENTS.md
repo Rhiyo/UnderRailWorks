@@ -94,7 +94,20 @@ name for it in docs, code comments and talk, so it isn't confused with installin
   game files, and never "start the stock game instead": under Wine Mono calling the builtin mscoree from the stand-in
   fails ("mscorlib.dll not found") and relaunching the game loads the stand-in again, looping (measured; that loop
   once outlived a test run and was heard). `UNDERRAILWORKS_TEST_UNPATCHABLE=1` fakes it and skips the message box.
-- **A leftover `mscoree.dll` without the launcher** shows a message saying to delete it.
+- **The stock game from the start files:** without a launcher (a mod manager's start files left in the game folder and
+  the game started from Steam, or Works removed but `mscoree.dll` left), or with `--vanilla` on the command line (a
+  mod manager's "start vanilla"), the start files start the unmodded game. Windows: the app-domain manager just
+  returns. Wine: the stand-in renames itself `mscoree.dll.stock`, starts `underrail.exe` again (Wine then gives it its
+  builtin mscoree), puts itself back as soon as that process has loaded it, and waits for it (`UNDERRAILWORKS_STOCK`
+  in that process: should the stand-in load there anyway, a message instead of a loop). Setting `WINEDLLOVERRIDES`
+  from the stand-in doesn't work: Wine reads it from the Unix environment a process starts with (measured). Test:
+  tools/smoketest/vanilla.sh.
+- **Mod managers (Thunderstore: r2modman, Gale):** the "underrailworks" loader (tools/thunderstore/README.md) puts
+  Works into `<profile>/UnderRailWorks` and its start files at the profile's root (the managers copy profile-root files
+  into the game folder at each modded start and leave them there), mods into `<profile>/mods/<Team>-<Name>/`, and
+  starts the game with `--works-root` and `--mods-path` (`Z:/home/...` under Proton) or `--vanilla`. A mod's id comes
+  from its mod.json (package.sh refuses a mod without one). Test: tools/smoketest/profile.sh (`PATHS=wine`,
+  `PACKAGES=<package.sh output>`).
 - **The patcher** (`UnderRailWorks-Patcher`) is only the cleanup of older installs (UnderRailFixes 1.x, or a Works
   install from before Nov 30 that replaced the exe): it puts the original exe back and does the same copy.
   `--uninstall` removes the start files and the cache.

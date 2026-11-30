@@ -273,3 +273,9 @@ the named place for its newest version. Nothing about the player is sent. Player
 A mod manager can keep mods outside the game folder (r2modman's profiles do) and start the game with
 `--mods-path <folder>`: Works then loads the mods from there, with their `mods.ini`, order and profiles. Under Proton a
 Linux path (`/home/...`) is taken as Wine's `Z:` drive. The log's first mods line says where they came from.
+`--works-root <folder>` runs Works itself from another folder too (the game folder then only needs the three start
+files), and `--vanilla` starts the unmodded game even with Works installed.
+
+Thunderstore managers (r2modman, Gale) put each mod in a folder named after its package, `mods/<Team>-<Name>/`, so
+give your mod.json an `id`: without one the folder's name would be the mod's id. A mod switched off in the manager
+(its files renamed `*.old`) is listed as off on the Mods screen and never loaded.
