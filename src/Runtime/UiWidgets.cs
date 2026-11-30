@@ -220,7 +220,7 @@ namespace UnderRailWorks
         }
 
         // A small button of any size drawn in the game's colours (Ui.Button is the game's own, at its own sizes); click
-        // runs when the left button goes down on it.
+        // runs when the left button goes down on it. Built on Ui.Custom with a click.
         public static UiElement SmallButton(string text, int width, int height, Action click)
         {
             UiElement e = null;
@@ -230,7 +230,7 @@ namespace UnderRailWorks
                 c.Fill(b, hot ? Look.Hot : Look.Dark); c.Frame(b, hot ? Look.Light : Look.Orange);
                 c.Text(text, b.X + (b.Width - Ui.TextWidth(text)) / 2, b.Y + (b.Height - Ui.LineHeight) / 2, Look.Light);
             });
-            Widgets.Buttons.Add(new KeyValuePair<WeakReference, Action>(new WeakReference(e), click));
+            if (click != null) Widgets.AddClick(e, at => click(), click);
             return e;
         }
 
@@ -269,7 +269,11 @@ namespace UnderRailWorks.Internal
             TipElements.Add(new WeakReference(e));
         }
         internal static readonly List<WeakReference> Lists = new List<WeakReference>(), Sliders = new List<WeakReference>(), Choices = new List<WeakReference>();
-        internal static readonly List<KeyValuePair<WeakReference, Action>> Buttons = new List<KeyValuePair<WeakReference, Action>>();
+        // Elements that take clicks (Ui.Custom with a click), held weakly; code: the mod's own delegate, which tells
+        // whose code runs and whose error it is.
+        sealed class Click { public WeakReference Element; public Action<Point> Run; public Delegate Code; }
+        static readonly List<Click> Clicks = new List<Click>();
+        internal static void AddClick(UiElement e, Action<Point> run, Delegate code) { Clicks.Add(new Click { Element = new WeakReference(e), Run = run, Code = code }); }
         static UiElement tipFor, tipPanel;
         static double hovered;
 
@@ -296,11 +300,14 @@ namespace UnderRailWorks.Internal
             foreach (var w in Choices.ToList()) { var c = w.Target as UiChoice; if (c == null) { Choices.Remove(w); continue; } if (!Ui.IsHot(c.Element)) continue;
                 if (Input.MousePressed(MouseButton.Left)) c.Next(1); else if (Input.MousePressed(MouseButton.Right)) c.Next(-1); }
             if (Input.MousePressed(MouseButton.Left))
-                foreach (var kv in Buttons.ToList())
+                foreach (var k in Clicks.ToList())
                 {
-                    var b = kv.Key.Target as UiElement;
-                    if (b == null) { Buttons.Remove(kv); continue; }
-                    if (Ui.IsHot(b)) { try { ModScope.As(null, kv.Value, kv.Value); } catch (Exception ex) { var mod = ModErrors.ModOf(kv.Value.Method.DeclaringType); if (mod != null) ModErrors.Report(mod, "a button", ex); else Log.Write("ui: button: " + ex.Message); } }
+                    var b = k.Element.Target as UiElement;
+                    if (b == null) { Clicks.Remove(k); continue; }
+                    if (!Ui.IsHot(b)) continue;
+                    var bounds = b.Bounds; var at = new Point(m.X - bounds.X, m.Y - bounds.Y);
+                    try { ModScope.As(null, k.Code, () => k.Run(at)); } catch (Exception ex) { var mod = ModErrors.ModOf(k.Code.Method.DeclaringType); if (mod != null) ModErrors.Report(mod, "a click", ex); else Log.Write("ui: click: " + ex.Message); }
+                    break;     // one element per press: a click that moves rows (a section folding open) mustn't reach the one now under the mouse
                 }
             Tooltip(seconds, m);
         }

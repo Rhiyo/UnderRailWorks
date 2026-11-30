@@ -32,6 +32,28 @@ void SettingsExample()
 }
 ```
 
+## Settings page
+
+Rows of the mod's own (SettingsPage), when a ModConfig class can't say it.
+
+```csharp
+void SettingsPageExample()
+{
+    // build runs each time Options opens; keyed rows show and save the mod's settings.ini (Settings.Get reads it).
+    SettingsPage.Add(this, page =>
+    {
+        page.Heading("Markers");
+        page.Toggle("marks", "Show markers", true);
+        page.Slider("size", "Marker size", 1, 10, 1, 4);
+        page.When("size", enabled: () => page.Get("marks") == "1", shown: null);     // greyed while the box is off
+        page.TextField("label", "Marker label", "X");
+        // A row with an element of the mod's own: Ui.Custom with a click gets each left press on it.
+        page.Row("Colour", Ui.Custom(Ui.S(120), Ui.LineHeight + 6, cv => cv.Fill(cv.Bounds, Color.Orange), at => Log.Info("clicked at " + at)));
+        page.Section("Advanced", more => more.Toggle("debug", "Log every marker", false));     // folds open on a click
+    }, accepted: () => Log.Info("markers: " + Settings.Get("marks") + ", size " + Settings.Get("size")));
+}
+```
+
 ## Equipment slots
 
 A slot type of the mod's own, and a slot element the mod places itself.

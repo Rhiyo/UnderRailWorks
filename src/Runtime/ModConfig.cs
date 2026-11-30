@@ -14,7 +14,8 @@
 //
 // Field initialisers are the defaults ("Default settings" puts them back). Values are stored by field name: bool 1/0,
 // int as a number, enum as its name in lower case (read in any case). Supported types: bool, int, float (as a
-// slider in steps), enums; other fields are ini-only.
+// slider in steps), enums, string (a text field); other fields are ini-only. The rows are built on SettingsPage, the
+// low-level way to a settings page (a mod can have both: the config's rows come first).
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -244,8 +245,9 @@ public abstract class ModConfig
         return null;
     }
 
-    // The Mods tab rows (ModOptions builds the page; ModPage writes settings.ini on Accept, then Reload).
-    internal void Build(ModPage page)
+    // The Works tab rows, built on SettingsPage (ModOptions builds the page; SettingsPage writes settings.ini on Accept,
+    // then Reload).
+    internal void Build(SettingsPage page)
     {
         bool any = false;
         foreach (var f in Fields())
@@ -256,7 +258,7 @@ public abstract class ModConfig
             string label = (f.GetCustomAttribute<LabelAttribute>()?.Text ?? Spaced(f.Name)) + (f.GetCustomAttribute<ReloadRequiredAttribute>() != null ? " (after a restart)" : "");
             var range = f.GetCustomAttribute<RangeAttribute>();
             float step = f.GetCustomAttribute<IncrementAttribute>()?.Step ?? 1;
-            object v = f.GetValue(this), d = f.GetValue(defaults);
+            object d = f.GetValue(defaults);
             if (f.FieldType == typeof(bool)) page.Toggle(f.Name, label, (bool)d);
             else if (f.FieldType.IsEnum)
             {
@@ -269,7 +271,7 @@ public abstract class ModConfig
             else if (f.FieldType == typeof(float) || f.FieldType == typeof(double))
                 page.Slider(f.Name, label, (double)(range?.Min ?? 0), (double)(range?.Max ?? 1), f.GetCustomAttribute<IncrementAttribute>() == null ? 0.1 : (double)step, Convert.ToDouble(d));
             else if (f.FieldType == typeof(string))
-                page.Note(label, (Format(v) ?? "") + "   (edit Mods/" + Path.GetFileName(Mod.Folder) + "/settings.ini)");
+                page.TextField(f.Name, label, (string)d ?? "", 200);
             else continue;     // ini only
             Rules(page, f);
             any = true;
@@ -279,7 +281,7 @@ public abstract class ModConfig
         if (keys.Count > 0)
         {
             page.Subsection("Keys (change them in Options -> Controls)");
-            foreach (var k in keys) page.Note(k.Label, Keybinds.Name(k.Key));
+            foreach (var k in keys) page.Text(k.Label, Keybinds.Name(k.Key));
             any = true;
         }
         if (any)
@@ -310,7 +312,7 @@ public abstract class ModConfig
     }
 
     // A row's EnabledIf / ShowIf / ...Mod attributes, as live conditions on the page.
-    void Rules(ModPage page, FieldInfo f)
+    void Rules(SettingsPage page, FieldInfo f)
     {
         var enabled = new List<Func<bool>>(); var shown = new List<Func<bool>>();
         string mine = Mod.Id;
@@ -325,7 +327,7 @@ public abstract class ModConfig
         foreach (var a in f.GetCustomAttributes<EnabledIfModAttribute>()) { var id = a.Mod; enabled.Add(() => ModLoader.IsLoaded(id)); }
         foreach (var a in f.GetCustomAttributes<ShowIfModAttribute>()) { var id = a.Mod; shown.Add(() => ModLoader.IsLoaded(id)); }
         if (enabled.Count == 0 && shown.Count == 0) return;
-        page.Rule(f.Name, enabled.Count == 0 ? null : (Func<bool>)(() => enabled.All(x => x())), shown.Count == 0 ? null : (Func<bool>)(() => shown.All(x => x())));
+        page.When(f.Name, enabled.Count == 0 ? null : (Func<bool>)(() => enabled.All(x => x())), shown.Count == 0 ? null : (Func<bool>)(() => shown.All(x => x())));
     }
 
     static string Spaced(string name)
@@ -391,7 +393,7 @@ public abstract class ModConfig
         }
         if (configs.Count == 0) return;
         ModOptions.Register(mod.Id, page => { foreach (var c in configs) c.Build(page); }, () => { foreach (var c in configs) c.Reload(); },
-            (field, edit) => { foreach (var c in configs) if (c.Fields().Any(x => x.Name == field)) c.OnEdit(field, edit); });
+            (field, edit) => { foreach (var c in configs) if (c.Fields().Any(x => x.Name == field)) c.OnEdit(field, edit); }, true);
         Log.Write("mods: " + mod.Id + ": settings from " + string.Join(", ", configs.Select(c => c.GetType().Name).ToArray()));
     }
 }

@@ -1,8 +1,9 @@
 // UnderRailWorks: the Mods tab in the game's Options: settings only. View 0 lists Works' engine fixes and a button per
 // loaded mod with settings; each mod's settings, and Works' own engine fixes, are views of their own with a Back button
 // (TabScroll shows one view at a time). Switching mods on and off, their order and profiles are on the main menu's Mods
-// screen (ModManager.cs). A mod describes its settings with ModPage (toggles, choices, sliders, buttons, subsections, or
-// its own controls through Custom); Accept writes changed values to its settings.ini and calls its changed callback.
+// screen (ModManager.cs). A mod describes its settings with a ModConfig class, or row by row with SettingsPage
+// (toggles, choices, sliders, text fields, buttons, subsections, folding sections, rows of its own UiElements); ModConfig
+// builds its rows on SettingsPage. Accept writes changed values to its settings.ini and calls its accepted callback.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,14 +14,40 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
-// A mod's settings page in Options -> Works: headings, tick boxes, choices, sliders and buttons.
-sealed class ModPage
+// A mod's settings rows in Options -> Works, built row by row: the low-level way to a settings page. Add one with
+// SettingsPage.Add; its build callback gets the page each time the Options window is built and adds rows in order.
+// Rows with a key show that key's value in the mod's settings.ini (ModSettings) and write it back on Accept (Cancel
+// drops the edits). A ModConfig class is the intent-level way (fields and attributes, no UI code): Works builds its rows
+// on this page, so the two look alike. A mod can have both; the config's rows come first, in the same section.
+//   SettingsPage.Add(this, p =>
+//   {
+//       p.Heading("Look");
+//       p.Toggle("glow", "Glow", true);
+//       p.Slider("size", "Size", 1, 10, 1, 4);
+//       p.When("size", enabled: () => p.Get("glow") == "1", shown: null);
+//       p.Section("Advanced", a => a.TextField("name", "Name", "Bob"));
+//   }, accepted: () => Reread());
+public sealed class SettingsPage
 {
     internal readonly t1 Options;
     internal readonly cvh Page;
     internal readonly ModSettings Settings;
     readonly string mod;
     int subsectionFrom = -1;
+
+    // Adds a settings page for mod in Options -> Works, in the mod's section (titled with its name, closed until
+    // clicked). build adds the rows; it runs each time the Options window is built, as that mod (an exception is
+    // reported as the mod's and leaves the rows built so far). accepted runs after Accept wrote changed values to
+    // settings.ini (also after Button's click called MarkChanged); edited(key, edit) runs while the player edits,
+    // before Accept, for each key they just changed (not for values set through Set or SettingsEdit.Set). A mod can add
+    // several pages: they show in the order added, after its ModConfig's rows. Pages go when the mod is reloaded or
+    // switched off. Throws ArgumentNullException without a mod or build.
+    public static void Add(WorksMod mod, Action<SettingsPage> build, Action accepted = null, Action<string, SettingsEdit> edited = null)
+    {
+        if (mod == null) throw new ArgumentNullException("mod");
+        if (build == null) throw new ArgumentNullException("build");
+        ModOptions.Register(mod.Id, build, accepted, edited, false);
+    }
 
     abstract class Binding
     {
@@ -55,29 +82,38 @@ sealed class ModPage
     readonly List<Binding> bindings = new List<Binding>();
 
     // Each row as built (its controls and its y range), for EnabledIf / ShowIf.
-    sealed class Row
+    sealed class Built
     {
         public string Key; public List<euz> Controls; public int Start, End;
         public Func<bool> Enabled, Shown; public TabScroll.Fold Fold; public bool? WasEnabled;
         public Dictionary<avo, Microsoft.Xna.Framework.Color> Colours = new Dictionary<avo, Microsoft.Xna.Framework.Color>();
     }
-    readonly List<Row> rows = new List<Row>();
+    readonly List<Built> rows = new List<Built>();
     int rowFrom, rowY;
     void BeginRow() { rowFrom = Page.Controls.Count; rowY = UnderrailOptions.RowY(Options); }
     void EndRow(string key, euz alsoMine)
     {
         var mine = Page.Controls.Cast<euz>().Skip(rowFrom).ToList();
         if (alsoMine != null && !mine.Contains(alsoMine)) mine.Add(alsoMine);     // a dropdown joins the page at the end
-        rows.Add(new Row { Key = key, Controls = mine, Start = rowY, End = UnderrailOptions.RowY(Options) });
+        rows.Add(new Built { Key = key, Controls = mine, Start = rowY, End = UnderrailOptions.RowY(Options) });
     }
-    // Conditions for the row just built for key (null: none of that kind).
-    internal void Rule(string key, Func<bool> enabled, Func<bool> shown)
+    // Conditions on the last row built for key (a setting's key; for Text and Row, the label), checked live while the
+    // Options page is open: while enabled returns false the row is greyed out (its labels) and its controls don't
+    // take input; while shown returns false the row is hidden and the rows below move up. null: no condition of that
+    // kind. Read other rows with Get, so a condition follows the player's edits before Accept. A condition that throws
+    // is reported as the mod's and dropped. False when no row was built for key (yet).
+    public bool When(string key, Func<bool> enabled, Func<bool> shown)
     {
-        var r = rows.LastOrDefault(x => x.Key == key);
-        if (r == null) return;
+        var r = rows.LastOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (r == null) return false;
         r.Enabled = enabled; r.Shown = shown;
-        if (shown != null) r.Fold = TabScroll.AddFold(Page, r.Start, r.End, false);
+        if (shown != null && r.Fold == null) r.Fold = TabScroll.AddFold(Page, r.Start, r.End, false);
+        return true;
     }
+
+    // A setting as the Options page shows it now, in settings.ini's form ("1"/"0", a choice's value, a number, text):
+    // this page's rows, then the mod's other pages, else the value saved in settings.ini; null when there's none.
+    public string Get(string key) { return Value(key) ?? ModOptions.Value(mod, key); }
 
     // The value a row shows now (settings.ini's form), and setting it (shown at once, saved on Accept).
     internal string Value(string key) { var b = bindings.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)); return b == null ? null : b.Value; }
@@ -115,7 +151,7 @@ sealed class ModPage
             if (r.Enabled != null)
             {
                 bool on = true;
-                try { on = r.Enabled(); } catch (Exception ex) { ModErrors.Report(mod, "a setting's EnabledIf", ex); r.Enabled = null; }
+                try { var test = r.Enabled; ModScope.As(mod, test, () => on = test()); } catch (Exception ex) { ModErrors.Report(mod, "a setting's EnabledIf", ex); r.Enabled = null; }
                 if (r.WasEnabled != on)
                 {
                     r.WasEnabled = on;
@@ -134,14 +170,14 @@ sealed class ModPage
             if (r.Shown != null && r.Fold != null)
             {
                 bool show = true;
-                try { show = r.Shown(); } catch (Exception ex) { ModErrors.Report(mod, "a setting's ShowIf", ex); r.Shown = null; }
+                try { var test = r.Shown; ModScope.As(mod, test, () => show = test()); } catch (Exception ex) { ModErrors.Report(mod, "a setting's ShowIf", ex); r.Shown = null; }
                 if (r.Fold.Closed == show) { r.Fold.Closed = !show; moved = true; }
             }
         }
         return moved;
     }
 
-    internal ModPage(t1 options, cvh page, ModSettings settings, string mod)
+    internal SettingsPage(t1 options, cvh page, ModSettings settings, string mod)
     {
         Options = options; Page = page; Settings = settings; this.mod = mod;
     }
@@ -153,10 +189,11 @@ sealed class ModPage
     }
     internal void Finish() { EndSubsection(); }
 
-    // A heading inside the mod's group.
+    // A heading inside the mod's section (the game's options heading).
     public void Heading(string text) { EndSubsection(); UnderrailOptions.HeadingRow(Options, text); }
 
-    // An indented subsection: its heading and the rows after it, up to the next heading or subsection.
+    // An indented subsection: its heading and the rows after it, up to the next heading, subsection or Section (or the
+    // end of the Section it is in).
     public void Subsection(string text)
     {
         EndSubsection();
@@ -164,6 +201,8 @@ sealed class ModPage
         UnderrailOptions.HeadingRow(Options, text);
     }
 
+    // A tick box for an on/off setting: ticked when settings.ini's key is on ("1", "true" or "on"), fallback when it's
+    // missing; Accept writes "1" or "0".
     public void Toggle(string key, string label, bool fallback)
     {
         bool v = Settings.Bool(key, fallback);
@@ -173,6 +212,9 @@ sealed class ModPage
         EndRow(key, box);
     }
 
+    // A dropdown: texts are what the player sees, values what settings.ini holds (the same length; compared in any case).
+    // Shows key's value, or fallback when it is missing or not one of values (the first item when fallback isn't one
+    // either). Nothing is added when texts is empty.
     public void Choice(string key, string label, string[] texts, string[] values, string fallback)
     {
         var items = texts.Select((t, i) => new FixChoice(t, values[i])).ToList();
@@ -186,6 +228,8 @@ sealed class ModPage
         EndRow(key, combo);
     }
 
+    // The game's slider for a whole number from min to max, moving in step; shows key's value (kept inside the range),
+    // fallback when missing. Accept writes it only when the slider was moved.
     public void Slider(string key, string label, int min, int max, int step, int fallback)
     {
         int v = Settings.Int(key, fallback, min, max);
@@ -195,7 +239,9 @@ sealed class ModPage
         EndRow(key, slider);
     }
 
-    // A decimal setting (float/double fields): the game's slider counts in steps of step.
+    // The game's slider for a decimal number from min to max in steps of step (0 or less: 0.1), showing the value with
+    // up to four decimals; key's value is kept inside the range, fallback when missing. Accept writes it only when the
+    // slider was moved.
     public void Slider(string key, string label, double min, double max, double step, double fallback)
     {
         if (step <= 0) step = 0.1;
@@ -209,37 +255,92 @@ sealed class ModPage
         EndRow(key, slider);
     }
 
-    // A button on its own row; click runs on the options screen (e.g. to put rows back with Set).
-    public void Button(string label, string text, Action<ModPage> click)
+    // A button on its own row (label at the left, the game's button with text); click runs on the options screen, as
+    // the mod, with this page (e.g. to put rows back with Set, then MarkChanged).
+    public void Button(string label, string text, Action<SettingsPage> click)
     {
         var button = UnderrailOptions.NewButton(Options, text, () => { try { ModScope.As(mod, click, () => click(this)); } catch (Exception ex) { ModErrors.Report(mod, "a settings button", ex); } });
         UnderrailOptions.ControlRow(Options, label, button);
     }
 
-    // A row with text instead of a control.
-    internal void Note(string label, string text)
+    // A one-line text field for a text setting (the game's own field, Ui.TextBox, in a frame): shows key's value
+    // (fallback when missing), up to maxLength characters; the player clicks it and types (each key typed is an edit).
+    // Accept writes what it holds.
+    public void TextField(string key, string label, string fallback, int maxLength = 100)
+    {
+        string v = Settings.Get(key) ?? fallback ?? "";
+        var box = Ui.TextBox(360, maxLength);
+        box.Text = v;
+        bindings.Add(new Typed { Key = key, Was = box.Text, Box = box });
+        // The game's field shows its box only under the mouse or while typing; a frame shows there is one.
+        var frame = Ui.Panel(box.Width + 2, box.Height + 2);
+        Ui.Add(frame, box, 1, 1);
+        Row(label, frame, key);
+    }
+    sealed class Typed : Binding
+    {
+        public UiTextBox Box;
+        public override string Value { get { return Box.Text; } }
+        public override void Show(string v) { Box.Text = v; }
+    }
+
+    // A row of text instead of a control (label at the left, text in grey where a control would be): a value shown
+    // but not edited here, or a note. When takes its label as the key.
+    public void Text(string label, string text)
     {
         var note = Ui.Label(text, 360);
         Ui.SetColor(note, new Microsoft.Xna.Framework.Color(160, 160, 150));
-        BeginRow();
-        UnderrailOptions.ControlRow(Options, label, note.Control);
-        EndRow(label, note.Control);
+        Row(label, note);
     }
 
-    // Shows a value in a row (not saved until Accept), e.g. for a reset button.
+    // A row with the mod's own element where a control would be (label at the left): a Ui.TextBox, Ui.Custom,
+    // Ui.Choice, a panel of several... Its size is the element's; what it does and saving it are up to the mod (read
+    // and write ModSettings itself, e.g. in accepted). When takes its label as the key.
+    public void Row(string label, UiElement control) { Row(label, control, label); }
+    void Row(string label, UiElement control, string key)
+    {
+        if (control == null) throw new ArgumentNullException("control");
+        BeginRow();
+        UnderrailOptions.ControlRow(Options, label, control.Control);
+        // The game's row builder centres a control taller than its label on the label, so its top lands above the
+        // row's start: inside the row before's range, and folded away with it when that row is hidden (measured: a
+        // text field after a ShowIf row never showed). The whole row moves down to start at the row's start.
+        int lift = rowY - UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(control.Control));
+        if (lift > 0)
+        {
+            foreach (var c in Page.Controls.Cast<euz>().Skip(rowFrom).Concat(new[] { control.Control }).Distinct().ToList())
+            {
+                var at = UnderrailDropdownScroll.LocationOf(c);
+                UnderrailDropdownScroll.Move(c, UnderrailDropdownScroll.X(at), UnderrailDropdownScroll.Y(at) + lift);
+            }
+            UnderrailOptions.SetRowY(Options, UnderrailOptions.RowY(Options) + lift);
+        }
+        EndRow(key, control.Control);
+    }
+
+    // A folding section inside the page: a header row the width of the page (Works' accordion, as each mod's own
+    // section) and the rows build adds to this page, shown while it is open. A click on the header opens or closes it;
+    // it stays as the player left it while the game runs, open at first when open is true. Sections can hold sections.
+    public void Section(string title, Action<SettingsPage> build, bool open = false)
+    {
+        if (build == null) throw new ArgumentNullException("build");
+        EndSubsection();
+        ModOptions.Section(Options, Page, title, null, mod + ":" + title, () => { build(this); EndSubsection(); }, open);
+    }
+
+    // Shows value in key's row now (in settings.ini's form; saved on Accept, dropped on Cancel), e.g. for a reset
+    // button. It doesn't call edited. Nothing happens when this page has no row for key.
     public void Set(string key, string value)
     {
         var b = bindings.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         if (b != null) b.Show(value);
     }
 
-    // The mod's own controls: build gets the options window and the page (add rows with the game's builders, or
-    // controls of its own). Saving them is up to the mod.
-    internal void Custom(Action<t1, cvh> build) { build(Options, Page); }
-
-    // Counts as changed on Accept even if no row's value differs (Restore defaults on values that were defaults already:
-    // the mod still hears of it).
+    // Counts as changed on Accept even if no row's value differs, so accepted runs (Restore defaults on values that
+    // were defaults already: the mod still hears of it).
     internal bool Touched;
+    // Makes the next Accept run this page's accepted callback even if no row's value changed (e.g. from a reset
+    // Button whose values were defaults already).
     public void MarkChanged() { Touched = true; }
 
     // Accept: the changed values into the mod's settings.ini.
@@ -258,26 +359,34 @@ sealed class ModPage
     }
 }
 
-// The Works tab of the game's Options window (Options -> Works), where each mod's settings page (ModPage) is shown.
+// The Works tab of the game's Options window (Options -> Works), where each mod's settings pages (SettingsPage) are
+// shown.
 static class ModOptions
 {
-    sealed class Entry { public Action<ModPage> Build; public Action Changed; public Action<string, SettingsEdit> Edited; }
-    static readonly Dictionary<string, Entry> Pages = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+    sealed class Entry { public Action<SettingsPage> Build; public Action Changed; public Action<string, SettingsEdit> Edited; public bool Config; }
+    // A mod's pages, in order: its ModConfig's first, then its own (SettingsPage.Add) in the order added. A list, not
+    // one entry: a mod may have both (one replacing the other lost the config's rows).
+    static readonly Dictionary<string, List<Entry>> Pages = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
 
+    sealed class Built { public string Mod; public Entry Entry; public SettingsPage Page; }
     sealed class Tab
     {
-        public List<KeyValuePair<string, ModPage>> Pages = new List<KeyValuePair<string, ModPage>>();
+        public List<Built> Pages = new List<Built>();
         public List<ModInfo> WithSettings = new List<ModInfo>();
         public cvh Page;
     }
     static readonly ConditionalWeakTable<t1, Tab> Tabs = new ConditionalWeakTable<t1, Tab>();
 
-    // From a mod's OnLoad: its settings rows in the Mods tab. changed runs after Accept wrote new values.
+    // From a mod's Load (SettingsPage.Add, ModConfig): a page of settings rows in the Works tab. changed runs after
+    // Accept wrote new values. config: a ModConfig's page, placed before the mod's own.
     internal static void Forget(string mod) { Pages.Remove(mod); }
-    internal static bool HasPage(string mod) { return Pages.ContainsKey(mod); }
-    internal static void Register(string mod, Action<ModPage> build, Action changed = null, Action<string, SettingsEdit> edited = null)
+    internal static bool HasPage(string mod) { List<Entry> l; return Pages.TryGetValue(mod, out l) && l.Count > 0; }
+    internal static void Register(string mod, Action<SettingsPage> build, Action changed, Action<string, SettingsEdit> edited, bool config)
     {
-        Pages[mod] = new Entry { Build = build, Changed = changed, Edited = edited };
+        List<Entry> list;
+        if (!Pages.TryGetValue(mod, out list)) Pages[mod] = list = new List<Entry>();
+        var e = new Entry { Build = build, Changed = changed, Edited = edited, Config = config };
+        if (config) list.Insert(list.Count(x => x.Config), e); else list.Add(e);
     }
 
     // --- Settings that depend on others (ModConfig's EnabledIf / ShowIf / OnEdit), live on the open Options page ---
@@ -288,16 +397,16 @@ static class ModOptions
     internal static string Value(string mod, string key)
     {
         var tab = Live;
-        if (tab != null) foreach (var p in tab.Pages) if (p.Key.Equals(mod, StringComparison.OrdinalIgnoreCase)) { var v = p.Value.Value(key); if (v != null) return v; }
+        if (tab != null) foreach (var p in tab.Pages) if (p.Mod.Equals(mod, StringComparison.OrdinalIgnoreCase)) { var v = p.Page.Value(key); if (v != null) return v; }
         var m = ModLoader.Find(mod);
-        if (m == null || !m.Loaded || !Pages.ContainsKey(m.Id)) return null;
+        if (m == null || !m.Loaded || !HasPage(m.Id)) return null;
         return ModSettings.For(m.Id).Get(key);
     }
     internal static bool SetValue(string mod, string key, string value)
     {
         var tab = Live;
         if (tab == null) return false;
-        foreach (var p in tab.Pages) if (p.Key.Equals(mod, StringComparison.OrdinalIgnoreCase)) return p.Value.SetValue(key, value);
+        foreach (var p in tab.Pages) if (p.Mod.Equals(mod, StringComparison.OrdinalIgnoreCase) && p.Page.SetValue(key, value)) return true;
         return false;
     }
     internal static bool Truthy(string v) { return v != null && (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v.Equals("on", StringComparison.OrdinalIgnoreCase)); }
@@ -327,20 +436,20 @@ static class ModOptions
         bool edited = false;
         foreach (var p in tab.Pages)
         {
-            var keys = p.Value.Edited();
+            var keys = p.Page.Edited();
             if (keys.Count == 0) continue;
             edited = true;
-            Entry e;
-            if (!Pages.TryGetValue(p.Key, out e) || e.Edited == null) continue;
+            var e = p.Entry;
+            if (e.Edited == null) continue;
             foreach (var k in keys)
             {
-                var key = k; var edit = new SettingsEdit(p.Key);
-                try { ModScope.As(p.Key, e.Edited, () => e.Edited(key, edit)); } catch (Exception ex) { ModErrors.Report(p.Key, "OnEdit", ex); }
+                var key = k; var edit = new SettingsEdit(p.Mod);
+                try { ModScope.As(p.Mod, e.Edited, () => e.Edited(key, edit)); } catch (Exception ex) { ModErrors.Report(p.Mod, "OnEdit", ex); }
             }
         }
         if (!first && !edited) return;
         bool moved = false;
-        foreach (var p in tab.Pages) moved |= p.Value.ApplyRules();
+        foreach (var p in tab.Pages) moved |= p.Page.ApplyRules();
         if (moved) TabScroll.Refold(tab.Page);
     }
 
@@ -383,7 +492,7 @@ static class ModOptions
         Tabs.Remove(options);
         Tabs.Add(options, tab);
         Gap(options, TopMargin);
-        tab.WithSettings = ModLoader.Mods.Where(m => m.Loaded && Pages.ContainsKey(m.Id)).OrderBy(m => m.LoadIndex).ToList();
+        tab.WithSettings = ModLoader.Mods.Where(m => m.Loaded && HasPage(m.Id)).OrderBy(m => m.LoadIndex).ToList();
 
         // Works' own settings fold away as a section too (Sean, Nov 30 2026: both parts matter, so both show at the top).
         UnderrailOptions.HeadingRow(options, "UnderRailWorks " + FixVersion.Value);
@@ -401,40 +510,41 @@ static class ModOptions
             var m = mod;
             Section(options, page, m.Name, m.Version != null ? m.VersionText : null, m.Id, () =>
             {
-                try
+                foreach (var entry in Pages[m.Id].ToList())
                 {
-                    var modPage = new ModPage(options, page, ModSettings.For(m.Id), m.Id);
-                    Pages[m.Id].Build(modPage);
+                    var modPage = new SettingsPage(options, page, ModSettings.For(m.Id), m.Id);
+                    var e = entry;
+                    try { ModScope.As(m.Id, e.Build, () => e.Build(modPage)); }
+                    catch (Exception ex) { if (e.Config) Log.Write("mods: " + m.Id + ": settings rows failed: " + ex); else ModErrors.Report(m.Id, "its settings page", ex); }
                     modPage.Finish();
-                    tab.Pages.Add(new KeyValuePair<string, ModPage>(m.Id, modPage));
+                    tab.Pages.Add(new Built { Mod = m.Id, Entry = e, Page = modPage });     // the rows built before a failure still save
                 }
-                catch (Exception ex) { Log.Write("mods: " + m.Id + ": settings rows failed: " + ex); }
             });
         }
     }
 
-    // Open sections, by key (a mod's id), for this run of the game.
-    static readonly HashSet<string> Open = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    // Open sections, by key (a mod's id; "mod:title" for SettingsPage.Section), for this run of the game; Seen: keys
+    // whose first state (open or closed) was already given.
+    static readonly HashSet<string> Open = new HashSet<string>(StringComparer.OrdinalIgnoreCase), Seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     // An accordion row (as web frameworks' disclosure headers): the whole width is the title, a chevron at its left
     // (pointing right when closed, down when open), the version at its right in grey, a thin rule under it in the
     // interface's orange, a faint highlight under the mouse; a click anywhere on it opens or closes the rows build adds,
     // which are folded away (TabScroll) while closed.
     static readonly Color Title = new Color(222, 132, 40), TitleHot = new Color(250, 180, 90), Rule = new Color(120, 66, 12), HotFill = new Color(70, 40, 10, 110), Meta = new Color(150, 140, 125);
-    static void Section(t1 options, cvh page, string title, string meta, string key, Action build)
+    internal static void Section(t1 options, cvh page, string title, string meta, string key, Action build, bool openAtFirst = false)
     {
+        if (Seen.Add(key) && openAtFirst) Open.Add(key);
         bool open = Open.Contains(key);
         TabScroll.Fold fold = null;
         int width = UnderrailDropdownScroll.W(page.Size) - 2 * UnderrailOptions.Left(options) - 40;
         UiElement header = null;
-        long lastDraw = -1;
+        // The click comes in an update (Ui.Custom's click): checking the press while drawing missed it whenever two
+        // updates ran between frames (measured Nov 30 2026).
         header = Ui.Custom(width, Ui.LineHeight + Ui.S(10), c =>
         {
             var b = c.Bounds;
             bool hot = Ui.IsHot(header);
-            long prevDraw = lastDraw; lastDraw = Input.Ticks;
-            // A press since the last frame drawn here, on the header (drawing can fall between a press's one update).
-            bool pressed = prevDraw >= 0 && Input.LeftPressTick > prevDraw && Input.Ticks - Input.LeftPressTick < 10 && header.Bounds.Contains(Input.LeftPressAt);
             bool closed = fold == null || fold.Closed;
             if (hot) c.Fill(b, HotFill);
             var colour = hot ? TitleHot : Title;
@@ -445,12 +555,13 @@ static class ModOptions
             c.Text(title, b.X + Ui.S(8) + s + Ui.S(12), textY, colour);
             if (meta != null) c.Text(meta, b.Right - Ui.S(8) - Ui.TextWidth(meta), textY, Meta);
             c.Fill(new Rectangle(b.X, b.Bottom - 1, b.Width, 1), Rule);
-            if (pressed && fold != null)
-            {
-                fold.Closed = !fold.Closed;
-                if (fold.Closed) Open.Remove(key); else Open.Add(key);
-                TabScroll.Refold(page);
-            }
+        }, at =>
+        {
+            if (fold == null) return;
+            fold.Closed = !fold.Closed;
+            if (fold.Closed) Open.Remove(key); else Open.Add(key);
+            Log.Write("options: section " + key + (fold.Closed ? " closed" : " opened"));
+            TabScroll.Refold(page);
         });
         UnderrailOptions.PlaceRow(options, header.Control);
         int start = UnderrailOptions.RowY(options);
@@ -468,10 +579,10 @@ static class ModOptions
         {
             try
             {
-                Entry entry;
-                if ((p.Value.Save() | p.Value.Touched) && Pages.TryGetValue(p.Key, out entry) && entry.Changed != null) entry.Changed();
+                var changed = p.Entry.Changed;
+                if ((p.Page.Save() | p.Page.Touched) && changed != null) ModScope.As(p.Mod, changed, changed);
             }
-            catch (Exception ex) { Log.Write("mods: " + p.Key + ": saving options failed: " + ex); }
+            catch (Exception ex) { if (p.Entry.Config) Log.Write("mods: " + p.Mod + ": saving options failed: " + ex); else ModErrors.Report(p.Mod, "its settings page's accepted", ex); }
         }
     }
 }

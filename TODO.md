@@ -103,7 +103,8 @@ Func hooks turned into argument objects, the obvious duplicates made internal. S
   event arguments is `Character` (ContainerOpen, ItemTake, ItemUse, ZoneLeave, XpGain, TrapScore; was Opener / Taker
   / User / Who). Not changed: the AI's arguments keep `Npc` (they are all about the NPC), DialogStart.With (the
   other party), "Ability" for base stats and `Abilities` for usable ones (the game's own words for both).
-  `ModOptions.Register` is internal (GetConfig replaced it).
+  `ModOptions.Register` is internal (GetConfig replaced it). Nov 30 later: the builder is public again as
+  `SettingsPage` (the low-level way; ModConfig is built on it), with a list of pages per mod.
 - [ ] **Positional GameEvents** (ZoneLoaded(string, bool), ContainerOpened(...), CharacterDying(...)...): kept; new
   information comes as a new event or an args overload, never a changed delegate.
 - [x] `WorksMod.Load/PostLoad/Unload` stay public (Nov 14): as tModLoader's Mod.Load and SMAPI's Entry; protected

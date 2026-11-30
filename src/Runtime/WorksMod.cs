@@ -1,6 +1,6 @@
 // UnderRailWorks: a mod's main class (as tModLoader's Mod). A mod DLL has one public class deriving from WorksMod;
 // Works creates it, fills in Info, Log, Harmony and Settings, and calls:
-//   Load()     after the mods it requires: add hook handlers, register settings and options (ModOptions.Register).
+//   Load()     after the mods it requires: add hook handlers, register settings and options (GetConfig, SettingsPage.Add).
 //   PostLoad() after every mod's Load (as PostSetupContent): look at other mods (ModLoader.IsLoaded).
 //   Unload()   before the mod's code is loaded again (works.reload, HotReload=1): anything Works doesn't know about
 //              (threads, files, game objects it changed directly). What it registered through Works goes by itself.

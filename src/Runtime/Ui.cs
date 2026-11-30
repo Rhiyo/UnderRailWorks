@@ -12,7 +12,8 @@
 //   Keys: Input.Pressed(Keys.F8)    true on the update the key went down (only while no text box has focus is up to
 //                                   the mod; Input.Down for held keys)
 //   Ui.Custom(w, h, canvas => ...)  an element the mod draws itself (textures, filled rectangles), clipped to nothing:
-//                                   canvas.Bounds is where it is on screen
+//                                   canvas.Bounds is where it is on screen; Ui.Custom(w, h, draw, at => ...) also
+//                                   takes left clicks
 // Elements are Works' handles (UiElement and subclasses), never the game's controls: a mod compiles without the game.
 // Positions and sizes are in interface units (Works scales them to pixels).
 using System;
@@ -153,6 +154,18 @@ public static partial class Ui
     public static UiElement Custom(int width, int height, Action<UiCanvas> draw)
     {
         return UiElement.Of(new UiCustomControl(draw) { Size = new esj(width, height) });
+    }
+
+    // Ui.Custom that also takes clicks: click runs once per left press on it, in the update the press lands in, while
+    // it is shown and the topmost element under the mouse (Ui.IsHot), with where in it the press was (interface units
+    // from its top-left). Use this rather than checking Input.MousePressed while drawing: a draw callback can run after
+    // two or more updates (measured: 2 when the game was slow) and miss the update that held the press. Ui.SmallButton
+    // is built on it. At most one element's click runs per press.
+    public static UiElement Custom(int width, int height, Action<UiCanvas> draw, Action<Point> click)
+    {
+        var e = Custom(width, height, draw);
+        if (click != null) Widgets.AddClick(e, click, click);
+        return e;
     }
 
     // Puts element into parent at x, y (interface units, from the parent's top-left; see Move). It belongs to the

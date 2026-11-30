@@ -104,6 +104,8 @@ def member(text, owner):
 # --- What it says: the source ------------------------------------------------------------------------------------
 docs = {}       # (type short name path, member name) -> [comment, ...] in source order (overloads)
 doc_params = {} # (type short name path, member name) -> {parameter names: comment}: overloads matched by parameters
+doc_typed = {}  # the same by "type name" pairs, for overloads whose parameter names are the same (Slider(int...) / Slider(double...))
+doc_dup = set() # (key, parameter names) that more than one overload has
 type_docs = {}  # type short name path -> comment
 type_file = {}  # type short name path -> file
 DECL = re.compile(r'\b(class|struct|enum|interface)\s+(\w+)|\bdelegate\s+[\w<>\[\],. ?]+?\s+(\w+)\s*[<(]')
@@ -132,8 +134,8 @@ def split_top(text):
     return parts
 
 
-def param_names(decl):
-    """A method declaration's parameter names, in order (None: not a method)."""
+def param_names(decl, typed=False):
+    """A method declaration's parameter names, in order (None: not a method); typed: "type name" for each."""
     d = re.sub(r'^(\s*\[[^\]]*\]\s*)+', '', decl)
     i = d.find('(')
     if i < 0:
@@ -149,6 +151,9 @@ def param_names(decl):
     names = []
     for part in split_top(inner):
         part = re.sub(r'\[[^\]]*\]', '', part.split('=')[0]).strip()
+        if typed:
+            names.append(re.sub(r'\s+', ' ', part))
+            continue
         m = re.search(r'(\w+)\s*$', part)
         names.append(m.group(1) if m else '?')
     return tuple(names)
@@ -253,7 +258,10 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
                 docs.setdefault(key, []).append(doc)
                 ps = param_names(code.strip())
                 if ps is not None and doc:
-                    doc_params.setdefault(key, {})[ps] = doc
+                    if ps in doc_params.setdefault(key, {}):
+                        doc_dup.add((key, ps))
+                    doc_params[key][ps] = doc
+                    doc_typed.setdefault(key, {})[param_names(code.strip(), True)] = doc
                 for other in declared_names(code.strip()):      # "Opened, Closed": the comment is for each
                     if other != n:
                         docs.setdefault((key[0], other), []).append(doc)
@@ -277,9 +285,11 @@ for path in sorted(glob.glob(os.path.join(root, 'src', 'Runtime', '*.cs'))):
             pending = None
 
 
-def doc_for(tname, name, index, params=None):
+def doc_for(tname, name, index, params=None, typed=None):
     path = display(tname).replace('<T>', '')
     path = re.sub(r'<[^>]*>', '', path)
+    if params is not None and ((path, name), params) in doc_dup and typed in doc_typed.get((path, name), {}):
+        return doc_typed[(path, name)][typed]
     if params is not None and params in doc_params.get((path, name), {}):
         return doc_params[(path, name)][params]
     found = docs.get((path, name), [])
@@ -350,7 +360,8 @@ for tname in sorted(types, key=lambda n: display(n).lower()):
         pm = re.search(r'\((.*)\)$', sig) if mk in ('method', 'ctor') else None
         if pm:
             ps = tuple(m.group(1) for m in (re.search(r'(\w+)\s*$', x.split('=')[0].strip()) for x in split_top(pm.group(1))) if m) if pm.group(1).strip() else ()
-        d = doc_for(tname, mname, i, ps)
+        typed = tuple(re.sub(r'\s+', ' ', x.split('=')[0].strip()) for x in split_top(pm.group(1))) if pm and pm.group(1).strip() else ()
+        d = doc_for(tname, mname, i, ps, typed)
         if mname == 'ToString' and not d:
             continue
         if not d and mk != 'ctor':

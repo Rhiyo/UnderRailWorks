@@ -97,8 +97,9 @@ Two separate systems, as tModLoader's ModConfig and its UI toolkit:
    (`[Header]`, `[Label]`, `[Tooltip]`, `[Range]`, `[Increment]`, `[ReloadRequired]`, `[Hidden]`; `[Label]` on enum
    members names the choices). Works finds it, writes `settings.ini` with comments and defaults the first time, builds
    the Mods tab rows (bool: tick box, enum: dropdown, int: slider) with a Restore defaults button, writes changed values
-   on Accept and calls `OnChanged`. The mod writes no UI code; `GetConfig<T>()` gives it the values. `ModPage` stays for
-   anything a config can't express. Wall Vision uses a config class (`WallVisionConfig`).
+   on Accept and calls `OnChanged`. The mod writes no UI code; `GetConfig<T>()` gives it the values. `SettingsPage` (the
+   low-level builder ModConfig's rows are built on; `SettingsPage.Add`) is for anything a config can't express; a mod
+   can have both. Wall Vision uses a config class (`WallVisionConfig`).
 2. **UI toolkit** (`src/Runtime/Ui.cs`). The game's own controls under readable names (`Ui.Label`, `Ui.Button`,
    `Ui.TickBox`, `Ui.Panel`, `Ui.Add/Remove/Move/Resize/Show/SetText/SetColor`), so mod UI looks like the game's and
    follows Works' interface scale and insets. The game has no named interface layers like Terraria's; instead mods
@@ -1211,8 +1212,9 @@ real Windows, GOG, long sessions, and the stock game loading a .NET 10 config.da
 - **Mods tab** (replaces the Fixes tab: the game's tab row has no room for an eighth tab), after tModLoader's Mods
   menu: a card per mod (switch, name, version, author, Loaded / Off / Not loaded, why, description, Requires /
   Works with, a settings button). Each mod's settings and Works' engine fixes are views of their own in the same tab
-  with a Back button (`TabScroll` shows one view at a time). Mods describe settings with `ModPage` (`ModOptions.cs`:
-  Toggle, Choice, Slider, Button, Subsection, Set, Custom for their own controls). Switches go to `Mods/mods.ini`
+  with a Back button (`TabScroll` shows one view at a time). Mods describe settings with `SettingsPage` (`ModOptions.cs`:
+  Toggle, Choice, Slider, TextField, Button, Text, Row for their own elements, Heading, Subsection, Section, When, Get,
+  Set). Switches go to `Mods/mods.ini`
   (next start).
 - **Manifests and dependencies** (`mod.json`, `ModLoader.cs`), as tModLoader's `build.txt`: `requires`
   (`modReferences`: `"Id@1.2"` = at least 1.2; must be installed, on, new enough and loadable, and loads first),
@@ -1875,7 +1877,7 @@ checks. Next, only if a major ever needs it: SMAPI-style rewriting of renamed me
 - **Settings rules** (ModConfig.cs): `[EnabledIf]`, `[ShowIf]` (a setting of this mod or "OtherMod:Field", a value or
   "!value"), `[EnabledIfMod]`, `[ShowIfMod]`; `OnEdit(field, SettingsEdit)` for changing settings while the player
   edits (SettingsEdit.Get/On/Set, this mod's or another loaded mod's; a value set there doesn't call OnEdit again, so
-  two mods can't loop). ModPage records each row's controls and y-range; ModOptions.Tick (every update while an Options
+  two mods can't loop). SettingsPage records each row's controls and y-range; ModOptions.Tick (every update while an Options
   page with mod settings exists) polls the rows for the player's edits, calls OnEdit, then applies every row's rules
   (greyed: controls disabled, labels in grey; hidden: the row's fold closed). Wall Vision greys its effect rows while
   Show occluded characters is off. Tested in game (WorksTest's config): greyed and hidden rows, a missing mod, another

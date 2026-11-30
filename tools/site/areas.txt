@@ -9,7 +9,7 @@ WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModLog, ModMatch, Updates
 GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods
 
 [Settings & keys] A mod's settings page in Options -> Works, and its keybinds in the Controls tab.
-ModConfig, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, NewGameOptions
+ModConfig, SettingsPage, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, NewGameOptions
 HeaderAttribute, LabelAttribute, RangeAttribute, IncrementAttribute, TooltipAttribute, HiddenAttribute, ReloadRequiredAttribute
 EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 

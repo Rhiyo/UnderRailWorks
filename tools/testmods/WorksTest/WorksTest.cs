@@ -200,6 +200,7 @@ public sealed partial class WorksTest : WorksMod
     {
         Me = this;
         DrawProbe();
+        SettingsPageTest();
         StatusEffects.Applying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel = true; });
         StatusEffects.Applied.Add(this, c => Log.Info("status applied " + c.Code + " (" + c.Name + ")"));
         StatusEffects.Removed.Add(this, c => Log.Info("status removed " + c.Code + (c.Code == "incapacitated" && Variables.Global.Get<bool>("wt_trace") ? " at " + Environment.StackTrace.Replace("\n", " / ") : "")));
@@ -1131,6 +1132,7 @@ public sealed class WorksTestConfig : ModConfig
     [Label("Only with Game Text"), ShowIfMod("GameText")] public bool WithGameText = true;
     [Label("Only with a missing mod"), EnabledIfMod("NoSuchMod")] public bool WithMissing = false;
     [Label("While Wall Vision's effect is on"), ShowIf("WallVision:ShowCovered")] public bool CrossMod = false;
+    [Label("Nickname (text field)")] public string Nickname = "Rook";
     public override void OnEdit(string field, SettingsEdit edit)
     {
         if (WorksTest.Me != null) WorksTest.Me.Log.Info("settings edit: " + field + " = " + edit.Get(field));
