@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
@@ -51,7 +52,7 @@ namespace UnderRailWorks
         public bool EndTurn { get; set; }
     }
 
-    // NPC decisions in combat: whom to fight, whether to flee, their actions and turns.
+    // NPC decisions: in combat whom to fight, whether to flee, their actions and turns; out of it, investigating a spot.
     public static class Ai
     {
         // A handler may return another character to fight (null: keep the game's choice). The lowest mod in the load order that answers wins.
@@ -89,11 +90,77 @@ namespace UnderRailWorks
             if (ai == null) return;
             new bzv(ai.y6()).a(target == null ? null : (target.Entity as c5x)?.GetAspect<amc>());
         }
+
+        // Whether npc's AI can be sent to investigate a spot (Ai.Investigate): its out-of-combat behaviour (the AI's
+        // el7, named in its blueprint) has the game's "FulfillNoiseBackupRequest" branch. In the game's code those are
+        // "soldier" (most armed humans) and the behaviours built on it (soldierPatrol, turret, machineGunTurret...),
+        // "dog" and "neutralAnimal"; "Rathound" and the rest have none and ignore noises (measured: a spawned rathound,
+        // false). Turrets have the branch but can't walk (not seen in game). False for the player, a dead character, one
+        // without an AI, or one whose behaviour isn't built yet.
+        public static bool CanInvestigate(Character npc) { return Noise.Behaviour(npc) != null; }
+
+        // Low-level: sends npc to investigate tile in its own area, the way the game sends an enemy that half-noticed a
+        // sneaking player to the spot (the AI's "noise backup request": its cortex property NoiseBackup_NextRequestLocation).
+        // The game's AI then, when no branch it ranks higher applies (a fight, for one): barks its "heard a
+        // noise" line (CombatSpeakEvent.Special_HeardNoise; not in some of the game's special states), treks to the tile
+        // ("TrekToBackupLoc") and, on arrival or when it can't get there, forgets it and goes back to what
+        // it did. A second request replaces the first. Nothing else changes: it doesn't become hostile or detect anyone.
+        // The request is a stock type in the NPC's AI properties, so it is saved with the game and a stock game loads it.
+        // False (nothing done) when npc can't investigate (Ai.CanInvestigate) or tile is outside its area. Measured: Ironhead
+        // gunners walked to the tile (in the same room to about 1 tile from it), a hostile one without noticing the player.
+        // Intent-level: Stealth.MakeNoise.
+        public static bool Investigate(Character npc, Point tile)
+        {
+            var ai = Noise.Behaviour(npc) == null ? null : (npc.Entity as c5x).GetAspect<bm6>();
+            var area = npc == null ? null : npc.Area;
+            if (ai == null || area == null || tile.X < 0 || tile.Y < 0 || tile.X >= area.Width || tile.Y >= area.Height) return false;
+            ai.y6()[ddq.an] = new bt4(area.Name, new Vector3(tile.X, tile.Y, 0));
+            return true;
+        }
+
+        // The tile npc's AI is investigating (Ai.Investigate, or the game's own noise: on its way there), else the one
+        // it was just sent to and hasn't taken up yet; null when neither, or npc has no AI. In npc's own area.
+        public static Point? InvestigatingAt(Character npc)
+        {
+            var ai = npc == null ? null : (npc.Entity as c5x)?.GetAspect<bm6>();
+            if (ai == null) return null;
+            var tile = eth.g(ai) ?? eth.f(ai);
+            return tile == null ? (Point?)null : tile.Location;
+        }
     }
 }
 
 namespace UnderRailWorks.Internal
 {
+    // Ai.CanInvestigate / Investigate: the AI's out-of-combat behaviour (bm6's el7 field: a ua, a tree of c96 nodes with
+    // pd containers) and whether it has the noise branch.
+    static class Noise
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        static readonly FieldInfo BehaviourField = typeof(bm6).GetFields(Any).FirstOrDefault(f => f.FieldType == typeof(el7));
+        internal const string Branch = "FulfillNoiseBackupRequest";
+
+        // npc's behaviour when it has the noise branch, else null.
+        internal static el7 Behaviour(Character npc)
+        {
+            var c = npc == null ? null : npc.Entity as c5x;
+            if (c == null || npc.IsPlayer || npc.IsDead || !npc.IsCharacter) return null;
+            var ai = c.GetAspect<bm6>();
+            var b = ai == null || BehaviourField == null ? null : BehaviourField.GetValue(ai) as el7;
+            return b != null && Has(b as c96) ? b : null;
+        }
+
+        static bool Has(c96 node)
+        {
+            if (node == null) return false;
+            if (node.Name == Branch) return true;
+            var box = node as pd;
+            if (box == null || box.g() == null) return false;
+            foreach (var child in box.g()) if (Has(child)) return true;
+            return false;
+        }
+    }
+
     static class AiHooks
     {
         static readonly FieldInfo Found = typeof(bq1).GetField("b", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);

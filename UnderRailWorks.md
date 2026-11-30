@@ -436,6 +436,31 @@ check ran (detection 90 vs stealth 16: seen at once) and was overridden; it runs
 of guards, so handlers must be cheap. **Not yet seen in game:** the rate hook (the guards had already detected the
 character before it sneaked, so the game skipped the rate); Difficulty Dial's "how fast enemies notice you" uses it.
 
+## Noises and investigations; Noisemaker (Nov 30 2026)
+- The game's "noise backup request": an NPC's AI cortex property `NoiseBackup_NextRequestLocation` (`ddq.an`, a `bt4`
+  area name + position). The behaviours with the branch "FulfillNoiseBackupRequest" (`bwv` "soldier" and the ones
+  built on it, `eqf` "dog", `fs` "neutralAnimal"; not `e61` "Rathound") copy it to `..._CurrentRequestLocation`
+  (`ddq.am`), bark `CombatSpeakEvent.Special_HeardNoise`, trek there (`ceq` "TrekToBackupLoc"; with
+  `CatchSightOnlyBackup` the ranged variant, to sight range) and clear it on arrival or failure (`eth.e`). Measured:
+  gunners in the same room stopped about 1 tile from the spot; ones outside its walls stopped about 4 tiles away.
+  The combat tactic `cqw` also reads it. The game itself only sets it for an NPC hostile to the player that is
+  suspicious of them while they sneak (Advanced AI on): the player's position, no hearing, no walls, no radius.
+- `Ai.CanInvestigate` (the behaviour tree, `bm6`'s `el7` field, has the branch), `Ai.Investigate(npc, tile)` (sets
+  `ddq.an`; a stock type, saved), `Ai.InvestigatingAt`. `Stealth.MakeNoise(tile, radius)`: everyone in the player's
+  area within radius who can investigate, not the party, not fighting. `ItemUse.Tile` (a throw's `ak1` target) and
+  `Items.UseAt(user, item, tile)`.
+- **Noisemaker** (examples/Noisemaker): a copy of the flare (the game's own throw targeting); `Items.Using` cancels
+  the flare's throw, takes one, ticks `ExplosiveTick` (looped `Sound.Start`, volume by distance) and calls
+  MakeNoise. Gap found: `Items.Code` of a mod's own item fails during Load ("Failed to locate service d67"); the mod
+  uses Items.Add's documented code `works.<mod>.<id>`.
+- Tested (tools/smoketest/noise.sh, the dgg save, 22 checks): MakeNoise radius 10 sent two neutral gunners 6 tiles
+  away and a hostile one 6.7 away that hadn't seen the player; they walked from 6.3/6.1/6.7 to 1.0/1.1/4.0 tiles of
+  the spot (the hostile one stopped at a wall, still unaware, no fight); the one 14 tiles away stayed; a rathound:
+  CanInvestigate false. A stock flare and the Noisemaker thrown with Items.UseAt carry ItemUse.Tile; the Noisemaker
+  made its noise and was used up. **Not working in the headless test:** the player's own throw (quick slot key, then
+  a click on the tile): the aiming cursor shows, but the click throws nothing, a stock flare included, so the test
+  input is the suspect; the game's own throw goes through `amc.a` -> `cp.b` -> `cp.a` (Items.Using), as UseAt does.
+
 ## Places that survive resolution changes (Nov 2026)
 
 HUD Layout and Movable Windows 1.0 saved pixel positions per HUD size (`Part@2560x720=x,y`): after a resolution or

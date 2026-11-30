@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
@@ -43,8 +44,11 @@ namespace UnderRailWorks
         // The capability's name ("Use", "Throw", ...).
         public string Action { get; internal set; }
         // What it is used on: a Character (the user itself when Items.Use is given no target), an Item (ammo on a
-        // weapon...), or null for anything else (e.g. a tile).
+        // weapon...), or null for anything else (a tile: see Tile).
         public object Target { get; internal set; }
+        // The map tile it is used on (a throw at a spot: a grenade, a flare), in the user's area; null when the target
+        // isn't a tile (Target then says what it is).
+        public Point? Tile { get; internal set; }
         // Items.Using: true stops the use (nothing happens, no AP spent).
         // Cancel: Cancellable
     }
@@ -69,6 +73,18 @@ namespace UnderRailWorks
         // The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an
         // overload of Use made Use(c, item, null) ambiguous.)
         public static bool UseOn(Character user, Item item, Item target) { return UseWith(user, item, target == null ? null : (object)target.Game); }
+
+        // As Items.Use, but on a map tile in the user's own area: a grenade or a flare thrown at a spot, as the game's AI
+        // throws a flare at where it lost the player (cp.b with the tile). Items.Using then has the tile in ItemUse.Tile.
+        // False also when the tile is outside the user's area, as Use, or when an Items.Using handler cancels it. The throwing range isn't checked here (the
+        // game's targeting checks it for the player; its AI checks it itself). Character.UseAbility does the same for
+        // any capability by its game type name; this is the way for an item.
+        public static bool UseAt(Character user, Item item, Point tile)
+        {
+            var area = user == null ? null : user.Area;
+            var spot = area == null || tile.X < 0 || tile.Y < 0 || tile.X >= area.Width || tile.Y >= area.Height ? null : Areas.Tile(area.Game, tile.X, tile.Y);
+            return spot != null && UseWith(user, item, spot);
+        }
 
         static bool UseWith(Character user, Item item, object target)
         {
@@ -292,6 +308,7 @@ namespace UnderRailWorks.Internal
             {
                 Character = Of(user), Item = new Item(item), Action = cap == null ? null : cap.Name,
                 Target = target is coh ? (object)new Item((coh)target) : Of(target),
+                Tile = target is ak1 ? ((ak1)target).Location : (Point?)null,
             };
         }
 

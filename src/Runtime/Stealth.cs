@@ -3,10 +3,14 @@
 // observer's facing, light, darkvision) gives how fast the observer's awareness rises (positive) or falls (negative);
 // awareness passes unaware -> suspicious -> detected in the observer's own state (cn8). A non-sneaking character is
 // seen at once, and so is one whose stealth is far below the detection (bui.a(detection, stealth): 15 points lower
-// and at most 0.4 of it). Nothing here is saved.
+// and at most 0.4 of it). Nothing here is saved, but Stealth.MakeNoise's requests (Ai.Investigate) are, in the NPCs'
+// AI properties, as a stock type.
 //   Stealth.ModifyDetection.Add(this, d => { if (d.Target.IsPlayer) d.Rate *= 0.5; });     // half as quick to notice
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
@@ -57,6 +61,29 @@ public static partial class Stealth
     // The game's check whether an observer sees a sneaking character at once (stealth far below its detection):
     // change the verdict (Instant). Also asked by Stealth.Notice and NoticesAt.
     public static readonly Hook<Action<InstantDetection>> ModifyInstant = new Hook<Action<InstantDetection>>("Stealth.ModifyInstant");
+
+    // Intent-level: a noise at tile in the player's area (a distraction): every character there within radius tiles
+    // of it (straight-line map distance, walls not counted, as the game's own noise has no hearing check) whose AI
+    // can investigate (Ai.CanInvestigate) is sent to look (Ai.Investigate), any attitude, except the player's party
+    // (Party.Contains) and characters in a fight (Combat.IsFighting). Returns who was sent, nearest first (empty with
+    // no player or nobody in range). Built on Ai.Investigate: who hears what may change; the low-level members don't.
+    public static IList<Character> MakeNoise(Point tile, int radius)
+    {
+        var sent = new List<Character>();
+        var p = World.Player;
+        var area = p == null ? null : p.Area;
+        if (area == null || radius < 0) return sent;
+        var at = new Vector2(tile.X, tile.Y);
+        foreach (var c in World.Characters
+            .Where(c => !c.IsPlayer && c.Area == area)
+            .Select(c => new { c, d = Vector2.Distance(new Vector2(c.Position.X, c.Position.Y), at) })
+            .Where(x => x.d <= radius).OrderBy(x => x.d).Select(x => x.c))
+        {
+            if (Party.Contains(c) || Combat.IsFighting(c)) continue;
+            if (Ai.Investigate(c, tile)) sent.Add(c);
+        }
+        return sent;
+    }
 }
 
 static class StealthHooks

@@ -270,6 +270,24 @@ void AiExample()
 }
 ```
 
+## Noises
+
+Send NPCs to look at a spot (a distraction), as the game's enemies check where they half-saw you.
+
+```csharp
+void NoiseExample()
+{
+    // Intent-level: everyone within 10 tiles of a spot in the player's area who follows up noises goes to look.
+    var spot = World.HoveredTile;
+    if (spot != null) foreach (var c in Stealth.MakeNoise(spot.Value, 10)) Log.Info(c.Name + " goes to look");
+    // Low-level: one NPC, with your own rules for who hears it.
+    var guard = World.Characters.FirstOrDefault(c => c.IsHostile && Ai.CanInvestigate(c));
+    if (guard != null && Ai.Investigate(guard, new Point(40, 22))) Log.Info(guard.Name + " heads to " + Ai.InvestigatingAt(guard));
+    // Where a thrown item is aimed: ItemUse.Tile (a grenade, a flare, or a mod's item copied from one).
+    Items.Using.Add(this, u => { if (u.Item.Code == "flare" && u.Tile != null) Stealth.MakeNoise(u.Tile.Value, 6); });
+}
+```
+
 ## UI
 
 Windows, lists, sliders, tooltips, HUD parts that layout mods can move.
