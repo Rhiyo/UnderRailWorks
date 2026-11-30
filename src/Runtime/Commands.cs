@@ -17,6 +17,7 @@ namespace UnderRailWorks
     public static class Commands
     {
         static string lastTestLobby;     // works.online join: the lobby works.online host made
+        static bool onlineTest;          // works.online's log handlers added (on its first use)
         sealed class Command { public string Mod, Name, Help; public Func<string[], string> Run; }
         static readonly Dictionary<string, Command> all = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
 
@@ -310,6 +311,14 @@ namespace UnderRailWorks
             Add("UnderRailWorks", "works.armorcheck", "works.armorcheck: (tests) the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the player alone", a => PartyHooks.ArmorReport());
             Add("UnderRailWorks", "works.online", "works.online [info|host <n>|members|friends|self <text>|leave]: Steam / GOG play-together (testing)", a =>
             {
+                if (!onlineTest)     // its log handlers only once used: until a mod uses Online, it asks the store nothing
+                {
+                    onlineTest = true;
+                    Online.Hosted.Add("UnderRailWorks", l => { lastTestLobby = l; Log.Write("online test: hosted " + l); });
+                    Online.Entered.Add("UnderRailWorks", (l, o) => Log.Write("online test: entered " + l + ", host " + o));
+                    Online.Received.Add("UnderRailWorks", (f, d) => Log.Write("online test: received " + d.Length + " bytes from " + f + (d.Length < 100 ? ": " + System.Text.Encoding.UTF8.GetString(d) : "")));
+                    Online.Failed.Add("UnderRailWorks", (w, y) => Log.Write("online test: failed " + w + ": " + y));
+                }
                 var what = a.Length > 0 ? a[0] : "info";
                 string r;
                 switch (what)
@@ -326,10 +335,6 @@ namespace UnderRailWorks
                 Log.Write("online test: " + r);
                 return r;
             });
-            Online.Hosted.Add("UnderRailWorks", l => { lastTestLobby = l; Log.Write("online test: hosted " + l); });
-            Online.Entered.Add("UnderRailWorks", (l, o) => Log.Write("online test: entered " + l + ", host " + o));
-            Online.Received.Add("UnderRailWorks", (f, d) => Log.Write("online test: received " + d.Length + " bytes from " + f + (d.Length < 100 ? ": " + System.Text.Encoding.UTF8.GetString(d) : "")));
-            Online.Failed.Add("UnderRailWorks", (w, y) => Log.Write("online test: failed " + w + ": " + y));
             Add("UnderRailWorks", "works.export", "works.export: export the player character (for a new game's Import)", a => World.ExportPlayer() ? "exported" : "[error]no game");
             Add("UnderRailWorks", "works.perf", "works.perf [seconds]: time each mod's handlers for a while (default 10 s), then list the busiest (also in the log)", a =>
             {

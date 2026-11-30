@@ -3,7 +3,8 @@
 // Lobbies only your friends can see and join, messages relayed by the store (no addresses, no port
 // forwarding), the friends who are hosting, the store's invite dialog, and invites accepted in the store's friends list
 // or overlay. The store's own API runs in the 32-bit helper process (UnderrailSteamHost.exe, OnlineHost.cs); this side
-// polls it on the game's thread, so every hook here runs on the game's thread.
+// polls it on the game's thread (only once a mod uses Online: until then no helper is started and nothing is asked), so
+// every hook here runs on the game's thread.
 // Messages: any length (sent in parts of at most 256 KB, joined again on arrival), reliable and in order per player.
 // Ids (players, lobbies) are the store's own, as decimal strings.
 //   Online.Hosted.Add(this, lobby => ...);            Online.Host(4);
@@ -39,6 +40,7 @@ namespace UnderRailWorks
         static string service, myId, myName;
         static double askTimer, pollTimer;
         static bool pending;     // a Host or Join waiting for its answer
+        static bool used;        // a mod used Online (a member, or a handler on one of its hooks): nothing is asked before
         static readonly Dictionary<string, MemoryStream> partial = new Dictionary<string, MemoryStream>();
 
         // "Steam" (or "Test store"), or null (not signed in to a store: then nothing here works).
@@ -79,6 +81,7 @@ namespace UnderRailWorks
 
         static void Ask()
         {
+            used = true;
             if (service != null || askTimer > 0) return;
             askTimer = 10;
             var r = Store.Call("NetInfo");
@@ -162,8 +165,15 @@ namespace UnderRailWorks
         static string launchLobby;     // "+connect_lobby <id>" on the command line (Steam started the game for an invite)
         static bool launchChecked;
 
+        // Each frame. Nothing until a mod uses Online (no helper process started, no store asked): a member read or
+        // called, or a handler added to one of its hooks.
         internal static void Tick(double seconds)
         {
+            if (!used)
+            {
+                if (!Hosted.Any && !Entered.Any && !Failed.Any && !MemberJoined.Any && !MemberLeft.Any && !Received.Any && !InviteAccepted.Any) return;
+                used = true;
+            }
             askTimer -= seconds;
             if (!launchChecked)
             {
