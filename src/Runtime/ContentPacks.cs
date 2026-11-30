@@ -25,7 +25,9 @@
 // player), effect status code + "turns".
 //   "dialogPatches": { "characters\\bigbret1": { "add": [ { "at": "passed all the tests", "text": "Heard anything odd?",
 //                     "goto": "odd", "if": {..}, "do": [..] } ], "nodes": { "odd": { "text": "...", "options": [
-//                     { "text": "Anyway...", "goto": "@" } ] } } } }   ("@": back to the stock line; "@text": a stock line)
+//                     { "text": "Anyway...", "goto": "@" } ] } }, "change": [ { "at": "passed all the tests", "option": "Bye",
+//                     "hideIf": {..}, "greyIf": {..}, "move": 0, "remove": true } ] } }
+//                     ("@": back to the stock line; "@text": a stock line; "change": the game's own options on matching lines)
 //   "triggers":   [ { "id": "welcome", "on": "zoneEntered", "zone": "LU-SouthGateStation-N", "firstVisit": true,
 //                     "if": { condition }, "do": [ effects ], "once": true } ]
 //   Events and their filters: zoneEntered (zone, firstVisit), questChanged (quest, state), levelUp (level: at least),
@@ -439,16 +441,32 @@ static class ContentPacks
     }
 
     // "dialogPatches": { "characters\\abram": { "add": [ { "at": "line text", "text": "...", "goto": "node" or "@",
-    //   "if" / "enabledIf": condition, "do": [effects] } ], "nodes": { lines and branches, as in dialogs } } }
+    //   "if" / "enabledIf": condition, "do": [effects] } ], "nodes": { lines and branches, as in dialogs },
+    //   "change": [ { "at": "line text", "option": "option text", "hideIf": condition, "greyIf": condition,
+    //   "move": index, "remove": true } ] } }
+    // "change" works on the game's own options (DialogPatch.StockLines, StockOption): on every stock line matching "at"
+    // (its text contains it, any case, or its node name), every option of its own matching "option" the same way is
+    // hidden while hideIf holds, greyed while greyIf holds, moved to index (0 first), or taken off (remove), in that
+    // order. Changes run before the "add" options go in, so an index counts the game's options (and earlier mods').
     static void LoadDialogPatch(WorksMod mod, string dialog, Dictionary<string, object> d)
     {
-        if (d == null || !d.ContainsKey("add")) throw new FormatException("a dialog patch needs \"add\"");
-        var adds = ((List<object>)d["add"]).Cast<Dictionary<string, object>>().ToList();
+        if (d == null || (!d.ContainsKey("add") && !d.ContainsKey("change"))) throw new FormatException("a dialog patch needs \"add\" or \"change\"");
+        var adds = d.ContainsKey("add") ? ((List<object>)d["add"]).Cast<Dictionary<string, object>>().ToList() : new List<Dictionary<string, object>>();
         foreach (var a in adds) { Req(a, "at"); Req(a, "text"); }
+        var changes = new List<OptionChange>();
+        if (d.ContainsKey("change"))
+            foreach (var c in ((List<object>)d["change"]).Cast<Dictionary<string, object>>())
+            {
+                var change = new OptionChange { At = Req(c, "at"), Option = Req(c, "option"), HideIf = c.ContainsKey("hideIf") ? Cond(c["hideIf"]) : null,
+                    GreyIf = c.ContainsKey("greyIf") ? Cond(c["greyIf"]) : null, Move = c.ContainsKey("move") ? WholeNum(c["move"]) : (int?)null, Remove = c.ContainsKey("remove") && Bool(c["remove"]) };
+                if (change.HideIf == null && change.GreyIf == null && change.Move == null && !change.Remove) throw new FormatException("a change needs \"hideIf\", \"greyIf\", \"move\" or \"remove\"");
+                changes.Add(change);
+            }
         var nodes = d.ContainsKey("nodes") ? d["nodes"] as Dictionary<string, object> : null;
         Dialogs.Patch(mod, dialog, p =>
         {
             if (nodes != null) AddNodes(p.Builder, nodes);
+            foreach (var c in changes) ChangeOptions(mod, dialog, p, c);
             foreach (var a in adds)
             {
                 var go = a.ContainsKey("goto") ? Opt(a, "goto") : Dialog.End;
@@ -456,6 +474,26 @@ static class ContentPacks
                 else p.AddOption(Opt(a, "at"), Opt(a, "text"), go, a.ContainsKey("if") ? Cond(a["if"]) : null, Effects(a));
             }
         });
+    }
+
+    sealed class OptionChange { public string At, Option; public Condition HideIf, GreyIf; public int? Move; public bool Remove; }
+    static bool Names(string text, string name, string want)
+    {
+        return (text ?? "").IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0 || string.Equals(name, want, StringComparison.OrdinalIgnoreCase);
+    }
+    static void ChangeOptions(WorksMod mod, string dialog, DialogPatch p, OptionChange c)
+    {
+        int n = 0;
+        foreach (var line in p.StockLines.Where(l => Names(l.Text, l.Name, c.At)))
+            foreach (var o in line.Options.Where(o => Names(o.Text, o.Name, c.Option)))
+            {
+                if (c.HideIf != null) o.HideWhen(c.HideIf);
+                if (c.GreyIf != null) o.GreyWhen(c.GreyIf);
+                if (c.Move.HasValue) o.Index = c.Move.Value;
+                if (c.Remove) o.Remove();
+                n++;
+            }
+        if (n == 0) Log.Write("dialogs: " + mod.Id + "'s patch of " + dialog + " found no option \"" + c.Option + "\" on a line \"" + c.At + "\" to change");
     }
 
     // A WorksMod stand-in for packs without code (the APIs take a mod for its id and folder).

@@ -107,6 +107,8 @@ namespace UnderRailWorks
         // Items with this code show the icon of that name (the low-level way): one Icons.Add made (from a file or a
         // texture), or one of the game's ("armors.12", as another item definition names it). Saves keep the item's own
         // icon name (a quick slot holding it records the item definition's own name, not this one). Gone when the mod is reloaded or switched off.
+        // Unlike setting ItemDefinition.Icon (one definition, kept in saves for an item's own copy), it covers every
+        // definition with the code, crafted copies included, and is never saved: the way to give items a mod's icon.
         public static void SetItemIconName(WorksMod mod, string itemCode, string iconName)
         {
             if (string.IsNullOrEmpty(itemCode)) throw new ArgumentException("no item code", "itemCode");
@@ -125,7 +127,7 @@ namespace UnderRailWorks
         public static void SetBackground(WorksMod mod, string file)
         {
             foreach (var name in AssetStore.GameNames().Where(n => n.StartsWith("concept\\", StringComparison.OrdinalIgnoreCase) && n.Split('\\').Length == 3 && n.Split('\\')[1].EndsWith("mm", StringComparison.OrdinalIgnoreCase)))
-                AssetStore.Replace(mod.Id, name, Path.Combine(mod.Info.Folder, file));
+                Assets.Replace(mod, name, file);
         }
     }
 }
@@ -295,16 +297,18 @@ namespace UnderRailWorks.Internal
 
         static string Norm(string name) { return (name ?? "").Replace('/', '\\').Trim('\\'); }
 
-        // Texture packs without code: Mods/<mod>/textures/<game asset>.png.
+        // Texture packs without code: Mods/<mod>/textures/<game asset>.png, each through Assets.Replace (a pack without
+        // code gets ContentPacks' stand-in WorksMod).
         internal static void ScanTexturePack(ModInfo mod)
         {
             var dir = Path.Combine(mod.Folder, "textures");
             if (!Directory.Exists(dir)) return;
             int n = 0;
+            var owner = ContentPacks.Mod(mod);
             foreach (var f in Directory.GetFiles(dir, "*.*", SearchOption.AllDirectories).Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)))
             {
                 var name = f.Substring(dir.Length + 1, f.Length - dir.Length - 1 - Path.GetExtension(f).Length);
-                Replace(mod.Id, name, f); n++;
+                Assets.Replace(owner, name, Path.Combine("textures", f.Substring(dir.Length + 1))); n++;
             }
             Log.Write("assets: " + mod.Id + ": " + n + " textures in its texture pack");
         }

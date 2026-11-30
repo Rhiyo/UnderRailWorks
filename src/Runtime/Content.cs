@@ -233,17 +233,19 @@ public static class Text
 // Messages for the player: lines in the game's log and feeds, and floating text over characters.
 public static partial class Notify
 {
-    static readonly ConstructorInfo PenCtor = typeof(d22).GetConstructors().First(c => c.GetParameters().Length == 2);
     static readonly ConstructorInfo FloatingCtor = typeof(d53).GetConstructors().First(c => c.GetParameters().Length == 4);
     static readonly Color Default = new Color(230, 200, 120);
 
-    // A line in the game's chat/log (where "New journal entry: ..." appears).
+    // A line in the game's chat/log (where "New journal entry: ..." appears): one run of text in colour, starting a new
+    // block in the Chat feed, as the game's own messages do. Intent-level: built on Notify.AddFeedLine (so, like every
+    // line added that way, it doesn't raise Notify.FeedLineAdded). While another player acts (Co-op), it goes to their
+    // screen instead.
     public static void Log(string text, Color? colour = null)
     {
         if (PlayerScreens.RouteMessage(text, colour ?? Default)) return;     // for another player's screen (same colour)
-        var pen = (d22)PenCtor.Invoke(new object[] { b94.a(), colour ?? Default });
-        var rich = new ecs(new[] { new dl6(new[] { new bph(pen, text) }) });
-        a7v.a(new dx(rich));
+        var line = new FeedLine { Feeds = new[] { "Chat" }, NewBlock = true };     // as the game's dx message: Chat, a new block
+        line.Rows.Add(new List<FeedRun> { new FeedRun(text, colour ?? Default) });
+        AddFeedLine(line);
     }
 
     // Floating text over the player (always shown, like the game's own notices); big = enlarged.

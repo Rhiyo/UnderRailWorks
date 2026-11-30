@@ -399,6 +399,11 @@ logged). Tested (tools/smoketest/dialogcraft.sh, `interfacing\sgs_medicalcompute
 moved first and renamed, an inserted option to a patch line whose "@" Back returned to it, a greyed one, AddOption by
 text and on the option-less "Welcome" line (landed on the next line): all as expected in the window
 (Dialogs.LineShown and a screenshot).
+Content packs (Nov 30 2026): a dialog patch's `"change": [ { "at", "option", "hideIf", "greyIf", "move", "remove" } ]`
+changes the game's own options on the lines matching "at" (matched as AddOption matches lines; options by text or node
+name), through `StockOption.HideWhen` / `GreyWhen` / `Index` / `Remove`, before the "add" options go in. Tested
+(tools/smoketest/cleanups.sh, WorksTest's content/dialogchange.json, works.dialog outlines): an option removed, one
+greyed, one moved first, one hidden, one naming nothing logged.
 
 ## Containers, loot and locks (Nov 2026)
 

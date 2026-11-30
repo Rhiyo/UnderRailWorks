@@ -49,7 +49,13 @@ namespace UnderRailWorks
         public string Name { get { return Game.az(); } set { Game.g(value); } }
         // The description text shown in its tooltip.
         public string Description { get { return Game.a0(); } set { Game.i(value); } }
-        // The icon's name ("Atlas.cell" or an Icons.Add name).
+        // The icon's name ("Atlas.cell" or an Icons.Add name). Reading it gives the name the game uses now: an
+        // Icons.SetItemIconName (or SetItemIcon) for the definition's code comes first, so while one is set, setting this
+        // shows no change. Setting it changes this definition only: every item sharing a library definition
+        // (Items.EditDefinition, Items.Add; not saved), or one item's own copy (crafted, Item.MakeUnique), which a save
+        // keeps with the name in it (give such a copy only the game's icon names: without the mod, the stock game
+        // looks the name up in its own atlases). For every item with a code, use Icons.SetItemIconName instead: never
+        // saved, gone when the mod is reloaded or switched off.
         public string Icon { get { return Game.a3(); } set { Game.f(value); } }
         // The value of one item in full condition (Item.Value scales it by condition). Null: the game works it out from
         // the definition instead (its value calculation, bk3.a6 / tj).

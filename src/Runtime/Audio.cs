@@ -77,17 +77,15 @@ namespace UnderRailWorks
         }
         static readonly List<SoundHandle> started = new List<SoundHandle>();
         // Wherever the game plays oldId, newId plays instead.
-        public static void Remap(WorksMod mod, string oldId, string newId) { AudioHooks.Remaps[oldId] = newId; remappedBy[oldId] = mod.Id; }
-        static readonly System.Collections.Generic.Dictionary<string, string> remappedBy = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static void Remap(WorksMod mod, string oldId, string newId) { AudioHooks.Remaps[oldId] = new AudioHooks.Remapping { Mod = mod.Id, To = newId }; }
         internal static void Forget(string mod)
         {
             List<SoundHandle> mine;
             lock (started) { mine = started.Where(h => string.Equals(h.Owner, mod, StringComparison.OrdinalIgnoreCase)).ToList(); started.RemoveAll(mine.Contains); }
             int stopped = mine.Count(h => h.Stop());
             if (stopped > 0) Log.Write("sound: " + mod + ": " + stopped + " sound(s) still playing stopped");
-            ForgetRemaps(mod);
+            foreach (var k in AudioHooks.Remaps.Where(kv => string.Equals(kv.Value.Mod, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) AudioHooks.Remaps.Remove(k);
         }
-        static void ForgetRemaps(string mod) { foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(remappedBy, kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)))) { AudioHooks.Remaps.Remove(k.Key); remappedBy.Remove(k.Key); } }
     }
 }
 
@@ -156,7 +154,9 @@ namespace UnderRailWorks.Internal
     {
         internal static readonly Dictionary<string, KeyValuePair<string, bool>> Songs = new Dictionary<string, KeyValuePair<string, bool>>();     // id -> (file, new)
         internal static readonly Dictionary<string, string> Sounds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        internal static readonly Dictionary<string, string> Remaps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Sound.Remap: old id -> the new one, with the mod that asked (its remaps go when it is reloaded or switched off).
+        internal sealed class Remapping { public string Mod, To; }
+        internal static readonly Dictionary<string, Remapping> Remaps = new Dictionary<string, Remapping>(StringComparer.OrdinalIgnoreCase);
         internal static readonly Hook<Func<string>> Choosers = new Hook<Func<string>>("Music.Override");
         internal static b6d Bank;
         internal static string Playing;
@@ -240,7 +240,7 @@ namespace UnderRailWorks.Internal
             return false;
         }
 
-        static void Remap(ref string __0) { try { string to; if (__0 != null && Remaps.Count > 0 && Remaps.TryGetValue(__0, out to)) __0 = to; } catch (Exception ex_) { PatchGuard.Failed("Audio.Remap", ex_); }
+        static void Remap(ref string __0) { try { Remapping to; if (__0 != null && Remaps.Count > 0 && Remaps.TryGetValue(__0, out to)) __0 = to.To; } catch (Exception ex_) { PatchGuard.Failed("Audio.Remap", ex_); }
     }
 
         internal static void Install(HarmonyLib.Harmony harmony)

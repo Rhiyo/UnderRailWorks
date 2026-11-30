@@ -1,0 +1,17 @@
+{
+  "dialogPatches": {
+    "interfacing\\blaineshopintercom": {
+      "change": [
+        { "at": "intercom seems fully functional", "option": "Ring twice", "remove": true },
+        { "at": "intercom seems fully functional", "option": "Ring it", "greyIf": { "not": { "flag": "worksTest.never" } } },
+        { "at": "intercom seems fully functional", "option": "Leave", "move": 0 }
+      ]
+    },
+    "interfacing\\cc_advertisementconsole": {
+      "change": [
+        { "at": "advertisement control terminal", "option": "Add advertisement", "hideIf": { "not": { "flag": "worksTest.never" } } },
+        { "at": "advertisement control terminal", "option": "No such option", "remove": true }
+      ]
+    }
+  }
+}
