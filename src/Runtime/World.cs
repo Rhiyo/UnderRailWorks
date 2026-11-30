@@ -207,9 +207,19 @@ public sealed partial class Character
     // Spends one skill point on a skill (one the skills page shows), up to the skill cap for its level (csn.a). Player
     // sheets only. False: no point left, at the cap, unknown or hidden skill, or refused on a mirror (Simulation).
     [Preview("multiplayer: built for Co-op so far")] public bool RaiseSkill(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("RaiseSkill") && PointRules.RaiseSkill(p, name); }
-    // Spends one feat point on a feat (display name or key) that the level-up list offers it (its requirements met,
-    // not taken yet, its DLC owned). Player sheets only. False: no point left, not offered, or refused on a mirror.
-    [Preview("multiplayer: built for Co-op so far")] public bool TakeFeat(string name) { var p = Data as e3q; return p != null && !Simulation.Refuses("TakeFeat") && PointRules.TakeFeat(p, name); }
+    // Spends one feat point on a feat (display name or key) that the level-up list offers it (Feats.CanTake: its
+    // requirements met, not taken yet, its DLC owned), given with Feats.Give. Player sheets only. False: no point left,
+    // not offered, or refused on a mirror.
+    [Preview("multiplayer: built for Co-op so far")] public bool TakeFeat(string name)
+    {
+        var p = Data as e3q;
+        if (p == null || p.j() <= 0 || Simulation.Refuses("TakeFeat")) return false;
+        var feat = PointRules.Find(p, name);
+        var key = feat == null ? null : ck.a(feat.GetType());
+        if (key == null || !UnderRailWorks.Feats.CanTake(this, key) || !UnderRailWorks.Feats.Give(this, key)) return false;
+        p.f(p.j() - 1);
+        return true;
+    }
     // The names of its base abilities (as Ability/RaiseAbility take them).
     public IList<string> AbilityNames { get { return Need.BaseAbilities.Select(a => a.Name).ToList(); } }
     // It has the feat, by display name or key (the game's internal name, or a mod feat's ModFeat.Key); any case.
@@ -269,6 +279,33 @@ public sealed partial class Character
     {
         if (attitude == Attitude.None) { Need.c(asp.a); return; }
         Need.a(asp.a, (h)((int)attitude - 1));
+    }
+
+    // Puts it on a side by the rules World.Spawn uses (low-level parts: Faction, Passive, SetAttitudeToPlayer,
+    // SetAttitudeToFaction):
+    // - Neutral: passive, its own attitude to the player neutral (none to playerNativeAlly);
+    // - Hostile: not passive, hostile to the player and to the player's allies (playerNativeAlly: companions, a co-op
+    //   partner), as the game's own enemies are; its faction stays;
+    // - PlayerOnly: fights the player and nobody else (a duel, an arena: a station's guards stay out of it): not
+    //   passive, a faction of its own that no table knows ("works_spawn": everyone is neutral to it) and its own
+    //   attitude hostile to the player (giving it the player's own faction instead turned the whole station on the
+    //   player);
+    // - Ally: not passive, the game's own faction for what the player brings into a fight (playerNativeAlly, its force
+    //   fields' and its checks for the player's side), no attitudes of its own. Its Attitude still reads Neutral: the
+    //   faction table has no row for playerNativeAlly (measured).
+    // A character's attitude to a faction is its own override (efk.an), else the faction table (oj.abu), else neutral;
+    // the game copies its override for the player to playerNativeAlly as it updates the character (efk.a). Ally and PlayerOnly replace
+    // its faction, which a later SetSide doesn't put back. A game character's faction and overrides are saved with it
+    // (plain strings, which the stock game reads).
+    public void SetSide(SpawnSide side)
+    {
+        switch (side)
+        {
+            case SpawnSide.Neutral: Passive = true; SetAttitudeToPlayer(Attitude.Neutral); SetAttitudeToFaction("playerNativeAlly", Attitude.None); break;
+            case SpawnSide.Hostile: Passive = false; SetAttitudeToPlayer(Attitude.Hostile); SetAttitudeToFaction("playerNativeAlly", Attitude.Hostile); break;
+            case SpawnSide.PlayerOnly: Passive = false; Faction = "works_spawn"; SetAttitudeToPlayer(Attitude.Hostile); SetAttitudeToFaction("playerNativeAlly", Attitude.None); break;
+            case SpawnSide.Ally: Passive = false; Faction = "playerNativeAlly"; SetAttitudeToPlayer(Attitude.None); SetAttitudeToFaction("playerNativeAlly", Attitude.None); break;
+        }
     }
 
     // Says a line over its head, as the game's barks do (c0s: floating speech; the game also puts it in the chat log

@@ -237,12 +237,13 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `void SetAttitudeToPlayer(Attitude attitude)` — Its own attitude to the player's faction (SetAttitudeToFaction with the game's player faction, asp.a), whatever the faction table says. None: back to the table.
 - `void SetBaseAbility(string name, int value)` — Sets a base ability's own value and works its stats out again (efk.bl). ArgumentException for an unknown name.
 - `void SetBaseSkill(string name, int value)` — Sets a skill's base value and works its stats out again (efk.bl). ArgumentException for an unknown name.
+- `void SetSide(SpawnSide side)` — Puts it on a side by the rules World.Spawn uses (low-level parts: Faction, Passive, SetAttitudeToPlayer, SetAttitudeToFaction): - Neutral: passive, its own attitude to the player neutral (none to playerNativeAlly); - Hostile: not passive, hostile to the player and to the player's allies (playerNativeAlly: companions, a co-op partner), as the game's own enemies are; its faction stays; - PlayerOnly: fights the player and nobody else (a duel, an arena: a station's guards stay out of it): not passive, a faction of its own that no table knows ("works_spawn": everyone is neutral to it) and its own attitude hostile to the player (giving it the player's own faction instead turned the whole station on the player); - Ally: not passive, the game's own faction for what the player brings into a fight (playerNativeAlly, its force fields' and its checks for the player's side), no attitudes of its own. Its Attitude still reads Neutral: the faction table has no row for playerNativeAlly (measured). A character's attitude to a faction is its own override (efk.an), else the faction table (oj.abu), else neutral; the game copies its override for the player to playerNativeAlly as it updates the character (efk.a). Ally and PlayerOnly replace its faction, which a later SetSide doesn't put back. A game character's faction and overrides are saved with it (plain strings, which the stock game reads).
 - `bool SetStock(IEnumerable<Item> items)` **(preview)** — Replaces a merchant's stock with these items (an open barter window keeps showing the old ones: RemoveFromStock and AddToStock change one item as a deal does). False: not a merchant, or items is null.
 - `int Skill(string name)` — A skill by name (Guns, Persuasion, Mercantile...), with bonuses; 0 for an unknown name.
 - `void StopFollowing()` — Stops a Follow: Works orders it no more walks towards the leader.
 - `bool SwitchWeapons()` — Swaps primary and secondary weapon sets, as the X key does (efk.Offense k()). False: not a character, or refused (a copy of another game).
 - `bool TakeExitAt(int x, int y)` **(preview)** — Walks to the zone exit on tile x, y and takes it (as the player's click on an exit). The game then changes zone: for everyone, as when the player leaves. False: no exit trigger on that tile, a mod switched it off (Exits.Disable), or it can't move. The game's own exit conditions aren't checked here.
-- `bool TakeFeat(string name)` **(preview)** — Spends one feat point on a feat (display name or key) that the level-up list offers it (its requirements met, not taken yet, its DLC owned). Player sheets only. False: no point left, not offered, or refused on a mirror.
+- `bool TakeFeat(string name)` **(preview)** — Spends one feat point on a feat (display name or key) that the level-up list offers it (Feats.CanTake: its requirements met, not taken yet, its DLC owned), given with Feats.Give. Player sheets only. False: no point left, not offered, or refused on a mirror.
 - `bool TalkTo(Character npc)` **(preview)** — Talks to npc as the player's click does (walks there, opens its conversation; j7.a). For the player: the ordinary conversation window. False: either can't talk (no dialog aspect), or refused on a mirror (Simulation).
 - `bool TeleportTo(int x, int y)` — Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes). False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked for floor.
 - `string ToString()` — Its Name, or "?" (none, or no longer readable).
@@ -335,7 +336,8 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static void Log(string text, Color? colour = null, Character actor = null)` — A line in the combat feed (the log during fights; Notify.Log writes to the chat feed, which a fight hides), as the game's own combat lines (vr, shown through bey.a when the player's side is involved). {0} in the text is the actor's name (default: the player). Without an actor (no player either), it goes to Notify.Log.
 - `static int MovementPoints(Character c)` — A fighter's MP (as the combat panel shows them, rounded down); 0 outside combat or when c isn't in the fight.
 - `static void SetActionPoints(Character c, int ap)` — Sets a fighter's AP now (any fighter, not only the current one). Does nothing outside combat or when c isn't in the fight.
-- `static Shot ShotBreakdown(Character target)` — The player's plain attack on target with the weapon in hand (no special attack), or null (no target, target is the player or not a character, no weapon). Includes what Combat.ModifyHitChance handlers change.
+- `static Shot ShotBreakdown(Character attacker, Character target)` — A character's plain attack on target with the weapon in its hand (no special attack), by the same formula the game previews for the player (any attacker: an NPC's shot at the player, a companion's...). Null: no attacker or target, the same character, not characters, or the attacker holds no weapon. Includes what Combat.ModifyHitChance handlers change.
+- `static Shot ShotBreakdown(Character target)` — The player's plain attack on target with the weapon in hand (no special attack): Combat.ShotBreakdown(World.Player, target). Null: no player, or as that.
 - `static CombatView View()` **(preview)** — The fight as the HUD shows it now (Active false: no fight).
 
 ## CombatFighter  _(class, CombatView.cs)_  **Preview**: may change in any Works release
@@ -775,10 +777,14 @@ What a feat needs on the level-up screen: abilities, skills and a level.
 
 Feats: mods' new feats, bonuses and requirements, and giving a feat to a character.
 
-- `static ModFeat Add(WorksMod mod, string id, string name, string description, FeatRequirements requires = null, string icon = null, StatBonus[] bonuses = null)` — A new feat on the level-up screen (call in Load). icon: a PNG in the mod's folder (optional).
+- `static ModFeat Add(WorksMod mod, string id, string name, string description, FeatRequirements requires = null, string icon = null, StatBonus[] bonuses = null)` — A new feat on the level-up screen (call in Load). icon: a PNG in the mod's folder (optional), set with Feats.SetIcon (so it throws as that does for a file outside the mod's folder).
 - `static void AddBonuses(WorksMod mod, string key, params StatBonus[] bonuses)` — Adds stat bonuses to what a feat (by key) gives while held; an unknown key is only logged.
-- `static bool Give(Character who, string key)` — Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent), and rebuilds its stats. False: no such feat, or not a character.
+- `static bool CanTake(Character who, string key)` — Whether the level-up screen would offer a feat (by key) to a character: as the screen's list, it isn't held yet, the game shows and sells it, a veteran feat only past the level the game sets (aiy.bk), its expansion is on, mutants only if the feat allows them, and each requirement (abilities, skills, level; Feats.SetRequirements included) is met. Feat points aren't counted (Character.FeatPoints). Any character, not only the player. False also for no such feat or not a character.
+- `static bool CanTake(Character who, string key, out ref string why)` — The same, with why not (e.g. "needs Strength 6", the game's own name for the requirement; null when it can).
+- `static bool Give(Character who, string key)` — Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent, no requirement checked: Feats.CanTake), and rebuilds its stats; a ModFeat's OnGain runs. The low-level way; Character.TakeFeat is the level-up screen's (a point, the requirements) built on it. False: no such feat, or not a character (true when it had the feat already: nothing changes).
+- `static bool Remove(Character who, string key)` — Takes a feat (a mod's or the game's, by key) away from a character, as the game's own removal does (an2.b: the feat's own "lost" step, so a ModFeat's OnLose runs), and rebuilds its stats (the feat's bonuses go). No feat point is given back. False: no such feat, not a character, or it doesn't have the feat.
 - `static bool SetDescription(WorksMod mod, string key, string text)` — Replaces a feat's description (by key; the level-up screen and the character sheet). False: no such feat.
+- `static bool SetIcon(WorksMod mod, string key, string file)` — The picture a feat (a mod's or the game's, by key as Character.HasFeat takes it) shows as its icon, wherever the game asks for its icon by name ("Feat.<key>": the level-up screen, the character sheet). file: a picture in the mod's folder, drawn scaled into the icon's square. False: no such feat. Throws ArgumentException for no file or one outside the mod's folder (as Icons.Add); a missing file is logged.
 - `static void SetRequirements(WorksMod mod, string key, FeatRequirements requires)` — Replaces a feat's requirements (abilities, skills, level) on the level-up screen; key as Character.HasFeat takes it. Ability and skill names the game doesn't know are left out; an unknown key is only logged.
 
 ## FeedLine  _(class, Feeds.cs)_  **Preview**: may change in any Works release
@@ -1502,18 +1508,22 @@ Map markers from mods (quest targets, notes, caches), kept per save; map mods dr
 An ability a mod added with Abilities.Add: its cost, cooldown, key and when it is available.
 
 - `int ApCost { get; set; }` — AP it costs in turn-based combat (taken after Used, never below 0 AP); nothing outside combat.
-- `Func<Character, bool> Available { get; set; }` — Shown and usable only while true for the player (null: always), e.g. c => c.HasFeat(feat.Key).
+- `Func<Character, bool> Available { get; set; }` — Shown and usable only while true for the user (the player on Works' bar; null: always), e.g. c => c.HasFeat(feat.Key).
 - `int Cooldown { get; set; }` — in turns (5 s of game time out of combat)
-- `double CooldownLeft { get; }` — Turns left before it can be used again (0: ready).
+- `double CooldownLeft { get; set; }` — Turns left before it can be used again (0: ready). One cooldown for the ability, whoever used it, kept in the mod's SaveData. Setting it starts the cooldown with that many turns left (at most Cooldown; 0 or less: ready now), e.g. to refund a use or to put it on cooldown from a mod's own effect.
 - `string Description { get; }` — Its description, as given to Abilities.Add.
 - `string Id { get; }` — The id the mod gave it in Abilities.Add.
 - `Keybind Key { get; }` — Its keybind (players change it in Controls; the default key from Abilities.Add).
 - `string Mod { get; }` — The id of the mod that added it.
 - `string Name { get; }` — Its shown name (also its key's name in Controls, and in Use's refusals).
+- `bool OnBar { get; set; }` — On Works' ability bar for its mod (true, the default). False: off the bar, for a mod that shows it elsewhere (Ui.AbilityIcon); its key still uses it.
 - `int Range { get; set; }` — tiles, for Character targets (0: any distance)
 - `AbilityTarget Target { get; }` — What it is used on (Self: Used gets the user as the target).
 - `event Action<Character, Character> Used` — It was used: (the user, the target: the user itself for Self). The mod's effect goes here.
-- `string Use(Character target = null)` — Uses it as the player would (the checks, AP and cooldown included): Available, cooldown, a living target in Range for Character, and in combat the player's turn with ApCost AP. Returns why not (a line for the player), or null when done.
+- `bool CanUse(Character user, Character target = null)` — Whether user could use it on target now, as UseAs checks: a living user, Available for it, the cooldown run out, for Character a living target in Range, and in turn-based combat the user's turn with ApCost AP. target is ignored for Self.
+- `bool CanUse(Character user, Character target, out ref string why)` — The same, with why not (a line for the player, e.g. "Zap: out of range"; null when it can).
+- `string Use(Character target = null)` — Uses it as the player would: UseAs(World.Player, target) (the checks, AP and cooldown included). Returns why not (a line for the player), or null when done.
+- `string UseAs(Character user, Character target = null)` — Uses it as user, any character (an NPC's or a companion's use, a mod's own AI): CanUse's checks, then Used, then in turn-based combat ApCost AP off the user, and the cooldown started. Returns why not (a line for the player), or null when done. The low-level way; Use (the player's) and Works' bar are built on it.
 
 ## ModBaseAbility  _(class, CustomStats.cs)_
 
@@ -1664,7 +1674,9 @@ A mod's settings.ini as raw keys and values (ModConfig is the typed way).
 
 A skill a mod added with CustomStats.AddSkill; its value grows with the abilities it is tied to.
 
-- `int Value { get; }` — Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills, rounded down, for World.Player (its abilities; Base alone when there is no player).
+- `int Value { get; }` — Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills, rounded down, for World.Player: ValueFor(World.Player) (Base alone when there is no player).
+- `int ValueFor(Character who)` — Its value for a character: only the player character has points in a mod skill (Base is the player's), so the player's Value, and 0 for anyone else. ValueFor(who, points) is the formula for any character.
+- `int ValueFor(Character who, int points)` — What points in it would give a character with its own abilities (the game's abilities from its data; a mod ability, which only the player has, at the player's value): points x (1 + the best related ability's weight x the game's factor c2h.d), rounded down. points itself for no character or no related abilities.
 
 ## ModSlot  _(class, ModSlots.cs)_
 
@@ -1763,13 +1775,13 @@ A new game's rules chosen on the game's Rules screen (World.ChooseNewGameRules):
 
 ## Notice  _(class, StealthNotice.cs)_
 
-An observer's view of the player now (Stealth.Notice): distance, sight range and whether it is noticing them.
+An observer's view of a target now (Stealth.Notice): distance, sight range and whether it is noticing the target.
 
-- `double Distance { get; }` — tiles from the observer to the player now
-- `bool Instant { get; }` — its Detection beats the player's Stealth so far it sees them at once
-- `bool Noticing { get; }` — The observer is noticing the player now: within its sight range when Instant, otherwise within Within.
+- `double Distance { get; }` — tiles from the observer to the target now
+- `bool Instant { get; }` — its Detection beats the target's Stealth so far it sees it at once
+- `bool Noticing { get; }` — The observer is noticing the target now: within its sight range when Instant, otherwise within Within.
 - `double SightRange { get; }` — the observer's
-- `double Within { get; }` — from here in (same light and angle) it gains on the player (0: never)
+- `double Within { get; }` — from here in (same light and angle) it gains on the target (0: never)
 
 ## Notify  _(class, Content.cs)_
 
@@ -1933,11 +1945,13 @@ A character (or object: OnUse) placed by a mod with World.Place: re-created each
 - `string Area { get; set; }` — area name in the zone (Area.Name)
 - `string Blueprint { get; set; }` — Entity blueprint path, e.g. creatures\generichumans\foundryworker (required).
 - `string Dialog { get; set; }` — Works or game dialog Talk opens (null: the blueprint's)
+- `int Facing { get; set; }` — Which way it faces when placed: 0 north, 1 north-east ... 7 north-west, as Character.Facing (-1, the default: the way the game places it). Only when it is created, not when it is put back after a save.
 - `bool Friendly { get; set; }` — neutral and passive towards the player (else as the blueprint's faction)
 - `string Id { get; set; }` — unique (prefix with the mod id)
 - `string Name { get; set; }` — shown name (null: the blueprint's)
 - `Action<Character> OnUse { get; set; }` — For objects: using it (the player clicking it) runs this instead of the object's own use.
 - `Action<Character> Setup { get; set; }` — anything else, after it's placed
+- `SpawnSide? Side { get; set; }` — Its side, by Character.SetSide's rules, each time it is placed (and put back after a save); null: Friendly decides.
 - `string Store { get; set; }` — Makes it a merchant with this game store (data/Rules/Stores/<name>.store, e.g. bigbret); null: none.
 - `Condition When { get; set; }` — present only while this holds (checked when the zone loads)
 - `int X { get; set; }` — The tile's column (map units); Y its row.
@@ -2194,7 +2208,7 @@ A mod's settings rows in Options -> Works, built row by row: the low-level way t
 
 ## Shot  _(class, ShotBreakdown.cs)_
 
-What makes up the player's chance to hit a target (Combat.ShotBreakdown): the chance, and the same from close and fully lit.
+What makes up a character's chance to hit a target (Combat.ShotBreakdown): the chance, and the same from close and fully lit.
 
 - `double Chance { get; }` — 0..1, as the game previews it
 - `double Distance { get; }` — tiles (0 for melee)
@@ -2249,7 +2263,7 @@ The game's sound effects by id: playing them, and mods' new, replaced or remappe
 
 ## SpawnSide  _(enum, Characters.cs)_
 
-Whose side a character spawned with World.Spawn is on: Neutral (neutral and passive), Hostile (to the player and the player's allies), PlayerOnly (hostile to the player, neutral to everyone else), Ally (faction playerNativeAlly).
+Whose side a character is on (World.Spawn, Placement.Side, Character.SetSide): Neutral (neutral and passive), Hostile (to the player and the player's allies), PlayerOnly (hostile to the player, neutral to everyone else), Ally (faction playerNativeAlly).
 
 Values: `Neutral, Hostile, PlayerOnly, Ally`
 
@@ -2347,8 +2361,10 @@ Stealth detection: how fast observers notice a sneaking character, and what an o
 
 - `static readonly Hook<Action<Detection>> ModifyDetection` — Each scan of an observer against a sneaking character in view: change how fast its awareness rises (Rate). Also run by Stealth.Notice and NoticesAt, with the distances they try.
 - `static readonly Hook<Action<InstantDetection>> ModifyInstant` — The game's check whether an observer sees a sneaking character at once (stealth far below its detection): change the verdict (Instant). Also asked by Stealth.Notice and NoticesAt.
-- `static Notice Notice(Character observer)` — The observer's view of the player as they stand now, by the rule for a sneaking character (whether or not the player sneaks; walls between aren't checked). Null: no player, the observer is the player, or not characters.
-- `static bool NoticesAt(Character observer, Point tile)` — Whether the observer would gain on the player if the player stood on that tile now, in the light the player stands in now (the game's detection rule with that tile's distance and angle; walls between aren't checked). For drawing where an enemy would notice: one rule check per tile, no search. False also beyond its sight range, with no player, or when the observer is the player.
+- `static Notice Notice(Character observer)` — The observer's view of the player as they stand now: Stealth.Notice(observer, World.Player). Null: no player, or as that.
+- `static Notice Notice(Character observer, Character target)` — The observer's view of any target as it stands now (the player, a companion, another NPC), by the rule for a sneaking character (whether or not the target sneaks; walls between aren't checked; the target's Stealth skill, light and position). Null: no observer or target, the same character, or not characters.
+- `static bool NoticesAt(Character observer, Point tile)` — Whether the observer would gain on the player if the player stood on that tile now: Stealth.NoticesAt(observer, World.Player, tile). False with no player, or as that.
+- `static bool NoticesAt(Character observer, Character target, Point tile)` — Whether the observer would gain on target if the target stood on that tile now, in the light the target stands in now (the game's detection rule with that tile's distance and angle; walls between aren't checked). For drawing where an enemy would notice someone: one rule check per tile, no search. False also beyond its sight range, with no observer or target, or when they are the same character.
 
 ## StoreRestock  _(class, LootStores.cs)_
 
@@ -2543,9 +2559,11 @@ A trap in the world (laid by a character or placed in the map).
 
 - `int DetectDifficulty { get; }` — The detection difficulty a character's trap detection score is against (ed2.c).
 - `int DisarmDifficulty { get; }` — The disarm difficulty, as saved (Traps.Disarming's changes don't stay) (ed2.d).
+- `bool IsDiscovered { get; }` — Shown to the player: the trap's discovered flag (b4h.j), set by the player's scan or Reveal.
 - `Vector3 Position { get; }` — Its map position (tiles).
 - `bool Disarm(Character who)` — The character tries to disarm it, as clicking the trap does: the game's disarm capability (bb3), queued as the character's next action (it walks there first; the game's checks and time). False if it can't be queued.
 - `bool KnownTo(Character c)` — Has this character spotted it (or laid it).
+- `bool Reveal(Character who)` — Marks it spotted by a character, as the game's trap scan does when it succeeds (amc.a: the character's id into the trap's spotted-by set, which KnownTo reads and the save keeps); for the player it is also discovered, so it shows on the map and can be clicked (b4h.a, the game's reveal). Without the scan's extras: no "Trap detected!" line, no stop, and Traps.Detected doesn't run. False: not a character, or it knew the trap already (and, for the player, it was shown already).
 
 ## TrapDisarm  _(class, Traps.cs)_
 
@@ -2608,7 +2626,7 @@ Arguments of Combat.ModifyTurnPoints: a fighter's AP and MP for the turn startin
 - `Character Character { get; }` — The fighter whose turn is starting.
 - `int MovementPoints { get; set; }` — Its movement points for the turn, as ActionPoints.
 
-## Ui  _(class, ModSlots.cs)_
+## Ui  _(class, Abilities.cs)_
 
 The UI toolkit for mods: the game's own controls (labels, buttons, panels, windows, popups), laid out at any interface size.
 
@@ -2616,6 +2634,7 @@ The UI toolkit for mods: the game's own controls (labels, buttons, panels, windo
 - `static float Scale { get; }` — How much bigger the interface is than Small: the game's own factor for its sizes (wj.g4: Small 1, Large 1.5, Huge 1.75; Classic 1). Design a mod's layout at Small and pass its sizes through S.
 - `static int ScreenHeight { get; }` — Its height, in layout units: 0 when neither is showing.
 - `static int ScreenWidth { get; }` — The interface area windows go in (the HUD, or the main menu), in layout units: 0 when neither is showing.
+- `static UiElement AbilityIcon(ModAbility ability, int size = 0)` — An ability's icon as Works' bar shows it (its picture, AP cost, cooldown, the AP-short shade, its tooltip): a click uses a Self ability for the player as the bar's does (a Character one says to point at the target and press its key). Place it anywhere (Ui.Add), e.g. for an ability taken off the bar (ModAbility.OnBar = false). size: its square's side (as Ui.Custom takes it; 0: the bar's, Ui.S(44)). Throws ArgumentNullException without ability.
 - `static void Add(UiElement parent, UiElement element, int x, int y)` — Puts element into parent at x, y (interface units, from the parent's top-left; see Move). It belongs to the running mod (removed if its code is reloaded); on the HUD's root it is hidden while the game's HUD is.
 - `static int AddButtons(UiElement window, IList<UiElement> buttons, int pad = -1, int gap = -1)` — Buttons along the bottom of a window (or any panel), from the left, wrapping onto more rows when they don't fit its width. Returns the y where the buttons start (lay the rest of the window out above it). int bottom = Ui.AddButtons(w, new[] { ok, cancel });
 - `static HudAnchor AnchorOfPlace(string place)` — The anchor a place string uses.
@@ -2900,7 +2919,8 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static bool Despawn(Character c)` — Takes a character out of the world now. One from World.Spawn or SpawnFromCharacterFile is gone for good; one from World.Place keeps its placement: it stays away for the rest of this visit and is placed again the next time its zone loads while When holds (or at once when World.Place is called for it again). Any other is removed as the game removes one (c5x.w(), an()). Never the player. False: nothing was removed (no such character in the world, the player, or refused on a copy of another game for a character Works didn't place).
 - `static bool EndGame()` **(preview)** — The game's own game over (its death screen: Resume, Load, Quit), now.
 - `static bool ExportPlayer()` — Exports the player character as the game does at its end (My Games/Underrail/Characters/<name>.char, for the import button of a new game), with the mods' CharacterData beside it. False outside a game.
-- `static IList<Point> FreeTilesNear(int x, int y, int radius)` — Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object.
+- `static IList<Point> FreeTilesNear(int x, int y, int radius)` — Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object: FreeTilesNear(World.Player.Area, ...); empty with no player.
+- `static IList<Point> FreeTilesNear(Area area, int x, int y, int radius)` — Floor tiles in an area of the current zone within radius, nearest first, not taken by a living character of the zone or a solid object (for World.Spawn into that area). Empty for no area.
 - `static bool MakePlayer(Character c)` **(preview)** — This machine's player becomes c (its HUD, inventory and character windows, quick bar, camera, fog of war); the old player's body stays as a character with its own sheet. For a game shown from elsewhere (co-op): saving it here afterwards would save c as the player. True at once if c already is; false: no game, or c has no player sheet (Character.HasPlayerSheet).
 - `static WorldObject ObjectById(string id)` **(preview)** — An object of the current zone by id (any non-character), or null (none, not an id, or no player in a game).
 - `static bool OpenCharacterCreation()` **(preview)** — On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the host's game). The new game is made behind it as New Game makes it (cnk.arf), then StartCharacterGeneration runs; the Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says backText (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost, there's no game). Pair it with CharacterCreation.Accepted (BackToMainMenu = true), else Accept starts that new game. False: not on the main menu.
@@ -2908,7 +2928,8 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static void Place(Placement p)` — Adds a placement, replacing one with the same Id (prefix ids with the mod's id): placed now if the player is in its zone and When holds, and each time that zone loads while When holds. One already in the world stays as it is until the zone loads again. Throws ArgumentException without Id, Zone or Blueprint; does nothing in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
 - `static Character Placed(string id)` — The character a placement put in the world (null if it isn't there now).
 - `static bool QuitToMainMenu()` **(preview)** — In a game: back to the main menu as the in-game menu's Main Menu does (the game's QuitGameFromLocale workflow, without saving). False: not in a game.
-- `static Character Spawn(string blueprint, int x, int y, SpawnSide side)` — A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear). Unlike a placement it is created once: never saved (taken out around saves like placements), gone when the zone is left or another game loaded, never re-created. side: Neutral is neutral and passive; Hostile attacks the player and the player's allies; Ally takes the player's side (faction playerNativeAlly). Null: no player in a game, the blueprint or area wasn't found, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply. PlayerOnly fights the player and nobody else (a duel, an arena: a station's guards stay out of it). How: a character's attitude to a faction is its own override (efk.an), else the faction table (oj.abu), else neutral; the spawn gets a faction of its own that no table knows (everyone is neutral to it) and an override making it hostile to "player". (Giving it the player's own faction instead turned the whole station on the player.)
+- `static Character Spawn(string blueprint, int x, int y, SpawnSide side)` — A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear): World.Spawn with the player's area. Null: no player in a game, or as that.
+- `static Character Spawn(string blueprint, Area area, int x, int y, SpawnSide side, int facing = -1)` — A character from a blueprint, now, in any area of the current zone (World.ZoneAreas: another floor of a building, not only the player's) at a tile, facing that way (0-7 as Character.Facing; -1: as the game places it). Unlike a placement it is created once: never saved (taken out around saves like placements), gone when the zone is left or another game loaded, never re-created. side: as Character.SetSide (Placement.Side). Null: no game, area isn't one of the current zone's, the blueprint wasn't found, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
 - `static Character SpawnFromCharacterFile(string path, int x, int y)` **(preview)** — A character built from a .char file as the game builds the player (its look, sheet, inventory), standing at tile x, y of the player's area, facing south. Not the player: its sheet is its own, and its AI runs unless a mod takes it (CharacterControl). Like Spawn it's never saved (taken out around saves) and stays in this zone. Null: no player in a game, no such file, or not a player sheet (the tile isn't checked for room).
 - `static bool StartNewGame()` **(preview)** — On the main menu: the game's New Game (its rules screen, then character creation, then the first zone), as the menu's button. False: not on the main menu.
 - `static bool StartNewGameAs(string characterFile)` **(preview)** — On the main menu: the game's New Game (its Rules screen: difficulty, XP system), then the game starts with the character in this .char (made earlier, e.g. with OpenCharacterCreation) instead of character creation. False: not on the main menu, or no such file.

@@ -76,6 +76,21 @@ namespace UnderRailWorks
         public int DisarmDifficulty { get { return TrapHooks.Get(Aspect); } }
         // Has this character spotted it (or laid it).
         public bool KnownTo(Character c) { return c != null && c.Entity != null && TrapHooks.Spotted(Aspect).Contains(c.Entity.qe()); }
+        // Marks it spotted by a character, as the game's trap scan does when it succeeds (amc.a: the character's id into
+        // the trap's spotted-by set, which KnownTo reads and the save keeps); for the player it is also discovered, so it
+        // shows on the map and can be clicked (b4h.a, the game's reveal). Without the scan's extras: no "Trap detected!"
+        // line, no stop, and Traps.Detected doesn't run. False: not a character, or it knew the trap already (and, for
+        // the player, it was shown already).
+        public bool Reveal(Character who)
+        {
+            var c = who == null ? null : who.Entity as c5x;
+            if (c == null || c.GetAspect<amc>() == null) return false;
+            bool added = TrapHooks.Spotted(Aspect).Add(c.qe());
+            bool shown = who.IsPlayer && !Aspect.j() && Aspect.a(c, false);
+            return added || shown;
+        }
+        // Shown to the player: the trap's discovered flag (b4h.j), set by the player's scan or Reveal.
+        public bool IsDiscovered { get { return Aspect.j(); } }
         // The character tries to disarm it, as clicking the trap does: the game's disarm capability (bb3), queued as
         // the character's next action (it walks there first; the game's checks and time). False if it can't be queued.
         public bool Disarm(Character who)

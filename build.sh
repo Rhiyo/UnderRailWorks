@@ -156,7 +156,7 @@ for t in OldButFine GoneOverride; do     # an old "works" version using nothing 
     mcs -nologo -target:library -out:"$HERE/build/Mods/$t/$t.dll" -r:"$HERE/build/stub/UnderRailWorks.dll" "$HERE/tools/testmods/$t/$t.cs"
     cp "$HERE/tools/testmods/$t/mod.json" "$HERE/build/Mods/$t/"
 done
-rm -rf "$HERE/build/Mods/WorksTest/content"; cp -r "$HERE/tools/testmods/WorksTest/content" "$HERE/build/Mods/WorksTest/"; cp -r "$HERE/tools/testmods/WorksTest/i18n" "$HERE/tools/testmods/WorksTest/music" "$HERE/build/Mods/WorksTest/"
+rm -rf "$HERE/build/Mods/WorksTest/content"; cp -r "$HERE/tools/testmods/WorksTest/content" "$HERE/build/Mods/WorksTest/"; cp -r "$HERE/tools/testmods/WorksTest/i18n" "$HERE/tools/testmods/WorksTest/music" "$HERE/tools/testmods/WorksTest/art" "$HERE/build/Mods/WorksTest/"
 
 # The .NET 10 launcher (installed as underrail.exe; src/Launcher) and the Windows .NET 10 runtime it runs the game on
 # (Microsoft.NETCore.App + Microsoft.WindowsDesktop.App, from Microsoft's releases, each checked against the SHA-512

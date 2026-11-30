@@ -151,17 +151,22 @@ namespace UnderRailWorks.Internal
             ((TimelapseVertigo.Rules.Characters.Stat<int>)s).a(s.f() + 1); c.d(c.h() - 1); c.bl();
             return true;
         }
-        internal static IEnumerable<ai8> Takeable(e3q c)
+        internal static IEnumerable<ai8> Takeable(efk c) { return ck.b().Where(f => Feats.WhyNot(c, f) == null); }
+        // A feat by display name or key (any case); one the list offers first when two share a name.
+        internal static ai8 Find(efk c, string name)
         {
-            return ck.b().Where(f => f.Enabled && f.Visible && f.Purchasable && !c.Feats.a(f) && (c.Level > aiy.bk || !f.Veteran)
-                && (f.DLC == null || dk2.b(f.DLC)) && (f.IsAvailableToMutant || !c.b(d8o.t)) && f.d(c));
+            return ck.b().Where(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => Feats.WhyNot(c, f) == null ? 0 : 1).FirstOrDefault();
         }
+        // The creation / level-up screen's take on a sheet: a feat point, the list's rules (Feats.WhyNot), the feat
+        // given (Feats.GiveTo), the point spent. Character.TakeFeat does the same through Feats.CanTake / Feats.Give.
         internal static bool TakeFeat(e3q c, string name)
         {
             if (c.j() <= 0) return false;
-            var feat = Takeable(c).FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase));
-            if (feat == null || !c.Feats.d(feat.GetType())) return false;
-            c.f(c.j() - 1); c.bl();
+            var feat = Find(c, name);
+            if (feat == null || Feats.WhyNot(c, feat) != null) return false;
+            Feats.GiveTo(c, feat);
+            c.f(c.j() - 1);
             return true;
         }
     }

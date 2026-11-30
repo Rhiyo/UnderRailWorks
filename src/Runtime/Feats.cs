@@ -61,7 +61,8 @@ namespace UnderRailWorks
     public static class Feats
     {
         internal static readonly Dictionary<string, ModFeat> All = new Dictionary<string, ModFeat>(StringComparer.OrdinalIgnoreCase);
-        // A new feat on the level-up screen (call in Load). icon: a PNG in the mod's folder (optional).
+        // A new feat on the level-up screen (call in Load). icon: a PNG in the mod's folder (optional), set with
+        // Feats.SetIcon (so it throws as that does for a file outside the mod's folder).
         public static ModFeat Add(WorksMod mod, string id, string name, string description, FeatRequirements requires = null, string icon = null, StatBonus[] bonuses = null)
         {
             ModScope.Leaves(mod.Id, "feats");
@@ -72,11 +73,25 @@ namespace UnderRailWorks
                 // Reloaded code: the game already has this feat's type (a type name is made once); the new texts,
                 // requirements and bonuses are used from now on.
                 f.Type = before.Type; All[f.Key] = f;
+                if (icon != null) SetIcon(mod, f.Key, icon);
                 return f;
             }
             All[f.Key] = f;
-            FeatRegistry.Register(f, icon == null ? null : System.IO.Path.Combine(mod.Info.Folder, icon));
+            FeatRegistry.Register(f);
+            if (icon != null) SetIcon(mod, f.Key, icon);
             return f;
+        }
+        // The picture a feat (a mod's or the game's, by key as Character.HasFeat takes it) shows as its icon, wherever
+        // the game asks for its icon by name ("Feat.<key>": the level-up screen, the character sheet). file: a picture in
+        // the mod's folder, drawn scaled into the icon's square. False: no such feat. Throws ArgumentException for no
+        // file or one outside the mod's folder (as Icons.Add); a missing file is logged.
+        public static bool SetIcon(WorksMod mod, string key, string file)
+        {
+            var path = ModFiles.Resolve(mod, file, "feat icon " + key);
+            var feat = ck.a(key);
+            if (feat == null) { Log.Write("feats: " + mod.Id + ": no feat " + key + " for an icon"); return false; }
+            AssetStore.IconAlias("Feat." + ck.a(feat.GetType()), path);
+            return true;
         }
         // --- The game's own feats (by key, as Character.Feats lists them; mod feats work too) ----------------------
         internal static readonly Dictionary<string, FeatRequirements> Requirements = new Dictionary<string, FeatRequirements>(StringComparer.OrdinalIgnoreCase);
@@ -100,17 +115,62 @@ namespace UnderRailWorks
             return true;
         }
 
-        // Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent), and
-        // rebuilds its stats. False: no such feat, or not a character.
+        // Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent, no
+        // requirement checked: Feats.CanTake), and rebuilds its stats; a ModFeat's OnGain runs. The low-level way;
+        // Character.TakeFeat is the level-up screen's (a point, the requirements) built on it. False: no such feat, or
+        // not a character (true when it had the feat already: nothing changes).
         public static bool Give(Character who, string key)
         {
             var feat = ck.a(key);
-            var data = who == null ? null : (who.Entity as c5x)?.GetAspect<amc>()?.aa();
+            var data = DataOf(who);
             if (feat == null || data == null) return false;
-            data.Feats.d(feat.GetType());
+            GiveTo(data, feat);
+            return true;
+        }
+
+        // Takes a feat (a mod's or the game's, by key) away from a character, as the game's own removal does (an2.b:
+        // the feat's own "lost" step, so a ModFeat's OnLose runs), and rebuilds its stats (the feat's bonuses go). No
+        // feat point is given back. False: no such feat, not a character, or it doesn't have the feat.
+        public static bool Remove(Character who, string key)
+        {
+            var feat = ck.a(key);
+            var data = DataOf(who);
+            if (feat == null || data == null || !data.Feats.b(feat.GetType())) return false;
             data.bl();
             return true;
         }
+
+        // Whether the level-up screen would offer a feat (by key) to a character: as the screen's list, it isn't held
+        // yet, the game shows and sells it, a veteran feat only past the level the game sets (aiy.bk), its expansion is
+        // on, mutants only if the feat allows them, and each requirement (abilities, skills, level; Feats.SetRequirements
+        // included) is met. Feat points aren't counted (Character.FeatPoints). Any character, not only the player.
+        // False also for no such feat or not a character.
+        public static bool CanTake(Character who, string key) { string why; return CanTake(who, key, out why); }
+        // The same, with why not (e.g. "needs Strength 6", the game's own name for the requirement; null when it can).
+        public static bool CanTake(Character who, string key, out string why)
+        {
+            var feat = ck.a(key);
+            var data = DataOf(who);
+            why = data == null ? "not a character" : feat == null ? "no feat " + key : WhyNot(data, feat);
+            return why == null;
+        }
+
+        static efk DataOf(Character who) { return who == null ? null : (who.Entity as c5x)?.GetAspect<amc>()?.aa(); }
+
+        // The level-up list's rules for one feat (PointRules.Takeable lists the feats this passes). Null: offered.
+        internal static string WhyNot(efk c, ai8 f)
+        {
+            if (c.Feats.a(f)) return "has it already";
+            if (!f.Enabled || !f.Visible || !f.Purchasable) return "not offered on the level-up screen";
+            if (f.Veteran && c.Level <= aiy.bk) return "a veteran feat (after level " + aiy.bk + ")";
+            if (f.DLC != null && !dk2.b(f.DLC)) return "needs the expansion " + f.DLC;
+            if (!f.IsAvailableToMutant && c.b(d8o.t)) return "not for mutants";
+            brl unmet;
+            if (!f.a(c, out unmet)) return unmet == null ? "a requirement isn't met" : "needs " + unmet;
+            return null;
+        }
+        // Adds the feat as the game does (an2.d: its "gained" step) and rebuilds the stats.
+        internal static void GiveTo(efk data, ai8 feat) { data.Feats.d(feat.GetType()); data.bl(); }
     }
 }
 
@@ -123,13 +183,8 @@ namespace UnderRailWorks.Internal
         ModFeat Def { get { ModFeat f; return Feats.All.TryGetValue(ck.a(GetType()), out f) ? f : null; } }
         public override List<brl> j0()
         {
-            var list = new List<brl>();
             var d = Def;
-            if (d == null) return list;
-            foreach (var kv in d.Requires.Abilities) { var t = FeatRegistry.StatType(kv.Key, true); if (t != null) list.Add(new awr(t, kv.Value)); }
-            foreach (var kv in d.Requires.Skills) { var t = FeatRegistry.StatType(kv.Key, false); if (t != null) list.Add(new bap(kv.Value, t)); }
-            if (d.Requires.Level > 0) list.Add(new c6x(d.Requires.Level));     // the game's level requirement
-            return list;
+            return d == null ? new List<brl>() : FeatRegistry.Build(d.Requires);
         }
         // While held: the bonuses, as the game's own modifiers (efk.bl() collects them from every feat).
         public override List<d3e> cy(efk A_0)
@@ -168,7 +223,7 @@ namespace UnderRailWorks.Internal
         static ModuleBuilder module;
         static readonly FieldInfo Registry = typeof(ck).GetField("m_a", BindingFlags.Static | BindingFlags.NonPublic) ?? typeof(ck).GetField("a", BindingFlags.Static | BindingFlags.NonPublic);
 
-        internal static void Register(ModFeat f, string iconFile)
+        internal static void Register(ModFeat f)
         {
             if (module == null) module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("UnderRailWorks.Feats"), AssemblyBuilderAccess.Run).DefineDynamicModule("UnderRailWorks.Feats");
             // The type's name is the registry key (ck.a(Type): no d29 attribute -> the type name, lower case).
@@ -186,8 +241,17 @@ namespace UnderRailWorks.Internal
             // Its texts: the screen asks qv.b("FeatNames/" + Name) and qv.a("Feats/" + wn(), args).
             Text.Set("FeatNames", f.Name, f.Name);
             Text.Set("Feats", feat.wn(), f.Description);
-            if (iconFile != null) AssetStore.IconAlias("Feat." + ck.a(f.Type), iconFile);
             Log.Write("feats: " + f.Mod + " adds " + f.Name + " (" + ck.a(f.Type) + ")");
+        }
+
+        // The game's requirement objects for a FeatRequirements (unknown ability and skill names left out).
+        internal static List<brl> Build(FeatRequirements r)
+        {
+            var list = new List<brl>();
+            foreach (var kv in r.Abilities) { var t = StatType(kv.Key, true); if (t != null) list.Add(new awr(t, kv.Value)); }
+            foreach (var kv in r.Skills) { var t = StatType(kv.Key, false); if (t != null) list.Add(new bap(kv.Value, t)); }
+            if (r.Level > 0) list.Add(new c6x(r.Level));     // the game's level requirement
+            return list;
         }
 
         // The game's stat type for an ability or skill name (for requirements).
@@ -223,11 +287,7 @@ namespace UnderRailWorks.Internal
             if (Feats.Requirements.Count == 0 || !Nearest(__instance, __originalMethod, true)) return;
             FeatRequirements r;
             if (!Feats.Requirements.TryGetValue(ck.a(__instance.GetType()), out r)) return;
-            var list = new List<brl>();
-            foreach (var kv in r.Abilities) { var t = StatType(kv.Key, true); if (t != null) list.Add(new awr(t, kv.Value)); }
-            foreach (var kv in r.Skills) { var t = StatType(kv.Key, false); if (t != null) list.Add(new bap(kv.Value, t)); }
-            if (r.Level > 0) list.Add(new c6x(r.Level));
-            __result = list;
+            __result = Build(r);
         }
 
         static void BonusesOf(ai8 __instance, ref List<d3e> __result, MethodBase __originalMethod)

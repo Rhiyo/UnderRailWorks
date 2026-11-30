@@ -402,6 +402,9 @@ the mod line showed, and "@" returned to Bret's stock line with all his options.
   detection (`bui.a`, `cn8.agf`), traps (`qw.a`, `ds.fr`), crafting (`cwp.a`, `ahu.i`), corpse loot (`asy.a`).
 
 ## Stealth (Nov 2026)
+Nov 30: `Stealth.Notice(observer, target)` / `NoticesAt(observer, target, tile)` for any target (the player-only ones
+forward with World.Player; the setup is one `NoticeSetup`). Tested (tools/smoketest/actors.sh): a spawned Ironhead
+gunner -> a spawned foundry worker 1.4 tiles away: noticing, within 10; the same gunner -> the player: within 8.3.
 
 `Stealth.ModifyDetection` (postfix on `bui.a(target, detection, stealth, distance, sight, angle, light,
 darkvision)`: awareness gained per scan step) and `Stealth.ModifyInstant` (`bui.a(detection, stealth)`: "seen at
@@ -453,6 +456,13 @@ converted and kept its place relative to the edges).
   announces the detection setting; Loadouts opens with K by default.
 
 ## Temporary characters; switching mods (Nov 2026)
+- Nov 30: `World.Spawn(blueprint, area, x, y, side, facing)` (any area of the current zone; the old one forwards with
+  the player's area), `World.FreeTilesNear(area, x, y, radius)`, `Placement.Side` / `Placement.Facing` (facing only
+  when created: Apply runs again after every save), `Character.SetSide(SpawnSide)` with the spawn rules (each side
+  also resets the others' Passive and overrides). Measured: the game copies a character's override for "player" to
+  "playerNativeAlly" on its updates (`efk.a`: `an[asp.c] = an[asp.a]`, or removes it); an Ally (faction
+  playerNativeAlly) reads Attitude Neutral (no faction-table row). Tested (actors.sh): a spawn into StationAlpha-Level5's
+  second area "room" (in World.Characters, facing 6), spawns facing 2 and 4.
 
 - `World.Spawn(blueprint, x, y, hostile | SpawnSide)`: a character now, in the player's area, created once (a
   placement marked Temporary: taken out around saves, forgotten with its zone or on load, never re-created);
@@ -696,6 +706,13 @@ the binary (the decompiler adds `m_` on clashes); every reflected field needs th
   both times).
 
 ## Mod feats (Nov 2026)
+Nov 30: `Feats.Remove(character, key)` (`an2.b(Type)`: the feat's `@as`, so OnLose; then `efk.bl()`),
+`Feats.CanTake(character, key[, out why])` (the level-up list's rules, `Feats.WhyNot`, also behind
+`CharacterCreation.FeatsAvailable`; the reason is the game's requirement `ToString`, e.g. "needs Agility 12"),
+`Feats.SetIcon(mod, key, file)` for any feat (an icon alias for "Feat.<key>"; Feats.Add's icon goes through it, so
+through ModFiles.Resolve). `Character.TakeFeat` is CanTake + Give + a point. Tested (actors.sh): Works Grit given
+(Strength 10 -> 12) and removed (OnLose, 10); taken with a point; nimble refused "needs Agility 12"; the stock Nimble
+showed the mod's picture on the character sheet's Feats tab.
 
 `Feats.Add(mod, id, name, description, FeatRequirements { Abilities, Skills, Level }, icon)` -> `ModFeat` (`Key`
 "mod_<mod>_<id>", `OnGain`, `OnLose`), `Feats.Give(character, key)`, `Character.HasFeat(name or key)`. A feat is a
@@ -775,6 +792,11 @@ them into the status carrier (stripped from saves with the status). Tested: Stre
 from a status shown green on the character sheet; a save with both passes the stock loader.
 
 ## Mod abilities (Nov 2026)
+Nov 30: `ModAbility.CanUse(user, target[, out why])`, `UseAs(user, target)` (any user; `Use(target)` is UseAs with
+the player), `CooldownLeft` settable (one cooldown per ability, whoever used it), `OnBar` (false: off Works' bar, the
+key still works) and `Ui.AbilityIcon(ability, size)` (the bar's icon, click included; the bar is built from it).
+Tested (actors.sh): Zap used as a spawned gunner on the player (10 damage, cooldown 2, a second use refused); cooldown
+set 0 / 1 / 9 -> 0 / 1 / 2; Second Wind off the bar and its icon on the HUD (screenshot).
 
 The game's own abilities (`c3n` and co.) are saved in the character and would crash the stock game, so a mod ability
 is Works' own: `Abilities.Add(mod, id, name, description, icon, apCost, cooldown, target, key)` -> `ModAbility`
@@ -975,6 +997,9 @@ game folder (InitSteam -> 1 with no Steam environment): the test copies have no 
 launch.sh removes it unless WITH_STEAM=1; check-saves.sh no longer copies it). Measured: InitSteam -> 0 in test runs.
 
 ## New abilities and skills (Nov 2026)
+Nov 30: `ModSkill.ValueFor(character)` (the player's Value; 0 for anyone else: only the player has points) and
+`ValueFor(character, points)` (the formula with that character's abilities). Tested: 10 points -> 10 for the player,
+11 for a gunner (Constitution 6).
 
 The game's abilities and skills are fixed lists of its own classes inside the character (bn2 / ech), saved in saves
 and exports, so mod ones are Works' own (player only): `CustomStats.AddBaseAbility(mod, id, name, desc, start)` /
@@ -1324,6 +1349,9 @@ work (0.1 ms), STA vs MTA, .NET tiered compilation and PGO, exceptions, the Map 
   window stays: rebuilding it mid-click lost the click). Loadouts and Vendor Directory use it. Tested in game.
 
 ## Traps (Nov 2026)
+Nov 30: `Trap.Reveal(character)` (the spotted-by set `ed2.a`; for the player also `b4h.a(entity, false)`, the
+discovered flag the map shows, as the scan does) and `Trap.IsDiscovered` (`b4h.j()`). Tested (actors.sh, lu-b22u):
+unknown and hidden -> known and discovered; again false; a spawned NPC known.
 
 `Traps.Disarming` (change Difficulty for this attempt, or Cancel), `Traps.Disarmed` (Outcome:
 Disarmed, Recovered, Failed, CriticalFailure, worked out with the game's own comparisons in ds.fr: no dice), and

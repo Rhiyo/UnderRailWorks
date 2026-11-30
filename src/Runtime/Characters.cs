@@ -174,8 +174,9 @@ public sealed partial class Item
     public string Id { get { return Game.Id.ToString(); } }
 }
 
-// Whose side a character spawned with World.Spawn is on: Neutral (neutral and passive), Hostile (to the player and the
-// player's allies), PlayerOnly (hostile to the player, neutral to everyone else), Ally (faction playerNativeAlly).
+// Whose side a character is on (World.Spawn, Placement.Side, Character.SetSide): Neutral (neutral and passive),
+// Hostile (to the player and the player's allies), PlayerOnly (hostile to the player, neutral to everyone else), Ally
+// (faction playerNativeAlly).
 public enum SpawnSide { Neutral, Hostile, PlayerOnly, Ally }
 
 // A character (or object: OnUse) placed by a mod with World.Place: re-created each time its zone loads, while When
@@ -193,6 +194,11 @@ public sealed partial class Placement
     public string Name { get; set; }              // shown name (null: the blueprint's)
     public string Dialog { get; set; }            // Works or game dialog Talk opens (null: the blueprint's)
     public bool Friendly { get; set; } = true;     // neutral and passive towards the player (else as the blueprint's faction)
+    // Its side, by Character.SetSide's rules, each time it is placed (and put back after a save); null: Friendly decides.
+    public SpawnSide? Side { get; set; }
+    // Which way it faces when placed: 0 north, 1 north-east ... 7 north-west, as Character.Facing (-1, the default: the
+    // way the game places it). Only when it is created, not when it is put back after a save.
+    public int Facing { get; set; } = -1;
     public Condition When { get; set; }           // present only while this holds (checked when the zone loads)
     // Makes it a merchant with this game store (data/Rules/Stores/<name>.store, e.g. bigbret); null: none.
     public string Store { get; set; }             // makes it a merchant with this game store (data/Rules/Stores, e.g. "bigbret")
@@ -318,31 +324,27 @@ public static partial class World
     // --- Temporary characters (arena waves, ambushes, summons) ------------------------------------------------------
     // hostile: SpawnSide.Hostile, else Neutral.
     internal static Character Spawn(string blueprint, int x, int y, bool hostile) { return Spawn(blueprint, x, y, hostile ? SpawnSide.Hostile : SpawnSide.Neutral); }
-    // A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear). Unlike a placement it
-    // is created once: never saved (taken out around saves like placements), gone when the zone is left or another
-    // game loaded, never re-created. side: Neutral is neutral and passive; Hostile attacks the player and the player's
-    // allies; Ally takes the player's side (faction playerNativeAlly). Null: no player in a game, the blueprint or
-    // area wasn't found, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
-    // PlayerOnly fights the player and nobody else (a duel, an arena: a station's guards stay out of it). How:
-    // a character's attitude to a faction is its own override (efk.an), else the faction table (oj.abu), else neutral;
-    // the spawn gets a faction of its own that no table knows (everyone is neutral to it) and an override making it
-    // hostile to "player". (Giving it the player's own faction instead turned the whole station on the player.)
+    // A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear): World.Spawn with the
+    // player's area. Null: no player in a game, or as that.
     public static Character Spawn(string blueprint, int x, int y, SpawnSide side)
     {
-        if (Simulation.Refuses("World.Spawn")) return null;
-        bool hostile = side != SpawnSide.Neutral;
         var player = Player;
+        return player == null || player.Area == null ? null : Spawn(blueprint, player.Area, x, y, side);
+    }
+    // A character from a blueprint, now, in any area of the current zone (World.ZoneAreas: another floor of a building,
+    // not only the player's) at a tile, facing that way (0-7 as Character.Facing; -1: as the game places it). Unlike a
+    // placement it is created once: never saved (taken out around saves like placements), gone when the zone is left
+    // or another game loaded, never re-created. side: as Character.SetSide (Placement.Side). Null: no game, area isn't
+    // one of the current zone's, the blueprint wasn't found, or in a copy of another game (Simulation.IsMirror)
+    // outside Simulation.Apply.
+    public static Character Spawn(string blueprint, Area area, int x, int y, SpawnSide side, int facing = -1)
+    {
+        if (Simulation.Refuses("World.Spawn")) return null;
         var zone = ZoneId;
-        if (player == null || zone == null || player.Area == null) return null;
+        var current = Areas.CurrentZone();
+        if (zone == null || area == null || current == null || area.Game.Zone != current) return null;
         var id = "spawn:" + (++spawned);
-        var p = new Placement { Id = id, Zone = zone, Area = player.Area.Name, X = x, Y = y, Blueprint = blueprint, Friendly = !hostile, Temporary = true };
-        if (side == SpawnSide.PlayerOnly) p.Setup = c => { c.Faction = "works_spawn"; c.SetAttitudeToPlayer(Attitude.Hostile); };
-        // Ally: the game's own faction for what the player brings into a fight (its force fields: playerNativeAlly),
-        // so the faction table makes it friends with the player and enemies with the player's enemies, both ways.
-        else if (side == SpawnSide.Ally) p.Setup = c => c.Faction = "playerNativeAlly";
-        // Hostile: to the player and to the player's allies (playerNativeAlly: companions, a co-op partner), as the
-        // game's own enemies are.
-        else if (hostile) p.Setup = c => { c.SetAttitudeToPlayer(Attitude.Hostile); c.SetAttitudeToFaction("playerNativeAlly", Attitude.Hostile); };
+        var p = new Placement { Id = id, Zone = zone, Area = area.Name, X = x, Y = y, Blueprint = blueprint, Friendly = side == SpawnSide.Neutral, Side = side, Facing = facing, Temporary = true };
         Place(p);
         p.When = Condition.Code(() => false);     // created: never again
         return Placed(id);
@@ -472,14 +474,16 @@ public static partial class World
         return true;
     }
 
-    // Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object.
-    public static IList<Point> FreeTilesNear(int x, int y, int radius)
+    // Floor tiles in the player's area within radius, nearest first, not taken by a character or a solid object:
+    // FreeTilesNear(World.Player.Area, ...); empty with no player.
+    public static IList<Point> FreeTilesNear(int x, int y, int radius) { var player = Player; return FreeTilesNear(player == null ? null : player.Area, x, y, radius); }
+    // Floor tiles in an area of the current zone within radius, nearest first, not taken by a living character of the
+    // zone or a solid object (for World.Spawn into that area). Empty for no area.
+    public static IList<Point> FreeTilesNear(Area area, int x, int y, int radius)
     {
         var result = new List<Point>();
-        var player = Player;
-        var area = player == null ? null : player.Area;
         if (area == null) return result;
-        var taken = new HashSet<Point>(Characters.Select(c => new Point((int)Math.Round(c.Position.X), (int)Math.Round(c.Position.Y))));
+        var taken = new HashSet<Point>(Characters.Where(c => c.Area != null && c.Area.Name == area.Name).Select(c => new Point((int)Math.Round(c.Position.X), (int)Math.Round(c.Position.Y))));
         for (int dy = -radius; dy <= radius; dy++)
             for (int dx = -radius; dx <= radius; dx++)
             {
@@ -527,6 +531,7 @@ public static partial class World
                 var e = vq.a(p.Blueprint, zone, at);
                 if (e == null) { Log.Write("world: " + p.Id + ": no blueprint " + p.Blueprint + " or no area " + p.Area); continue; }
                 placed[p.Id] = e;
+                if (p.Facing >= 0 && p.Facing <= 7) e.VisualDirection = (Ouroboros.Playfield.Space.HorizontalDirection)p.Facing;
                 Apply(p, e);
                 Log.Write("world: placed " + p.Id + " in " + zoneId + "/" + p.Area + " at " + p.X + "," + p.Y);
             }
@@ -550,7 +555,8 @@ public static partial class World
                         if (talk == null) { talk = new bn5(e); e.SetAspect((j7)talk); }
                         talk.b(p.Dialog);
                     }
-                    if (p.Friendly) { c.Passive = true; c.SetAttitudeToPlayer(Attitude.Neutral); }
+                    if (p.Side.HasValue) c.SetSide(p.Side.Value);
+                    else if (p.Friendly) { c.Passive = true; c.SetAttitudeToPlayer(Attitude.Neutral); }
                 }
                 else if (p.Name != null) e.q(p.Name);     // an object: its hover label
                 if (p.Store != null && !c.IsMerchant) c.MakeMerchant(p.Store);

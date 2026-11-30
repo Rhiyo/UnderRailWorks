@@ -62,12 +62,20 @@ namespace UnderRailWorks
         internal override string Key { get { return "works_skill_" + Id; } }
         internal override int Default { get { return 0; } }
         // Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills,
-        // rounded down, for World.Player (its abilities; Base alone when there is no player).
-        public override int Value { get { var p = World.Player; return ValueFor(p == null ? null : p.GameData); } }
+        // rounded down, for World.Player: ValueFor(World.Player) (Base alone when there is no player).
+        public override int Value { get { var p = World.Player; return p == null ? Base : ValueFor(p); } }
+        // Its value for a character: only the player character has points in a mod skill (Base is the player's), so the
+        // player's Value, and 0 for anyone else. ValueFor(who, points) is the formula for any character.
+        public int ValueFor(Character who) { return who == null || !who.IsPlayer ? 0 : ValueFor(who.GameData, Base); }
+        // What points in it would give a character with its own abilities (the game's abilities from its data; a mod
+        // ability, which only the player has, at the player's value): points x (1 + the best related ability's weight x
+        // the game's factor c2h.d), rounded down. points itself for no character or no related abilities.
+        public int ValueFor(Character who, int points) { return ValueFor(who == null ? null : who.GameData, points); }
         // For a character's data (the creation screen's character isn't World.Player yet).
-        internal int ValueFor(efk data)
+        internal int ValueFor(efk data) { return ValueFor(data, Base); }
+        internal int ValueFor(efk data, int points)
         {
-            int b = Base;
+            int b = points;
             if (b <= 0 || data == null || Abilities == null || Abilities.Count == 0) return b;
             float best = 0;
             foreach (var kv in Abilities) best = Math.Max(best, kv.Value * c2h.d(CustomStats.AbilityValue(data, kv.Key)));
