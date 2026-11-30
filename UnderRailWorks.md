@@ -273,7 +273,11 @@ Researched from the game's code (specs with file:line evidence), built in `Comba
   Works answers their label (d1o.c, "Minimap: Show/hide") and key (d1o.a), and saves them on Accept in the mod's
   settings.ini (key.<id>; prefix on cbx.a(settings)), so config.dat never holds a mod's key. The game's own capture
   row and its conflict question work for them as for its own. A mod's settings page lists its keys ("change them in
-  Options -> Controls"); the log notes two mods with the same default. Tested: rows shown, K captured, saved in the
+  Options -> Controls"); the log notes two mods with the same default. Since Nov 30 2026: `Keybind.Rebind(key)`
+  (binds and saves from code; false when another action has the key: both act), `Keybinds.Changed` (KeybindChange:
+  from the Controls tab's Accept, a `SettingsPage.KeyField`, or Rebind) and `SettingsPage.KeyField(keybind, label)`
+  (the capture field a cbx builds, taken out of its row; no conflict question there, the clash is logged). Tested:
+  Rebind J / I (the game's Inventory: false) / None / U, a Controls-tab rebind to K, a KeyField rebind to L. Tested: rows shown, K captured, saved in the
   mod's file, K then toggles the minimap. (Trap: an enum default value on a public parameter, Keys defaultKey =
   Keys.None, made the build's retargeting resolve XNA: overloads instead.)
 - **No buttons in mod settings** (decided Nov 2026, tried and removed): a settings page applies on Accept and can be
@@ -542,6 +546,10 @@ sheet must keep its layout.
   game's style for the menu theme (`a8k.a(zt)`, colours copied from Exit). After `a8k.c()` the mods' buttons take
   Exit's place, Exit moves down by the column's spacing (1.5 button heights, 55 in Classic) and the panel grows
   upwards, so its bottom stays where the game put it. Added every time the menu is built. Tested at Small and Huge.
+  Since Nov 30 2026 it is built on the low-level `MainMenu.AddButton(mod, text, onClick, MainMenu.GameButton after)`
+  (right after one of the game's six buttons, all always built; Resume is only greyed): each game button moves down
+  by the mods' buttons before it, the panel grows by them. Tested at 1280x720: "WT after Load" below Load Game, Mods
+  and Co-op still above Exit, "WT at the bottom" after Exit; clicks reach the mod.
 - `Ui.Window` also opens on the main menu when no HUD exists (over `a8k`; closed when a game starts, as HUD windows
   are on a new HUD).
 - `Ui.Ask(..., alsoAllow)`: the save-name popup's box only types what is in its character list (`e4u.a(c68)`:
@@ -1617,6 +1625,12 @@ The game's new-game flow (workflow StartNewGame, `dmb`): create the game (`a2g` 
 then the Game Rules screen (`c9v`, opened by `hj` from `bnu`: Rules tab = difficulty and experience system; Custom tab
 = the custom difficulty's sliders), Accept (`c9v.a(bool)`) -> character creation. So NewGame fires *before* the
 player picks anything.
+- `NewGamePage.Add(mod, page => ...)` (Nov 30 2026): the low-level row builder for that tab: Heading (a label in
+  the Rules tab's heading font; c9v has no heading builder), Separator (`c9v.b(bool)`), Toggle (Ui.TickBox in
+  `c9v.a(key, label, control, extra, centre, wide, offset, hover)`), Slider (numbers or names), Choice (an aw9 made
+  as t1.CreateComboBoxFromEnum does, at t1's size: at c9v's 22 px row height its open rows drew nothing; added last
+  with `c9v.d()`), Row (a mod's element). AddSlider / AddChoice are built on it (both still the slider row). Tested:
+  every kind shown, the dropdown opened and picked, the custom row clicked, Accept -> the values in SaveData.
 - `NewGameOptions.AddSlider(mod, key, label, value, min, max, step, percent)` / `AddChoice(mod, key, label, names,
   value)`: rows in a "Mods" tab Works adds to that screen (a postfix on the c9v constructor: a new `cvh` page, the
   screen's own row builder `a(key, label, value, min, max, small, large, percent, changed, text, wide)` pointed at it

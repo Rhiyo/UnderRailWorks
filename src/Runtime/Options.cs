@@ -281,6 +281,19 @@ public static class UnderrailOptions
         return true;
     }
 
+    // The game's key-capture field (cbx's ek3, as a row of the Controls tab builds it for a Hotkey: its style, size and
+    // key d1o.a(hotkey)), taken out of the row it was built in (the row's own label isn't wanted). Its events go to that
+    // row, which has no listeners: the Controls tab's conflict question isn't asked.
+    static readonly FieldInfo CaptureField = typeof(cbx).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(f => typeof(clf).IsAssignableFrom(f.FieldType));
+    internal static clf NewKeyField(TimelapseVertigo.Common.Settings.Hotkey slot)
+    {
+        var row = new cbx(slot);
+        var field = (clf)CaptureField.GetValue(row);
+        Ui.Remove(UiElement.Of(field));
+        UnderrailDropdownScroll.Move(field, 0, 0);
+        return field;
+    }
+
     // The game's tick box row (t1.b(bool), as its VSync option).
     static readonly MethodInfo NewTickBox = typeof(t1).GetMethod("b", Private, null, new[] { typeof(bool) }, null);
     internal static cao NewTick(t1 options, bool value) { return (cao)NewTickBox.Invoke(options, new object[] { value }); }

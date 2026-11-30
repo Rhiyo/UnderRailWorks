@@ -1,7 +1,8 @@
 // UnderRailWorks: key bindings for mods, in the game's own Controls tab. A mod registers an action with a default key;
 // it appears in Options -> Controls after the game's bindings ("Minimap: show or hide"), where the player rebinds it
 // with the game's own key-capture row and conflict check, and the mod reads it (Pressed/Down). Each mod's settings
-// page lists its keys. Every mod key should go through this: one place for the player to see and change them.
+// page lists its keys; a SettingsPage.KeyField puts the game's key-capture field on a mod's own page. Keybind.Rebind
+// sets one from code; Keybinds.Changed tells of either. Every mod key should go through this: one place for the player to see and change them.
 // How it sits in the game (measured from its code): the Controls list (ar4) holds Hotkey values and builds a row (cbx)
 // per value; a row's label is d1o.c(hotkey), its key d1o.a(hotkey), and Accept saves it with cbx.a(settings) into
 // config.dat. Mod actions get Hotkey values far outside the game's (100000 + n): Works answers label and key for them
@@ -44,6 +45,31 @@ public sealed class Keybind
     // open.
     public bool Down { get { return Key != Keys.None && !Input.Typing && Input.Down(Key); } }
     internal string SettingKey { get { return "key." + Id; } }
+
+    // Binds the action to key (Keys.None: unbound) and saves it in the mod's settings.ini (key.<id>), as rebinding it
+    // in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another
+    // mod's action or one of the game's own already uses is bound anyway (both act, as with a key the player chose:
+    // Keybinds.Add) and the clash is logged. Returns false then; true when no other action uses the key, or for
+    // Keys.None.
+    public bool Rebind(Keys key)
+    {
+        Keybinds.Set(this, key, false);
+        return Keybinds.ClashOf(this, key) == null;
+    }
+}
+
+// What Keybinds.Changed passes: the keybind, its key before and now, and where it was changed.
+public sealed class KeybindChange
+{ internal KeybindChange() { }
+    // The keybind (Keybind.Key is already the new key).
+    public Keybind Keybind { get; internal set; }
+    // The key it had before (Keys.None: unbound).
+    public Keys OldKey { get; internal set; }
+    // The key it has now (Keys.None: unbound).
+    public Keys Key { get; internal set; }
+    // True when the player rebound it in the Options window (the Controls tab, or a SettingsPage.KeyField), on
+    // Accept; false when a mod called Keybind.Rebind.
+    public bool InOptions { get; internal set; }
 }
 
 // Key bindings for mods, in the game's Controls tab, and the keys of the game's own actions.
@@ -135,6 +161,37 @@ public static class Keybinds
         }
     }
 
+    // After a mod's keybind got another key: the player rebound it in Options (Controls tab or SettingsPage.KeyField;
+    // run on Accept, once per keybind that changed) or a mod called Keybind.Rebind. The new key is already bound and
+    // saved in the mod's settings.ini. Not run when the key stays the same.
+    public static readonly Hook<Action<KeybindChange>> Changed = new Hook<Action<KeybindChange>>("Keybinds.Changed");
+
+    // k bound to key and saved (key.<id> in its mod's settings.ini); Changed runs when it differs. A clash is logged.
+    internal static void Set(Keybind k, Keys key, bool inOptions)
+    {
+        var old = k.Key;
+        k.Key = key;
+        ModSettings.For(k.Mod).Set(k.SettingKey, key.ToString());
+        if (old == key) return;
+        var clash = ClashOf(k, key);
+        Log.Write("keys: " + k.ModName + " (" + k.Label + ") now " + Name(key) + (inOptions ? " (Options)" : " (Rebind)") + (clash == null ? "" : ", also " + clash + "'s: both act"));
+        if (Changed.Any) { var e = new KeybindChange { Keybind = k, OldKey = old, Key = key, InOptions = inOptions }; Changed.Run(h => h(e)); }
+    }
+
+    // Who else uses key: another mod's action ("Mod (Label)") or one of the game's ("the game's Hotkey"); null: nobody
+    // (or Keys.None).
+    internal static string ClashOf(Keybind k, Keys key)
+    {
+        if (key == Keys.None) return null;
+        var other = all.FirstOrDefault(x => x != k && x.Key == key);
+        if (other != null) return other.ModName + " (" + other.Label + ")";
+        var game = ces.a();
+        var table = game == null || game.aq1() == null || game.aq1().e() == null ? null : game.aq1().e().c();
+        if (table == null) return null;
+        foreach (var kv in table) if ((int)kv.Key < First && kv.Value == key) return "the game's " + kv.Key;
+        return null;
+    }
+
     // A mod's keys, in the order added (for its settings page); empty when it has none.
     public static IList<Keybind> Of(string modId) { return all.Where(k => k.Mod == modId).ToList(); }
 
@@ -196,8 +253,7 @@ public static class Keybinds
     { try {
         var k = Find((Hotkey)RowHotkey.GetValue(__instance));
         if (k == null) return true;
-        k.Key = (Keys)Convert.ToInt32(RowKey.Invoke(__instance, null));     // cbx.d(): XNA's Keys in its signature
-        ModSettings.For(k.Mod).Set(k.SettingKey, k.Key.ToString());
+        Set(k, (Keys)Convert.ToInt32(RowKey.Invoke(__instance, null)), true);     // cbx.d(): XNA's Keys in its signature
         return false;
     } catch (Exception ex_) { PatchGuard.Failed("Keybinds.Save", ex_); return true; }
     }

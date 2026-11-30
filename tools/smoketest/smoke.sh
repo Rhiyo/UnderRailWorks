@@ -71,6 +71,9 @@ wait 3
 wt.recurse
 works.mod off Minimap
 wt.text
+wt.rebind NumPad7
+wt.rebind I
+wt.rebind U
 works.reload GameText
 wait 2
 wt.text
@@ -138,6 +141,9 @@ check "equipment"                         "equipped Bieretta 99 on"
 check "camera"                            "camera \{X:"
 check "areas"                             "discovered [0-9]+ of [0-9]+"
 check "markers"                           "markers here: Near@"
+check "Keybind.Rebind binds and saves"     "lowlevel: rebind NumPad7: alone True, now NumPad7, saved NumPad7"
+check "Keybinds.Changed after a Rebind"    "lowlevel: key changed WorksTest/gift U -> NumPad7 \\(in options False\\), now NumPad7"
+check "a key the game uses: bound, told"   "lowlevel: rebind I: alone False, now I"
 check "stats rebuild"                     "stats after: "
 check "character export"                  "exported [0-9]+ bytes"
 check "clone from a .char"                "clone at .* sheet True"

@@ -9,7 +9,7 @@ WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModLog, ModMatch, Updates
 GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods
 
 [Settings & keys] A mod's settings page in Options -> Works, and its keybinds in the Controls tab.
-ModConfig, SettingsPage, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, NewGameOptions
+ModConfig, SettingsPage, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, KeybindChange, NewGameOptions, NewGamePage
 HeaderAttribute, LabelAttribute, RangeAttribute, IncrementAttribute, TooltipAttribute, HiddenAttribute, ReloadRequiredAttribute
 EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 
@@ -52,7 +52,7 @@ QuestInfo, QuestState, Text, Translations, Notify
 [Interface] Building UI in the game's style, the HUD, the game's windows and menus, input.
 Ui, UiElement, UiPanel, UiWindow, UiCanvas, UiRows, UiList, UiChoice, UiSlider, UiTextBox, UiTickBox, UiDrag
 UiWorldView, UiEvents, Input, MouseButton, Interface, Hud, HudPart, HudAnchor, HudText, HudLines, HudModPart
-Windows, Window, OpenWindow, MainMenu, MainMenuPage, EscapeMenu, EscapeMenu.ModAction, EscapeMenu.MenuButton, EscapeMenu.GameButton, UiRows.RowButton
+Windows, Window, OpenWindow, MainMenu, MainMenu.GameButton, MainMenuPage, EscapeMenu, EscapeMenu.ModAction, EscapeMenu.MenuButton, EscapeMenu.GameButton, UiRows.RowButton
 
 [World drawing] How the world is drawn, layer by layer, and how drawing mods add to it (docs/Drawing.md).
 WorldDraw, WorldPicture, WorldView, LayerView, Layer, LayerKind, LayerSet, LayerShader, LayerRoute, PassPicture

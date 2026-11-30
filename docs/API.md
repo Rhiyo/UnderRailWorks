@@ -1210,11 +1210,22 @@ A mod's key binding (Keybinds.Add): its key, label, and whether it is pressed or
 - `string Label { get; }` — What the Controls tab shows after the mod's name (Keybinds.Add's label).
 - `string ModId { get; }` — The id of the mod that added it.
 - `bool Pressed { get; }` — True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there mustn't run a mod's action).
+- `bool Rebind(Keys key)` — Binds the action to key (Keys.None: unbound) and saves it in the mod's settings.ini (key.<id>), as rebinding it in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another mod's action or one of the game's own already uses is bound anyway (both act, as with a key the player chose: Keybinds.Add) and the clash is logged. Returns false then; true when no other action uses the key, or for Keys.None.
+
+## KeybindChange  _(class, Keybinds.cs)_
+
+What Keybinds.Changed passes: the keybind, its key before and now, and where it was changed.
+
+- `bool InOptions { get; }` — True when the player rebound it in the Options window (the Controls tab, or a SettingsPage.KeyField), on Accept; false when a mod called Keybind.Rebind.
+- `Keys Key { get; }` — The key it has now (Keys.None: unbound).
+- `Keybind Keybind { get; }` — The keybind (Keybind.Key is already the new key).
+- `Keys OldKey { get; }` — The key it had before (Keys.None: unbound).
 
 ## Keybinds  _(class, Keybinds.cs)_
 
 Key bindings for mods, in the game's Controls tab, and the keys of the game's own actions.
 
+- `static readonly Hook<Action<KeybindChange>> Changed` — After a mod's keybind got another key: the player rebound it in Options (Controls tab or SettingsPage.KeyField; run on Accept, once per keybind that changed) or a mod called Keybind.Rebind. The new key is already bound and saved in the mod's settings.ini. Not run when the key stays the same.
 - `static Keybind Add(WorksMod mod, string id, string label)` — Registers an action (call from Load). id: unique within the mod; label: what the Controls tab shows after the mod's name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's settings.ini (key.<id>).
 - `static Keybind Add(WorksMod mod, string id, string label, Keys defaultKey)` — Registers an action with a default key (as the Add above). The default starts unbound when another mod's key already has it, or, once the game's keys are loaded, when it is one of the game's own; a key the player chose is kept (both act). Adding the same id again returns the same Keybind with the new label and default. (Not an optional parameter: an enum default value makes the build's retargeting resolve XNA itself.)
 - `static Keys GameKey(string action)` — The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory"). Keys.None: no such action, or unbound.
@@ -1404,9 +1415,16 @@ The main menu: mods' buttons and pages on it, and its background picture.
 
 - `static bool IsShowing { get; }` — The main menu is the screen showing (not a game, not a load or character creation in between).
 - `static MainMenuPage OpenPage { get; }` — The page showing now (null: the main menu's own column).
-- `static void AddButton(WorksMod mod, string text, Action onClick)` — A button in the main menu's column, above Exit, in the order mods add them (after Works' own Mods button). Once per mod and text: adding it again replaces it. It shows from the next main menu the game builds (call it from Load).
+- `static void AddButton(WorksMod mod, string text, Action onClick)` — A button in the main menu's column, placed by Works: today above Exit (after Credits, after buttons mods put after Credits themselves), in the order mods add them, after Works' own Mods button. Once per mod and text: adding it again replaces it. It shows from the next main menu the game builds (call it from Load). To choose the place, see the AddButton that takes a MainMenu.GameButton; this one is built on it.
+- `static void AddButton(WorksMod mod, string text, Action onClick, MainMenu.GameButton after)` — A button in the main menu's column right after the game's button `after` (GameButton.Exit: at the bottom), in the game's button style. Buttons after the same game button are in the order added. Once per mod and text: adding it again replaces it (moves it, when after differs). It shows from the next main menu the game builds (call it from Load). The column grows upwards by a button for each (closer together on a screen too small for that). For a button Works places, use the AddButton without a place. Throws ArgumentNullException without a mod.
 - `static MainMenuPage AddPage(WorksMod mod, string text)` — A page of buttons opened from the main menu (see the top of this file). Adding it again returns the same page.
 - `static void SetBackground(WorksMod mod, string file)` — The picture behind the main menu (and the other full-screen menus that use the same art: options, loading a game). Works' BackgroundFit setting decides between cropping and letterboxing it. file: a picture in the mod's folder (a path relative to it), in place of every main menu picture the game picks from (concept\*mm\...).
+
+## MainMenu.GameButton  _(enum, MainMenuButtons.cs)_
+
+The game's own buttons in the main menu's column, top to bottom: where MainMenu.AddButton puts a button after. All six are always there (Resume greyed while there is no save to resume).
+
+Values: `NewGame, Resume, LoadGame, Options, Credits, Exit`
 
 ## MainMenuPage  _(class, MainMenuButtons.cs)_
 
@@ -1695,13 +1713,26 @@ A new game's character creation was accepted (CharacterCreation.Accepted): the c
 
 ## NewGameOptions  _(class, NewGameOptions.cs)_
 
-Mods' options on the game's new-game screen (a Mods tab), and the values chosen for the current game.
+Mods' options on the game's new-game screen (a Mods tab), and the values chosen for the current game. AddSlider and AddChoice leave the look to Works; NewGamePage builds the rows one by one.
 
 - `static readonly Hook<Action> Applied` — The player accepted the new-game screen, or a new game started with rules chosen ahead (World.StartNewGameAs): the values are in each mod's data (Get) for the new game. Not run when no mod added options.
-- `static void AddChoice(WorksMod mod, string key, string label, string[] names, int value = 0)` — A choice between names (a slider over them, showing the chosen name). Its value is the index. Throws ArgumentException with fewer than two names. The same key again replaces it.
-- `static void AddSlider(WorksMod mod, string key, string label, int value, int min, int max, int step = 1, bool percent = false)` — A slider on the new-game screen's Mods tab, from min to max, starting at value (step: its small step, 5 x step the large one), shown as a number or a percentage. The same key again replaces it. Read the choice with Get.
+- `static void AddChoice(WorksMod mod, string key, string label, string[] names, int value = 0)` — A choice between names. Its value is the index. Throws ArgumentException with fewer than two names. The same key again replaces it. Works chooses how it looks (today a slider over the names, showing the chosen one: NewGamePage.Slider with names); built on NewGamePage. For a dropdown, see NewGamePage.Choice.
+- `static void AddSlider(WorksMod mod, string key, string label, int value, int min, int max, int step = 1, bool percent = false)` — A slider on the new-game screen's Mods tab, from min to max, starting at value (step: its small step, 5 x step the large one), shown as a number or a percentage. The same key again replaces it. Read the choice with Get. Works chooses how it looks (today the screen's slider row: NewGamePage.Slider); built on NewGamePage.
 - `static bool Chosen(WorksMod mod, string key)` — True when the current game holds a value for key from the new-game screen; false for a game started before the option existed.
 - `static int Get(WorksMod mod, string key, int fallback)` — The value chosen for the current game (fallback: a game started without it, or no game).
+
+## NewGamePage  _(class, NewGameOptions.cs)_
+
+A mod's rows on the new-game screen's Mods tab, built row by row: the low-level way to new-game options (Add one with NewGamePage.Add). NewGameOptions.AddSlider / AddChoice are the intent-level way, built on it. Each row with a key puts a whole number into the new game on Accept (the mod's SaveData, "newgame.<key>"), read back with NewGameOptions.Get; a toggle's is 1 or 0, a choice's the index. Rows are in the screen's layout: one column after another, top to bottom, in the order mods added them.
+
+- `static void Add(WorksMod mod, Action<NewGamePage> build)` — Adds rows for mod to the new-game screen's Mods tab: build runs each time the screen is built (from New Game), as that mod (an exception is reported as the mod's and leaves the rows built so far), after the rows of mods that added theirs earlier. Pages go when the mod is reloaded or switched off. Throws ArgumentNullException without a mod or build.
+- `void Choice(string key, string label, string[] texts, int fallback)` — A dropdown (styled as the game's): texts are what the player sees; the value is the index, starting at fallback (the first when it is out of range). Nothing is added when texts is empty.
+- `void Heading(string text)` — A heading (in the font of the Rules tab's headings), on its own row.
+- `void Row(string label, UiElement control)` — A row with the mod's own element where a control would be (label at the left): Ui.Custom, Ui.Label, a panel of several... It puts nothing into the new game: what it does is up to the mod (e.g. keep a value and store it in NewGameOptions.Applied with SaveData). Throws ArgumentNullException without a control.
+- `void Separator()` — The screen's separator line (as between groups of its Custom tab's sliders).
+- `void Slider(string key, string label, int min, int max, int step, int fallback, bool percent = false)` — The screen's slider for a whole number from min to max, moving in step (5 x step with the large steps), starting at fallback (kept inside the range); its value is shown as a number, or with "%" when percent is true.
+- `void Slider(string key, string label, string[] names, int fallback)` — The screen's slider over names (as NewGameOptions.AddChoice): the value is the index, starting at fallback, and the chosen name is shown beside it. Nothing is added when names is empty.
+- `void Toggle(string key, string label, bool fallback)` — A tick box (the game's, as in its Options), ticked at first when fallback is true; its value is 1 or 0.
 
 ## NewGameRules  _(class, PlayerSheets.cs)_  **Preview**: may change in any Works release
 
@@ -2129,6 +2160,7 @@ A mod's settings rows in Options -> Works, built row by row: the low-level way t
 - `void Choice(string key, string label, string[] texts, string[] values, string fallback)` — A dropdown: texts are what the player sees, values what settings.ini holds (the same length; compared in any case). Shows key's value, or fallback when it is missing or not one of values (the first item when fallback isn't one either). Nothing is added when texts is empty.
 - `string Get(string key)` — A setting as the Options page shows it now, in settings.ini's form ("1"/"0", a choice's value, a number, text): this page's rows, then the mod's other pages, else the value saved in settings.ini; null when there's none.
 - `void Heading(string text)` — A heading inside the mod's section (the game's options heading).
+- `void KeyField(Keybind keybind, string label)` — The game's key-capture field (as a row of Options -> Controls has) for one of the mod's keybinds: shows its key now; the player clicks it and presses a key (Delete: unbound; Escape: left as it was; as in the Controls tab). Accept binds it (as Keybind.Rebind; Keybinds.Changed runs with InOptions) when it differs. Unlike the Controls tab it doesn't ask about a key another action uses: both act, and the clash is logged. Its key for When is "key.<id>" (the keybind's settings.ini key). Throws ArgumentNullException without a keybind.
 - `void MarkChanged()` — Makes the next Accept run this page's accepted callback even if no row's value changed (e.g. from a reset Button whose values were defaults already).
 - `void Row(string label, UiElement control)` — A row with the mod's own element where a control would be (label at the left): a Ui.TextBox, Ui.Custom, Ui.Choice, a panel of several... Its size is the element's; what it does and saving it are up to the mod (read and write ModSettings itself, e.g. in accepted). When takes its label as the key.
 - `void Section(string title, Action<SettingsPage> build, bool open = false)` — A folding section inside the page: a header row the width of the page (Works' accordion, as each mod's own section) and the rows build adds to this page, shown while it is open. A click on the header opens or closes it; it stays as the player left it while the game runs, open at first when open is true. Sections can hold sections.

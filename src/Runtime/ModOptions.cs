@@ -284,6 +284,25 @@ public sealed class SettingsPage
         public override void Show(string v) { Box.Text = v; }
     }
 
+    // The game's key-capture field (as a row of Options -> Controls has) for one of the mod's keybinds: shows its key
+    // now; the player clicks it and presses a key (Delete: unbound; Escape: left as it was; as in the Controls tab).
+    // Accept binds it (as Keybind.Rebind; Keybinds.Changed runs with InOptions) when it differs. Unlike the Controls tab
+    // it doesn't ask about a key another action uses: both act, and the clash is logged. Its key for When is "key.<id>" (the
+    // keybind's settings.ini key). Throws ArgumentNullException without a keybind.
+    public void KeyField(Keybind keybind, string label)
+    {
+        if (keybind == null) throw new ArgumentNullException("keybind");
+        var field = UnderrailOptions.NewKeyField(keybind.Slot);
+        bindings.Add(new Capture { Key = keybind.SettingKey, Was = keybind.Key.ToString(), Field = field, Bind = keybind });
+        Row(label, UiElement.Of(field), keybind.SettingKey);
+    }
+    sealed class Capture : Binding
+    {
+        public clf Field; public Keybind Bind;
+        public override string Value { get { return Field.s().ToString(); } }
+        public override void Show(string v) { Microsoft.Xna.Framework.Input.Keys k; if (Enum.TryParse(v, true, out k)) Field.a(k); }
+    }
+
     // A row of text instead of a control (label at the left, text in grey where a control would be): a value shown
     // but not edited here, or a note. When takes its label as the key.
     public void Text(string label, string text)
@@ -351,6 +370,8 @@ public sealed class SettingsPage
         {
             string v = b.Value;
             if (v == null || v == b.Was) continue;
+            var capture = b as Capture;
+            if (capture != null) { Keybinds.Set(capture.Bind, capture.Field.s(), true); changed = true; continue; }
             Settings.Set(b.Key, v);
             Log.Write("mods: " + mod + ": " + b.Key + "=" + v);
             changed = true;

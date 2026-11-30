@@ -1,13 +1,18 @@
 // UnderRailWorks: buttons mods add to the main menu's column (New Game, Resume, Load Game, Options, Credits, Exit),
-// in the game's own button style, above Exit, in the order mods add them:
+// in the game's own button style. Two ways in:
 //   MainMenu.AddButton(this, "Join a game", () => ...);
-// Call it from Load: the game builds the main menu anew each time it shows it, and the buttons are added each time.
+// is what a mod usually wants: Works places it (today: above Exit, in the order mods add them), so moving mods' buttons
+// later is a change in Works, not in every mod.
+//   MainMenu.AddButton(this, "Quick load", QuickLoad, MainMenu.GameButton.LoadGame);
+// puts it right after one of the game's buttons, at a place of the mod's choosing. The first is built on the second.
+// Call either from Load: the game builds the main menu anew each time it shows it, and the buttons are added each time.
 // A page: one button on the main menu that opens a column of its own in the same place and style, with Back at the
 // bottom (Escape too), for a mod with several entries (Co-op: Host New Game, Host Saved Game, Join a Game):
 //   var page = MainMenu.AddPage(this, "Co-op");
 //   page.AddButton("Host New Game", HostNew);  page.Opened += () => ...;  page.Closed += () => ...;
 // The game's side: a8k.c() builds the column (an ec9 panel) with one zt per entry, 1.5 button heights apart (55 px in
 // the Classic interface), the panel's bottom fixed above the screen's; a8k.a(zt) styles a button for the menu theme.
+// All six are always built (Resume is greyed while there is no last save: a8k's constructor, cnk.arj() == null).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,16 +23,54 @@ namespace UnderRailWorks
 {
     public static partial class MainMenu
     {
-        sealed class Entry { public string Mod, Text; public Action Click; }
+        // The game's own buttons in the main menu's column, top to bottom: where MainMenu.AddButton puts a button after.
+        // All six are always there (Resume greyed while there is no save to resume).
+        public enum GameButton
+        {
+            // New Game: the first button.
+            NewGame,
+            // Resume Last Saved (greyed while there is none).
+            Resume,
+            // Load Game.
+            LoadGame,
+            // Options.
+            Options,
+            // Credits: the one before Exit (MainMenu.AddButton without a place puts buttons after it).
+            Credits,
+            // Exit: the last of the game's buttons (buttons after it are the column's last).
+            Exit,
+        }
+
+        // After: the game's button it follows; Placed: a mod chose the place (AddButton with a GameButton), else Works'
+        // (the intent-level AddButton: today after Credits, after the placed ones there).
+        sealed class Entry { public string Mod, Text; public Action Click; public GameButton After; public bool Placed; }
         static readonly List<Entry> entries = new List<Entry>();
 
-        // A button in the main menu's column, above Exit, in the order mods add them (after Works' own Mods button).
-        // Once per mod and text: adding it again replaces it. It shows from the next main menu the game builds (call it
-        // from Load).
+        // A button in the main menu's column, placed by Works: today above Exit (after Credits, after buttons mods put
+        // after Credits themselves), in the order mods add them, after Works' own Mods button. Once per mod and text:
+        // adding it again replaces it. It shows from the next main menu the game builds (call it from Load). To choose
+        // the place, see the AddButton that takes a MainMenu.GameButton; this one is built on it.
         public static void AddButton(WorksMod mod, string text, Action onClick)
         {
+            Add(mod, text, onClick, GameButton.Credits, false);
+        }
+
+        // A button in the main menu's column right after the game's button `after` (GameButton.Exit: at the bottom),
+        // in the game's button style. Buttons after the same game button are in the order added. Once per mod and text:
+        // adding it again replaces it (moves it, when after differs). It shows from the next main menu the game builds
+        // (call it from Load). The column grows upwards by a button for each (closer together on a screen too small for
+        // that). For a button Works places, use the AddButton without a place. Throws ArgumentNullException without a
+        // mod.
+        public static void AddButton(WorksMod mod, string text, Action onClick, GameButton after)
+        {
+            Add(mod, text, onClick, after, true);
+        }
+
+        static void Add(WorksMod mod, string text, Action onClick, GameButton after, bool placed)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
             // Once per mod and text (a mod adding it from MainMenuCreated would otherwise get one more each visit).
-            lock (entries) { entries.RemoveAll(e => e.Mod == mod.Id && e.Text == text); entries.Add(new Entry { Mod = mod.Id, Text = text, Click = onClick }); }
+            lock (entries) { entries.RemoveAll(e => e.Mod == mod.Id && e.Text == text && e.Placed == placed); entries.Add(new Entry { Mod = mod.Id, Text = text, Click = onClick, After = after, Placed = placed }); }
         }
 
         // A page of buttons opened from the main menu (see the top of this file). Adding it again returns the same page.
@@ -115,32 +158,44 @@ namespace UnderRailWorks
             var open = MainMenuPage.Current;
             if (open != null) { open.menu = null; open.Close(); }
             World.StartAs = null; World.CreationOnly = false;     // back on the menu: a New Game left before creation
-            List<Entry> list;
-            lock (entries) list = entries.ToList();
-            // Works' own first: the Mods screen (switching mods on and off, their order, profiles).
-            list.Insert(0, new Entry { Mod = "UnderRailWorks", Text = "Mods", Click = ModManager.Open });
+            List<Entry> all;
+            lock (entries) all = entries.ToList();
+            // Works' own first among the buttons it places: the Mods screen (switching mods on and off, their order,
+            // profiles). Buttons mods placed after a game button come before Works' ones after the same button.
+            var works = new Entry { Mod = "UnderRailWorks", Text = "Mods", Click = ModManager.Open, After = GameButton.Credits };
+            var list = all.Where(e => e.Placed).Concat(new[] { works }).Concat(all.Where(e => !e.Placed)).ToList();
             try
             {
-                var buttons = typeof(a8k).GetFields(Fields).Where(f => f.FieldType == typeof(zt)).Select(f => (zt)f.GetValue(menu)).Where(b => b != null).ToList();
+                var buttons = typeof(a8k).GetFields(Fields).Where(f => f.FieldType == typeof(zt)).Select(f => (zt)f.GetValue(menu)).Where(b => b != null)
+                    .OrderBy(b => UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(b))).ToList();
                 if (buttons.Count < 2) { Log.Write("main menu: its buttons weren't found; mods' buttons not added"); return; }
-                zt exit = buttons[buttons.Count - 1], before = buttons[buttons.Count - 2];
-                var panel = exit.Parent;
+                if (buttons.Count != 6) Log.Write("main menu: " + buttons.Count + " buttons, not the game's six: mods' buttons placed by position");
+                var panel = buttons[0].Parent;
                 if (panel == null) return;
-                int exitY = UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(exit));
-                int step = exitY - UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(before));
+                var ys = buttons.Select(b => UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(b))).ToList();
+                int pitch = ys[ys.Count - 1] - ys[ys.Count - 2], step = pitch;
                 // The panel grows upwards: never past the top of the screen (many mods at 1280x720): closer rows instead,
                 // but never closer than a button's height.
                 int room = UnderrailDropdownScroll.Y(UnderrailDropdownScroll.LocationOf(panel));
-                if (list.Count * step > room) step = Math.Max(UnderrailDropdownScroll.H(exit.Size) + 1, room / Math.Max(1, list.Count));
-                int y = exitY;
-                foreach (var e in list)
+                if (list.Count * step > room) step = Math.Max(UnderrailDropdownScroll.H(buttons[0].Size) + 1, room / Math.Max(1, list.Count));
+                // Top to bottom: each game button moved down by the buttons put before it; the first after it one game
+                // pitch below it, each further one step below the one before, the next game button step below the last.
+                int offset = 0;
+                for (int g = 0; g < buttons.Count; g++)
                 {
-                    panel.aox(MakeButton(menu, exit, e.Text, e.Mod, e.Click));
-                    UnderrailDropdownScroll.Move(panel.Controls.Cast<euz>().Last(), 0, y);
-                    y += step;
+                    UnderrailDropdownScroll.Move(buttons[g], 0, ys[g] + offset);
+                    var after = list.Where(e => Math.Min((int)e.After, buttons.Count - 1) == g).ToList();
+                    int y = ys[g] + offset + pitch;
+                    foreach (var e in after)
+                    {
+                        var b = MakeButton(menu, buttons[buttons.Count - 1], e.Text, e.Mod, e.Click);
+                        panel.aox(b);
+                        UnderrailDropdownScroll.Move(b, 0, y);
+                        y += step;
+                    }
+                    offset += after.Count * step;
                 }
-                int grow = y - exitY;
-                UnderrailDropdownScroll.Move(exit, 0, y);
+                int grow = offset;
                 var at = UnderrailDropdownScroll.LocationOf(panel);
                 panel.Size = new esj(UnderrailDropdownScroll.W(panel.Size), UnderrailDropdownScroll.H(panel.Size) + grow);
                 UnderrailDropdownScroll.Move(panel, UnderrailDropdownScroll.X(at), Math.Max(0, UnderrailDropdownScroll.Y(at) - grow));
