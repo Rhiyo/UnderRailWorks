@@ -181,7 +181,7 @@ namespace UnderRailWorks.Internal
                 if (e.Cancel) { __state = null; __result = dc4.c; return false; }
                 if (e.Difficulty != difficulty) Set(trap, e.Difficulty);     // for this attempt; put back in the finalizer
             }
-            catch (Exception ex) { Log.Write("traps: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("traps: " + ex.Message); }
             return true;
         }
 
@@ -203,7 +203,7 @@ namespace UnderRailWorks.Internal
                     Traps.Disarmed.Run(h => h(r));
                 }
             }
-            catch (Exception ex) { Log.Write("traps: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("traps: " + ex.Message); }
             return __exception;
         }
 
@@ -225,7 +225,7 @@ namespace UnderRailWorks.Internal
                         (__state ?? (__state = new List<KeyValuePair<c5x, ed2>>())).Add(new KeyValuePair<c5x, ed2>(c, trap));
                     }
             }
-            catch (Exception ex) { Log.Write("traps: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("traps: " + ex.Message); }
         }
         static void Scanned(amc __instance, List<KeyValuePair<c5x, ed2>> __state)
         {
@@ -242,7 +242,7 @@ namespace UnderRailWorks.Internal
                     Traps.Detected.Run(h => h(e));
                 }
             }
-            catch (Exception ex) { Log.Write("traps: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("traps: " + ex.Message); }
         }
 
         // The detection score qw.a(efk) is tiny, so the JIT inlines it into its callers: a postfix on it never ran for
@@ -262,7 +262,7 @@ namespace UnderRailWorks.Internal
                 Traps.ModifyDetection.Run(h => h(score));
                 return Math.Max(0, score.Score);
             }
-            catch (Exception ex) { Log.Write("traps: " + ex.Message); return v; }
+            catch (Exception ex) { Log.Warn("traps: " + ex.Message); return v; }
         }
         static IEnumerable<HarmonyLib.CodeInstruction> UseScore(IEnumerable<HarmonyLib.CodeInstruction> code, MethodBase __originalMethod)
         {

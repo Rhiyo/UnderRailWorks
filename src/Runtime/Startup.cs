@@ -10,26 +10,28 @@ public static class FixStartup
     // patched = the FixVersion the patcher installed with this exe.
     public static void Run(string patched)
     {
-        Log.Write("UnderRailWorks " + FixVersion.Value + " (.NET " + Environment.Version + ")");
+        Log.Start();     // the header: Works, the game, the system, .NET
         if (patched != FixVersion.Value)
         {
             // Another version's hooks may not exist in this DLL; stop with a clear message instead of a crash later.
             string message = "UnderRailWorks.dll is version " + FixVersion.Value + ", but the game was patched by version " + patched
                 + ".\n\nRun the UnderRailWorks patcher again to update the patch.";
-            Log.Always(message.Replace("\n\n", " "));
+            Log.Error(message.Replace("\n\n", " "));
             try { MessageBox(IntPtr.Zero, message, "UnderRailWorks", 0x10); } catch { }
             Environment.Exit(1);
         }
         try { FnaMode.Startup(); }
-        catch (Exception ex) { Log.Write("startup (FNA mode): " + ex.Message); }
+        catch (Exception ex) { Log.Warn("startup (FNA mode): " + ex.Message); }
+        try { GameTrace.Install(); }     // after FnaMode's diagnostics settings: the first Trace use loads them
+        catch (Exception ex) { Log.Warn("log: the game's trace output can't be read: " + ex.Message); }
         try
         {
             if (FixSettings.DpiAware) DpiAware();
         }
-        catch (Exception ex) { Log.Write("startup: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("startup: " + ex.Message); }
         CoreCompat.Startup();
         try { ModLoader.Init(); }
-        catch (Exception ex) { Log.Write("mods: " + ex); }
+        catch (Exception ex) { Log.Warn("mods: " + ex); }
     }
 
     // XNA games aren't marked DPI-aware, so with display scaling Windows stretches the window and reports a smaller

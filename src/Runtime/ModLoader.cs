@@ -219,7 +219,7 @@ public static class ModLoader
     static void NoMods()
     {
         Log.Write("mods: none installed");
-        try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Always("UnderRailWorks: UI hooks failed: " + ex); }
+        try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Error("UnderRailWorks: UI hooks failed: " + ex); }
     }
     internal static void Init()
     {
@@ -228,7 +228,7 @@ public static class ModLoader
         {
             if (ModsFolderFromArgs() != null) { Log.Write("mods: " + ModsFolder + " (--mods-path) doesn't exist: no mods"); NoMods(); return; }
             // A new install: the folder players put mods in (Works ships none).
-            try { Directory.CreateDirectory(ModsFolder); } catch (Exception ex) { Log.Write("mods: can't make " + ModsFolder + ": " + ex.Message); NoMods(); return; }
+            try { Directory.CreateDirectory(ModsFolder); } catch (Exception ex) { Log.Warn("mods: can't make " + ModsFolder + ": " + ex.Message); NoMods(); return; }
         }
         HashSet<string> listed;
         var off = Disabled(out listed);
@@ -268,15 +268,15 @@ public static class ModLoader
         foreach (var m in order) { var note = WorksVersionNote(m); if (note != null) Log.Write("mods: " + m.Id + ": " + note + "; checked against this one when it loads"); }
         foreach (var m in all.Where(m => !m.Enabled)) Log.Write("mods: " + m.Id + " is switched off");
 
-        try { GameNames.Check(); } catch (Exception ex) { Log.Always("UnderRailWorks: game names check failed: " + ex); }
+        try { GameNames.Check(); } catch (Exception ex) { Log.Error("UnderRailWorks: game names check failed: " + ex); }
         // The Harmony Works itself runs on (the launcher loads it from UnderRailWorks.cache first: a mod's zip may have
         // put an older 0Harmony.dll in the game folder). Mods built against any 2.x get this one.
         Assembly harmony;
         try { harmony = typeof(HarmonyLib.Harmony).Assembly; }
-        catch (Exception ex) { Log.Write("mods: can't load Harmony: " + ex.Message); foreach (var m in order) m.Error = "Harmony missing"; return; }
+        catch (Exception ex) { Log.Warn("mods: can't load Harmony: " + ex.Message); foreach (var m in order) m.Error = "Harmony missing"; return; }
         Type harmonyType = harmony.GetType("HarmonyLib.Harmony", true);
         Log.Write("mods: Harmony " + harmony.GetName().Version);
-        try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Always("UnderRailWorks: UI hooks failed: " + ex); }
+        try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Error("UnderRailWorks: UI hooks failed: " + ex); }
 
         // A mod's own dependencies sit in its folder (or a required mod's).
         AppDomain.CurrentDomain.AssemblyResolve += (sender, e) =>
@@ -300,17 +300,17 @@ public static class ModLoader
             if (failed != null) { mod.Error = "needs " + failed.Name + " (it failed to load)"; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); continue; }
             LoadCode(mod, FixSettings.HotReload);
         }
-        try { UpdateCheck.Start(); } catch (Exception ex) { Log.Write("updates: " + ex.Message); }
+        try { UpdateCheck.Start(); } catch (Exception ex) { Log.Warn("updates: " + ex.Message); }
         // Their data folders over the game's (loaded mods, load order), before the game reads any of its data.
-        try { DataOverlayFiles.Use(order.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
+        try { DataOverlayFiles.Use(order.Where(m => m.Loaded)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
         Log.Write("mods: checked " + ModCheck.Count + " DLLs against this Works in " + (int)ModCheck.Time + " ms");
         // Content packs (content/*.json), after every mod's code: packs may use conditions and effects a DLL registered.
         foreach (var mod in order.Where(m => m.Loaded))
         {
             ModScope.Current = mod.Id;     // what the pack registers is the mod's (forgotten when it's reloaded)
-            try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Write("content: " + mod.Id + ": " + ex.Message); }
+            try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Warn("content: " + mod.Id + ": " + ex.Message); }
             ModScope.Current = null;
-            try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Write("assets: " + mod.Id + ": " + ex.Message); }
+            try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Warn("assets: " + mod.Id + ": " + ex.Message); }
         }
         // PostLoad: after every mod's Load, in the same order.
         foreach (var mod in order.Where(m => m.Loaded && m.Instance != null))
@@ -335,6 +335,16 @@ public static class ModLoader
             }
         }
         foreach (var mod in All.Where(m => !m.Loaded)) mod.LoadIndex = -1;
+        ListMods();
+    }
+
+    // The log's mods list, once loading is done: every installed mod, in load order, with its version and state.
+    static void ListMods()
+    {
+        var shown = All.Where(m => m.Loaded).OrderBy(m => m.LoadIndex).Concat(All.Where(m => !m.Loaded)).ToList();
+        Log.Always("mods: " + shown.Count(m => m.Loaded) + " of " + shown.Count + " installed loaded, from " + ModsFolder);
+        foreach (var m in shown)
+            Log.Always("mods:   " + m.Id + " " + m.VersionText + (m.Loaded ? "" : !m.Enabled ? " (off)" : " (not loaded: " + (m.Error ?? "?") + ")"));
     }
 
     static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "updateKeys", "startsOff", "multiplayer" };
@@ -566,7 +576,7 @@ public static class ModLoader
                     if (v == "0" || v.Equals("off", StringComparison.OrdinalIgnoreCase)) off.Add(line.Substring(0, eq).Trim());
                 }
         }
-        catch (Exception ex) { Log.Write("mods: mods.ini: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: mods.ini: " + ex.Message); }
         return off;
     }
 
@@ -581,7 +591,7 @@ public static class ModLoader
             var line = File.ReadAllLines(ListPath).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(OrderKey + "=", StringComparison.OrdinalIgnoreCase));
             return line == null ? new List<string>() : line.Substring(OrderKey.Length + 1).Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
         }
-        catch (Exception ex) { Log.Write("mods: mods.ini: " + ex.Message); return new List<string>(); }
+        catch (Exception ex) { Log.Warn("mods: mods.ini: " + ex.Message); return new List<string>(); }
     }
     // From the Mods screen: the player's load order for the next start (null: back to the mods' own).
     // A new order that names only some mods (the loaded ones) keeps the others where the old order had them, each
@@ -618,7 +628,7 @@ public static class ModLoader
             PlayerOrder = ids == null ? new List<string>() : ids.ToList();     // the next change in this session merges against this one
             Log.Write("mods: load order set (next start): " + (ids == null || ids.Count == 0 ? "the mods' own" : string.Join(", ", ids.ToArray())));
         }
-        catch (Exception ex) { Log.Write("mods: could not write mods.ini: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: could not write mods.ini: " + ex.Message); }
     }
 
     // Mod profiles (as RimWorld's saved mod lists and tModLoader's mod packs): Mods/profiles/<name>.ini, the same lines
@@ -630,7 +640,7 @@ public static class ModLoader
     public static IList<string> Profiles()
     {
         try { return Directory.Exists(ProfileFolder) ? Directory.GetFiles(ProfileFolder, "*.ini").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList() : new List<string>(); }
-        catch (Exception ex) { Log.Write("mods: profiles: " + ex.Message); return new List<string>(); }
+        catch (Exception ex) { Log.Warn("mods: profiles: " + ex.Message); return new List<string>(); }
     }
     // A saved profile of that name exists (names ignore case; characters a file name can't hold count as '_').
     public static bool HasProfile(string name) { return Profiles().Contains(ProfileName(name) ?? "", StringComparer.OrdinalIgnoreCase); }
@@ -673,7 +683,7 @@ public static class ModLoader
             Log.Write("mods: profile " + name + " saved");
             return true;
         }
-        catch (Exception ex) { Log.Write("mods: profile " + name + ": " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("mods: profile " + name + ": " + ex.Message); return false; }
     }
     // What a saved profile holds (its file read now), or null: no such profile, or it couldn't be read (logged).
     public static ModProfile ReadProfile(string name)
@@ -682,7 +692,7 @@ public static class ModLoader
         if (!File.Exists(file)) return null;
         var on = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); var order = new List<string>();
         string[] lines;
-        try { lines = File.ReadAllLines(file); } catch (Exception ex) { Log.Write("mods: profile " + file + ": " + ex.Message); return null; }
+        try { lines = File.ReadAllLines(file); } catch (Exception ex) { Log.Warn("mods: profile " + file + ": " + ex.Message); return null; }
         foreach (var raw in lines)
         {
             var line = raw.Trim(); int eq = line.IndexOf('=');
@@ -739,7 +749,7 @@ public static class ModLoader
     public static bool DeleteProfile(string name)
     {
         try { var f = Path.Combine(ProfileFolder, (ProfileName(name) ?? "") + ".ini"); if (!File.Exists(f)) return false; File.Delete(f); if (string.Equals(CurrentProfile, ProfileName(name), StringComparison.OrdinalIgnoreCase)) SetLine("@profile", null); Log.Write("mods: profile " + name + " deleted"); return true; }
-        catch (Exception ex) { Log.Write("mods: profile " + name + ": " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("mods: profile " + name + ": " + ex.Message); return false; }
     }
 
     // On the main menu: switches the mod on now (the low-level way: the Mods screen's Accept and works.mod do the
@@ -780,7 +790,7 @@ public static class ModLoader
     // After switching from code: data folders follow, and the main menu is built again.
     static void Switched()
     {
-        try { DataOverlayFiles.Use(All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
+        try { DataOverlayFiles.Use(All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
         ModManager.MenuChanged();
     }
     static void SetLine(string key, string value)
@@ -792,7 +802,7 @@ public static class ModLoader
             if (value != null) lines.Add(key + "=" + value);
             File.WriteAllText(ListPath, string.Join("\n", lines) + "\n");
         }
-        catch (Exception ex) { Log.Write("mods: could not write mods.ini: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: could not write mods.ini: " + ex.Message); }
     }
 
     // Written when a mod is switched on or off (the Mods screen switches it at once too, ModReloader.SwitchOn/Off).
@@ -811,7 +821,7 @@ public static class ModLoader
             File.WriteAllText(ListPath, string.Join("\n", lines) + "\n");
             Log.Write("mods: " + id + (on ? " on" : " off") + " in mods.ini");
         }
-        catch (Exception ex) { Log.Write("mods: could not write mods.ini: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: could not write mods.ini: " + ex.Message); }
     }
 
     // A mod that failed while loading: whatever it registered before the failure (handlers, Harmony patches, commands,
@@ -819,7 +829,7 @@ public static class ModLoader
     static void Unregister(ModInfo mod)
     {
         try { int ui = ModReloader.Forget(mod); mod.Instance = null; Log.Write("mods: " + mod.Id + ": what it registered before failing was removed"); }
-        catch (Exception ex) { Log.Write("mods: " + mod.Id + ": removing what it registered failed: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": removing what it registered failed: " + ex.Message); }
     }
 
     // A mod's DLLs (collectible: from memory into a context that can be unloaded, for reloading: ModReload.cs).
@@ -836,7 +846,7 @@ public static class ModLoader
             ModCheck.Result check;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             try { check = ModCheck.Scan(mod, dll); }
-            catch (Exception ex) { Log.Write("mods: " + mod.Id + ": couldn't check " + Path.GetFileName(dll) + ": " + ex.Message); continue; }
+            catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": couldn't check " + Path.GetFileName(dll) + ": " + ex.Message); continue; }
             ModCheck.Time += watch.Elapsed.TotalMilliseconds; ModCheck.Count++;
             if (check.Error != null) { mod.Error = check.Error; Log.Write("mods: " + mod.Id + " not loaded (" + Path.GetFileName(dll) + "): " + check.Error); return; }
             warnings.AddRange(check.Warnings);

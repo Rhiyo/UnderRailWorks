@@ -150,7 +150,7 @@ namespace UnderRailWorks.Internal
                     var row = (zt)Row.Invoke(menu, new object[] { FreeSlot, a.Text });
                     row.c(new EventHandler<b25>((sender, e) =>
                     {
-                        try { menu.z(); } catch (Exception ex) { Log.Write("escape menu: closing: " + ex.Message); }
+                        try { menu.z(); } catch (Exception ex) { Log.Warn("escape menu: closing: " + ex.Message); }
                         try { ModScope.As(a.Mod, a.Click, a.Click); } catch (Exception ex) { ModErrors.Report(a.Mod, a.IsAction ? "its Escape menu action" : "its Escape menu button", ex); }
                     }));
                     var mod = ModLoader.Find(a.Mod);
@@ -159,12 +159,12 @@ namespace UnderRailWorks.Internal
                 }
                 Arrange(menu);
             }
-            catch (Exception ex) { Log.Write("escape menu: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("escape menu: " + ex.Message); }
         }
 
         // After the menu's constructor, last of everyone's patches: rows other code added (a Harmony mod that puts its
         // button in the free slot, as the game's spare row invites) stay after Options, before the mod actions.
-        static void Constructed(cef __instance) { try { Arrange(__instance); } catch (Exception ex) { Log.Write("escape menu: " + ex.Message); } }
+        static void Constructed(cef __instance) { try { Arrange(__instance); } catch (Exception ex) { Log.Warn("escape menu: " + ex.Message); } }
 
         // Every row from the top at the game's pitch: each game button, then the mods' rows added after it (after
         // Options: those, then rows other code added, then the mod actions). The menu grows by a row for each row past

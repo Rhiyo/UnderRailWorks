@@ -234,7 +234,7 @@ namespace UnderRailWorks.Internal
             SoundEffect s;
             if (sounds.TryGetValue(path, out s)) return s;
             try { using (var f = File.OpenRead(path)) s = SoundEffect.FromStream(f); }
-            catch (Exception ex) { Log.Write("assets: " + path + ": " + ex.Message); s = null; }
+            catch (Exception ex) { Log.Warn("assets: " + path + ": " + ex.Message); s = null; }
             sounds[path] = s;
             return s;
         }
@@ -246,7 +246,7 @@ namespace UnderRailWorks.Internal
             var r = dr3.a();
             if (r == null) return null;
             try { return r.GetResource<Texture2D>(Norm(name)); }
-            catch (Exception ex) { Log.Write("assets: " + name + ": " + ex.Message); return null; }
+            catch (Exception ex) { Log.Warn("assets: " + name + ": " + ex.Message); return null; }
         }
 
         internal static bool Export(string name, string png)
@@ -267,7 +267,7 @@ namespace UnderRailWorks.Internal
                 copy.Dispose();
                 return true;
             }
-            catch (Exception ex) { Log.Write("assets: export " + name + ": " + ex.Message); return false; }
+            catch (Exception ex) { Log.Warn("assets: export " + name + ": " + ex.Message); return false; }
         }
 
         // --- Replacing the game's textures --------------------------------------------------------------------------
@@ -452,7 +452,7 @@ namespace UnderRailWorks.Internal
             harmony.Patch(typeof(czo).GetMethods(any).First(x => x.IsStatic && x.Name == "a" && x.ReturnType == typeof(bg1) && x.GetParameters().Length == 1), prefix: m("BeforeBackground"));
         }
 
-        static void BeforeBackground() { try { Apply(); } catch (Exception ex) { Log.Write("assets: " + ex.Message); } }
+        static void BeforeBackground() { try { Apply(); } catch (Exception ex) { Log.Warn("assets: " + ex.Message); } }
     }
 }
 

@@ -33,7 +33,7 @@ public static class CoreCompat
             foreach (var ctor in formatter.GetConstructors()) harmony.Patch(ctor, postfix: postfix);
             Log.Write("modern .NET " + Environment.Version + ": BinaryFormatter surrogates (Random) and .NET Framework type names on");
         }
-        catch (Exception ex) { Log.Always("modern .NET compatibility failed: " + ex); }
+        catch (Exception ex) { Log.Error("modern .NET compatibility failed: " + ex); }
     }
 
     static void Made(object __instance)

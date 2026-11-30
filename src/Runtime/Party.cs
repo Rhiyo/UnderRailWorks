@@ -187,7 +187,7 @@ namespace UnderRailWorks.Internal
                 if (who != null) Combat.Float(Character.Of(who), "That way is closed.", Color.Orange);
                 return false;
             }
-            catch (Exception ex) { Log.Write("exits: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("exits: " + ex.Message); return true; }
         }
 
         // crp.ahs(silent, strict): may the fight end? The game refuses while a hostile combatant has detected the player
@@ -208,7 +208,7 @@ namespace UnderRailWorks.Internal
                     return false;
                 }
             }
-            catch (Exception ex) { Log.Write("party: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("party: " + ex.Message); }
             return true;
         }
 
@@ -236,7 +236,7 @@ namespace UnderRailWorks.Internal
                 object seen;
                 if (!logged.TryGetValue(__instance, out seen)) { logged.Add(__instance, c); Log.Write("party: " + c.Name + " counts as the player for a trigger (" + __instance.GetType().Name + ")"); }
             }
-            catch (Exception ex) { Log.Write("party: trigger: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("party: trigger: " + ex.Message); }
             return true;
         }
         static Exception TriggerDone(Exception __exception, AsPlayerState __state)
@@ -245,7 +245,7 @@ namespace UnderRailWorks.Internal
             {
                 Party.TriggeringCharacter = null;
                 try { World.SetPlayerFlag(__state.Body, __state.WasPlayer); if (__state.Aspect != null) __state.Aspect.h(__state.WasAspect); }
-                catch (Exception ex) { Log.Write("party: trigger restore: " + ex.Message); }
+                catch (Exception ex) { Log.Warn("party: trigger restore: " + ex.Message); }
             }
             return __exception;
         }
@@ -286,7 +286,7 @@ namespace UnderRailWorks.Internal
                 __result = result;
                 return false;
             }
-            catch (Exception ex) { Log.Write("party: armor check: " + ex.Message); inArmor = false; return true; }
+            catch (Exception ex) { Log.Warn("party: armor check: " + ex.Message); inArmor = false; return true; }
         }
 
         // works.armorcheck: each condition as the game asks it (party rule included), then for the player alone.
@@ -369,7 +369,7 @@ namespace UnderRailWorks.Internal
                 __result = false;
                 return false;
             }
-            catch (Exception ex) { Log.Write("party: reaction: " + ex.Message); inReaction = false; return true; }
+            catch (Exception ex) { Log.Warn("party: reaction: " + ex.Message); inReaction = false; return true; }
         }
         sealed class ReactionState { public au2 Sheet; public b0b Own; }
         static void ReactionActing(b64 __instance, out ReactionState __state)
@@ -402,12 +402,12 @@ namespace UnderRailWorks.Internal
         static void ScanStarting(amc __instance, out AsPlayerState __state)
         {
             __state = null;
-            try { var b = __instance.a8() as c5x; if (Party.TrapsCountMembers && IsMember(b)) __state = AsPlayer(b); } catch (Exception ex) { Log.Write("party: trap scan: " + ex.Message); }
+            try { var b = __instance.a8() as c5x; if (Party.TrapsCountMembers && IsMember(b)) __state = AsPlayer(b); } catch (Exception ex) { Log.Warn("party: trap scan: " + ex.Message); }
         }
         static void DisarmStarting(ds __instance, out AsPlayerState __state)
         {
             __state = null;
-            try { var b = __instance.vg() == null ? null : __instance.vg().q() as c5x; if (Party.TrapsCountMembers && IsMember(b)) __state = AsPlayer(b); } catch (Exception ex) { Log.Write("party: disarm: " + ex.Message); }
+            try { var b = __instance.vg() == null ? null : __instance.vg().q() as c5x; if (Party.TrapsCountMembers && IsMember(b)) __state = AsPlayer(b); } catch (Exception ex) { Log.Warn("party: disarm: " + ex.Message); }
         }
         // amc.a(cwt, bool) with no cause: a script's removal (the lifts). Members are spared.
         static bool ScriptDeath(amc __instance, cwt __0)
@@ -420,7 +420,7 @@ namespace UnderRailWorks.Internal
                 Log.Write("party: a script would have killed " + Character.Of(b).Name + " (a party member): spared");
                 return false;
             }
-            catch (Exception ex) { Log.Write("party: script death: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("party: script death: " + ex.Message); return true; }
         }
         // dka.am8(thief, victim, handler): the pickpocket window. Not for members.
         static bool Pickpocket(b0b __0)

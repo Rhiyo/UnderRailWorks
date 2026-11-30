@@ -327,7 +327,7 @@ static class ModManager
         }
         // Data folders (DataOverlay): what's read from now on follows the switch; what the game read at start (items,
         // characters, textures...) stays as it was until a restart.
-        try { DataOverlayFiles.Use(ModLoader.All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
+        try { DataOverlayFiles.Use(ModLoader.All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
         if (orderChanged) ModLoader.SetPlayerOrder(automatic ? null : order.Where(IsOn).Select(m => m.Id).ToList());
         Log.Write("mods: Mods screen accepted" + (failed ? " (some failed)" : ""));
         if (menu) rebuildMenu = true;
@@ -355,7 +355,7 @@ static class ModManager
     {
         if (!rebuildMenu || (window != null && window.IsOpen)) return;
         rebuildMenu = false;
-        try { MainMenu.Rebuild(); } catch (Exception ex) { Log.Write("main menu: building it again failed: " + ex.Message); }
+        try { MainMenu.Rebuild(); } catch (Exception ex) { Log.Warn("main menu: building it again failed: " + ex.Message); }
     }
 
     // Profiles: save what's staged; use one (staged too, made on Accept); delete one.

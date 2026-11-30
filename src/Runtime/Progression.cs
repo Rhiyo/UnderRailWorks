@@ -137,7 +137,7 @@ static class ProgressionHooks
             if (p.Skill != s) __instance.d(Math.Max(0, __state[1] + p.Skill));
             if (p.Feat != f) __instance.f(Math.Max(0, __state[2] + p.Feat));
         }
-        catch (Exception ex) { Log.Write("progression: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("progression: " + ex.Message); }
     }
 
     // The reason the XP is given with (awq.a(int, string) for the player, amc.a(int, string) for any sheet), for e3q.c.

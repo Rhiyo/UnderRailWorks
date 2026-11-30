@@ -57,7 +57,7 @@ namespace UnderRailWorks.Internal
                     if (logged.Add(m.Zone)) Log.Write("world map: marked " + m.Zone + " (" + m.Key + ")");
                 }
             }
-            catch (Exception ex) { Log.Write("world map: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("world map: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

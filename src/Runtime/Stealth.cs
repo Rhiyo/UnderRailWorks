@@ -78,7 +78,7 @@ static class StealthHooks
             Stealth.ModifyDetection.Run(h => h(d));
             __result = d.Rate;
         }
-        catch (Exception ex) { Log.Write("stealth: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("stealth: " + ex.Message); }
     }
 
     static void Instant(int __0, int __1, ref bool __result)

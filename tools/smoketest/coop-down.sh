@@ -52,7 +52,7 @@ check "the joiner got the world"               "$HL" "Coop: tester is in the wor
 check "the fight started"                       "$HL" "WorksTest: combat started"
 check "a player went down"                      "$JL" "Coop: (asd is|you're) down until the fight is over"
 # A downed player's turn passes at once (the next turn starts within 2 s; the test doesn't press End Turn for them).
-dturn=$(awk -v down="$(grep -m1 -oE '^[0-9:]+ mods: Coop: asd is down' "$JL" | cut -c1-8)" 'function sec(t,  p) { split(t, p, ":"); return p[1] * 3600 + p[2] * 60 + p[3] } at != "" && /WorksTest: turn: / { print (sec($1) - sec(at) <= 2 ? "passed" : "waited"); exit } $1 > down && /WorksTest: turn: asd/ { at = $1 }' "$HL")
+dturn=$(awk -v down="$(grep -m1 -oE '^[0-9:.]+ \[[A-Za-z ]+\] mods: Coop: asd is down' "$JL" | cut -c1-12)" 'function sec(t,  p) { split(t, p, ":"); return p[1] * 3600 + p[2] * 60 + p[3] } at != "" && /WorksTest: turn: / { print (sec($1) - sec(at) <= 2 ? "passed" : "waited"); exit } $1 > down && /WorksTest: turn: asd/ { at = $1 }' "$HL")
 if [ "$dturn" != passed ]; then fail=$((fail+1)); echo "FAIL: the downed host's turn passes at once"; else pass=$((pass+1)); fi
 check "everyone down: the joiner is told"       "$JL" "everyone is down: the game is over"
 check "the host's death screen"                 "$HL" "works.findtext Load -> [1-9]"

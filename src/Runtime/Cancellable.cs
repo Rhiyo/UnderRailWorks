@@ -152,19 +152,19 @@ namespace UnderRailWorks.Internal
                 Combat.WeaponSwitching.Run(h => h(e));
                 return !e.Cancel;
             }
-            catch (Exception ex) { Log.Write("weapon switch: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("weapon switch: " + ex.Message); return true; }
         }
 
         // a0l.a(character, destination, ...): queues the game's ChangeZone workflow (exits and scripts alike).
         static bool Leave(c5x __0, c2w __1)
         {
             if (__0 == null || __1 == null) return true;
-            try { if (!Party.Allows(PartyNeed.EnterZone, __1.b(), Character.Of(__0))) return false; } catch (Exception ex) { Log.Write("party: " + ex.Message); }
+            try { if (!Party.Allows(PartyNeed.EnterZone, __1.b(), Character.Of(__0))) return false; } catch (Exception ex) { Log.Warn("party: " + ex.Message); }
             if (!__0.IsPlayer)
             {
                 if (!Zones.CharacterLeaving.Any) return true;
                 try { var c = new ZoneLeave { From = World.ZoneId, To = __1.b(), Entry = __1.c(), Character = Character.Of(__0) }; Zones.CharacterLeaving.Run(h => h(c)); return !c.Cancel; }
-                catch (Exception ex) { Log.Write("zone leave: " + ex.Message); return true; }
+                catch (Exception ex) { Log.Warn("zone leave: " + ex.Message); return true; }
             }
             if (!GameEvents.ZoneLeaving.Any) { World.PackFollowers(); return true; }
             try
@@ -174,7 +174,7 @@ namespace UnderRailWorks.Internal
                 if (!e.Cancel) World.PackFollowers();
                 return !e.Cancel;
             }
-            catch (Exception ex) { Log.Write("zone leave: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("zone leave: " + ex.Message); return true; }
         }
 
         static bool Trade(object __1)
@@ -274,7 +274,7 @@ namespace UnderRailWorks.Internal
                 __result = false;
                 return false;
             }
-            catch (Exception ex) { Log.Write("equip: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("equip: " + ex.Message); return true; }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

@@ -98,7 +98,7 @@ namespace UnderRailWorks.Internal
             lock (CharacterControl.Taken) mine = e != null && CharacterControl.Taken.ContainsKey(e);
             if (!mine) return true;
             try { if (Awareness != null) Awareness.Invoke(__instance, new object[] { __0 }); }
-            catch (Exception ex) { Log.Write("control: awareness: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("control: awareness: " + ex.Message); }
             return false;
         }
 

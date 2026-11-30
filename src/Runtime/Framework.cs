@@ -216,7 +216,7 @@ namespace UnderRailWorks
                             var d = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>;
                             if (d != null) foreach (var kv in d) table[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
                         }
-                        catch (Exception ex) { Log.Write("i18n: " + file + ": " + ex.Message); }
+                        catch (Exception ex) { Log.Warn("i18n: " + file + ": " + ex.Message); }
                     }
                     loaded[file] = table;
                 }
@@ -449,7 +449,7 @@ namespace UnderRailWorks.Internal
                 if (d != null && d.ContainsKey("versions") && d["versions"] is Dictionary<string, object>)
                     foreach (var kv in (Dictionary<string, object>)d["versions"]) Versions[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
                 double format = d != null && d.ContainsKey("format") ? Convert.ToDouble(d["format"], CultureInfo.InvariantCulture) : 1;
-                if (format >= 2) Log.Always("saves: " + save + ": mod data written by a newer UnderRailWorks (format " + format + "); read as well as this version can");
+                if (format >= 2) Log.Warn("saves: " + save + ": mod data written by a newer UnderRailWorks (format " + format + "); read as well as this version can");
                 Log.Write("saves: mod data for " + Current.Count + " mods from " + save);
             }
             catch (Exception ex)
@@ -459,7 +459,7 @@ namespace UnderRailWorks.Internal
                 string kept = file + ".bad";
                 try { if (File.Exists(kept)) File.Delete(kept); File.Move(file, kept); } catch { kept = "(couldn't move it)"; }
                 Current.Clear(); Versions.Clear();
-                Log.Always("saves: " + file + " can't be read (" + ex.Message + "): the mods' data of this save is missing; the file was kept as " + kept);
+                Log.Error("saves: " + file + " can't be read (" + ex.Message + "): the mods' data of this save is missing; the file was kept as " + kept);
                 Notify.Log("UnderRailWorks: this save's mod data couldn't be read (details in UnderRailWorks.log).");
             }
         }
@@ -478,7 +478,7 @@ namespace UnderRailWorks.Internal
             foreach (var kv in (Dictionary<string, object>)mods) if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)) return kv.Value;
             return null;
         }
-        catch (Exception ex) { Log.Write("saves: " + file + ": " + ex.Message); return null; }
+        catch (Exception ex) { Log.Warn("saves: " + file + ": " + ex.Message); return null; }
     }
 
     // What a save on disk says about its mods: the mods running when it was saved (null: saved before Works kept that
@@ -505,7 +505,7 @@ namespace UnderRailWorks.Internal
                     r.WithData[id] = ver == null ? "" : Convert.ToString(ver, CultureInfo.InvariantCulture);
                 }
         }
-        catch (Exception ex) { Log.Write("saves: " + file + ": " + ex.Message); }
+        catch (Exception ex) { Log.Warn("saves: " + file + ": " + ex.Message); }
         return r;
     }
 
@@ -534,7 +534,7 @@ namespace UnderRailWorks.Internal
                 File.WriteAllText(temp, Json.Write(root));
                 if (File.Exists(file)) File.Replace(temp, file, null); else File.Move(temp, file);
             }
-            catch (Exception ex) { Log.Write("saves: " + file + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("saves: " + file + ": " + ex.Message); }
         }
     }
 }
@@ -559,7 +559,7 @@ namespace UnderRailWorks.Internal
             {
                 var info = ModLoader.Find(mod);
                 if (info != null) { info.Failures++; info.LastFailure = hook + ": " + ex.GetType().Name + ": " + ex.Message; }
-                Log.Always("mods: " + mod + ": " + hook + " failed: " + ex.GetType().Name + ": " + ex.Message);
+                Log.Error("mods: " + mod + ": " + hook + " failed: " + ex.GetType().Name + ": " + ex.Message);
                 if (told.Add(mod)) Notify.Log("Mod " + (info == null ? mod : info.Name) + " had an error (details in UnderRailWorks.log; the mod keeps running).");
             }
             catch { }
@@ -593,14 +593,14 @@ namespace UnderRailWorks.Internal
                 othersSheet = sheet != null && player != null && player.PlayerData != sheet && World.Characters.Any(c => c.PlayerData == sheet);
             }
             catch (Exception ex) { othersSheet = false; Log.Write("export: " + ex.Message); }
-            try { if (CharacterCreation.Exporting.Any) CharacterCreation.Exporting.Run(h => h(__0)); } catch (Exception ex) { Log.Write("export: " + ex.Message); }
-            try { ModStatusStore.Strip(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
-            try { ModSlots.Strip(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
+            try { if (CharacterCreation.Exporting.Any) CharacterCreation.Exporting.Run(h => h(__0)); } catch (Exception ex) { Log.Warn("export: " + ex.Message); }
+            try { ModStatusStore.Strip(); } catch (Exception ex) { Log.Warn("export: statuses: " + ex.Message); }
+            try { ModSlots.Strip(); } catch (Exception ex) { Log.Warn("export: slots: " + ex.Message); }
         }
         static Exception Written(string __0, Exception __exception)
         {
-            try { ModStatusStore.PutBack(); } catch (Exception ex) { Log.Write("export: statuses: " + ex.Message); }
-            try { ModSlots.PutBack(); } catch (Exception ex) { Log.Write("export: slots: " + ex.Message); }
+            try { ModStatusStore.PutBack(); } catch (Exception ex) { Log.Warn("export: statuses: " + ex.Message); }
+            try { ModSlots.PutBack(); } catch (Exception ex) { Log.Warn("export: slots: " + ex.Message); }
             if (__exception != null) return __exception;
             if (othersSheet) { Log.Write("export: " + Path.GetFileName(__0) + " (another character's sheet: no character data)"); return null; }
             try
@@ -612,7 +612,7 @@ namespace UnderRailWorks.Internal
                 else File.WriteAllText(side, Json.Write(new Dictionary<string, object> { { "format", 1.0 }, { "works", FixVersion.Value }, { "character", data } }));
                 Log.Write("export: " + Path.GetFileName(__0) + (data.Count == 0 ? "" : ", character data of " + data.Count + " mods"));
             }
-            catch (Exception ex) { Log.Write("export: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("export: " + ex.Message); }
             return null;
         }
 
@@ -630,7 +630,7 @@ namespace UnderRailWorks.Internal
                 imported.Remove(Char(__result));
                 imported.Add(Char(__result), ch);
             }
-            catch (Exception ex) { Log.Write("import: " + Path.GetFileName(__0) + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("import: " + Path.GetFileName(__0) + ": " + ex.Message); }
         }
 
         // iw.a(object, el5): the creation screen took an imported character (k = the file's e3q).
@@ -646,7 +646,7 @@ namespace UnderRailWorks.Internal
                 Clear();     // a character chosen before (or none): its data out
                 if (c != null && imported.TryGetValue(c, out ch)) { pending = ch; pendingName = c.Name; Apply(ch); Log.Write("import: " + c.Name + ", character data of " + ch.Count + " mods"); }
             }
-            catch (Exception ex) { Log.Write("import: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("import: " + ex.Message); }
         }
 
         // The game makes its new-game state before the creation screen (so before an import is chosen): the data goes
@@ -677,7 +677,7 @@ namespace UnderRailWorks.Internal
                 var path = DeletePath.GetValue(__instance) as string;
                 if (path != null && !File.Exists(path) && File.Exists(Side(path))) { File.Delete(Side(path)); Log.Write("export: deleted " + Path.GetFileName(Side(path)) + " with its character"); }
             }
-            catch (Exception ex) { Log.Write("export: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("export: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

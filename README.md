@@ -147,11 +147,19 @@ again, and your saves load in it.
 
 ## Reporting a problem
 
-1. Set `Log=1` in `UnderRailWorks.ini` (in the game folder) and play until it happens again.
+1. **The log**: `UnderRailWorks.log` in the game folder (Steam: right-click UnderRail -> Manage -> Browse local files).
+   Works writes it on every run, and keeps the run before as `UnderRailWorks.old.log`: send the one from the run where
+   it happened (if you've started the game again since, that's the `.old.log`). It starts with the versions of Works,
+   the game, Windows/Wine/Proton and every mod. If the problem was at startup, add `UnderRailLauncher.log` from the same
+   folder. For more detail, set `Log=debug` in `UnderRailWorks.ini` (same folder) and play until it happens again.
 2. In the game, open the console (the `` ` `` key) and type `works.health`: it lists the versions, any part of Works that
    didn't start, and mods with problems.
-3. [Open an issue](https://github.com/Rhiyo/UnderRailWorks/issues) with `UnderRailWorks.log` (in the game folder) and
-   what you did. The Mods screen shows which mod had errors; problems in someone else's mod go to its author.
+3. [Open an issue](https://github.com/Rhiyo/UnderRailWorks/issues) with the log and what you did. The Mods screen shows
+   which mod had errors; problems in someone else's mod go to its author.
+
+`LogConsole=1` in `UnderRailWorks.ini` shows the log as it's written: in a console window on Windows, and on the
+standard error under Wine/Proton (the terminal you started the game from; from Steam, probably
+`~/.local/share/Steam/logs/console-linux.txt`).
 
 ## For modders
 

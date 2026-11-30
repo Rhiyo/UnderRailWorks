@@ -144,7 +144,7 @@ sealed class WorksSlotControl : PlayerGearItemSlotControl<coh>
             var who = Combat.OfData(slot.Owner);
             if (who != null && slot.Type.Take(who) != null) e4z.c();
         }
-        catch (Exception ex) { Log.Write("slots: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("slots: " + ex.Message); }
     }
 }
 
@@ -159,7 +159,7 @@ static class ModSlots
         if (t == null || item == null) return false;
         if (t.Accepts == null) return true;
         try { return t.Accepts(new Item(item)); }
-        catch (Exception ex) { Log.Write("slots: " + t.Key + ": its rule failed: " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("slots: " + t.Key + ": its rule failed: " + ex.Message); return false; }
     }
 
     internal static WorksItemSlot For(Character who, ModSlot t, bool create)
@@ -195,7 +195,7 @@ static class ModSlots
             if (old != null && Equipment.Unequipped.Any) { var x = new EquipChange { Character = who, Item = new Item(old) }; Equipment.Unequipped.Run(h => h(x)); }
             if (now != null && Equipment.Equipped.Any) { var x = new EquipChange { Character = who, Item = new Item(now) }; Equipment.Equipped.Run(h => h(x)); }
         }
-        catch (Exception ex) { Log.Write("slots: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("slots: " + ex.Message); }
     }
 
     static IEnumerable<WorksItemSlot> Of(acd gear)

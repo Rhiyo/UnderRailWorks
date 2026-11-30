@@ -30,7 +30,7 @@ public static class FrameRate
             else { game.IsFixedTimeStep = true; game.TargetElapsedTime = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / cap); }
             Log.Write(cap <= 0 ? "frame rate: no fixed timestep (VSync or uncapped)" : "frame rate: fixed at " + cap + " per second");
         }
-        catch (Exception ex) { Log.Write("frame rate: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("frame rate: " + ex.Message); }
     }
 }
 }

@@ -16,7 +16,7 @@ carry over; two things change.
 | `public override void Load()` | `public override void Load()` (then `PostLoad()` once every mod has loaded) |
 | `[BepInDependency("other", ">=1.2")]` | `"requires": ["other >= 1.2"]` in mod.json (`optional`, `incompatible` too) |
 | `Config.Bind("Section", "Key", 5, "Description")` | a `ModConfig` class with fields and attributes: Works writes `settings.ini` and builds the page in Options -> Works (`GetConfig<T>()`) |
-| `Log.LogInfo(...)` | `Log.Info(...)` (your mod's `Log`: a line in `UnderRailWorks.log` with your mod's name, written with `Log=1` in UnderRailWorks.ini; `Log.Error` always) |
+| `Log.LogInfo(...)` | `Log.Info(...)` (your mod's `Log`: a line in `UnderRailWorks.log`, Works' LogOutput.log, with the time, level and your mod's id; also `Warn`, `Error`, `Debug`; `Log=` in UnderRailWorks.ini sets the level written, `LogConsole=1` shows it live as BepInEx's console does) |
 | `new Harmony(guid).PatchAll()` | the same Harmony (`new HarmonyLib.Harmony("YourMod")`, `<UseHarmony>true</UseHarmony>` in the project) |
 | `[HarmonyPatch(typeof(c58), nameof(c58.wx))]` | `GameCode.Method("T01234", "M7")`: a stable name (`works.gamecode of c58` in the game's console gives it; `GameCode` is [Preview](Versioning.md)) |
 | `BepInEx/plugins/YourPlugin.dll` | `Mods/YourMod/YourMod.dll` + `mod.json` |

@@ -14,7 +14,7 @@ public static class FixMusic
     public static object Create(string file)
     {
         try { return new OggMusic(file); }
-        catch (Exception ex) { Log.Write("music: " + file + ": " + ex.Message); return null; }
+        catch (Exception ex) { Log.Warn("music: " + file + ": " + ex.Message); return null; }
     }
 
     // SFML's SoundStatus values, which the game compares against: Stopped 0, Paused 1, Playing 2.
@@ -109,7 +109,7 @@ sealed class OggMusic : IDisposable
                         while (!m.ended && m.output.State == SoundState.Playing && m.output.PendingBufferCount < Queued) m.Fill();
                     }
                 }
-                catch (Exception ex) { Log.Write("music: " + ex.Message); }
+                catch (Exception ex) { Log.Warn("music: " + ex.Message); }
             }
             System.Threading.Thread.Sleep(20);
         }

@@ -31,7 +31,7 @@ public sealed class ModSettings
             if (!File.Exists(Path) && defaults != null) File.WriteAllText(Path, defaults.Replace("\r\n", "\n"));
             if (File.Exists(Path)) Parse(File.ReadAllLines(Path));
         }
-        catch (Exception ex) { Log.Write("mods: " + mod + ": settings: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: " + mod + ": settings: " + ex.Message); }
     }
     // The mod's folder (its id can differ from the folder's name), Mods/<id> for one not found.
     static string FolderOf(string mod) { var m = ModLoader.Find(mod); return m != null ? m.Folder : System.IO.Path.Combine(ModLoader.ModsFolder, mod); }
@@ -56,7 +56,7 @@ public sealed class ModSettings
             Changes++;
             return true;
         }
-        catch (Exception ex) { Log.Write("mods: " + Mod + ": settings: " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("mods: " + Mod + ": settings: " + ex.Message); return false; }
     }
     internal static IEnumerable<ModSettings> Every { get { return All.Values.ToList(); } }
 
@@ -117,7 +117,7 @@ public sealed class ModSettings
             if (File.Exists(Path)) File.Delete(Path);
             File.Move(temp, Path);
         }
-        catch (Exception ex) { Log.Write("mods: " + Mod + ": could not write settings: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("mods: " + Mod + ": could not write settings: " + ex.Message); }
     }
 }
 }

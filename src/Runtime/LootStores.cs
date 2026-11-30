@@ -193,7 +193,7 @@ namespace UnderRailWorks.Internal
         {
             if (__result == null || __0 == null || !Stores.Restocking.Any) return;
             try { var r = new StoreRestock { Game = __result, Store = __0 }; Stores.Restocking.Run(h => h(r)); }
-            catch (Exception ex) { Log.Write("stores: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("stores: " + ex.Message); }
         }
 
         // Works' handler on Stores.Restocking: the shipments of Stores.AddRestock / AddOnce.
@@ -246,7 +246,7 @@ namespace UnderRailWorks.Internal
                 var r = new LootRoll { List = __result, Character = amc != null && amc.aa() != null ? Character.Of(e) : null, Container = c7 == null ? null : new Container(c7) };
                 Loot.Rolling.Run(h => h(r));
             }
-            catch (Exception ex) { Log.Write("loot: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("loot: " + ex.Message); }
         }
 
         // Works' handler on Loot.Rolling: the rules of Loot.Add.

@@ -151,7 +151,7 @@ namespace UnderRailWorks.Internal
                 var item = Recipe.Make(craft);
                 return item == null ? null : item.Game;
             }
-            catch (Exception ex) { Log.Write("recipes: " + Recipe.Id + "'s result failed: " + ex.Message); return null; }
+            catch (Exception ex) { Log.Warn("recipes: " + Recipe.Id + "'s result failed: " + ex.Message); return null; }
         }
 
         static Type impl;
@@ -214,7 +214,7 @@ namespace UnderRailWorks.Internal
                     rows[bp] = (zt)Row.Invoke(__instance, new object[] { bp });
                 }
             }
-            catch (Exception ex) { Log.Write("recipes: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("recipes: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

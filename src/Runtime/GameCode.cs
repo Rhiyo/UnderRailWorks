@@ -156,7 +156,7 @@ namespace UnderRailWorks
                     types = t; byScrambled = back; members = m; memberNames = mn;
                     Log.Write("gamecode: name map for " + mapVersion + ", " + t.Count + " types, " + m.Count + " members");
                 }
-                catch (Exception ex) { Log.Write("gamecode: name map unreadable: " + ex.Message); types = null; }
+                catch (Exception ex) { Log.Warn("gamecode: name map unreadable: " + ex.Message); types = null; }
             }
         }
 

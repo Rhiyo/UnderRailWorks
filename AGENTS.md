@@ -501,9 +501,11 @@ the code changed, the bad tile moved by exactly one tile.
   older installs switched, game update, uninstall -> the original byte-identical). Runtime rules without XNA (ScaleRules, ResolutionStore, settings migration) can be called by
   reflection from a tiny mono program in that folder. Hide Mono (`bwrap --tmpfs /usr/lib/mono --tmpfs /etc/mono`)
   to prove the Linux patcher is self-contained.
-- In game, with `Log=1` in the ini (off by default; `Log.Always` is only used for the version-mismatch exit):
-  `UnderrailFix.log` logs resolution decisions, display modes, "interface: ..." lines once scaling/insets
-  are active, option changes, and errors.
+- In game: `UnderRailWorks.log` is written on every run (the run before kept as `UnderRailWorks.old.log`; WorksLog.cs),
+  lines `HH:mm:ss.fff [Level] source: text`. `Log=` in the ini sets the most detailed level written (error, warn,
+  info (default), debug; tests use `Log=debug`); `Log.Error`/`Log.Always` are written whatever it says. It has the
+  resolution decisions, display modes, "interface: ..." lines once scaling/insets are active, option changes, errors,
+  and the game's own Trace output as `game`. Chatty lines (every few seconds) go to `Log.Debug`.
 - Other resolutions: `tools/gamescope-test.sh 7680 4320` (8K), `3840 2160`, `2160 3840` (portrait). Compare
   screenshots: 4K and 8K should look identical.
 - Done: 5120x1440 native, 4K and 8K (UI 200%, right-drag fixed), insets (floor clicks, edge clicks, Escape dim),

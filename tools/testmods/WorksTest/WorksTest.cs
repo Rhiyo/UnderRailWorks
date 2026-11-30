@@ -201,6 +201,7 @@ public sealed partial class WorksTest : WorksMod
         Me = this;
         DrawProbe();
         SettingsPageTest();
+        LogTest();
         LowLevelTest();
         CleanupTest();
         StatusEffects.Applying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel = true; });

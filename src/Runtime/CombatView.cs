@@ -70,7 +70,7 @@ namespace UnderRailWorks
             var m = Combat.Manager;
             if (m == null || view == null) return;
             try { CombatViewHooks.Show(m, view); }
-            catch (Exception ex) { Log.Write("combat view: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("combat view: " + ex.Message); }
         }
     }
 }
@@ -150,7 +150,7 @@ namespace UnderRailWorks.Internal
                     Simulation.PlayerOrdering.Run(h => h(o));
                 }
             }
-            catch (Exception ex) { Log.Write("combat view: end turn: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("combat view: end turn: " + ex.Message); }
             return false;
         }
         static bool Starting() { return !Simulation.IsMirror || Simulation.Applying; }

@@ -44,8 +44,8 @@ namespace UnderRailWorks
         {
             var result = new List<CraftPlan>();
             if (crafter == null) return result;
-            foreach (var b in Known) { try { result.Add(Plan((cwp)Activator.CreateInstance(b.Type), b.Name, b.Category, false, crafter)); } catch (Exception ex) { Log.Write("crafting: plan " + b.Id + ": " + ex.Message); } }
-            foreach (var r in ModRecipes.Where(r => r.Known && r.Blueprint is cwp)) { try { result.Add(Plan((cwp)r.Blueprint, r.Name, r.Category, true, crafter)); } catch (Exception ex) { Log.Write("crafting: plan " + r.Id + ": " + ex.Message); } }
+            foreach (var b in Known) { try { result.Add(Plan((cwp)Activator.CreateInstance(b.Type), b.Name, b.Category, false, crafter)); } catch (Exception ex) { Log.Warn("crafting: plan " + b.Id + ": " + ex.Message); } }
+            foreach (var r in ModRecipes.Where(r => r.Known && r.Blueprint is cwp)) { try { result.Add(Plan((cwp)r.Blueprint, r.Name, r.Category, true, crafter)); } catch (Exception ex) { Log.Warn("crafting: plan " + r.Id + ": " + ex.Message); } }
             return result.OrderBy(p => p.Name).ToList();
         }
 

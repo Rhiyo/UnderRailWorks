@@ -368,10 +368,12 @@ public sealed class SettingsPage
     // Button whose values were defaults already).
     public void MarkChanged() { Touched = true; }
 
-    // A line under the rows before it (Works' own section: the game's options separator).
-    internal void Separator() { EndSubsection(); UnderrailOptions.SeparatorRow(Options); }
-    // A note in grey across the page's width, wrapped over as many lines as it needs (Works' own section).
-    internal void Note(string text) { ModOptions.Paragraph(Options, Page, text, ModOptions.Quiet); }
+    // A line across the page under the rows before it (the game's options separator, as between its own groups of
+    // options). It ends an open Subsection: the rows after it aren't indented.
+    public void Separator() { EndSubsection(); UnderrailOptions.SeparatorRow(Options); }
+    // Grey text across the page's width, wrapped onto as many lines as it needs (an explanation under a row or a
+    // group). It isn't a setting: no key, and When can't grey or hide it.
+    public void Note(string text) { ModOptions.Paragraph(Options, Page, text, ModOptions.Quiet); }
 
     // Accept: the changed values into the store (the mod's settings.ini).
     internal bool Save()
@@ -535,7 +537,7 @@ static class ModOptions
             // Built on SettingsPage as a mod's section is, on UnderRailWorks.ini instead of a settings.ini.
             var worksPage = new SettingsPage(options, page, WorksOwner, worksRead, worksWrite) { PercentSliders = true };
             try { works(worksPage); }
-            catch (Exception ex) { Log.Write("options: Works settings rows failed: " + ex); }
+            catch (Exception ex) { Log.Warn("options: Works settings rows failed: " + ex); }
             worksPage.Finish();
             tab.Pages.Add(new Built { Mod = WorksOwner, Entry = new Entry { Changed = worksAccepted, Config = true }, Page = worksPage });
         });

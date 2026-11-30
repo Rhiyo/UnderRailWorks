@@ -115,7 +115,7 @@ static class Saves
     // Game types that are internal to the game (not nameable from C#): by name.
     static Type Game(string name) { var t = typeof(cnk).Assembly.GetType(name); if (t == null) throw new MissingMemberException(name); return t; }
 
-    static void Run(string what, Action call) { try { call(); } catch (Exception ex) { Log.Write("saves: " + what + " failed: " + ex); } }
+    static void Run(string what, Action call) { try { call(); } catch (Exception ex) { Log.Warn("saves: " + what + " failed: " + ex); } }
 
     // --- Zones -------------------------------------------------------------------------------------------------
 
@@ -314,13 +314,13 @@ static class Saves
             if (frames > 0) { probeFrames = frames; Log.Write("saves: test: saving " + frames + " frames after " + __instance.GetType().Name); return; }
             Log.Write("saves: test: saving after " + __instance.GetType().Name + " in " + World.ZoneId + ": " + SaveGames.SaveNow("probe"));
         }
-        catch (Exception ex_) { Log.Write("saves: test: " + ex_.Message); }
+        catch (Exception ex_) { Log.Warn("saves: test: " + ex_.Message); }
     }
     internal static void ProbeTick()
     {
         if (probeFrames < 0 || --probeFrames > 0) return;
         probeFrames = -1;
-        try { Log.Write("saves: test: saving now (frames counted): " + SaveGames.SaveNow("probe")); } catch (Exception ex) { Log.Write("saves: test: " + ex.Message); }
+        try { Log.Write("saves: test: saving now (frames counted): " + SaveGames.SaveNow("probe")); } catch (Exception ex) { Log.Warn("saves: test: " + ex.Message); }
     }
 
     static bool RulesClosingHook(el5 __1) { try { return World.RulesClosing(__1); } catch (Exception ex_) { PatchGuard.Failed("Saves.RulesClosing", ex_); return true; } }
@@ -353,7 +353,7 @@ static class Saves
     static void SaveDone(string __0) { try {
         bool written = SaveWritten(__0);
         if (written) Run("writing mod save data", () => SaveFiles.Save(__0));
-        else Log.Always("saves: " + __0 + " wasn't written by the game (see its SaveError file): no mod data written, no Saved event");
+        else Log.Warn("saves: " + __0 + " wasn't written by the game (see its SaveError file): no mod data written, no Saved event");
         Run("re-applying placements", World.ReapplyAll);
         if (written && GameEvents.Saved.Any) GameEvents.Saved.Run(h => h(__0)); } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveDone", ex_); }
     }
@@ -449,7 +449,7 @@ static class Saves
             }
             Combat.CharacterDying.Run(h => h(c, killer));
         }
-        catch (Exception ex) { Log.Write("dying: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("dying: " + ex.Message); }
     }
     static void Died(amc __instance) { try { if (Combat.CharacterDied.Any) { var c = Character.Of(__instance.a8()); Combat.CharacterDied.Run(h => h(c)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.Died", ex_); }
     }

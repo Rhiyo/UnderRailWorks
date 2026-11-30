@@ -95,7 +95,7 @@ namespace UnderRailWorks
                 if (check != null && !check.aoz(item)) return "it can't be taken from there";
                 return c69.a((ebk)src, (ebk)dst, item, false) ? null : "not now";
             }
-            catch (Exception ex) { Log.Write("moves: " + (ex.InnerException ?? ex).Message); return "failed"; }
+            catch (Exception ex) { Log.Warn("moves: " + (ex.InnerException ?? ex).Message); return "failed"; }
             finally { state.a(player); handlers.Restore(); }
         }
 
@@ -231,7 +231,7 @@ namespace UnderRailWorks
                 sheet.bl();
                 return true;
             }
-            catch (Exception ex) { Log.Write("moves: setting places: " + (ex.InnerException ?? ex).Message); return false; }
+            catch (Exception ex) { Log.Warn("moves: setting places: " + (ex.InnerException ?? ex).Message); return false; }
         }
         static object SlotOf(cqy cell)
         {
@@ -335,7 +335,7 @@ namespace UnderRailWorks.Internal
                 ItemMoves.Splitting.Run(h => h(e));
                 return !e.Cancel;
             }
-            catch (Exception ex) { Log.Write("moves: split: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("moves: split: " + ex.Message); return true; }
         }
         static b3w Bag(euz c) { while (c != null && !(c is b3w)) c = c.Parent; return c as b3w; }
 

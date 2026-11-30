@@ -21,7 +21,7 @@ public abstract partial class WorksMod
     public ModInfo Info { get; internal set; }
     // The mod's id (Info.Id): mod.json "id", or the folder name.
     public string Id { get { return Info.Id; } }
-    // Lines in UnderRailWorks.log, marked with the mod's id (with Log=1 in UnderRailWorks.ini; errors always).
+    // Lines in UnderRailWorks.log, marked with the mod's id: Info, Warn, Error, Debug (ModLog).
     public ModLog Log { get; internal set; }
     // A Harmony instance named after the mod, for patching the game where Works has no hook yet.
     internal Harmony Harmony { get; set; }
@@ -45,17 +45,24 @@ public abstract partial class WorksMod
     public virtual void Unload() { }
 }
 
-// A mod's lines in UnderRailWorks.log, marked with its id.
+// A mod's lines in UnderRailWorks.log, marked with its id: "19:12:59.123 [Info ] mods: <id>: text". Built on
+// WorksLog.Write with the source "mods: <id>"; which levels are written is UnderRailWorks.ini's Log (WorksLog.Level).
 public sealed class ModLog
 {
     readonly string id;
     internal ModLog(string id) { this.id = id; }
-    // A line in UnderRailWorks.log ("mods: <id>: ..."); only written with Log=1 in UnderRailWorks.ini.
-    public void Info(string line) { UnderRailWorks.Internal.Log.Write("mods: " + id + ": " + line); }
-    // A line marked "warning:"; only written with Log=1, as Info.
-    public void Warn(string line) { UnderRailWorks.Internal.Log.Write("mods: " + id + ": warning: " + line); }
-    // A line marked "error:", always written, even without Log=1.
-    public void Error(string line) { UnderRailWorks.Internal.Log.Always("mods: " + id + ": error: " + line); }
+    // An Info line: what the mod did (written by default, Log=info).
+    public void Info(string line) { WorksLog.Write(LogLevel.Info, "mods: " + id, line); }
+    // A Warn line: something went wrong that the mod carries on from (written unless Log=error).
+    public void Warn(string line) { WorksLog.Write(LogLevel.Warn, "mods: " + id, line); }
+    // An Error line, always written whatever Log says.
+    public void Error(string line) { WorksLog.Write(LogLevel.Error, "mods: " + id, line); }
+    // A Debug line: details for finding a bug, written only with Log=debug. For a line that costs something to build,
+    // check IsDebug first.
+    public void Debug(string line) { WorksLog.Write(LogLevel.Debug, "mods: " + id, line); }
+    // True when Debug lines are written (Log=debug in UnderRailWorks.ini): the same as
+    // WorksLog.IsWritten(LogLevel.Debug), here beside Debug.
+    public bool IsDebug { get { return WorksLog.IsWritten(LogLevel.Debug); } }
 }
 
 // The Works API's version and the game's. A mod's "works" in mod.json is compared with Version for information only (a

@@ -57,7 +57,7 @@ namespace UnderRailWorks.Internal
                     foreach (var key in wanted.Select(w => w.Key).Distinct())
                     {
                         try { var v = Ask(key); if (v != null) latest[key] = v; }
-                        catch (Exception ex) { Log.Write("updates: " + key + ": " + ex.Message); }
+                        catch (Exception ex) { Log.Warn("updates: " + key + ": " + ex.Message); }
                     }
                     var save = new Dictionary<string, object> { { "checked", DateTime.UtcNow.ToString("o") }, { "latest", latest.ToDictionary(kv => kv.Key, kv => (object)kv.Value) } };
                     try { var tmp = CachePath + ".tmp"; File.WriteAllText(tmp, Json.Write(save)); if (File.Exists(CachePath)) File.Delete(CachePath); File.Move(tmp, CachePath); } catch { }
@@ -74,7 +74,7 @@ namespace UnderRailWorks.Internal
                 }
                 if (!fresh) Log.Write("updates: checked " + wanted.Select(w => w.Key).Distinct().Count() + " place(s), " + Updates.found.Count + " update(s)");
             }
-            catch (Exception ex) { Log.Write("updates: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("updates: " + ex.Message); }
         }
 
         static Dictionary<string, object> ReadCache()

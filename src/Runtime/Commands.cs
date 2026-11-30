@@ -58,7 +58,7 @@ namespace UnderRailWorks
             if (Run(ref line)) return;
             executing = true;     // the game's own: Running already ran for this line
             try { var c = typeof(bdg).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).First(m => m.Name == "c" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(string)); c.Invoke(null, new object[] { line }); }
-            catch (Exception ex) { Log.Write("console: " + line + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("console: " + line + ": " + ex.Message); }
             finally { executing = false; }
         }
         [ThreadStatic] static bool executing;
@@ -296,7 +296,7 @@ namespace UnderRailWorks
             {
                 var p = World.Player; var it = p == null || a.Length < 1 ? null : p.Inventory.Items.FirstOrDefault(i => i.Code == a[0]);
                 try { return it != null && Trade.Offer(it, a.Length > 1 ? int.Parse(a[1]) : 0) ? "offered " + a[0] : "can't offer that"; }
-                catch (Exception ex) { Log.Write("tradeoffer: " + (ex.InnerException ?? ex)); return "failed"; }
+                catch (Exception ex) { Log.Warn("tradeoffer: " + (ex.InnerException ?? ex)); return "failed"; }
             });
             Add("UnderRailWorks", "works.tradeaccept", "works.tradeaccept: presses Trade in the open barter window, without the balance check (tests)", a => Trade.TestAccept());
             Add("UnderRailWorks", "works.charcheck", "works.charcheck <file.char> [expansion ids...]: what that character has that a game with only those expansions doesn't", a =>

@@ -1,6 +1,6 @@
 // WorksTest: a settings page of its own (SettingsPage) beside its ModConfig's rows, in Options -> Works -> WorksTest:
 // a heading, a toggle, a slider greyed while the toggle is off (When), a text row, a custom row that takes clicks
-// (Ui.Custom with a click), and a folding section with a tick box, a text field and a row shown only while that box is
+// (Ui.Custom with a click), a separator and a note, and a folding section with a tick box, a text field and a row shown only while that box is
 // ticked. Logs "settings page: ..." for edits, clicks, Accept and the values saved.
 //   wt.settingspage: logs the page's values as settings.ini holds them.
 using Microsoft.Xna.Framework;
@@ -27,6 +27,8 @@ public sealed partial class WorksTest
                 c.Text("clicked " + pageClicks + "x", c.Bounds.X + 6, c.Bounds.Y + 3, Color.White);
             }, at => { pageClicks++; Log.Info("settings page: custom row clicked at " + at.X + "," + at.Y + " (" + pageClicks + ")"); });
             p.Row("Custom row", swatch);
+            p.Separator();
+            p.Note("A note (SettingsPage.Note): grey text across the page, wrapped onto as many lines as it needs, under a separator (SettingsPage.Separator).");
             p.Section("Page section (folds)", s =>
             {
                 s.Toggle("PageMore", "Show more", false);

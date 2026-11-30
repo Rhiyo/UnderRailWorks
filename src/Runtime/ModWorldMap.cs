@@ -36,7 +36,7 @@ static class ModWorldMap
             if (string.Equals(Path.GetFileName(e[1]), "SouthUnderrail.world", StringComparison.OrdinalIgnoreCase)) continue;
             dse map;
             try { map = eoq.DeserializeFromBinaryFileCompressed<dse>(file, dds.a(), tryToRetrieveDataModelVersion: true); }
-            catch (Exception ex) { Log.Write("world map: " + mod + ": " + Path.GetFileName(file) + " unreadable: " + ex.Message); continue; }
+            catch (Exception ex) { Log.Warn("world map: " + mod + ": " + Path.GetFileName(file) + " unreadable: " + ex.Message); continue; }
             if (map == null) continue;
             foreach (var l in (List<bfc>)List.GetValue(map))
             {

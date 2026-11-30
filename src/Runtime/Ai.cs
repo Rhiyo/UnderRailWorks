@@ -119,7 +119,7 @@ namespace UnderRailWorks.Internal
                     (__state ?? (__state = new List<efk>())).Add(data);
                 }
             }
-            catch (Exception ex) { Log.Write("ai: IgnoresTarget: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("ai: IgnoresTarget: " + ex.Message); }
         }
         static Exception Unhide(Exception __exception, List<efk> __state)
         {
@@ -145,7 +145,7 @@ namespace UnderRailWorks.Internal
                 props.a(amc);
                 __result = (abg)Found.GetValue(__instance);
             }
-            catch (Exception ex) { Log.Write("ai: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("ai: " + ex.Message); }
         }
 
         static readonly FieldInfo Branches = typeof(fh).GetField("a", BindingFlags.Instance | BindingFlags.Public);
@@ -171,7 +171,7 @@ namespace UnderRailWorks.Internal
                 foreach (var item in (List<arr>)Branches.GetValue(__instance))
                     if (item.a != flee && (item.b == null || item.b(tactic))) { __result = item.a; return; }
             }
-            catch (Exception ex) { Log.Write("ai: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("ai: " + ex.Message); }
         }
 
         static bool Act(eu7 __0, c5x __1, object __2, ref ad5 __result)
@@ -188,7 +188,7 @@ namespace UnderRailWorks.Internal
                 Ai.Acting.Run(h => h(a));
                 if (a.Cancel) { __result = null; return false; }
             }
-            catch (Exception ex) { Log.Write("ai: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("ai: " + ex.Message); }
             return true;
         }
 
@@ -203,7 +203,7 @@ namespace UnderRailWorks.Internal
                 Ai.TakingTurn.Run(h => h(t));
                 if (t.EndTurn) { __result = true; return false; }
             }
-            catch (Exception ex) { Log.Write("ai: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("ai: " + ex.Message); }
             return true;
         }
 

@@ -159,7 +159,7 @@ namespace UnderRailWorks.Internal
                 tabs.n().Add(page);
                 Fill(__instance, UiElement.Of(page));
             }
-            catch (Exception ex) { Log.Write("custom stats: tab: " + ex); }
+            catch (Exception ex) { Log.Warn("custom stats: tab: " + ex); }
         }
 
         // The screen opened: the values to go back to on Cancel (and the floor for minus).
@@ -262,7 +262,7 @@ namespace UnderRailWorks.Internal
                 stat.Base = now + step;
                 RefreshTabs();
             }
-            catch (Exception ex) { Log.Write("custom stats: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("custom stats: " + ex.Message); }
         }
 
         // The game's Base (e44) and Skills (dh5) tabs show "remaining points" refreshed only on their own clicks: their
@@ -279,7 +279,7 @@ namespace UnderRailWorks.Internal
                     var t = child.GetType();
                     if (t != BaseTab && t != SkillTab) continue;
                     var refresh = t.GetMethod("a", Inst | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
-                    if (refresh != null) try { refresh.Invoke(child, null); } catch (Exception ex) { Log.Write("custom stats: refresh: " + ex.Message); }
+                    if (refresh != null) try { refresh.Invoke(child, null); } catch (Exception ex) { Log.Warn("custom stats: refresh: " + ex.Message); }
                 }
         }
 

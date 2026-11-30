@@ -20,6 +20,7 @@ public static class SteamBridge
     static StreamReader output;
     static readonly object Gate = new object();
     static bool shutDown;                        // after ShutdownSteam (the game exiting): no new helper
+    static int started;                          // helper processes started (the log names restarts only at Debug)
     static bool? onWine, onDeck;                 // fixed for the session; asked repeatedly
 
     internal static string Call(string command) { return Call(command, command); }
@@ -43,15 +44,21 @@ public static class SteamBridge
                     host = Process.Start(start);
                     input = host.StandardInput; input.AutoFlush = true;
                     output = host.StandardOutput;
-                    Log.Write("helper: started process " + host.Id);
+                    if (started++ == 0) Log.Write("helper: started process " + host.Id);
+                    else Log.Debug("helper: started process " + host.Id + " (start " + started + ")");     // without Steam it ends after each call
                 }
                 input.WriteLine(command);
                 string reply = output.ReadLine();
                 // Online's traffic (every frame, and data) isn't logged; Online logs what happens.
-                if (!shown.StartsWith("NetPoll") && !shown.StartsWith("NetSend") && !shown.StartsWith("NetMembers") && !shown.StartsWith("NetFriends")) Log.Write("helper: " + shown + " -> " + reply);
+                // NetInfo (asked every few seconds by Online) only at Debug.
+                if (!shown.StartsWith("NetPoll") && !shown.StartsWith("NetSend") && !shown.StartsWith("NetMembers") && !shown.StartsWith("NetFriends"))
+                {
+                    if (shown.StartsWith("NetInfo")) Log.Debug("helper: " + shown + " -> " + reply);
+                    else Log.Write("helper: " + shown + " -> " + reply);
+                }
                 return reply;
             }
-            catch (Exception ex) { Log.Write("helper: " + shown + " failed: " + ex.Message); return null; }
+            catch (Exception ex) { Log.Warn("helper: " + shown + " failed: " + ex.Message); return null; }
         }
     }
 

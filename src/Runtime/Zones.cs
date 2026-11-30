@@ -148,7 +148,7 @@ namespace UnderRailWorks.Internal
         static void IndexReady(dse __result)
         {
             if (__result == null || ReferenceEquals(Indexed, __result)) return;
-            try { Zones.Index(__result); Indexed = __result; } catch (Exception ex) { Log.Write("zones: " + ex.Message); }
+            try { Zones.Index(__result); Indexed = __result; } catch (Exception ex) { Log.Warn("zones: " + ex.Message); }
         }
 
         // c1a.a(path): reads a zone's .uz; for an added zone with no file in the game's data, from the mod's folder.
@@ -160,7 +160,7 @@ namespace UnderRailWorks.Internal
                 string modPath;
                 if (Zones.TryFile(Path.GetFileNameWithoutExtension(__0), Path.GetFileName(__0), out modPath)) __0 = modPath;
             }
-            catch (Exception ex) { Log.Write("zones: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("zones: " + ex.Message); }
         }
 
         // d6f.a(bfc): the first visit copies the zone's _L1.uzl into the save's store; an added zone's from the mod.
@@ -186,7 +186,7 @@ namespace UnderRailWorks.Internal
                 }
                 return false;
             }
-            catch (Exception ex) { Log.Write("zones: first visit: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("zones: first visit: " + ex.Message); return true; }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

@@ -126,7 +126,7 @@ namespace UnderRailWorks
             }
             foreach (var i in taken) sheet.Bag.z5(i);
             cfe result = null;
-            try { result = maker.a(sheet, comps); } catch (Exception ex) { Log.Write("crafting: " + ex.Message); }
+            try { result = maker.a(sheet, comps); } catch (Exception ex) { Log.Warn("crafting: " + ex.Message); }
             if (result == null || !result.d || result.a() == null || !result.a(sheet))
             {
                 foreach (var i in taken) sheet.Bag.z3(i, false);
@@ -167,7 +167,7 @@ namespace UnderRailWorks
                 foreach (var t in typeof(cwp).Assembly.GetTypes().Where(t => typeof(cwp).IsAssignableFrom(t) && !t.IsAbstract && t.GetConstructor(Type.EmptyTypes) != null))
                 {
                     try { var b = (cwp)Activator.CreateInstance(t); all.Add(new Blueprint { Id = b.TechnicalName, Name = b.LocalizedName, Category = b.Category.ToString(), Type = t }); }
-                    catch (Exception ex) { Log.Write("crafting: blueprint " + t.Name + ": " + ex.Message); }
+                    catch (Exception ex) { Log.Warn("crafting: blueprint " + t.Name + ": " + ex.Message); }
                 }
                 all = all.OrderBy(b => b.Name).ToList();
                 return all;
@@ -305,7 +305,7 @@ namespace UnderRailWorks.Internal
                 Items.Using.Run(h => h(u));
                 if (u.Cancel) { __result = null; return false; }     // nothing queued (the game's callers handle null)
             }
-            catch (Exception ex) { Log.Write("items: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("items: " + ex.Message); }
             return true;
         }
 
@@ -319,7 +319,7 @@ namespace UnderRailWorks.Internal
                 var u = Use(action.e(), action.q(), action.h());
                 if (u != null) Items.Used.Run(h => h(u));
             }
-            catch (Exception ex) { Log.Write("items: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("items: " + ex.Message); }
         }
 
         static readonly FieldInfo Blueprint = typeof(ahu).GetField("m_b", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(ahu).GetField("b", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -334,7 +334,7 @@ namespace UnderRailWorks.Internal
                 var c = new Crafted { Blueprint = bp == null ? null : bp.LocalizedName, Items = items.Select(i => new Item(i)).ToList() };
                 Crafting.Crafted.Run(h => h(c));
             }
-            catch (Exception ex) { Log.Write("crafting: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("crafting: " + ex.Message); }
         }
 
         static void Suspicion(efk __0, efk __1, coh __2, ref double __result)
@@ -346,7 +346,7 @@ namespace UnderRailWorks.Internal
                 Stealing.ModifySuspicion.Run(h => h(t));
                 __result = Math.Max(0, t.Suspicion);
             }
-            catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("stealing: " + ex.Message); }
         }
 
         static Theft TheftOf(rc action, coh item)
@@ -356,12 +356,12 @@ namespace UnderRailWorks.Internal
         static void Stolen(rc __instance, coh __0)
         {
             if (!Stealing.Stolen.Any) return;
-            try { var t = TheftOf(__instance, __0); Stealing.Stolen.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
+            try { var t = TheftOf(__instance, __0); Stealing.Stolen.Run(h => h(t)); } catch (Exception ex) { Log.Warn("stealing: " + ex.Message); }
         }
         static void Caught(rc __instance)
         {
             if (!Stealing.Caught.Any) return;
-            try { var t = TheftOf(__instance, null); Stealing.Caught.Run(h => h(t)); } catch (Exception ex) { Log.Write("stealing: " + ex.Message); }
+            try { var t = TheftOf(__instance, null); Stealing.Caught.Run(h => h(t)); } catch (Exception ex) { Log.Warn("stealing: " + ex.Message); }
         }
     }
 }

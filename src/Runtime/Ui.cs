@@ -85,7 +85,7 @@ public static partial class Ui
         if (font != null) button.Size = new esj(Math.Max(UnderrailDropdownScroll.W(button.Size), (int)font.MeasureString(text).X + 40), UnderrailDropdownScroll.H(button.Size));
         e4z.j(button);     // its click sound
         var owner = ModScope.Current;
-        Action run = () => { var was = ModScope.Current; ModScope.Current = owner; try { onClick(); } catch (Exception ex) { Log.Write("mods: a button failed: " + ex); } finally { ModScope.Current = was; } };     // the mod's own code while it runs
+        Action run = () => { var was = ModScope.Current; ModScope.Current = owner; try { onClick(); } catch (Exception ex) { Log.Warn("mods: a button failed: " + ex); } finally { ModScope.Current = was; } };     // the mod's own code while it runs
         button.c(new EventHandler<b25>((sender, e) =>
         {
             // On a copy of another game: a click whose handler was refused a world change goes to the real game.
@@ -199,7 +199,7 @@ public static partial class Ui
             if (view != null) { view.f(); return; }
             foreach (euz child in control.Controls) RelayoutWorldViews(child);
         }
-        catch (Exception ex) { Log.Write("ui: relayout after a move: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("ui: relayout after a move: " + ex.Message); }
     }
     // Drawn over its siblings and first to get clicks (the game's euz.d: "always on top" popups and tooltips stay above).
     public static void ToFront(UiElement element) { var p = element == null ? null : element.Control.Parent; if (p != null) p.d(element.Control); }
@@ -412,7 +412,7 @@ public sealed class UiTextBox : UiElement
             var now = b.Text;
             if (now == b.last) continue;
             b.last = now;
-            if (b.Changed != null) { try { b.Changed(now); } catch (Exception ex) { Log.Write("ui: a text box handler failed: " + ex.Message); } }
+            if (b.Changed != null) { try { b.Changed(now); } catch (Exception ex) { Log.Warn("ui: a text box handler failed: " + ex.Message); } }
         }
     }
 }
@@ -558,7 +558,7 @@ sealed class UiPanelControl : euz
             canvas.Fill(r, Background);
             canvas.Frame(r, Border);
         }
-        catch (Exception ex) { Log.Write("ui: panel draw failed: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("ui: panel draw failed: " + ex.Message); }
         base.iv(time, context);
     }
 }
@@ -739,7 +739,7 @@ static class UiHooks
         if (UnderRailWorks.Hud.Exists) { UnderRailWorks.Hud.Gone(); if (UiEvents.HudDestroyed.Any) UiEvents.HudDestroyed.Run(h => h()); }     // back to the main menu: no HUD
         UiWindows.HudGone();     // a main menu built anew (after Options): windows on the old one are gone with it
         UnderRailWorks.MainMenu.Built((a8k)__instance);
-        try { ContentPacks.CheckReferences(); } catch (Exception ex) { Log.Write("content: checking references: " + ex.Message); }     // once, when the game's item data is there
+        try { ContentPacks.CheckReferences(); } catch (Exception ex) { Log.Warn("content: checking references: " + ex.Message); }     // once, when the game's item data is there
         WorksHealth.Tell();
         var root = UiElement.Of((euz)__instance);
         if (UiEvents.MainMenuCreated.Any) UiEvents.MainMenuCreated.Run(h => h(root));
@@ -751,31 +751,32 @@ static class UiHooks
     static void Updated(GameTime __0)
     {
         WorksHealth.Tick();
+        try { Observers.Deliver(); } catch (Exception ex) { Log.Warn("log: " + ex.Message); }
         Input.Tick();
         Keybinds.Tick();
         UiWindows.Tick();
-        try { Windows.Tick(); } catch (Exception ex) { Log.Write("windows: " + ex.Message); }
-        try { FeatsWaiting.Tick(); } catch (Exception ex) { Log.Write("feats: " + ex.Message); }
-        try { ModManager.Tick(); } catch (Exception ex) { Log.Write("mods screen: " + ex.Message); }
-        try { ModOptions.Tick(); } catch (Exception ex) { Log.Write("options: " + ex.Message); }
+        try { Windows.Tick(); } catch (Exception ex) { Log.Warn("windows: " + ex.Message); }
+        try { FeatsWaiting.Tick(); } catch (Exception ex) { Log.Warn("feats: " + ex.Message); }
+        try { ModManager.Tick(); } catch (Exception ex) { Log.Warn("mods screen: " + ex.Message); }
+        try { ModOptions.Tick(); } catch (Exception ex) { Log.Warn("options: " + ex.Message); }
         AssetStore.Apply();
-        try { World.FollowTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("follow: " + ex.Message); }
-        try { ControlHooks.SettleTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("settle: " + ex.Message); }
-        try { Character.WalkTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("walk: " + ex.Message); }
-        try { TalkHooks.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("talk: " + ex.Message); }
-        try { Profiler.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("perf: " + ex.Message); }
-        try { Online.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("online: " + ex.Message); }
-        try { Keybinds.CheckGameKeys(); } catch (Exception ex) { Log.Write("keys: " + ex.Message); }
-        try { AbilityBars.Tick(); } catch (Exception ex) { Log.Write("abilities: " + ex.Message); }
-        try { Widgets.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("ui: " + ex.Message); }
-        try { Triggers.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("triggers: " + ex.Message); }
+        try { World.FollowTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("follow: " + ex.Message); }
+        try { ControlHooks.SettleTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("settle: " + ex.Message); }
+        try { Character.WalkTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("walk: " + ex.Message); }
+        try { TalkHooks.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("talk: " + ex.Message); }
+        try { Profiler.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("perf: " + ex.Message); }
+        try { Online.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("online: " + ex.Message); }
+        try { Keybinds.CheckGameKeys(); } catch (Exception ex) { Log.Warn("keys: " + ex.Message); }
+        try { AbilityBars.Tick(); } catch (Exception ex) { Log.Warn("abilities: " + ex.Message); }
+        try { Widgets.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("ui: " + ex.Message); }
+        try { Triggers.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("triggers: " + ex.Message); }
         UnderRailWorks.Hud.FlowTick();
-        try { UiTextBox.Poll(); } catch (Exception ex) { Log.Write("ui: " + ex.Message); }
-        try { Saves.Tick(); } catch (Exception ex) { Log.Write("saves: " + ex); }
-        try { ModReloader.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Write("reload: " + ex); }
+        try { UiTextBox.Poll(); } catch (Exception ex) { Log.Warn("ui: " + ex.Message); }
+        try { Saves.Tick(); } catch (Exception ex) { Log.Warn("saves: " + ex); }
+        try { ModReloader.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Log.Warn("reload: " + ex); }
         double dt = __0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds;
         if (GameEvents.Update.Any) GameEvents.Update.Run(h => h(dt));
-        try { Keybinds.After(); } catch (Exception ex) { Log.Write("keybinds: " + ex.Message); }
+        try { Keybinds.After(); } catch (Exception ex) { Log.Warn("keybinds: " + ex.Message); }
     }
 }
 }

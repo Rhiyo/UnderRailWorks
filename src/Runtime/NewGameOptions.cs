@@ -317,11 +317,11 @@ namespace UnderRailWorks.Internal
                 int rows; lock (NewGameOptions.Entries) rows = NewGameOptions.Rows.Count;
                 Log.Write("new game: a Mods tab with " + rows + " option(s)");
             }
-            catch (Exception ex) { Log.Write("new game: the Mods tab failed: " + ex); }
+            catch (Exception ex) { Log.Warn("new game: the Mods tab failed: " + ex); }
         }
 
         // c9v.a(bool): Accept (it reads the difficulty and experience system and goes on to character creation).
-        static void Accepted() { try { NewGameOptions.Accepted(); } catch (Exception ex) { Log.Write("new game: " + ex.Message); } }
+        static void Accepted() { try { NewGameOptions.Accepted(); } catch (Exception ex) { Log.Warn("new game: " + ex.Message); } }
 
         internal static void Install(HarmonyLib.Harmony harmony)
         {

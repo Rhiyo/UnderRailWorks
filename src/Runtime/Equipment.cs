@@ -158,7 +158,7 @@ static class EquipmentHooks
             var e = new EquipChange { Character = who, Item = new Item(item) };
             hook.Run(h => h(e));
         }
-        catch (Exception ex) { Log.Write("equipment: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("equipment: " + ex.Message); }
     }
 
     // The gear belongs to the player, or to a character on the map.

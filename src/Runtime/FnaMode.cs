@@ -113,14 +113,14 @@ public static class FnaMode
     static void DiagnosticsSettings()
     {
         try { System.Configuration.ConfigurationManager.GetSection("system.diagnostics"); return; }
-        catch (Exception ex) { Log.Write("diagnostics settings can't be loaded (" + ex.GetBaseException().Message + "); using the defaults"); }
+        catch (Exception ex) { Log.Warn("diagnostics settings can't be loaded (" + ex.GetBaseException().Message + "); using the defaults"); }
         try
         {
             var config = typeof(System.Diagnostics.Trace).Assembly.GetType("System.Diagnostics.DiagnosticsConfiguration");
             var state = config.GetField("initState", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
             state.SetValue(null, Enum.ToObject(state.FieldType, 2));     // InitState.Initialized
         }
-        catch (Exception ex) { Log.Write("diagnostics settings: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("diagnostics settings: " + ex.Message); }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -181,7 +181,7 @@ public static class FnaWindow
             IntPtr hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(handle), "SDL.window.win32.hwnd", IntPtr.Zero);
             return hwnd != IntPtr.Zero ? hwnd : handle;
         }
-        catch (Exception ex) { Log.Write("window handle: " + ex.Message); return handle; }
+        catch (Exception ex) { Log.Warn("window handle: " + ex.Message); return handle; }
     }
 
     [DllImport("SDL3", CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)] static extern bool SDL_SetWindowPosition(IntPtr window, int x, int y);

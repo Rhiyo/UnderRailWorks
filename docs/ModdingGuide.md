@@ -212,7 +212,13 @@ Cookbook: "Settings that depend on others".
   ([`mods/DevTools`](https://github.com/Rhiyo/UnderRailWorks/tree/main/mods/DevTools)) has
   `-devtools-quickchar [accept]`: it fills in (and accepts) every new character's creation with a random valid build,
   so a test gets past creation in one step.
-- The log is `UnderRailWorks.log` in the game folder (`Log=1` in UnderRailWorks.ini for everything).
+- The log is `UnderRailWorks.log` in the game folder, written on every run (the run before is `UnderRailWorks.old.log`).
+  Your mod writes to it with `Log.Info`, `Log.Warn`, `Log.Error` and `Log.Debug` (its `ModLog`); each line has the
+  time, the level and `mods: <your id>`. `Log=` in UnderRailWorks.ini sets the most detailed level written: `info` by
+  default, `debug` for everything (check `Log.IsDebug` before building a costly debug line); errors are always
+  written. `LogConsole=1` shows it live (a console window on Windows, standard error under Wine). The game's own
+  trace output is in it too, as `game`. `WorksLog` is the low-level way: `WorksLog.Write(level, source, text)`, and
+  `WorksLog.Written` hands a mod every line as it's written (an in-game log viewer).
 - Before sharing: load a save with your mod, play, save; then remove the mod and load that save in the plain game.
 
 ## 5. Replacing or adding the game's own files

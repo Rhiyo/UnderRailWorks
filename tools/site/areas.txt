@@ -2,8 +2,8 @@
 # no area fails the docs build (--strict), so it gets filed here.
 # Format: "[Area title] One-line description." then the area's types, comma-separated, on the lines below.
 
-[Mod setup & loading] What a mod is: its class, manifest, dependencies, logging, the game's expansions.
-WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModProfile, ModLog, ModMatch, Updates, PreviewAttribute, Expansions
+[Mod setup & loading] What a mod is: its class, manifest, dependencies, logging (UnderRailWorks.log), the game's expansions.
+WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModProfile, ModLog, WorksLog, LogLevel, LogLine, ModMatch, Updates, PreviewAttribute, Expansions
 
 [Events, hooks & other mods] Reacting to the game, ordering and cancelling, and talking to other mods.
 GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods

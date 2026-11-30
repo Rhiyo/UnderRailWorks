@@ -78,12 +78,12 @@ namespace UnderRailWorks.Internal
                 Add(SkillPoints, __instance, CharacterRules.SkillPointsAtCreation - CharacterRules.GameSkillPoints);
                 Add(FeatPoints, __instance, CharacterRules.FeatsAtCreation - CharacterRules.GameFeats);
             }
-            catch (Exception ex) { Log.Write("rules: creation points: " + ex); }
+            catch (Exception ex) { Log.Warn("rules: creation points: " + ex); }
         }
 
         static void LeveledUp(e3q __instance)
         {
-            try { LevelPoints(__instance); } catch (Exception ex) { Log.Write("rules: level points: " + ex); }
+            try { LevelPoints(__instance); } catch (Exception ex) { Log.Warn("rules: level points: " + ex); }
         }
         static void LevelPoints(e3q __instance)
         {
@@ -108,7 +108,7 @@ namespace UnderRailWorks.Internal
                 if (stat is av8 && c.b(d8o.t)) return;     // the game's exception (Intelligence for some origins), as it decides
                 __result = stat.f() < CharacterRules.AbilityMaxAtCreation && c.g() > 0;
             }
-            catch (Exception ex) { Log.Write("rules: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("rules: " + ex.Message); }
         }
 
         static readonly Type AbilityTab = typeof(c3p).Assembly.GetType("e44");     // internal to the game: by name
@@ -124,7 +124,7 @@ namespace UnderRailWorks.Internal
                 var rows = Rows.GetValue(__instance) as List<c3p>;
                 if (rows != null) foreach (var r in rows) r.e(CharacterRules.AbilityMinAtCreation);
             }
-            catch (Exception ex) { Log.Write("rules: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("rules: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

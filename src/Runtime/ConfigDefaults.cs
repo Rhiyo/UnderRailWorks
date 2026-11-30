@@ -27,7 +27,7 @@ namespace UnderRailWorks.Internal
                 var video = __result.g();
                 if (video != null && !video.e) { video.e = true; Log.Write("config: new config.dat, Sprite Target Mask on"); }
             }
-            catch (Exception ex) { Log.Write("config: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("config: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

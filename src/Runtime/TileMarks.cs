@@ -145,7 +145,7 @@ public sealed class TileMarks
             context.Game.b().w7(t, at, null, colour, 0f, Vector2.Zero, zoom, SpriteEffects.None, 0f);
             WorldDraw.MarksDrawn++; if (Passes.InModPicture) WorldDraw.MarksInPicture++;
         }
-        catch (Exception ex) { broken = true; Log.Always("tile marks: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)"); }
+        catch (Exception ex) { broken = true; Log.Error("tile marks: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)"); }
     }
 }
 

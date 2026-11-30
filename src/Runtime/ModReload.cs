@@ -67,7 +67,7 @@ namespace UnderRailWorks.Internal
             {
                 var e = w.Target as UiElement;
                 if (e == null || e.Control.Parent == null) continue;
-                try { Ui.Remove(e); n++; } catch (Exception ex) { Log.Write("reload: " + mod + ": removing an element: " + ex.Message); }
+                try { Ui.Remove(e); n++; } catch (Exception ex) { Log.Warn("reload: " + mod + ": removing an element: " + ex.Message); }
             }
             return n;
         }
@@ -122,7 +122,7 @@ namespace UnderRailWorks.Internal
             if (contexts.TryGetValue(mod.Id, out ctx))
             {
                 contexts.Remove(mod.Id);
-                try { UnloadMethod.Invoke(ctx, null); } catch (Exception ex) { Log.Write("reload: " + mod.Id + ": unloading its old code: " + ex.Message); }
+                try { UnloadMethod.Invoke(ctx, null); } catch (Exception ex) { Log.Warn("reload: " + mod.Id + ": unloading its old code: " + ex.Message); }
             }
             return old;
         }
@@ -191,7 +191,7 @@ namespace UnderRailWorks.Internal
             try
             {
                 ModScope.Current = mod.Id;
-                if (mod.Instance != null) try { mod.Instance.Unload(); } catch (Exception ex) { Log.Write("reload: " + mod.Id + ": its Unload failed: " + ex); }
+                if (mod.Instance != null) try { mod.Instance.Unload(); } catch (Exception ex) { Log.Warn("reload: " + mod.Id + ": its Unload failed: " + ex); }
                 ModScope.Current = was;
                 removedUi = Forget(mod);
                 var old = ModCode.Release(mod);
@@ -200,8 +200,8 @@ namespace UnderRailWorks.Internal
                 ModScope.Reloading = mod.Id;
                 ModLoader.LoadCode(mod, true);
                 // Its content pack again (Forget took its dialogs, texts, triggers, stores, loot, recipes with the code).
-                if (mod.Loaded) { ModScope.Current = mod.Id; try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Write("content: " + mod.Id + ": " + ex.Message); } ModScope.Current = was; }
-                if (mod.Loaded) { try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Write("assets: " + mod.Id + ": " + ex.Message); } }
+                if (mod.Loaded) { ModScope.Current = mod.Id; try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Warn("content: " + mod.Id + ": " + ex.Message); } ModScope.Current = was; }
+                if (mod.Loaded) { try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Warn("assets: " + mod.Id + ": " + ex.Message); } }
                 if (mod.Loaded && mod.Instance != null)
                 {
                     ModScope.Current = mod.Id;
@@ -236,10 +236,10 @@ namespace UnderRailWorks.Internal
             try
             {
                 ModScope.Current = mod.Id;
-                if (mod.Instance != null) try { mod.Instance.Unload(); } catch (Exception ex) { Log.Write("mods: " + mod.Id + ": its Unload failed: " + ex); }
+                if (mod.Instance != null) try { mod.Instance.Unload(); } catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": its Unload failed: " + ex); }
                 ModScope.Current = was;
                 Forget(mod);
-                try { World.ForgetPlacements(mod.Id); } catch (Exception ex) { Log.Write("mods: " + mod.Id + ": placements: " + ex.Message); }
+                try { World.ForgetPlacements(mod.Id); } catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": placements: " + ex.Message); }
                 ModConfig.Forget(ModCode.Release(mod));
             }
             finally { ModScope.Current = was; }
@@ -288,8 +288,8 @@ namespace UnderRailWorks.Internal
             try
             {
                 ModLoader.LoadCode(mod, true);
-                if (mod.Loaded) { ModScope.Current = mod.Id; try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Write("content: " + mod.Id + ": " + ex.Message); } ModScope.Current = was; }
-                if (mod.Loaded) { try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Write("assets: " + mod.Id + ": " + ex.Message); } }
+                if (mod.Loaded) { ModScope.Current = mod.Id; try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Warn("content: " + mod.Id + ": " + ex.Message); } ModScope.Current = was; }
+                if (mod.Loaded) { try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Warn("assets: " + mod.Id + ": " + ex.Message); } }
                 if (mod.Loaded && mod.Instance != null)
                 {
                     ModScope.Current = mod.Id;
@@ -327,7 +327,7 @@ namespace UnderRailWorks.Internal
             lock (ModScope.Hooks) hooks = ModScope.Hooks.ToList();
             foreach (var h in hooks) h.RemoveOwner(id);
             try { new HarmonyLib.Harmony("UnderRailWorks.reloader").UnpatchAll("UnderRailWorks." + id); }
-            catch (Exception ex) { Log.Write("reload: " + id + ": unpatching: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("reload: " + id + ": unpatching: " + ex.Message); }
             // Patches the mod made with a Harmony instance of its own (new Harmony("MyMod")): every patch whose method is
             // in the mod's code, whatever its owner.
             try
@@ -346,8 +346,8 @@ namespace UnderRailWorks.Internal
                     if (n > 0) Log.Write("reload: " + id + ": removed " + n + " patches it made with its own Harmony instance");
                 }
             }
-            catch (Exception ex) { Log.Write("reload: " + id + ": unpatching its own Harmony patches: " + ex.Message); }
-            Action<string, Action> step = (what, a) => { try { a(); } catch (Exception ex) { Log.Write("reload: " + id + ": " + what + ": " + ex.Message); } };
+            catch (Exception ex) { Log.Warn("reload: " + id + ": unpatching its own Harmony patches: " + ex.Message); }
+            Action<string, Action> step = (what, a) => { try { a(); } catch (Exception ex) { Log.Warn("reload: " + id + ": " + what + ": " + ex.Message); } };
             int ui = 0;
             step("windows", () => { foreach (var w in UiWindows.Open.Where(w => w.Mod != null && w.Mod.Id == id).ToList()) w.Close(); });
             step("HUD parts", () => UnderRailWorks.Hud.Forget(id));

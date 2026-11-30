@@ -227,7 +227,7 @@ public static class UnderrailOptions
             page.Size = pageSize;
             TabScroll.Attach(options, page, views);
         }
-        catch (Exception ex) { Log.Write("options: the " + name + " tab failed: " + ex); }
+        catch (Exception ex) { Log.Warn("options: the " + name + " tab failed: " + ex); }
     }
 
     // With a tab added the headers can run past the window's right edge, and the game only passes a click to a control
@@ -403,7 +403,7 @@ public static class UnderrailOptions
             Log.Write("options: interface laid out again");
             if (confirm != null) { var previous = confirm; confirm = null; Ask(previous); }
         }
-        catch (Exception ex) { Log.Write("applying UnderRailWorks options failed: " + ex); }
+        catch (Exception ex) { Log.Warn("applying UnderRailWorks options failed: " + ex); }
     }
 
     // The game's own "keep the new video settings?" countdown dialog (bnr.a); running out of time picks Revert.

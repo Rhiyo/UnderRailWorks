@@ -34,7 +34,7 @@ public sealed class Condition
     public static Condition Code(Func<bool> test) { return new Condition(test); }
     // Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that
     // throws counts as false (logged).
-    public bool Holds() { try { return Test(); } catch (Exception ex) { Log.Write("condition: " + ex.Message); return false; } }
+    public bool Holds() { try { return Test(); } catch (Exception ex) { Log.Warn("condition: " + ex.Message); return false; } }
     // A global variable (Variables.Global) has this bool value; an unset one counts as false.
     public static Condition Flag(string variable, bool value = true) { return new Condition(() => Variables.Global.Get(variable, false) == value); }
     // A global int variable is at least value; an unset one counts as 0.
@@ -269,7 +269,7 @@ public static partial class Dialogs
         if (name == null || !defined.TryGetValue(name, out build)) return true;     // the game's own dialog
         azm model;
         try { model = Build(name, build, ActorId(target), ActorId(initiator)); }
-        catch (Exception ex) { Log.Write("dialogs: " + name + " failed to build: " + ex); result = false; return false; }
+        catch (Exception ex) { Log.Warn("dialogs: " + name + " failed to build: " + ex); result = false; return false; }
         result = screen.amv(model, initiator, target, actors, ignoreCombat, barkMode, face, temp, a8, ignoreHostility);
         return false;
     }
@@ -367,7 +367,7 @@ sealed class WorksCondition : dnh
     public override bool cw(bq8 context, bq8 temp)
     {
         try { return test(context, temp); }
-        catch (Exception ex) { Log.Write("dialogs: a condition failed: " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("dialogs: a condition failed: " + ex.Message); return false; }
     }
 }
 
@@ -378,7 +378,7 @@ sealed class WorksAction : esc
     public override int d5(bq8 context, bq8 temp)
     {
         try { effect.Run(); }
-        catch (Exception ex) { Log.Write("dialogs: an effect failed: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("dialogs: an effect failed: " + ex.Message); }
         return 1;
     }
 }

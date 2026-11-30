@@ -183,7 +183,7 @@ namespace UnderRailWorks
             foreach (var e in r.Split(' '))
             {
                 var p = e.Split(',');
-                try { Handle(p); } catch (Exception ex) { Log.Write("online: " + p[0] + ": " + ex.Message); }
+                try { Handle(p); } catch (Exception ex) { Log.Warn("online: " + p[0] + ": " + ex.Message); }
             }
         }
 

@@ -146,7 +146,7 @@ namespace UnderRailWorks.Internal
                 }
                 Notify.FeedLineAdded.Run(h => h(line));
             }
-            catch (Exception ex) { Log.Write("feeds: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("feeds: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

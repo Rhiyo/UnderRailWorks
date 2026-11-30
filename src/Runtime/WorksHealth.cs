@@ -34,7 +34,7 @@ static class WorksHealth
             if (!Ui.Choose(null, "UnderRailWorks", text, null, "OK")) { told = false; pending = true; return; }
             Log.Always("UnderRailWorks: told the player: " + text);
         }
-        catch (Exception ex) { Log.Write("health: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("health: " + ex.Message); }
     }
 }
 }

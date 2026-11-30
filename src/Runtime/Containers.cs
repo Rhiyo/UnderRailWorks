@@ -53,7 +53,7 @@ public sealed class Container
         if (Simulation.Refuses("Container.TakeAs") || item == null || Items_ == null || !Items_.z5(item.Game)) return false;
         var body = who == null ? null : who.Entity as c5x;
         var taker = body == null ? null : body.GetAspect<amc>();
-        if (taker != null) try { ((csy)Game).kl(Items_, item.Game, taker); } catch (Exception ex) { Log.Write("containers: taking for " + who.Name + ": " + ex.Message); }
+        if (taker != null) try { ((csy)Game).kl(Items_, item.Game, taker); } catch (Exception ex) { Log.Warn("containers: taking for " + who.Name + ": " + ex.Message); }
         return true;
     }
     // Puts an item in, as dragging it in from who's bag does (take it out of the bag first): with who, the container's
@@ -64,7 +64,7 @@ public sealed class Container
         Items_.z3(item.Game, true);
         var body = who == null ? null : who.Entity as c5x;
         var putter = body == null ? null : body.GetAspect<amc>();
-        if (putter != null) try { ((csy)Game).kk(Items_, item.Game, putter); } catch (Exception ex) { Log.Write("containers: putting for " + who.Name + ": " + ex.Message); }
+        if (putter != null) try { ((csy)Game).kk(Items_, item.Game, putter); } catch (Exception ex) { Log.Warn("containers: putting for " + who.Name + ": " + ex.Message); }
         return true;
     }
     // Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open
@@ -318,7 +318,7 @@ static class ContainerWindow
         if (d == null || Open == null) return false;
         if (opener == null) { var p = World.Player; if (p == null) return false; opener = (c5x)p.Entity; }
         try { Open.Invoke(d, new object[] { opener, box }); return true; }
-        catch (Exception ex) { Log.Write("containers: the loot window: " + (ex.InnerException ?? ex).Message); return false; }
+        catch (Exception ex) { Log.Warn("containers: the loot window: " + (ex.InnerException ?? ex).Message); return false; }
     }
 }
 
@@ -341,7 +341,7 @@ static class ContainerHooks
     {
         if (!Containers.Opened.Any || !__runOriginal) return;     // a Containers.Opening handler cancelled: nothing opened
         try { var c = new Container(__instance); var who = __0 == null ? null : Character.Of(__0); Containers.Opened.Run(h => h(c, who, __state)); }
-        catch (Exception ex) { Log.Write("containers: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("containers: " + ex.Message); }
     }
 
     static void Taken(c7j __instance, coh __1, object __2)
@@ -353,7 +353,7 @@ static class ContainerHooks
             var c = new Container(__instance); var item = new Item(__1);
             Containers.ItemTaken.Run(h => h(c, item, taker));
         }
-        catch (Exception ex) { Log.Write("containers: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("containers: " + ex.Message); }
     }
 
     static void Put(c7j __instance, coh __1, object __2)
@@ -365,7 +365,7 @@ static class ContainerHooks
             var c = new Container(__instance); var item = new Item(__1);
             Containers.ItemPut.Run(h => h(c, item, who));
         }
-        catch (Exception ex) { Log.Write("containers: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("containers: " + ex.Message); }
     }
 
     // ery.mx: rolls once (its flag a() turns true); the target is the character's bag or the container's items.
@@ -397,7 +397,7 @@ static class ContainerHooks
             };
             Loot.Generated.Run(h => h(t));
         }
-        catch (Exception ex) { Log.Write("loot: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("loot: " + ex.Message); }
     }
 
     static dbi Target(ery g)
@@ -425,7 +425,7 @@ static class ContainerHooks
             if (a.Force == true) __2 += 100000;
             else __2 += a.Bonus;
         }
-        catch (Exception ex) { Log.Write("locks: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("locks: " + ex.Message); }
         return true;
     }
 
@@ -433,7 +433,7 @@ static class ContainerHooks
     {
         if (__state == null || !Locks.Attempted.Any) return;
         __state.Success = __result == c9b.a;
-        try { Locks.Attempted.Run(h => h(__state)); } catch (Exception ex) { Log.Write("locks: " + ex.Message); }
+        try { Locks.Attempted.Run(h => h(__state)); } catch (Exception ex) { Log.Warn("locks: " + ex.Message); }
     }
 }
 }

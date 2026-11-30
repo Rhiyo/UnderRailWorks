@@ -77,13 +77,13 @@ namespace UnderRailWorks.Internal
                 __state = r.Added.Select(b => new RequirementRestrictedElementContainer<d3e>(b.Make())).ToList();
                 list.AddRange(__state);
             }
-            catch (Exception ex) { Log.Write("stats: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("stats: " + ex.Message); }
             finally { rebuilding.Remove(__instance); }
         }
 
         static Exception Rebuilt(efk __instance, List<RequirementRestrictedElementContainer<d3e>> __state, Exception __exception)
         {
-            if (__state != null) try { var list = (List<RequirementRestrictedElementContainer<d3e>>)Effects.GetValue(__instance); foreach (var x in __state) list.Remove(x); } catch (Exception ex) { Log.Write("stats: " + ex.Message); }
+            if (__state != null) try { var list = (List<RequirementRestrictedElementContainer<d3e>>)Effects.GetValue(__instance); foreach (var x in __state) list.Remove(x); } catch (Exception ex) { Log.Warn("stats: " + ex.Message); }
             return __exception;
         }
 

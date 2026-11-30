@@ -287,7 +287,7 @@ static class Passes
     static void Broke(Exception ex)
     {
         broken = true;
-        Log.Always("world pass routing: " + ex.GetType().Name + ": " + ex.Message + " (layers go only into the world's picture until restart)");
+        Log.Error("world pass routing: " + ex.GetType().Name + ": " + ex.Message + " (layers go only into the world's picture until restart)");
         try { context.EndBatchSafe(); } catch { }
         try { if (haveBase) Bind(world); } catch { }
         try { BeginWorld(BlendState.AlphaBlend, DepthStencilState.Default); } catch { }

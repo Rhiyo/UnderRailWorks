@@ -312,7 +312,7 @@ static class CombatHooks
         Log.Write("combat: hooks in place (" + builders.Count + " hit chance builders)");
     }
 
-    static void Run(string what, Action a) { try { a(); } catch (Exception ex) { Log.Write("combat: " + what + ": " + ex.Message); } }
+    static void Run(string what, Action a) { try { a(); } catch (Exception ex) { Log.Warn("combat: " + what + ": " + ex.Message); } }
 
     // crp.ahn also runs for every hostile attack in a fight already going (it adds the attacker): only a fight that
     // wasn't going starts the round count.
@@ -329,7 +329,7 @@ static class CombatHooks
     {
         var e = EndAfterStart; EndAfterStart = null;
         if (e == null) return;
-        try { if (__instance.ahg() && __instance.ahe() == e) e.f(); } catch (Exception ex) { Log.Write("combat: ending a turn after its start: " + ex.Message); }
+        try { if (__instance.ahg() && __instance.ahe() == e) e.f(); } catch (Exception ex) { Log.Warn("combat: ending a turn after its start: " + ex.Message); }
     }
     static readonly FieldInfo Ending = typeof(crp).GetField("i", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(crp).GetField("m_i", BindingFlags.Instance | BindingFlags.NonPublic);
     // Only when the game will end the turn (ahq returns at once for a fighter who isn't current, or while a turn is ending).

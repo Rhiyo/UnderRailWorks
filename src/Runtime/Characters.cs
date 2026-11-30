@@ -446,7 +446,7 @@ public static partial class World
             var move = c == null ? null : c.GetAspect<ale>();
             if (to == null || move == null) continue;
             try { move.a(Areas.Tile(who.Area.Game, to.Value.X, to.Value.Y), 0.0, 1, 0, true); }
-            catch (Exception ex) { Log.Write("follow: " + ex.Message); followers.Remove(kv.Key); }
+            catch (Exception ex) { Log.Warn("follow: " + ex.Message); followers.Remove(kv.Key); }
         }
     }
 
@@ -523,7 +523,7 @@ public static partial class World
             if (placed.TryGetValue(p.Id, out existing) && existing.Area != null && existing.Area.Zone == zone) continue;
             if (despawned.Contains(p.Id)) continue;
             bool wanted;
-            try { wanted = p.When == null || p.When.Test(); } catch (Exception ex) { Log.Write("world: " + p.Id + ": condition failed: " + ex.Message); continue; }
+            try { wanted = p.When == null || p.When.Test(); } catch (Exception ex) { Log.Warn("world: " + p.Id + ": condition failed: " + ex.Message); continue; }
             if (!wanted) continue;
             try
             {
@@ -535,7 +535,7 @@ public static partial class World
                 Apply(p, e);
                 Log.Write("world: placed " + p.Id + " in " + zoneId + "/" + p.Area + " at " + p.X + "," + p.Y);
             }
-            catch (Exception ex) { Log.Write("world: " + p.Id + ": spawn failed: " + ex); }
+            catch (Exception ex) { Log.Warn("world: " + p.Id + ": spawn failed: " + ex); }
         }
     }
 
@@ -591,7 +591,7 @@ public static partial class World
                 var id = placed.First(x => x.Value == kv.Key).Key;
                 var p = placements.FirstOrDefault(x => x.Id == id);
                 if (p != null) Apply(p, kv.Key);
-            } catch (Exception ex) { Log.Write("world: putting back a placed character failed: " + ex.Message); } }
+            } catch (Exception ex) { Log.Warn("world: putting back a placed character failed: " + ex.Message); } }
     }
 
     // After a save: the game redeploys the zone at its end (d6f.arg's finally), which can reload placed characters'
@@ -601,7 +601,7 @@ public static partial class World
         foreach (var kv in placed.ToList())
         {
             var p = placements.FirstOrDefault(x => x.Id == kv.Key);
-            if (p != null && kv.Value.Area != null) { try { Apply(p, kv.Value); } catch (Exception ex) { Log.Write("world: " + p.Id + ": " + ex.Message); } }
+            if (p != null && kv.Value.Area != null) { try { Apply(p, kv.Value); } catch (Exception ex) { Log.Warn("world: " + p.Id + ": " + ex.Message); } }
         }
     }
 

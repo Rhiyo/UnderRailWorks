@@ -66,7 +66,7 @@ public static class UnderrailDisplayModes
             w = (int)mode.GetType().GetProperty("Width").GetValue(mode, null);
             h = (int)mode.GetType().GetProperty("Height").GetValue(mode, null);
         }
-        catch (Exception ex) { Log.Write("could not read the desktop resolution: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("could not read the desktop resolution: " + ex.Message); }
         return w > 0 && h > 0;
     }
 
@@ -427,7 +427,7 @@ public static class UnderrailDropdownScroll
         }
         catch (Exception ex)
         {
-            Log.Write("dropdown scroll failed: " + ex);
+            Log.Warn("dropdown scroll failed: " + ex);
         }
     }
 

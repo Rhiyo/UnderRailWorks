@@ -55,7 +55,7 @@ public static class WorldDraw
         Outlines.Forget(mod);
         TileMarks.Forget(mod);
         Passes.Forget(mod);
-        Log.Always("mods: " + mod + ": an error while drawing; its drawing is off until the game restarts");
+        Log.Error("mods: " + mod + ": an error while drawing; its drawing is off until the game restarts");
         lock (stopped) stopped.Remove(mod);     // a reloaded copy may add handlers again
     }
 
@@ -294,7 +294,7 @@ public static class Outlines
                 if (!outline.v.TryGetValue("OutlineColor", out was) || !(was is Color) || (Color)was != Color.White) outline.v["OutlineColor"] = colour.Value;
             }
         }
-        catch (Exception ex) { Log.Write("outlines: a player's colour: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("outlines: a player's colour: " + ex.Message); }
         if (transition) { transition = false; forced = true; }
         if (forced) { forced = false; HiddenSet.Remove(outline); HiddenSet.Add(outline, Mark); }
         HasSet.Remove(layers); HasSet.Add(layers, Mark);

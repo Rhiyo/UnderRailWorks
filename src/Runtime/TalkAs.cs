@@ -169,7 +169,7 @@ namespace UnderRailWorks.Internal
                 a.Paused = model != null && model.g();
                 if (game != null && !a.KeepPaused) { game.amm(); game.amg(); if (a.Paused) game.ami(); }
             }
-            catch (Exception ex) { Log.Write("talk: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("talk: " + ex.Message); }
             Report(a);
         }
 
@@ -184,7 +184,7 @@ namespace UnderRailWorks.Internal
             SwapIn(a);
             // As the window's answer (d49.a(int, ecs)) without its log line: the runtime answers, the controller moves on.
             try { var runtime = a.Controller.nw(); if (index >= 0) runtime.aud(index); else runtime.aue(); a.Controller.nz(); var w = a.Controller.h(); if (w != null) w.Visible = false; }
-            catch (Exception ex) { Log.Write("talk: answer: " + (ex.InnerException ?? ex).Message); }
+            catch (Exception ex) { Log.Warn("talk: answer: " + (ex.InnerException ?? ex).Message); }
             finally { SwapOut(a); }
             if (Active == a) Report(a);
             return true;
@@ -194,7 +194,7 @@ namespace UnderRailWorks.Internal
         {
             var line = LineOf(a.Controller);
             if (line == null) return;
-            try { if (a.OnLine != null) a.OnLine(line); } catch (Exception ex) { Log.Write("talk: a line handler failed: " + ex.Message); }
+            try { if (a.OnLine != null) a.OnLine(line); } catch (Exception ex) { Log.Warn("talk: a line handler failed: " + ex.Message); }
         }
 
         static readonly FieldInfo Initiator = typeof(zq).GetFields(Any).FirstOrDefault(f => f.Name == "g" && f.FieldType == typeof(b0b));
@@ -218,7 +218,7 @@ namespace UnderRailWorks.Internal
             shownBy = __instance;
             if (!Dialogs.LineShown.Any) return;
             try { var line = LineOf(__instance); if (line != null) Dialogs.LineShown.Run(h => h(line)); }
-            catch (Exception ex) { Log.Write("talk: conversation line: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("talk: conversation line: " + ex.Message); }
         }
 
         // zq.n2 lowers the counters n1 raised: ours were lowered already, so they go back up first.
@@ -241,7 +241,7 @@ namespace UnderRailWorks.Internal
         } catch (Exception ex_) { PatchGuard.Failed("TalkAs.Closed", ex_); }
     }
 
-        static void End(Run a) { try { if (a.OnEnd != null) a.OnEnd(); } catch (Exception ex) { Log.Write("talk: an end handler failed: " + ex.Message); } }
+        static void End(Run a) { try { if (a.OnEnd != null) a.OnEnd(); } catch (Exception ex) { Log.Warn("talk: an end handler failed: " + ex.Message); } }
 
         // The open window's controller (zq.nz runs for every line shown).
         static zq shownBy;
@@ -251,7 +251,7 @@ namespace UnderRailWorks.Internal
         {
             var w = shownBy == null ? null : shownBy.h() as d49;
             if (w == null || Rebuild == null) return false;
-            try { Rebuild.Invoke(w, null); return true; } catch (Exception ex) { Log.Write("talk: refreshing answers: " + ex.Message); return false; }
+            try { Rebuild.Invoke(w, null); return true; } catch (Exception ex) { Log.Warn("talk: refreshing answers: " + ex.Message); return false; }
         }
         // ejl(number, text, ...): one answer row of the conversation window (only d49 makes them). Answers written in
         // the game's meta markup ("::Skip intro:") are answers too; the game's own "::Continue.::" row (a line with no
@@ -303,7 +303,7 @@ namespace UnderRailWorks.Internal
                     parts.Clear(); parts.AddRange(runs.Where(x => x != null));
                 }
             }
-            catch (Exception ex) { Log.Write("talk: coloured text: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("talk: coloured text: " + ex.Message); }
         }
         static readonly FieldInfo RichRows = typeof(ecs).GetField("a", BindingFlags.Instance | BindingFlags.Public), StyleFont = typeof(d22).GetField("a", BindingFlags.Instance | BindingFlags.Public), RowRuns = typeof(dl6).GetField("a", BindingFlags.Instance | BindingFlags.Public);     // also method names
         static bph RichRun(bph like, string text, Microsoft.Xna.Framework.Color? colour)

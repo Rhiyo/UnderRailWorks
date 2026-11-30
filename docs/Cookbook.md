@@ -20,6 +20,24 @@ void ExpansionsExample()
 }
 ```
 
+## Logging
+
+Your mod's lines in UnderRailWorks.log, at a level.
+
+```csharp
+void LoggingExample()
+{
+    // Each line gets the time, the level and "mods: <your id>". UnderRailWorks.ini's Log= sets the most detailed
+    // level written (info by default); errors are always written. Players send this file with bug reports.
+    Log.Info("started");                                 // what happened
+    Log.Warn("no save data yet, using defaults");        // went wrong, carrying on
+    Log.Error("couldn't read my file");                  // failed
+    if (Log.IsDebug) Log.Debug("zone " + World.ZoneId + ", " + World.Characters.Count() + " characters");     // details, built only when written
+    // Low level: any level and source, and every line as it's written (on the game's thread, once a frame).
+    WorksLog.Written.Add(this, line => { if (line.Level == LogLevel.Error && line.Source != "mods: " + Id) Notify.Log("error in the log: " + line.Source); });
+}
+```
+
 ## Settings
 
 A ModConfig class becomes the mod's page in Options -> Works and its settings.ini.

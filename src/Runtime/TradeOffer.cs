@@ -26,7 +26,7 @@ namespace UnderRailWorks
                     var item = cell == null ? null : ((ta)cell).x6();
                     return item == null ? null : new Item(item);
                 }
-                catch (Exception ex) { Log.Write("items: hovered: " + ex.Message); return null; }
+                catch (Exception ex) { Log.Warn("items: hovered: " + ex.Message); return null; }
             }
         }
 
@@ -126,7 +126,7 @@ namespace UnderRailWorks
         static readonly MethodInfo TradeButton = typeof(b6o).GetMethod("h", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(object), typeof(b25) }, null);
         internal static string TestBuy(string code, int stacks)
         {
-            try { return TestBuyIn(code, stacks); } catch (Exception ex) { Log.Write("tradebuy: " + ex); return "failed: " + ex.Message; }
+            try { return TestBuyIn(code, stacks); } catch (Exception ex) { Log.Warn("tradebuy: " + ex); return "failed: " + ex.Message; }
         }
         static string TestBuyIn(string code, int stacks)
         {
@@ -148,7 +148,7 @@ namespace UnderRailWorks
         {
             var w = OpenWindow;
             if (w == null || TradeButton == null) return "no barter window";
-            try { TradeButton.Invoke(w, new object[] { null, null }); } catch (Exception ex) { Log.Write("tradeaccept: " + (ex.InnerException ?? ex)); return "failed: " + (ex.InnerException ?? ex).Message; }
+            try { TradeButton.Invoke(w, new object[] { null, null }); } catch (Exception ex) { Log.Warn("tradeaccept: " + (ex.InnerException ?? ex)); return "failed: " + (ex.InnerException ?? ex).Message; }
             return "traded";
         }
         // The barter window (to put a mod's button on it), or null.

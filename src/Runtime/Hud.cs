@@ -556,12 +556,12 @@ static class WindowSideHooks
                 (__state ?? (__state = new List<object>())).Add(controller);
             }
         }
-        catch (Exception ex) { Log.Write("windows: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("windows: " + ex.Message); }
     }
 
     static Exception Cleared(List<object> __state, Exception __exception)
     {
-        if (__state != null) foreach (var c in __state) try { Fields(c.GetType())[0].SetValue(c, y5.c); } catch (Exception ex) { Log.Write("windows: " + ex.Message); }
+        if (__state != null) foreach (var c in __state) try { Fields(c.GetType())[0].SetValue(c, y5.c); } catch (Exception ex) { Log.Warn("windows: " + ex.Message); }
         return __exception;
     }
 
@@ -789,12 +789,12 @@ static class HudHooks
         harmony.Patch(typeof(b6o).GetMethod("h", any, null, new[] { typeof(object), typeof(b25) }, null), prefix: m("DealStarting"), postfix: m("DealDone"));
     }
     // b6o.h: the Trade button, before the deal (Trade.Dealing may cancel it).
-    static bool DealStarting(b6o __instance, ref bool __state) { try { __state = Trade.RaiseDealing(__instance); } catch (Exception ex) { Log.Write("trade: " + ex.Message); __state = true; } return __state; }
+    static bool DealStarting(b6o __instance, ref bool __state) { try { __state = Trade.RaiseDealing(__instance); } catch (Exception ex) { Log.Warn("trade: " + ex.Message); __state = true; } return __state; }
     // b6o.h: the Trade button's deal, done (offers moved).
-    static void DealDone(bool __state) { if (!__state) return; try { Trade.RaiseDealt(); } catch (Exception ex) { Log.Write("trade: " + ex.Message); } }
+    static void DealDone(bool __state) { if (!__state) return; try { Trade.RaiseDealt(); } catch (Exception ex) { Log.Warn("trade: " + ex.Message); } }
 
-    static void Toggled(bool __0) { try { Hud.Toggled(__0); } catch (Exception ex) { Log.Write("hud: " + ex.Message); } }
-    static void Markup(dvp __instance, ref float __result) { try { __result = Prices.Buy(__instance, __result); } catch (Exception ex) { Log.Write("prices: " + ex.Message); } }
-    static void SellFactorHook(ref float __result) { try { __result = Prices.Sell(__result); } catch (Exception ex) { Log.Write("prices: " + ex.Message); } }
+    static void Toggled(bool __0) { try { Hud.Toggled(__0); } catch (Exception ex) { Log.Warn("hud: " + ex.Message); } }
+    static void Markup(dvp __instance, ref float __result) { try { __result = Prices.Buy(__instance, __result); } catch (Exception ex) { Log.Warn("prices: " + ex.Message); } }
+    static void SellFactorHook(ref float __result) { try { __result = Prices.Sell(__result); } catch (Exception ex) { Log.Warn("prices: " + ex.Message); } }
 }
 }

@@ -66,7 +66,7 @@ static class DrawTrace
         if (frame < wanted) return;
         On = false;
         try { File.WriteAllText(path, text.ToString()); Log.Always("drawtrace: " + frame + " frame(s) written to " + path); }
-        catch (Exception ex) { Log.Always("drawtrace: couldn't write " + path + ": " + ex.Message); }
+        catch (Exception ex) { Log.Error("drawtrace: couldn't write " + path + ": " + ex.Message); }
         text = null;
     }
 }

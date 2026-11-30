@@ -151,7 +151,7 @@ namespace UnderRailWorks.Internal
                 __result = true;
                 return false;
             }
-            catch (Exception ex) { Log.Write("objects: use failed: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("objects: use failed: " + ex.Message); return true; }
         }
 
         // A party member using something: mods' handlers during the use (OnUse, Containers.Opening,

@@ -171,7 +171,7 @@ namespace UnderRailWorks
                     var b = f.GetValue(screen) as dak;
                     if (b != null && (b.Text == close || b.Text == cancel)) b.Text = "Back";
                 }
-                if (previous != null) try { ShowRules(screen, previous); } catch (Exception ex) { Log.Write("world: rules shown again: " + ex.Message); }
+                if (previous != null) try { ShowRules(screen, previous); } catch (Exception ex) { Log.Warn("world: rules shown again: " + ex.Message); }
             }
             Log.Write("world: the Rules screen (for a game started later)");
             return true;
@@ -219,7 +219,7 @@ namespace UnderRailWorks
                 Log.Write("world: rules chosen: " + rules.Difficulty + ", " + rules.Experience + " experience");
             }
             bpo.GetServiceOrThrow<d4m>().avp(dla.a(TimelapseVertigo.Common.TimelapseWorkflows.ReturnToMainMenu));
-            try { done(rules); } catch (Exception ex) { Log.Write("world: rules chosen: a handler failed: " + ex); }
+            try { done(rules); } catch (Exception ex) { Log.Warn("world: rules chosen: a handler failed: " + ex); }
             return false;
         }
 
@@ -280,7 +280,7 @@ namespace UnderRailWorks
                 bpo.GetServiceOrThrow<d4m>().avp(dla.a(TimelapseVertigo.Common.TimelapseWorkflows.StartGameInLocale));
                 return false;
             }
-            catch (Exception ex) { Log.Write("world: starting as " + file + ": " + ex.Message + "; character creation instead"); return true; }
+            catch (Exception ex) { Log.Warn("world: starting as " + file + ": " + ex.Message + "; character creation instead"); return true; }
         }
 
         // False: character creation offers no Import (the button is hidden, and its dialog doesn't open). Co-op turns it

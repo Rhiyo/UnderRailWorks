@@ -192,7 +192,7 @@ namespace UnderRailWorks.Internal
         {
             var list = new List<d3e>();
             var d = Def;
-            if (d != null) foreach (var b in d.Bonuses) { try { list.Add(b.Make()); } catch (Exception ex) { Log.Write("feats: " + d.Key + ": " + ex.Message); } }
+            if (d != null) foreach (var b in d.Bonuses) { try { list.Add(b.Make()); } catch (Exception ex) { Log.Warn("feats: " + d.Key + ": " + ex.Message); } }
             return list;
         }
         // Gained / lost by a character in the world: OnGain / OnLose now. On the creation screen (a character not in any

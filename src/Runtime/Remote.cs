@@ -293,7 +293,7 @@ namespace UnderRailWorks
             var g = Game;
             if (g == null || string.IsNullOrEmpty(name) || !System.IO.Directory.Exists(Folder(name))) return false;
             try { g.arn(name); }
-            catch (Exception ex) { Log.Write("saves: deleting " + name + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("saves: deleting " + name + ": " + ex.Message); }
             return !System.IO.Directory.Exists(Folder(name));
         }
         // The save (folder name, as Load and Names take it) the game running now (or the last one, back on the main
@@ -465,7 +465,7 @@ namespace UnderRailWorks.Internal
                 Simulation.PlayerOrdering.Run(h => h(o));
                 return !o.Cancel;
             }
-            catch (Exception ex) { Log.Write("player order: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("player order: " + ex.Message); return true; }
         }
 
         static bool Combat() { return !Simulation.Frozen; }
@@ -532,7 +532,7 @@ namespace UnderRailWorks.Internal
         {
             if (active == Wanted || Saves.IsLoading) return;
             active = Wanted; root = null;
-            if (active != null) try { System.IO.Directory.CreateDirectory(Root()); } catch (Exception ex) { Log.Write("saves: " + ex.Message); }
+            if (active != null) try { System.IO.Directory.CreateDirectory(Root()); } catch (Exception ex) { Log.Warn("saves: " + ex.Message); }
             Log.Write("saves: the save folder is now " + (active ?? d5x.u));
         }
         static string root;

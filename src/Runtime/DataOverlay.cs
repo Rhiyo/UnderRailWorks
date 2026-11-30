@@ -337,14 +337,14 @@ namespace UnderRailWorks.Internal
                     }
                     if (!uses) continue;
                     try { targets.Add(game.ManifestModule.ResolveMethod(m.MetadataToken.ToInt32())); }
-                    catch (Exception ex) { Log.Write("data: " + t.FullName + "." + m.Name + " not found at run time: " + ex.Message); }
+                    catch (Exception ex) { Log.Warn("data: " + t.FullName + "." + m.Name + " not found at run time: " + ex.Message); }
                 }
             var transpiler = new HarmonyLib.HarmonyMethod(typeof(DataOverlayFiles).GetMethod("Rewrite", BindingFlags.Static | BindingFlags.NonPublic));
             int ok = 0;
             foreach (var t in targets)
             {
                 try { harmony.Patch(t, transpiler: transpiler); ok++; }
-                catch (Exception ex) { Log.Write("data: " + t.DeclaringType.FullName + "." + t.Name + " couldn't be rewritten: " + ex.Message); }
+                catch (Exception ex) { Log.Warn("data: " + t.DeclaringType.FullName + "." + t.Name + " couldn't be rewritten: " + ex.Message); }
             }
             Log.Write("data: " + ok + " of " + targets.Count + " game methods that read files rewritten");
 

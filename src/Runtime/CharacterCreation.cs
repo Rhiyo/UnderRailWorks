@@ -103,9 +103,9 @@ namespace UnderRailWorks
 
         // Shows the changes (every tab made again from the character). Changes made in CharacterCreation.Opened are
         // shown without it.
-        public void Refresh() { try { if (Rebuild != null) Rebuild.Invoke(Screen, null); } catch (Exception ex) { Log.Write("creation: refresh: " + (ex.InnerException ?? ex).Message); } }
+        public void Refresh() { try { if (Rebuild != null) Rebuild.Invoke(Screen, null); } catch (Exception ex) { Log.Warn("creation: refresh: " + (ex.InnerException ?? ex).Message); } }
         // Its Accept button (its checks: a name, every point spent; if they fail the game's own message shows).
-        public void Accept() { try { if (AcceptClick != null) AcceptClick.Invoke(Screen, new object[] { null, null }); } catch (Exception ex) { Log.Write("creation: accept: " + (ex.InnerException ?? ex).Message); } }
+        public void Accept() { try { if (AcceptClick != null) AcceptClick.Invoke(Screen, new object[] { null, null }); } catch (Exception ex) { Log.Warn("creation: accept: " + (ex.InnerException ?? ex).Message); } }
 
         to Ability(string name) { return PointRules.Ability(Sheet, name); }
         csn Skill(string name) { return PointRules.Skill(Sheet, name); }

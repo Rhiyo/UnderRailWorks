@@ -40,7 +40,7 @@ public static class WindowIcon
             SendMessage(hwnd, WM_SETICON, (IntPtr)ICON_SMALL, small != IntPtr.Zero ? small : big);
             Log.Write("window icon: set");
         }
-        catch (Exception ex) { Log.Write("window icon: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("window icon: " + ex.Message); }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);

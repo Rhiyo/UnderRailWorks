@@ -55,7 +55,7 @@ namespace UnderRailWorks
             var who = Party.Acting; var p = Provider;
             if (who == null || p == null) return false;
             try { return p.Popup(who, popup, text => Party.As(who, () => answer(text))); }
-            catch (Exception ex) { Log.Write("player screens: " + ex.Message); return false; }
+            catch (Exception ex) { Log.Warn("player screens: " + ex.Message); return false; }
         }
         // The acting player is on another machine: a mod's live window for them isn't opened here.
         internal static bool ActingIsRemote { get { var who = Party.Acting; var p = Provider; try { return who != null && p != null && p.IsRemote(who); } catch { return false; } } }
@@ -65,7 +65,7 @@ namespace UnderRailWorks
             var who = Party.Acting; var p = Provider;
             if (who == null || p == null) return false;
             try { return p.Message(who, text, colour); }
-            catch (Exception ex) { Log.Write("player screens: " + ex.Message); return false; }
+            catch (Exception ex) { Log.Warn("player screens: " + ex.Message); return false; }
         }
     }
 }

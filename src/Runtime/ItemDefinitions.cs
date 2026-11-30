@@ -330,7 +330,7 @@ namespace UnderRailWorks.Internal
                 __result = copy;
                 return false;
             }
-            catch (Exception ex) { Log.Write("items: " + __0 + ": " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("items: " + __0 + ": " + ex.Message); return true; }
             finally { inside = false; }
         }
 

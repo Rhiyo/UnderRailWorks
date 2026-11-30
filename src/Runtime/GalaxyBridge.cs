@@ -69,7 +69,7 @@ public sealed class GalaxyBridge : acv
                     i += 4;
                 }
         }
-        catch (Exception ex) { Log.Write("galaxy: reading the game's Galaxy setup failed: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("galaxy: reading the game's Galaxy setup failed: " + ex.Message); }
         return found;
     }
 }

@@ -172,7 +172,7 @@ static class PostProcess
     static void Broke(Exception ex)
     {
         broken = true; active = false;
-        Log.Always("post-processing: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)");
+        Log.Error("post-processing: " + ex.GetType().Name + ": " + ex.Message + " (off until restart)");
     }
 }
 }

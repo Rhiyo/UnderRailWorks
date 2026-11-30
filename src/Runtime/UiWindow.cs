@@ -39,7 +39,7 @@ public sealed class UiWindow : UiPanel
         if (!UiWindows.Open.Remove(this)) return;
         Ui.Remove(this);
         var c = Closed; Closed = null;
-        if (c != null) try { c(); } catch (Exception ex) { Log.Write("mods: " + (Mod == null ? "UnderRailWorks" : Mod.Id) + ": a window's Closed failed: " + ex.Message); }
+        if (c != null) try { c(); } catch (Exception ex) { Log.Warn("mods: " + (Mod == null ? "UnderRailWorks" : Mod.Id) + ": a window's Closed failed: " + ex.Message); }
     }
 }
 
@@ -165,7 +165,7 @@ static class UiWindows
             Open[Open.Count - 1].Close();
             return false;
         }
-        catch (Exception ex) { Log.Write("windows: " + ex.Message); return true; }
+        catch (Exception ex) { Log.Warn("windows: " + ex.Message); return true; }
     }
 
     internal static void Install(HarmonyLib.Harmony harmony)
@@ -222,10 +222,10 @@ static class UiWindows
         UiPopups.Tick();
         Open.RemoveAll(w => !w.IsOpen);
         Checked.RemoveWhere(w => !w.IsOpen);
-        foreach (var w in Open.ToList()) try { CheckFit(w); } catch (Exception ex) { Log.Write("ui: checking a window: " + ex.Message); }
-        try { MenuButtons(); } catch (Exception ex) { Log.Write("windows: the main menu's buttons: " + ex.Message); }
-        try { MainMenuPage.Tick(); } catch (Exception ex) { Log.Write("main menu: page: " + ex.Message); }
-        try { Camera.Tick(); } catch (Exception ex) { Log.Write("camera: " + ex.Message); }
+        foreach (var w in Open.ToList()) try { CheckFit(w); } catch (Exception ex) { Log.Warn("ui: checking a window: " + ex.Message); }
+        try { MenuButtons(); } catch (Exception ex) { Log.Warn("windows: the main menu's buttons: " + ex.Message); }
+        try { MainMenuPage.Tick(); } catch (Exception ex) { Log.Warn("main menu: page: " + ex.Message); }
+        try { Camera.Tick(); } catch (Exception ex) { Log.Warn("camera: " + ex.Message); }
         Saves.ProbeTick();
         if (Open.Count == 0)
         {

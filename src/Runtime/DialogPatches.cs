@@ -314,7 +314,7 @@ public static partial class Dialogs
                 }
                 p.Link(entry.Key, __1);
             }
-            catch (Exception ex) { Log.Write("dialogs: " + entry.Key + "'s patch of " + __1 + " failed: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("dialogs: " + entry.Key + "'s patch of " + __1 + " failed: " + ex.Message); }
         }
     }
 

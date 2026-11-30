@@ -49,14 +49,14 @@ namespace UnderRailWorks.Internal
                 if (e.Cancel) { __result = dc4.e; return false; }
                 __state = e;
             }
-            catch (Exception ex) { Log.Write("reload: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("reload: " + ex.Message); }
             return true;
         }
 
         static void Reloaded(dc4 __result, Reload __state)
         {
             if (__state == null || __result != dc4.c || !Combat.Reloaded.Any) return;
-            try { Combat.Reloaded.Run(h => h(__state)); } catch (Exception ex) { Log.Write("reload: " + ex.Message); }
+            try { Combat.Reloaded.Run(h => h(__state)); } catch (Exception ex) { Log.Warn("reload: " + ex.Message); }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

@@ -18,17 +18,18 @@ public static class FixSettings
 
     // Bump when a setting's meaning changes, and list it in Reset: older files get those keys reset to the new
     // defaults instead of keeping a value that now means something else.
-    const int Version = 3;
+    const int Version = 4;
     static readonly Dictionary<string, int> Reset = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
         { "ZoomMin", 3 }, { "ZoomMax", 3 }, { "ZoomDefault", 3 },     // 3: 1080p-equivalent zoom (2: percent of 1080p's default view)
+        { "Log", 4 },     // 4: a level, the log always written (before: 0 = errors only, 1 = everything)
     };
 
     const string Default =
 @"; UnderRailWorks settings (the engine fixes). Changes apply on the next launch; most can also be changed in game,
 ; Options -> Works in game. Mods keep their own settings in Mods\<mod>\settings.ini.
 [UnderRailWorks]
-SettingsVersion=3
+SettingsVersion=4
 
 ; 1 = check (at most every 12 hours, in the background) whether Works or a mod has a newer release: GitHub or Nexus,
 ;     where the mod says it's published (mod.json updateKeys). The Mods screen and the log say what's newer. Nothing
@@ -98,8 +99,14 @@ FrameRateFix=0
 ; refresh rate (the smoothest); a cap that divides it evenly (e.g. 120 or 60 on 240 Hz) paces best.
 MaxFps=0
 
-; 1 = write UnderRailWorks.log in the game folder (what the fixes decided and any errors), e.g. for a bug report.
-Log=0
+; UnderRailWorks.log in the game folder is written on every run (the run before is kept as UnderRailWorks.old.log):
+; send it with a bug report. Log = the most detailed lines written: error, warn, info (what happened: mods loaded,
+; settings, zones, saves) or debug (details for finding a bug, many lines a minute). Errors are always written.
+Log=info
+
+; 1 = also show the log as it's written: on Windows in a console window of its own (closing the game closes it), under
+; Wine/Proton on the standard error (the terminal the game was started from, or Steam's console log). 0 = only the file.
+LogConsole=0
 ";
 
     static Dictionary<string, string> values;
@@ -153,7 +160,7 @@ Log=0
                     values = Parse(File.ReadAllLines(Path));
                 }
             }
-            catch (Exception ex) { Log.Write("could not read " + FileName + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("could not read " + FileName + ": " + ex.Message); }
             return values;
         }
     }
@@ -209,7 +216,23 @@ Log=0
     public static bool BackgroundFit => UiScaleFix && Get("BackgroundFit") == "1";     // off unless set; part of the Interface group
     // For modders: mods' changed DLLs are loaded again while the game runs (ModReload.cs). Off unless set.
     public static bool HotReload { get { string v = Get("HotReload"); return v == "1" || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); } }
-    public static bool LogEnabled { get { string v = Get("Log"); return v == "1" || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); } }     // off unless set
+    // Log=: error, warn (warning), info, debug; 0/off/false = error, 1/on/true = debug (the old on/off); else info.
+    public static LogLevel LogLevel
+    {
+        get
+        {
+            string v = (Get("Log") ?? "").Trim().ToLowerInvariant();
+            switch (v)
+            {
+                case "0": case "off": case "false": case "error": case "errors": return LogLevel.Error;
+                case "warn": case "warning": case "warnings": return LogLevel.Warn;
+                case "1": case "on": case "true": case "debug": return LogLevel.Debug;
+                default: return LogLevel.Info;
+            }
+        }
+    }
+    // LogConsole=1: the log mirrored to a console / standard output. Off unless set.
+    public static bool LogConsole { get { string v = Get("LogConsole"); return v == "1" || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); } }
 
     // Called when the in-game menu picks a resolution; null = native.
     public static void SetSize(int? w, int? h)
@@ -241,7 +264,7 @@ Log=0
             else lines.Add(key + "=" + value);
             File.WriteAllText(Path, string.Join("\n", lines) + "\n");
         }
-        catch (Exception ex) { Log.Write("could not write " + FileName + ": " + ex.Message); }
+        catch (Exception ex) { Log.Warn("could not write " + FileName + ": " + ex.Message); }
     }
 }
 
@@ -289,30 +312,4 @@ public static class ScaleRules
     }
 }
 
-public static class Log
-{
-    static readonly object Gate = new object();
-    static bool started;
-
-    // Only with Log=1 in the ini.
-    public static void Write(string line)
-    {
-        if (FixSettings.LogEnabled) Always(line);
-    }
-
-    // Written whatever Log says: for messages the player must be able to find (the game closes after them).
-    public static void Always(string line)
-    {
-        lock (Gate)
-        {
-            try
-            {
-                string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderRailWorks.log");
-                if (!started) { File.WriteAllText(path, ""); started = true; }
-                File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch { }
-        }
-    }
-}
 }

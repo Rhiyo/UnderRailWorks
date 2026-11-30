@@ -263,7 +263,7 @@ static class ContentPacks
             Where = where;
             Dictionary<string, object> root;
             try { root = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>; }
-            catch (Exception ex) { Log.Write("content: " + where + ": not valid JSON: " + ex.Message); continue; }
+            catch (Exception ex) { Log.Warn("content: " + where + ": not valid JSON: " + ex.Message); continue; }
             if (root == null) { Log.Write("content: " + where + ": the file must be a JSON object"); continue; }
             int count = 0;
             foreach (var kv in root)
@@ -273,7 +273,7 @@ static class ContentPacks
                 var section = new PackSection(Mod(mod), kv.Key, kv.Value, where);
                 var was = ModScope.Current; ModScope.Current = mod.Id;
                 try { load(section); }
-                catch (Exception ex) { Log.Write("content: " + where + ": " + kv.Key + ": " + ex.Message); }
+                catch (Exception ex) { Log.Warn("content: " + where + ": " + kv.Key + ": " + ex.Message); }
                 finally { ModScope.Current = was; Where = where; }
                 count += section.Entries;
             }
@@ -349,7 +349,7 @@ static class ContentPacks
             var d = o as Dictionary<string, object>;
             object id = null; if (d != null) d.TryGetValue("id", out id);
             try { if (d == null) throw new FormatException("must be an object { ... }"); load(d); n++; }
-            catch (Exception ex) { Log.Write("content: " + where + ": " + what + " " + i + (id != null ? " (\"" + id + "\")" : "") + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("content: " + where + ": " + what + " " + i + (id != null ? " (\"" + id + "\")" : "") + ": " + ex.Message); }
         }
         return n;
     }
@@ -361,7 +361,7 @@ static class ContentPacks
         foreach (var kv in d ?? new Dictionary<string, object>())
         {
             try { var v = kv.Value as Dictionary<string, object>; if (v == null) throw new FormatException("must be an object { ... }"); load(kv.Key, v); n++; }
-            catch (Exception ex) { Log.Write("content: " + where + ": " + what + " \"" + kv.Key + "\": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("content: " + where + ": " + what + " \"" + kv.Key + "\": " + ex.Message); }
         }
         return n;
     }
@@ -599,7 +599,7 @@ static class ContentPacks
             foreach (var e in effects)
             {
                 try { e.Run(); }     // one failing effect doesn't stop the others (nor, after ten, the trigger)
-                catch (Exception ex) { Log.Write("content: " + mod.Id + ": trigger " + (id ?? on) + ": an effect failed: " + ex.Message); }
+                catch (Exception ex) { Log.Warn("content: " + mod.Id + ": trigger " + (id ?? on) + ": an effect failed: " + ex.Message); }
             }
         };
         start(new PackTrigger(mod, id, on, new PackArgs(t), fire));

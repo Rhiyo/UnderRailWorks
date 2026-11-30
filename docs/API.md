@@ -1428,6 +1428,22 @@ Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt, A
 - `static readonly Hook<Action<LockAttempt>> Attempted` — A pick or hack was attempted (after ModifyAttempt): LockAttempt.Success is whether it opened.
 - `static readonly Hook<Action<LockAttempt>> ModifyAttempt` — Before a pick or hack: change the odds (Bonus) or decide (Force).
 
+## LogLevel  _(enum, WorksLog.cs)_
+
+How important a line in UnderRailWorks.log is, most important first. UnderRailWorks.ini's Log says down to which level lines are written (WorksLog.Level); errors are always written.
+
+Values: `Error, Warn, Info, Debug`
+
+## LogLine  _(class, WorksLog.cs)_
+
+One line of UnderRailWorks.log, as WorksLog.Written hands it to mods.
+
+- `LogLevel Level { get; }` — Its level.
+- `string Source { get; }` — Who wrote it, as the file shows it before the text: a Works area ("saves", "ui"), "mods: <id>" for a mod's ModLog, "game" for the game's own Trace output, or what WorksLog.Write was given.
+- `string Text { get; }` — The text after the source.
+- `DateTime Time { get; }` — When it was written (local time).
+- `string ToString()` — The line as the file has it ("19:12:59.123 [Info ] source: text").
+
 ## Loot  _(class, LootStores.cs)_
 
 Items mods add to loot when it is rolled for a character or a container.
@@ -1653,11 +1669,13 @@ Every mod folder Works found, in load order, and where mods come from.
 
 ## ModLog  _(class, WorksMod.cs)_
 
-A mod's lines in UnderRailWorks.log, marked with its id.
+A mod's lines in UnderRailWorks.log, marked with its id: "19:12:59.123 [Info ] mods: <id>: text". Built on WorksLog.Write with the source "mods: <id>"; which levels are written is UnderRailWorks.ini's Log (WorksLog.Level).
 
-- `void Error(string line)` — A line marked "error:", always written, even without Log=1.
-- `void Info(string line)` — A line in UnderRailWorks.log ("mods: <id>: ..."); only written with Log=1 in UnderRailWorks.ini.
-- `void Warn(string line)` — A line marked "warning:"; only written with Log=1, as Info.
+- `bool IsDebug { get; }` — True when Debug lines are written (Log=debug in UnderRailWorks.ini): the same as WorksLog.IsWritten(LogLevel.Debug), here beside Debug.
+- `void Debug(string line)` — A Debug line: details for finding a bug, written only with Log=debug. For a line that costs something to build, check IsDebug first.
+- `void Error(string line)` — An Error line, always written whatever Log says.
+- `void Info(string line)` — An Info line: what the mod did (written by default, Log=info).
+- `void Warn(string line)` — A Warn line: something went wrong that the mod carries on from (written unless Log=error).
 
 ## ModMatch  _(class, Framework.cs)_  **Preview**: may change in any Works release
 
@@ -2298,8 +2316,10 @@ A mod's settings rows in Options -> Works, built row by row: the low-level way t
 - `void Heading(string text)` — A heading inside the mod's section (the game's options heading).
 - `void KeyField(Keybind keybind, string label)` — The game's key-capture field (as a row of Options -> Controls has) for one of the mod's keybinds: shows its key now; the player clicks it and presses a key (Delete: unbound; Escape: left as it was; as in the Controls tab). Accept binds it (as Keybind.Rebind; Keybinds.Changed runs with InOptions) when it differs. Unlike the Controls tab it doesn't ask about a key another action uses: both act, and the clash is logged. Its key for When is "key.<id>" (the keybind's settings.ini key). Throws ArgumentNullException without a keybind.
 - `void MarkChanged()` — Makes the next Accept run this page's accepted callback even if no row's value changed (e.g. from a reset Button whose values were defaults already).
+- `void Note(string text)` — Grey text across the page's width, wrapped onto as many lines as it needs (an explanation under a row or a group). It isn't a setting: no key, and When can't grey or hide it.
 - `void Row(string label, UiElement control)` — A row with the mod's own element where a control would be (label at the left): a Ui.TextBox, Ui.Custom, Ui.Choice, a panel of several... Its size is the element's; what it does and saving it are up to the mod (read and write ModSettings itself, e.g. in accepted). When takes its label as the key.
 - `void Section(string title, Action<SettingsPage> build, bool open = false)` — A folding section inside the page: a header row the width of the page (Works' accordion, as each mod's own section) and the rows build adds to this page, shown while it is open. A click on the header opens or closes it; it stays as the player left it while the game runs, open at first when open is true. Sections can hold sections.
+- `void Separator()` — A line across the page under the rows before it (the game's options separator, as between its own groups of options). It ends an open Subsection: the rows after it aren't indented.
 - `void Set(string key, string value)` — Shows value in key's row now (in settings.ini's form; saved on Accept, dropped on Cancel), e.g. for a reset button. It doesn't call edited. Nothing happens when this page has no row for key.
 - `void Slider(string key, string label, double min, double max, double step, double fallback)` — The game's slider for a decimal number from min to max in steps of step (0 or less: 0.1), showing the value with up to four decimals; key's value is kept inside the range, fallback when missing. Accept writes it only when the slider was moved.
 - `void Slider(string key, string label, int min, int max, int step, int fallback)` — The game's slider for a whole number from min to max, moving in step; shows key's value (kept inside the range), fallback when missing. Accept writes it only when the slider was moved.
@@ -3024,6 +3044,17 @@ The Works API's version and the game's. A mod's "works" in mod.json is compared 
 - `static string MadeForGameVersion { get; }` — The game version this Works was made for (e.g. "1.3.1.2").
 - `static IReadOnlyList<string> Unavailable { get; }` — Parts of Works that couldn't be set up in this game version (e.g. "party and exits"): their events never fire and their calls do nothing. Empty normally. A mod that needs one can say so instead of misbehaving.
 
+## WorksLog  _(class, WorksLog.cs)_
+
+UnderRailWorks.log, low level: write a line at any level under any source, see the lines as they're written, and where the file is. A mod's own lines usually go through its ModLog (WorksMod.Log), which is built on Write with the source "mods: <id>".
+
+- `static readonly Hook<Action<LogLine>> Written` — Runs for each line written to the log (any level written, from any thread), on the game's thread once a frame after it was written, in order. A line written by a handler comes on the next frame. Only lines written while a handler is added are kept for it (at most 2000 a frame: more are dropped, and the next line says how many).
+- `static LogLevel Level { get; }` — The most detailed level written: UnderRailWorks.ini's Log (error, warn, info, debug; Info when it's missing or not one of those; 0 = Error, 1 = Debug as the ini's old on/off). Read once at launch.
+- `static string OldPath { get; }` — The previous run's log (UnderRailWorks.old.log next to it): kept when a run starts, the one before it deleted.
+- `static string Path { get; }` — The log file: UnderRailWorks.log in the game folder, rewritten on every run.
+- `static bool IsWritten(LogLevel level)` — True when lines of this level are written (Error always is): check it before building a costly Debug line.
+- `static void Write(LogLevel level, string source, string text)` — Writes "source: text" at level, from any thread, when the level is written (WorksLog.IsWritten). Each line of a text with line breaks gets the time and level, the lines after the first indented instead of the source. source: a short name (e.g. a mod's id or "mods: <id>"); null or empty writes the text alone.
+
 ## WorksMod  _(class, Framework.cs)_
 
 A mod's main class: derive from it once per mod DLL; Works creates it and gives it its info, log, settings and save data.
@@ -3032,7 +3063,7 @@ A mod's main class: derive from it once per mod DLL; Works creates it and gives 
 - `SaveData CharacterData { get; }` — This mod's data about the player character: saved with the game, carried into exported characters and imports.
 - `string Id { get; }` — The mod's id (Info.Id): mod.json "id", or the folder name.
 - `ModInfo Info { get; }` — What Works read about this mod (mod.json, folder, version, load state). Set before Load runs.
-- `ModLog Log { get; }` — Lines in UnderRailWorks.log, marked with the mod's id (with Log=1 in UnderRailWorks.ini; errors always).
+- `ModLog Log { get; }` — Lines in UnderRailWorks.log, marked with the mod's id: Info, Warn, Error, Debug (ModLog).
 - `SaveData SaveData { get; }` — This mod's structured data for the current game.
 - `ModSettings Settings { get; }` — The mod's settings.ini as raw keys (defaults: SettingsDefaults, written on first start). GetConfig is the typed way, with the mod's section in Options -> Works.
 - `string SettingsDefaults { get; }` — Override to give settings.ini's starting text (written when the file doesn't exist yet); null: none.

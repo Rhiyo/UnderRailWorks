@@ -170,7 +170,7 @@ namespace UnderRailWorks.Internal
         internal static Dictionary<string, abr> SongTable(b6d b) { return (Dictionary<string, abr>)SongsField.GetValue(b); }
         internal static Dictionary<string, d6c> SoundTable(b6d b) { return (Dictionary<string, d6c>)SoundsField.GetValue(b); }
 
-        internal static void Reapply() { if (Bank != null) try { Apply(Bank); } catch (Exception ex) { Log.Write("audio: " + ex.Message); } }
+        internal static void Reapply() { if (Bank != null) try { Apply(Bank); } catch (Exception ex) { Log.Warn("audio: " + ex.Message); } }
 
         static void Built(b6d __instance) { try { Bank = __instance; Reapply(); } catch (Exception ex_) { PatchGuard.Failed("Audio.Built", ex_); }
     }

@@ -200,7 +200,7 @@ namespace UnderRailWorks
                 panel.Size = new esj(UnderrailDropdownScroll.W(panel.Size), UnderrailDropdownScroll.H(panel.Size) + grow);
                 UnderrailDropdownScroll.Move(panel, UnderrailDropdownScroll.X(at), Math.Max(0, UnderrailDropdownScroll.Y(at) - grow));
             }
-            catch (Exception ex) { Log.Write("main menu: mods' buttons: " + ex); }
+            catch (Exception ex) { Log.Warn("main menu: mods' buttons: " + ex); }
         }
     }
 
@@ -282,7 +282,7 @@ namespace UnderRailWorks
                     UnderrailDropdownScroll.Move(panel, UnderrailDropdownScroll.X(panelAt), UnderrailDropdownScroll.Y(panelAt));
                 }
             }
-            catch (Exception ex) { Log.Write("main menu: closing page " + Text + ": " + ex.Message); }
+            catch (Exception ex) { Log.Warn("main menu: closing page " + Text + ": " + ex.Message); }
             menu = null; panel = null; hidden = null; shown = null;
             var h = Closed; if (h != null) try { ModScope.As(Mod, h, h); } catch (Exception ex) { ModErrors.Report(Mod, "a main menu page's Closed", ex); }
         }

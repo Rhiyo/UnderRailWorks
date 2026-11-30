@@ -13,7 +13,7 @@ static class PatchGuard
     {
         Count++;
         lock (logged) if (!logged.Add(patch)) return;
-        Log.Always("UnderRailWorks: patch " + patch + " failed (the game carries on as if it weren't there; logged once): " + ex);
+        Log.Error("UnderRailWorks: patch " + patch + " failed (the game carries on as if it weren't there; logged once): " + ex);
     }
 }
 }

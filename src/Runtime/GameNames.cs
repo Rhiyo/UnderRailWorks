@@ -262,7 +262,7 @@ static class GameNames
             }
         }
         WorksHealth.MissingNames = missing.Count;
-        if (missing.Count > 0) Log.Always("UnderRailWorks: game members not found in this game version: " + string.Join(", ", missing.ToArray()));
+        if (missing.Count > 0) Log.Error("UnderRailWorks: game members not found in this game version: " + string.Join(", ", missing.ToArray()));
         else Log.Write("mods: " + ok + " game members checked");
     }
 }

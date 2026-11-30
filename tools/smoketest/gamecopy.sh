@@ -1,6 +1,6 @@
 # gamecopy.sh <folder>: a game copy for test runs (sourced by smoke.sh and coop.sh): the player's original exe and
 # DLLs (not ReShade or other injected DLLs: the run tests Works, not the player's overlays), data linked, then this build
-# (dist/) installed with the released mods (dist/mods) and WorksTest (the test commands). Log=1.
+# (dist/) installed with the released mods (dist/mods) and WorksTest (the test commands). Log=debug.
 # The mods are the player's set (what the released mods are tested with), not every mod we have: an example mod in a
 # co-op run changes what both games do and hides or makes issues players never see.
 #   EXTRA_MODS="Grudges FairTrade"   a few more from build/Mods (a test about those mods)
@@ -20,7 +20,7 @@ gamecopy() {
     local extra="WorksTest ${EXTRA_MODS:-}"
     [ "${MODSET:-}" = all ] && extra="$extra $(cat "$MODS/../example-mods.txt") HalfBroken NeedsNewer OldButFine GoneOverride NeedsGoneCode HelloWorks GameText GameTextUser"
     for f in $extra; do rm -rf "$dir/Mods/$f"; cp -r "$MODS/$f" "$dir/Mods/"; done
-    printf '[UnderRailWorks]\nSettingsVersion=3\nLog=1\n' > "$dir/UnderRailWorks.ini"
+    printf '[UnderRailWorks]\nSettingsVersion=4\nLog=debug\n' > "$dir/UnderRailWorks.ini"
 }
 win() { echo "Z:$(echo "$1" | tr / '\\')"; }
 

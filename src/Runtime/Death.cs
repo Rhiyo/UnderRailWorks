@@ -48,7 +48,7 @@ namespace UnderRailWorks
             // phase not bh3.c); frozen, an attack under way never finished and the screen never came (measured: a co-op
             // player downed by a burst). So the fight is ended here, as the game does it then (crp.ahr).
             var m = Combat.Manager;
-            try { if (m != null && m.ahg()) m.ahr(); } catch (Exception ex) { Log.Write("game over: ending the fight: " + ex.Message); }
+            try { if (m != null && m.ahg()) m.ahr(); } catch (Exception ex) { Log.Warn("game over: ending the fight: " + ex.Message); }
             Simulation.Frozen = true; DeathHooks.FrozeForEnd = true;
             DeathHooks.End.Invoke(screen, null);
             return true;
@@ -82,7 +82,7 @@ namespace UnderRailWorks.Internal
                 if (__1 != null) __1.c = false;
                 return false;
             }
-            catch (Exception ex) { Log.Write("death: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("death: " + ex.Message); return true; }
         }
 
         static bool Over(f8 __0)
@@ -94,7 +94,7 @@ namespace UnderRailWorks.Internal
                 GameEvents.GameOver.Run(h => h(g));
                 return !g.Cancel;
             }
-            catch (Exception ex) { Log.Write("game over: " + ex.Message); return true; }
+            catch (Exception ex) { Log.Warn("game over: " + ex.Message); return true; }
         }
 
         internal static void Install(HarmonyLib.Harmony harmony)

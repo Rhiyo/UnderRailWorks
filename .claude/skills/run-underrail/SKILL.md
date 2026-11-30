@@ -84,7 +84,7 @@ before theorising or changing code. A test with default settings can look fine w
 bug only showed with several keyhole characters on a 5120-wide screen; the default ini had one, and the test
 "passed").
 
-1. **Their mod settings**: copy `$STEAM_GAME/UnderrailFix.ini` over `$TEST_GAME/UnderrailFix.ini` and set `Log=1`.
+1. **Their mod settings**: copy `$STEAM_GAME/UnderrailFix.ini` over `$TEST_GAME/UnderrailFix.ini` and set `Log=debug` (`Log=1` before SettingsVersion 4).
    Read it: the player may have changed settings since (they test things themselves), so ask if it doesn't match
    what they describe. The test copy's ini is shared by every run: put the defaults back afterwards if other sessions
    test from it.

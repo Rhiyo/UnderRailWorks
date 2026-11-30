@@ -109,7 +109,7 @@ static class ProgressHooks
             if (ms != __0.Duration) __0.Duration = ms;
             if (c.stacks != __0.Stacks) __0.Stacks = c.stacks;
         }
-        catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
         return true;
     }
 
@@ -118,13 +118,13 @@ static class ProgressHooks
         // Only when it was applied (ea4.a applied, ea4.c applied with its stacks capped at the maximum): not refused (d), nor kept out by a stronger one already
         // on (b).
         if (!StatusEffects.Applied.Any || __0 == null || (__result != ea4.a && __result != ea4.c)) return;
-        try { var c = Change(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+        try { var c = Change(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
     }
 
     static void Removed(br5 __instance, els __0)
     {
         if (!StatusEffects.Removed.Any || __0 == null) return;
-        try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+        try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
     }
 
     static readonly PropertyInfo Context = typeof(els).GetProperty("Context", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -155,7 +155,7 @@ static class ProgressHooks
             if (level != lastLevel && Progression.LeveledUp.Any) Progression.LeveledUp.Run(h => h(level));
             lastLevel = level;
         }
-        catch (Exception ex) { Log.Write("levels: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("levels: " + ex.Message); }
     }
     internal static void Known(int level) { lastLevel = level; }
 }
