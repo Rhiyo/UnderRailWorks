@@ -305,7 +305,11 @@ Researched from the game's code (specs with file:line evidence), built in `Comba
 - **Status effects**: no registry by code in the game (types obfuscated, the console's lookup fails): Works builds one
   from the effect types it can construct (127 codes); `StatusEffects.Apply(character, code, turns)` through the
   game's own `br5.a` (stacking rules intact; tested: Agility Boost, its icon and countdown by the portrait),
-  `character.StatusEffects`, `HasStatusEffect`, `Remove`.
+  `character.StatusEffects`, `HasStatusEffect`, `Remove`. Since Nov 30: `StatusEffects.Apply(c, code, turns, stacks,
+  refresh)` (a ModStatus's code too), `StatusEffect.Stacks` / `TurnsLeft` settable (stacks: the character's static
+  effects off, `els.Stacks` set (its `c8()` recomputes them), on again, `efk.bl()`), `StatusEffects.Ticked`
+  (`StatusTick`; postfixes `els.o()` / `els.e(double)`, the owner from the effect's `Context` (`ll.a()`)). Tested
+  (tools/smoketest/rolls.sh): herculeanWithdrawal x3 took Strength 10 -> 7, set to 1 stack -> 9; its ticks logged.
 
 ## The drawing API in Works types (Nov 2026)
 
@@ -658,13 +662,22 @@ args => reply)` is answered in a prefix on `bdg.c(string)` before the game's tab
   `ery.mx()` rolls an entity's loot (so the game applies durability and NPC auto-equip); Works' own RNG.
 - Tested: the test merchant (store bigbret) sold the mod's Works Stim x3 and a JKK jacket; a spawned rathound's loot
   had the rule's Fabric Scraps x7.
+- Nov 30: the low-level hooks under them. `Stores.Restocking` (`StoreRestock`: the fresh `p9` of each `c8j.a` read,
+  its `d6w` shipments as `StoreShipment`: name, fixed items `dcw`, random items `c9y` (`HasRandomItems`), unique,
+  clears-stock, condition; Add / Remove); AddRestock / AddOnce are Works' handler there (first), same shipment names.
+  `c8j.a` runs for `dvp.aqc` (stock check) and `dvp.b` (trade rules). `Loot.Rolling` (`LootRoll`: the top-level
+  `c9y.c()` list of `ery.mx`, matched by reference to `ery.f()`, so nested tables don't fire it; Add(path, stacks,
+  `LootEquip` = the game's AutoEquipMode), Remove); Loot.Add is Works' handler there (first). Tested (rolls.sh): a
+  spawned foundry worker's roll emptied, a boning knife equipped Primary and 2 bandages in its bag; bigbret's own
+  shipment removed, one added and delivered (Stygian Coin x13) beside Works' two.
 
 ## Mod status effects (Nov 2026)
 
-`StatusEffects.Add(mod, id, name, description, icon)` -> `ModStatus` (`Apply(who, turns)`, `Has`, `Remove`,
-`OnTick(who, stacks)`; code `mod:<mod>:<id>`). A food buff (`c9i`, whose name, icon and description are data) with its
-code field rewritten. Ticks: postfix `els.o()` (an owner's combat turn) and `els.e(double)` (true = a tick, every 5 s
-outside combat). **Never in a save file:** Works takes every `mod:` effect out of the player's and the loaded
+`StatusEffects.Add(mod, id, name, description, icon)` -> `ModStatus` (`Apply(who, turns[, stacks])` -> ApplyResult,
+`MaxStacks`, `Has`, `Remove`, `OnTick(who, stacks)`; code `mod:<mod>:<id>`). A food buff (`c9i`, whose name, icon and
+description are data) with its code field rewritten and its MaxStacks (protected setter) set from the ModStatus (c9i's
+own is 1, so br5.a capped every carrier at 1 stack before). Ticks: Works' handler on `StatusEffects.Ticked` (postfix
+`els.o()`: an owner's combat turn; `els.e(double)`: true = a tick, every 5 s outside combat). **Never in a save file:** Works takes every `mod:` effect out of the player's and the loaded
 characters' effect lists (found by code: the game applies a copy of the effect it is given) before `d6f.b` (global)
 and `bl1.yp` (zone) write, puts them back after, records owner / time left / stacks in UnderRailWorks.json at
 `d6f.arg`, and re-applies them after a load. Icons: stock names such as `Status.Poison`, `Status.PsiBoost`,

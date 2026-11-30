@@ -934,6 +934,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.lever", "wt.lever: the player uses the test lever", args => { Commands.CloseConsole(); return "use: " + World.Use(World.Player, "wt_lever"); });
         Commands.Add(this, "wt.glow", "wt.glow: the test status on the player", args => { glow.Apply(World.Player, 40); Commands.CloseConsole(); Log.Info("agility after glow: " + World.Player.Ability("Agility")); return "glow on: " + glow.Has(World.Player); });
         glow.OnTick += (who, stacks) => Log.Info("glow tick on " + who.Name + " (" + stacks + ")");
+        RollsTest();
         GameEvents.ZoneLoaded.Add(this, (zone, first) =>
         {
             var pp = World.Player.Position; int px = (int)pp.X, py = (int)pp.Y;

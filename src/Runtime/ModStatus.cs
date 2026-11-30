@@ -11,6 +11,9 @@
 //   var bleeding = StatusEffects.Add(this, "bleeding", "Bleeding", "Losing 5 health every turn.", "Status.Poison");
 //   bleeding.OnTick += (who, stacks) => who.Health -= 5 * stacks;
 //   bleeding.Apply(target, turns: 3);
+// ModStatus.Apply is the intent-level way (one at a time: it replaces the one on). StatusEffects.Apply takes a
+// ModStatus's code too, with the game's stacking rules (stacks add up to MaxStacks); StatusEffects.Ticked sees its
+// ticks as it sees the stock effects', and OnTick is Works' own handler there.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,16 +38,29 @@ namespace UnderRailWorks
         public string Icon { get; internal set; }
         // The stat bonuses it gives while on (empty when none were given); taken when it is applied.
         public StatBonus[] Bonuses { get; internal set; }
-        // The code the game sees (StatusChange.Code, Character.HasStatusEffect).
+        // The code the game sees (StatusChange.Code, Character.HasStatusEffect, StatusEffects.Apply).
         public string Code { get { return "mod:" + Mod + ":" + Id; } }
+        // The most stacks it can have on one character (default 1: no stacking). Read when it is applied: the game
+        // caps an application's stacks at it, and re-applying it with StatusEffects.Apply adds the stacks up to it.
+        public int MaxStacks { get { return maxStacks; } set { maxStacks = Math.Max(1, value); } }
+        int maxStacks = 1;
         // Each turn it is on a character (each owner's turn in combat, every 5 s outside): the character, its stacks.
+        // Raised by Works' handler on StatusEffects.Ticked (which has the turns left and can change the effect).
         public event Action<Character, int> OnTick;
         internal void Tick(Character c, int stacks) { var t = OnTick; if (t != null) try { t(c, stacks); } catch (Exception ex) { ModErrors.Report(Mod, "status " + Id + " tick", ex); } }
 
-        // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again
-        // replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can
-        // refuse it (the one on is taken off first, so a refused re-apply leaves none).
-        public void Apply(Character who, int turns) { ModStatusStore.Apply(this, who, turns * 5000.0, 1); }
+        // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent) with 1 stack; applying
+        // again replaces the one on (one at a time). UnknownCode for a non-character; StatusEffects.Applying can
+        // refuse it (the one on is taken off first, so a refused re-apply leaves none: Refused).
+        public ApplyResult Apply(Character who, int turns) { return Apply(who, turns, 1); }
+        // The same with stacks (capped at MaxStacks: AppliedAtMaxStacks). Built on StatusEffects.Apply: the one on is
+        // taken off (StatusEffects.Removed runs), then this one applied with refresh.
+        public ApplyResult Apply(Character who, int turns, int stacks)
+        {
+            if (who == null || !who.IsCharacter) return ApplyResult.UnknownCode;
+            Remove(who);     // one at a time: replaced, not stacked
+            return StatusEffects.Apply(who, Code, turns, Math.Max(1, stacks), true);
+        }
         // who has it on now.
         public bool Has(Character who) { return who != null && who.HasStatusEffect(Code); }
         // Takes it off who (nothing if it isn't on).
@@ -64,17 +80,22 @@ namespace UnderRailWorks.Internal
 
         static br5 Effects(Character who) { var c = who == null ? null : who.Entity as c5x; var a = c == null ? null : c.GetAspect<amc>(); return a == null || a.aa() == null ? null : a.aa().StatusEffects; }
 
-        internal static void Apply(ModStatus s, Character who, double ms, int stacks)
+        static readonly PropertyInfo MaxStacksProperty = typeof(els).GetProperty("MaxStacks");
+
+        // A carrier for the status (a food effect, c9i: by code, refreshable) applied through the game's br5.a, so
+        // its stacking rules apply. ms: duration (0: permanent). Null: not a character.
+        internal static ea4? Apply(ModStatus s, Character who, double ms, int stacks, bool refresh)
         {
             var fx = Effects(who);
-            if (fx == null) return;
-            Remove(s, who);     // refresh: one at a time
+            if (fx == null) return null;
             var carrier = new c9i("works", s.Name, s.Icon, s.Bonuses.Select(b => b.Make()).ToArray(), null, s.Description);
             CodeField.SetValue(carrier, s.Code);
             carrier.Duration = (int)Math.Min(int.MaxValue, ms);
             carrier.TimeLeft = ms;
-            if (stacks > 1) carrier.Stacks = stacks;
-            fx.a(carrier, false, false, false);
+            var setMax = MaxStacksProperty.GetSetMethod(true);
+            if (setMax != null) setMax.Invoke(carrier, new object[] { s.MaxStacks });
+            carrier.Stacks = Math.Max(1, stacks);
+            return fx.a(carrier, refresh, false, false);
         }
 
         internal static void Remove(ModStatus s, Character who)
@@ -157,29 +178,20 @@ namespace UnderRailWorks.Internal
                 var who = owner == "player" ? World.Player
                     : (uid is string ? World.Characters.FirstOrDefault(c => c.GameData != null && c.GameData.Uid.ToString() == (string)uid) : null)
                       ?? World.Characters.FirstOrDefault(c => c.Key == owner);
-                if (who != null) Apply(s, who, Convert.ToDouble(e["ms"]), Convert.ToInt32(e["stacks"]));
+                if (who != null) { Remove(s, who); Apply(s, who, Convert.ToDouble(e["ms"]), Convert.ToInt32(e["stacks"]), true); }
             }
         }
 
-        // --- Ticks: els.o() (an owner's combat turn) and els.e(ms) (real time; true when a tick fired) ----------
-        static void TurnTick(els __instance) { try { Tick(__instance); } catch (Exception ex_) { PatchGuard.Failed("ModStatus.TurnTick", ex_); }
-    }
-        static void TimeTick(els __instance, bool __result) { try { if (__result) Tick(__instance); } catch (Exception ex_) { PatchGuard.Failed("ModStatus.TimeTick", ex_); }
-    }
-        static void Tick(els e)
+        // --- Ticks: Works' handler on StatusEffects.Ticked (ProgressHooks raises it) ----------------------------
+        static void Ticked(StatusTick t)
         {
             ModStatus s;
-            if (e.Code == null || !e.Code.StartsWith("mod:", StringComparison.Ordinal) || !Types.TryGetValue(e.Code, out s)) return;
-            var owner = Live().FirstOrDefault(kv => ReferenceEquals(kv.Key, e)).Value;     // a tick is rare (one a turn): a scan is fine
-            var who = owner == null ? null : Combat.OfData(OwnerField.GetValue(owner) as efk);
-            if (who != null) s.Tick(who, e.Stacks);
+            if (t.Character == null || t.Code == null || !t.Code.StartsWith("mod:", StringComparison.Ordinal) || !Types.TryGetValue(t.Code, out s)) return;
+            var was = ModScope.Current; ModScope.Current = s.Mod;     // what OnTick adds is its mod's
+            try { s.Tick(t.Character, t.Stacks); } finally { ModScope.Current = was; }
         }
 
-        internal static void Install(HarmonyLib.Harmony harmony)
-        {
-            Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(ModStatusStore).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
-            harmony.Patch(typeof(els).GetMethod("o", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), postfix: m("TurnTick"));
-            harmony.Patch(typeof(els).GetMethod("e", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(double) }, null), postfix: m("TimeTick"));
-        }
+        // Works' own handler, first, so mods' Ticked handlers see what OnTick did.
+        internal static void Install(HarmonyLib.Harmony harmony) { StatusEffects.Ticked.Add("UnderRailWorks", Ticked, HookOrder.First); }
     }
 }

@@ -649,10 +649,11 @@ public static class Prices
 
 // What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied,
 // stacks capped at the effect's maximum); Refused (a dead character, the effect is on already and can't be refreshed,
-// or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, or not a character).
+// or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, stock or ModStatus, or not a character).
 public enum ApplyResult { Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode }
 
-// A status effect on a character: its code, name, stacks and turns left.
+// A status effect on a character: its code, name, stacks and turns left. Stacks and TurnsLeft can be set while it is
+// on (StatusEffects.Ticked hands one over each tick).
 public sealed class StatusEffect
 {
     internal readonly els Game;
@@ -662,10 +663,21 @@ public sealed class StatusEffect
     public string Code { get { return Game.Code; } }
     // Its shown name (translated if the game has a translation).
     public string Name { get { return Game.LocalizedName ?? Game.Name; } }
-    // How many stacks of it are on.
-    public int Stacks { get { return Game.Stacks; } }
-    // Turns left (a turn is 5 s outside combat); 0 for permanent effects.
-    public double TurnsLeft { get { return Game.Duration == 0 ? 0 : Game.TimeLeft / 5000.0; } }
+    // How many stacks of it are on. Setting it (while it is on the character) changes the count in place, capped to
+    // 1..MaxStacks: the effect recomputes its stack-dependent bonuses (the game's own setter) and the character's stats
+    // are rebuilt with them, as when the game applies it; no StatusEffects.Applying/Applied/Removed run. Nothing once
+    // it is off the character.
+    public int Stacks { get { return Game.Stacks; } set { StatusEdit.SetStacks(Game, owner, value); } }
+    // The most stacks the game lets it have (1: it doesn't stack). A ModStatus has its ModStatus.MaxStacks.
+    public int MaxStacks { get { return Game.MaxStacks; } }
+    // Turns left (a turn is 5 s outside combat); 0 for permanent effects. Setting it (while it is on the character)
+    // sets the time left the game counts down (0 or less: it ends at its next tick); nothing for a permanent effect
+    // or once it is off. The effect's duration (what a stack restarts from when the game drops one) stays.
+    public double TurnsLeft
+    {
+        get { return Game.Duration == 0 ? 0 : Game.TimeLeft / 5000.0; }
+        set { if (Game.Duration != 0 && owner.d().Contains(Game)) Game.TimeLeft = Math.Max(0, value) * 5000.0; }
+    }
     // It has no duration (it stays until removed).
     public bool Permanent { get { return Game.Duration == 0; } }
     // Takes it off the character, as the game removes one (StatusEffects.Removed runs).
@@ -684,6 +696,11 @@ public static class StatusEffects
     public static readonly Hook<Action<StatusChange>> Applied = new Hook<Action<StatusChange>>("StatusEffects.Applied");
     // A status effect came off a character: removed, expired, or replaced by a new application of it (br5.c).
     public static readonly Hook<Action<StatusChange>> Removed = new Hook<Action<StatusChange>>("StatusEffects.Removed");
+    // A status effect on a character ticked, stock or a ModStatus (whose ModStatus.OnTick runs from Works' handler
+    // here): on its owner's combat turn (every effect on it; the game counts its time down first, so a last turn shows
+    // 0 left) and, outside combat, each time its own tick period passes (effects without one don't tick there). The
+    // game's own per-tick effects (damage, healing) have run. StatusTick.Effect can change its stacks and turns left.
+    public static readonly Hook<Action<StatusTick>> Ticked = new Hook<Action<StatusTick>>("StatusEffects.Ticked");
 
     // A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows
     // ("Status.Poison", "Status.PsiBoost", "Status.5"..., or one from Icons.Add).
@@ -697,23 +714,41 @@ public static class StatusEffects
 
     static Dictionary<string, ConstructorInfo> registry;
 
-    // Every status effect code Works can create (built on first use, from the game's effect types).
-    public static IList<string> Codes { get { return Registry.Keys.OrderBy(c => c).ToList(); } }
-    // Works can create an effect with this code (one of Codes; any case).
-    public static bool Exists(string code) { return code != null && Registry.ContainsKey(code); }
+    // Every status effect code Works can create (built on first use, from the game's effect types), then the codes of
+    // the ModStatuses mods added.
+    public static IList<string> Codes { get { return Registry.Keys.OrderBy(c => c).Concat(UnderRailWorks.Internal.ModStatusStore.Types.Keys.OrderBy(c => c, StringComparer.Ordinal)).ToList(); } }
+    // Works can create an effect with this code (one of Codes; a stock code in any case, a ModStatus's exactly).
+    public static bool Exists(string code) { return code != null && (Registry.ContainsKey(code) || UnderRailWorks.Internal.ModStatusStore.Types.ContainsKey(code)); }
 
-    // Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a). turns: its
-    // duration (0: the effect's own). refresh: also re-apply over one already on that the game wouldn't refresh. Only
-    // stock effect types (a ModStatus has its own Apply): they are saved with the character.
-    public static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false)
+    // Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a), with the
+    // effect's own stacks. turns: its duration (0: the effect's own; for a ModStatus, permanent). refresh: also
+    // re-apply over one already on that the game wouldn't refresh. Stock effects are saved with the character; a
+    // ModStatus code works too (see the overload with stacks).
+    public static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false) { return Apply(c, code, turns, 0, refresh); }
+
+    // The same with stacks: the stacks this application brings (0 or less: the effect's own, 1 for a ModStatus). The
+    // game's stacking rules apply: re-applied over one already on (which must be refreshable, or refresh: else
+    // Refused), a stackable effect adds the stacks on to these, capped at its maximum (AppliedAtMaxStacks), and keeps
+    // the longer of the two durations. code may be a ModStatus's
+    // code ("mod:<mod>:<id>"; ModStatus.Code): turns 0 makes it permanent, its stacks are capped at ModStatus.MaxStacks,
+    // and it never reaches the save file (Works keeps it, as for ModStatus.Apply). StatusEffects.Applying can change
+    // or refuse it. UnknownCode: no such code, or not a character. ModStatus.Apply is the intent-level way for a
+    // mod's own status (it replaces the one on instead of stacking).
+    public static ApplyResult Apply(Character c, string code, double turns, int stacks, bool refresh = false)
     {
+        if (c == null || !c.IsCharacter || code == null) return ApplyResult.UnknownCode;
+        ModStatus mod;
+        if (UnderRailWorks.Internal.ModStatusStore.Types.TryGetValue(code, out mod))
+            return Result(UnderRailWorks.Internal.ModStatusStore.Apply(mod, c, Math.Max(0, turns) * 5000.0, Math.Max(1, stacks), refresh));
         ConstructorInfo ctor;
-        if (c == null || !c.IsCharacter || code == null || !Registry.TryGetValue(code, out ctor)) return ApplyResult.UnknownCode;
+        if (!Registry.TryGetValue(code, out ctor)) return ApplyResult.UnknownCode;
         var effect = (els)ctor.Invoke(ctor.GetParameters().Length == 0 ? new object[0] : new object[] { (int)(turns * 5000) });
         if (turns > 0) SetDuration(effect, (int)(turns * 5000));
-        var r = c.Effects.a(effect, refresh, false, false);
-        return r == ea4.a ? ApplyResult.Applied : r == ea4.c ? ApplyResult.AppliedAtMaxStacks : r == ea4.b ? ApplyResult.WeakerThanExisting : ApplyResult.Refused;
+        if (stacks > 0) effect.Stacks = stacks;
+        return Result(c.Effects.a(effect, refresh, false, false));
     }
+
+    internal static ApplyResult Result(ea4? r) { return r == null ? ApplyResult.UnknownCode : r == ea4.a ? ApplyResult.Applied : r == ea4.c ? ApplyResult.AppliedAtMaxStacks : r == ea4.b ? ApplyResult.WeakerThanExisting : ApplyResult.Refused; }
 
     static readonly PropertyInfo DurationProperty = typeof(els).GetProperty("Duration");
     static void SetDuration(els e, int ms) { var set = DurationProperty.GetSetMethod(true); if (set != null) set.Invoke(e, new object[] { ms }); }

@@ -44,7 +44,7 @@ NPC decisions in combat: whom to fight, whether to flee, their actions and turns
 
 ## ApplyResult  _(enum, Hud.cs)_
 
-What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied, stacks capped at the effect's maximum); Refused (a dead character, the effect is on already and can't be refreshed, or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, or not a character).
+What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied, stacks capped at the effect's maximum); Refused (a dead character, the effect is on already and can't be refreshed, or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, stock or ModStatus, or not a character).
 
 Values: `Applied, WeakerThanExisting, AppliedAtMaxStacks, Refused, UnknownCode`
 
@@ -1394,9 +1394,26 @@ Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt, A
 
 Items mods add to loot when it is rolled for a character or a container.
 
-- `static readonly Hook<Action<LootTarget>> Generated` — Loot was just rolled for a container or a character (once per entity per game): add or remove items.
-- `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1)` — When loot is rolled for a character or a container (once each, at its first appearance) and where holds, add count of the item with chance (0..1). where gets the character (null for containers) and the container (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped.
+- `static readonly Hook<Action<LootTarget>> Generated` — Loot was just rolled for a container or a character (once per entity per game): add or remove items in the bag or container (added items skip the durability roll and equipping; Loot.Rolling is before them).
+- `static readonly Hook<Action<LootRoll>> Rolling` — Loot is being rolled for a container or a character (once per entity per game, at its first appearance): the game's table has rolled, and the game is about to give each item durability, equip a character's and put the rest in. Add or remove items in the roll. Works' rules from Loot.Add are added first (Works' handler). Only where the game rolls a loot table (an entity without one has no roll). Loot.Generated runs after.
+- `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1)` — When loot is rolled for a character or a container (once each, at its first appearance) and where holds, add count of the item with chance (0..1). where gets the character (null for containers) and the container (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped. Intent-level: Works' handler on Loot.Rolling adds it (into the bag, not equipped).
 - `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1)` — The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container (rolled at its first appearance, not at its death).
+
+## LootEquip  _(enum, LootStores.cs)_
+
+How a rolled item goes to a character (LootRoll.Add); the game's own modes. Only for characters: a container gets the item in it.
+
+Values: `None, Primary, Secondary, FreeSlot`
+
+## LootRoll  _(class, LootStores.cs)_
+
+Loot rolled for one character or container, before the game puts it in (Loot.Rolling): add or remove items.
+
+- `Character Character { get; }` — The character being rolled for (null: a container).
+- `Container Container { get; }` — The entity's container (null: it has none). When Character is set too, the loot goes into the character's bag.
+- `IList<Item> Items { get; }` — The rolled items, in order (a copy of the list; each item is live: changes reach the bag).
+- `bool Add(string itemPath, int stacks = 1, LootEquip equip = 0)` — Adds a stock item by path to the roll, marked lootable and stealable. The game then gives it durability, as every rolled item, and for a character equips it as equip says. False: unknown path or stacks below 1.
+- `bool Remove(Item item)` — Takes a rolled item out of the roll (one from Items): it never reaches the bag. False: it isn't in the roll.
 
 ## LootTarget  _(class, Containers.cs)_
 
@@ -1667,14 +1684,16 @@ A mod's equipment slot type: what fits, and the item in it on a character.
 A status effect a mod added with StatusEffects.Add: its code, name, icon and bonuses.
 
 - `StatBonus[] Bonuses { get; }` — The stat bonuses it gives while on (empty when none were given); taken when it is applied.
-- `string Code { get; }` — The code the game sees (StatusChange.Code, Character.HasStatusEffect).
+- `string Code { get; }` — The code the game sees (StatusChange.Code, Character.HasStatusEffect, StatusEffects.Apply).
 - `string Description { get; }` — Its description, as given to StatusEffects.Add.
 - `string Icon { get; }` — The icon name given to StatusEffects.Add ("Status.Poison", or one from Icons.Add).
 - `string Id { get; }` — The id the mod gave it in StatusEffects.Add (Code is the game's name for it).
+- `int MaxStacks { get; set; }` — The most stacks it can have on one character (default 1: no stacking). Read when it is applied: the game caps an application's stacks at it, and re-applying it with StatusEffects.Apply adds the stacks up to it.
 - `string Mod { get; }` — The id of the mod that added it.
 - `string Name { get; }` — Its shown name, as given to StatusEffects.Add.
-- `event Action<Character, int> OnTick` — Each turn it is on a character (each owner's turn in combat, every 5 s outside): the character, its stacks.
-- `void Apply(Character who, int turns)` — Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent); applying again replaces the one on (one at a time, 1 stack). Nothing for a non-character; StatusEffects.Applying can refuse it (the one on is taken off first, so a refused re-apply leaves none).
+- `event Action<Character, int> OnTick` — Each turn it is on a character (each owner's turn in combat, every 5 s outside): the character, its stacks. Raised by Works' handler on StatusEffects.Ticked (which has the turns left and can change the effect).
+- `ApplyResult Apply(Character who, int turns)` — Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent) with 1 stack; applying again replaces the one on (one at a time). UnknownCode for a non-character; StatusEffects.Applying can refuse it (the one on is taken off first, so a refused re-apply leaves none: Refused).
+- `ApplyResult Apply(Character who, int turns, int stacks)` — The same with stacks (capped at MaxStacks: AppliedAtMaxStacks). Built on StatusEffects.Apply: the one on is taken off (StatusEffects.Removed runs), then this one applied with refresh.
 - `bool Has(Character who)` — who has it on now.
 - `void Remove(Character who)` — Takes it off who (nothing if it isn't on).
 
@@ -2278,13 +2297,14 @@ Arguments of StatusEffects.Applying (Cancel: not applied), StatusEffects.Applied
 
 ## StatusEffect  _(class, Hud.cs)_
 
-A status effect on a character: its code, name, stacks and turns left.
+A status effect on a character: its code, name, stacks and turns left. Stacks and TurnsLeft can be set while it is on (StatusEffects.Ticked hands one over each tick).
 
 - `string Code { get; }` — Its code (as StatusEffects.Apply and Character.HasStatusEffect take it; "mod:<mod>:<id>" for a ModStatus).
+- `int MaxStacks { get; }` — The most stacks the game lets it have (1: it doesn't stack). A ModStatus has its ModStatus.MaxStacks.
 - `string Name { get; }` — Its shown name (translated if the game has a translation).
 - `bool Permanent { get; }` — It has no duration (it stays until removed).
-- `int Stacks { get; }` — How many stacks of it are on.
-- `double TurnsLeft { get; }` — Turns left (a turn is 5 s outside combat); 0 for permanent effects.
+- `int Stacks { get; set; }` — How many stacks of it are on. Setting it (while it is on the character) changes the count in place, capped to 1..MaxStacks: the effect recomputes its stack-dependent bonuses (the game's own setter) and the character's stats are rebuilt with them, as when the game applies it; no StatusEffects.Applying/Applied/Removed run. Nothing once it is off the character.
+- `double TurnsLeft { get; set; }` — Turns left (a turn is 5 s outside combat); 0 for permanent effects. Setting it (while it is on the character) sets the time left the game counts down (0 or less: it ends at its next tick); nothing for a permanent effect or once it is off. The effect's duration (what a stack restarts from when the game drops one) stays.
 - `void Remove()` — Takes it off the character, as the game removes one (StatusEffects.Removed runs).
 - `string ToString()` — Name, " xN" for stacks, and the turns left rounded up ("Poisoned x2 (3)").
 
@@ -2295,10 +2315,22 @@ Status effects: every code, mods' own effects, and applying one to a character.
 - `static readonly Hook<Action<StatusChange>> Applied` — A status effect was applied (also capped at its maximum stacks); not when refused or kept out by a stronger one.
 - `static readonly Hook<Action<StatusChange>> Applying` — A status effect is about to be applied (br5.a: the game's own and StatusEffects.Apply). Cancel refuses it (Refused); Turns and Stacks change this application.
 - `static readonly Hook<Action<StatusChange>> Removed` — A status effect came off a character: removed, expired, or replaced by a new application of it (br5.c).
-- `static IList<string> Codes { get; }` — Every status effect code Works can create (built on first use, from the game's effect types).
+- `static readonly Hook<Action<StatusTick>> Ticked` — A status effect on a character ticked, stock or a ModStatus (whose ModStatus.OnTick runs from Works' handler here): on its owner's combat turn (every effect on it; the game counts its time down first, so a last turn shows 0 left) and, outside combat, each time its own tick period passes (effects without one don't tick there). The game's own per-tick effects (damage, healing) have run. StatusTick.Effect can change its stacks and turns left.
+- `static IList<string> Codes { get; }` — Every status effect code Works can create (built on first use, from the game's effect types), then the codes of the ModStatuses mods added.
 - `static ModStatus Add(WorksMod mod, string id, string name, string description, string icon, params StatBonus[] bonuses)` — A status effect of the mod's own (ModStatus: its stat bonuses, ticks, removal). icon: an icon name the game knows ("Status.Poison", "Status.PsiBoost", "Status.5"..., or one from Icons.Add).
-- `static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false)` — Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a). turns: its duration (0: the effect's own). refresh: also re-apply over one already on that the game wouldn't refresh. Only stock effect types (a ModStatus has its own Apply): they are saved with the character.
-- `static bool Exists(string code)` — Works can create an effect with this code (one of Codes; any case).
+- `static ApplyResult Apply(Character c, string code, double turns = 0, bool refresh = false)` — Applies a fresh instance of an effect (by code) as the game's own effect application does (br5.a), with the effect's own stacks. turns: its duration (0: the effect's own; for a ModStatus, permanent). refresh: also re-apply over one already on that the game wouldn't refresh. Stock effects are saved with the character; a ModStatus code works too (see the overload with stacks).
+- `static ApplyResult Apply(Character c, string code, double turns, int stacks, bool refresh = false)` — The same with stacks: the stacks this application brings (0 or less: the effect's own, 1 for a ModStatus). The game's stacking rules apply: re-applied over one already on (which must be refreshable, or refresh: else Refused), a stackable effect adds the stacks on to these, capped at its maximum (AppliedAtMaxStacks), and keeps the longer of the two durations. code may be a ModStatus's code ("mod:<mod>:<id>"; ModStatus.Code): turns 0 makes it permanent, its stacks are capped at ModStatus.MaxStacks, and it never reaches the save file (Works keeps it, as for ModStatus.Apply). StatusEffects.Applying can change or refuse it. UnknownCode: no such code, or not a character. ModStatus.Apply is the intent-level way for a mod's own status (it replaces the one on instead of stacking).
+- `static bool Exists(string code)` — Works can create an effect with this code (one of Codes; a stock code in any case, a ModStatus's exactly).
+
+## StatusTick  _(class, Progress.cs)_
+
+Arguments of StatusEffects.Ticked: the effect that ticked, on whom, with its stacks and turns left after the tick.
+
+- `Character Character { get; }` — The character it is on (null if the effects' owner isn't a character in the world).
+- `string Code { get; }` — The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it; "mod:<mod>:<id>" for a ModStatus).
+- `StatusEffect Effect { get; }` — The effect itself: set StatusEffect.Stacks or StatusEffect.TurnsLeft to change it, StatusEffect.Remove to end it.
+- `int Stacks { get; }` — Its stacks at this tick.
+- `double TurnsLeft { get; }` — Its turns left after this tick (a turn is 5 s outside combat; 0 or less: it ends now; 0 for permanent effects).
 
 ## Stealing  _(class, Activities.cs)_
 
@@ -2318,12 +2350,37 @@ Stealth detection: how fast observers notice a sneaking character, and what an o
 - `static Notice Notice(Character observer)` — The observer's view of the player as they stand now, by the rule for a sneaking character (whether or not the player sneaks; walls between aren't checked). Null: no player, the observer is the player, or not characters.
 - `static bool NoticesAt(Character observer, Point tile)` — Whether the observer would gain on the player if the player stood on that tile now, in the light the player stands in now (the game's detection rule with that tile's distance and angle; walls between aren't checked). For drawing where an enemy would notice: one rule check per tile, no search. False also beyond its sight range, with no player, or when the observer is the player.
 
+## StoreRestock  _(class, LootStores.cs)_
+
+A store's file as read for one merchant (Stores.Restocking): its shipments, to add to, remove or change.
+
+- `IList<StoreShipment> Shipments { get; }` — Its shipments now, in the file's order (a copy of the list; each one is live).
+- `string Store { get; }` — The store's name (its file under data/rules/stores, e.g. "bigbret"), as the merchant names it.
+- `StoreShipment Add(string name, string itemPath, int count = 1, bool once = false)` — Adds a shipment with one stock item: name it uniquely (the merchant notes delivered shipments by name, in the save; a stock game ignores a name it doesn't know). once: delivered once per game and kept through restocks (else delivered again at every restock). Null: unknown item path or no name. StoreShipment.AddItem adds more.
+- `bool Remove(StoreShipment shipment)` — Takes a shipment out of this read (nothing is delivered from it). False: it isn't in the list.
+
 ## Stores  _(class, LootStores.cs)_
 
-Items mods add to merchants' stores: once per game, or at every restock.
+Items mods add to merchants' stores: once per game, or at every restock (intent-level, built on Restocking), and the store's shipments themselves (Restocking). Character.SetStock / AddToStock / RemoveFromStock change one merchant's stock now instead (what's on its shelf until its next restock).
 
-- `static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered once per game, kept through restocks; otherwise as AddRestock.
-- `static void AddRestock(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret"; any case). count below 1 counts as 1; an unknown item path is logged and skipped at the restock.
+- `static readonly Hook<Action<StoreRestock>> Restocking` — A store's file was read, for a merchant's stock check or its trade rules (each time: a fresh copy, so a change here lasts for that read). Add, remove or change its shipments; StoreRestock.Store says which store. What is delivered is what the game then picks from these (shipments not yet delivered, conditions met). Works' shipments from AddRestock / AddOnce are in the list already (Works' handler runs first).
+- `static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered once per game, kept through restocks; otherwise as AddRestock (named "works:<mod>:<path>:once").
+- `static void AddRestock(WorksMod mod, string store, string itemPath, int count = 1)` — Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret"; any case). count below 1 counts as 1; an unknown item path is logged and skipped at the restock. A shipment named "works:<mod>:<path>" added from Works' handler on Stores.Restocking.
+
+## StoreShipment  _(class, LootStores.cs)_
+
+One shipment of a store (Stores.Restocking): its name, fixed items, and whether it also rolls random ones.
+
+- `bool ClearsStock { get; }` — Delivering it clears the merchant's old stock first (a restock).
+- `bool HasCondition { get; }` — It is only delivered while a condition holds (the store file's; Works can't read it).
+- `bool HasRandomItems { get; }` — It also rolls items from a loot table when delivered (not listed in Items; RemoveRandomItems drops them).
+- `IList<Item> Items { get; }` — Its fixed items (a copy of the list; the items are the ones delivered). Random items aren't listed: they are rolled when it is delivered (HasRandomItems).
+- `string Name { get; }` — Its name: what the merchant notes as delivered (and what the save keeps).
+- `bool Once { get; set; }` — Delivered once per game and kept through restocks (the game's "unique").
+- `bool AddItem(string itemPath, int count = 1)` — Adds a stock item by path to its fixed items. False: unknown path.
+- `bool RemoveItem(Item item)` — Takes one of its fixed items out (one from Items). False: it isn't there.
+- `void RemoveRandomItems()` — Drops its random items (its loot table) for this read: only the fixed ones are delivered.
+- `string ToString()` — Its name, "(once)", and its fixed items.
 
 ## TalkAs  _(class, TalkAs.cs)_  **Preview**: may change in any Works release
 

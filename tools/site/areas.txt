@@ -21,7 +21,7 @@ Character, Attitude, SpawnSide, Placement, DefenseStats, Resistance, Party, Part
 
 [Stats, progression & effects] Abilities, skills, feats, XP and levels, status effects, special abilities.
 Stats, StatRebuild, StatBonus, Skills, CustomStats, CustomStat, ModBaseAbility, ModSkill, Feats, ModFeat, FeatRequirements
-Progression, XpGain, XpNeeded, LevelPoints, StatusEffects, StatusEffect, StatusChange, ModStatus, ApplyResult
+Progression, XpGain, XpNeeded, LevelPoints, StatusEffects, StatusEffect, StatusChange, StatusTick, ModStatus, ApplyResult
 Abilities, ModAbility, AbilityTarget
 
 [Combat & AI] Turns, hit chance, damage, attacks, death, and how NPCs act.
@@ -38,7 +38,7 @@ EquipAttempt, EquipChange, EquipmentSlots, ModSlot, ItemMoves, ItemMove, ItemSpl
 CraftPlan, CraftAttempt, Crafted, ModRecipe, RecipeSlot
 
 [Containers, loot & trade] Containers, loot, merchants and prices.
-Container, Containers, ContainerOpen, ItemTake, Loot, LootTarget, Stores, Trade, TradeDeal, TradeStart, Prices
+Container, Containers, ContainerOpen, ItemTake, Loot, LootTarget, LootRoll, LootEquip, Stores, StoreRestock, StoreShipment, Trade, TradeDeal, TradeStart, Prices
 BuyPrice, SellPrice
 
 [World, zones & map] Zones and areas, exits, triggers, objects and doors, the player house, the map and camera.

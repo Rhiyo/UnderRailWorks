@@ -36,6 +36,45 @@ public sealed class StatusChange : Cancellable
     // Cancel: Cancellable
 }
 
+// Arguments of StatusEffects.Ticked: the effect that ticked, on whom, with its stacks and turns left after the tick.
+public sealed class StatusTick
+{ internal StatusTick() { }
+    // The character it is on (null if the effects' owner isn't a character in the world).
+    public Character Character { get; internal set; }
+    // The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it; "mod:<mod>:<id>" for a ModStatus).
+    public string Code { get; internal set; }
+    // Its stacks at this tick.
+    public int Stacks { get; internal set; }
+    // Its turns left after this tick (a turn is 5 s outside combat; 0 or less: it ends now; 0 for permanent effects).
+    public double TurnsLeft { get; internal set; }
+    // The effect itself: set StatusEffect.Stacks or StatusEffect.TurnsLeft to change it, StatusEffect.Remove to end it.
+    public StatusEffect Effect { get; internal set; }
+}
+
+// Changing an effect that is on a character in place (StatusEffect.Stacks's setter).
+static class StatusEdit
+{
+    static readonly FieldInfo Owner = typeof(br5).GetField("m_a", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(br5).GetField("a", BindingFlags.Instance | BindingFlags.NonPublic);
+    // efk.a(IEnumerable<d3e>) takes static effects off the character's list, efk.a(IEnumerable<d3e>, object, c6m) puts
+    // them on (both internal: what br5 does when an effect comes off and goes on).
+    static readonly MethodInfo Unregister = typeof(efk).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new[] { typeof(IEnumerable<d3e>) }, null);
+    static readonly MethodInfo Register = typeof(efk).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new[] { typeof(IEnumerable<d3e>), typeof(object), typeof(c6m) }, null);
+
+    // The game's Stacks setter has the effect recompute its stack-dependent static effects (els.c8: it changes them in
+    // place and may add new ones). The character's list holds the old set, so: off, new stacks, on again, rebuild.
+    internal static void SetStacks(els e, br5 owner, int stacks)
+    {
+        int n = Math.Max(1, Math.Min(stacks, Math.Max(1, e.MaxStacks)));
+        if (n == e.Stacks || !owner.d().Contains(e)) return;
+        var data = Owner.GetValue(owner) as efk;
+        if (data == null || Unregister == null || Register == null) { e.Stacks = n; return; }
+        Unregister.Invoke(data, new object[] { e.StaticEffects.ToList() });
+        e.Stacks = n;
+        Register.Invoke(data, new object[] { e.StaticEffects, null, null });
+        data.bl();
+    }
+}
+
 static class ProgressHooks
 {
     static readonly FieldInfo Owner = typeof(br5).GetField("m_a", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(br5).GetField("a", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -46,6 +85,9 @@ static class ProgressHooks
         Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(ProgressHooks).GetMethod(n, any));
         harmony.Patch(typeof(br5).GetMethods(any).First(x => x.Name == "a" && x.ReturnType == typeof(ea4) && x.GetParameters().Length == 4), prefix: m("Applying"), postfix: m("Applied"));
         harmony.Patch(typeof(br5).GetMethod("c", any, null, new[] { typeof(els) }, null), postfix: m("Removed"));     // every removal: removed, expired, replaced
+        // Ticks: els.o() (its owner's combat turn, every effect) and els.e(ms) (real time; true when its tick period passed).
+        harmony.Patch(typeof(els).GetMethod("o", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), postfix: m("TurnTick"));
+        harmony.Patch(typeof(els).GetMethod("e", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(double) }, null), postfix: m("TimeTick"));
         harmony.Patch(typeof(amm).GetMethods(any).First(x => x.Name == "a" && x.DeclaringType == typeof(amm) && x.GetParameters().Length == 1 && x.GetParameters()[0].ParameterType == typeof(cku)), postfix: m("ScreenClosed"));     // amm: every window's close-with-result
     }
 
@@ -83,6 +125,20 @@ static class ProgressHooks
     {
         if (!StatusEffects.Removed.Any || __0 == null) return;
         try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Write("effects: " + ex.Message); }
+    }
+
+    static readonly PropertyInfo Context = typeof(els).GetProperty("Context", BindingFlags.Instance | BindingFlags.NonPublic);
+    static void TurnTick(els __instance) { try { Tick(__instance); } catch (Exception ex_) { PatchGuard.Failed("StatusEffects.TurnTick", ex_); } }
+    static void TimeTick(els __instance, bool __result) { try { if (__result) Tick(__instance); } catch (Exception ex_) { PatchGuard.Failed("StatusEffects.TimeTick", ex_); } }
+    // The owner from the effect's context (ll, set when it was applied: its character data).
+    static void Tick(els e)
+    {
+        if (!StatusEffects.Ticked.Any || e.Code == null) return;
+        var ctx = Context == null ? null : Context.GetValue(e) as ll;
+        var data = ctx == null ? null : ctx.a();
+        if (data == null) return;
+        var t = new StatusTick { Character = Combat.OfData(data), Code = e.Code, Stacks = e.Stacks, TurnsLeft = e.Duration == 0 ? 0 : e.TimeLeft / 5000.0, Effect = new StatusEffect(e, data.StatusEffects) };
+        StatusEffects.Ticked.Run(h => h(t));
     }
 
     // iw.a(result): the character screen closes with cku.a (Accept) or cku.b (Cancel/Close). Accept on the level-up
