@@ -383,6 +383,19 @@ written to the dialog files or the save. `Dialogs.StockLines(name)` lists a dial
 `"dialogPatches"`. Tested: WorksTest (code) and TheProspector (JSON) both added an option to Big Bret's first line;
 the mod line showed, and "@" returned to Bret's stock line with all his options.
 
+Low-level (Nov 30 2026): `DialogPatch.StockLines` (inside the patch function) gives the loaded NPC lines as
+`StockLine` (Name, Text get/set, Options, OptionLines = the lines whose options show after it, the "options holder"
+rule; `InsertOption(index, text, goTo, when, effects)`) and their options as `StockOption` (Name, Text get/set,
+Index get/set = move, `HideWhen` / `GreyWhen(Condition)` ANDed/ORed with the game's own conditions through a
+`WorksCondition` that also calls the stock `dnh.cw`, `Remove`). `AddOption` / `AddOptionGreyed` are built on them:
+after the patch function, each matching line's OptionLines get `InsertOption` at the end, `"@"` still the matched
+line; goTos are linked after the function, so lines may come after the options (one naming nothing is taken out and
+logged). Tested (tools/smoketest/dialogcraft.sh, `interfacing\sgs_medicalcomputer` with Waylon): the empty line after
+"Welcome... Main" with its text changed, "Access patient records" hidden, "Access medical inventory" removed, "Exit"
+moved first and renamed, an inserted option to a patch line whose "@" Back returned to it, a greyed one, AddOption by
+text and on the option-less "Welcome" line (landed on the next line): all as expected in the window
+(Dialogs.LineShown and a screenshot).
+
 ## Containers, loot and locks (Nov 2026)
 
 - `World.Containers` (the zone's `c7j` containers), `Container` (Items, Add stock items, Remove, Position, Searched,
@@ -872,6 +885,14 @@ its own `a(cwp)` / `c(cwp)`); its slots are the game's `cgo(eh0(codes, skill), l
 `ez2.a(path)`. Crafting is the game's own (component slots, skill checks, components used up, ItemCrafted). Tested: 2
 bandages + 1 flare -> a health hypo (5 -> 3, 3 -> 2, ItemCrafted fired), a JSON recipe for a mod item, a save after
 crafting passes the stock loader.
+Low-level (Nov 30 2026): `AddRecipe(mod, id, name, category, Func<RecipeCraft, Item> make, slots)`: `WorksBlueprint.by`
+calls make with the crafter (`Combat.OfData` of the game's efk) and the slot items; the path overload is built on it
+(`Items.Create(Result, Count)`, read at craft time). `Items.Create(path, stacks)`: a free item (`ez2.a`). The crafting
+window's preview (`ahu.h`) builds the result through `cwp.a` -> `by` on every slot change, so make must not change the
+game. Measured: the bag stacks by code (`coh`'s comparer: `Definition.a5()`), so a unique-definition result keeping
+the hypo's code merged into a stock hypo stack; give such results their own code. Tested (dialogcraft.sh): "C1 Tonic"
+(health hypo, unique, own code, value 777, values) crafted from 2 bandages by CraftAs, the same after save + load,
+the save passes the stock loader; the Field Kit (path overload) still crafts.
 
 ## Hunger; Item.Uses (Nov 2026)
 

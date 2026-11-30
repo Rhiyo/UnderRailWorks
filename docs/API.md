@@ -465,7 +465,8 @@ Crafting: every blueprint, the ones the player knows, mods' own recipes, and lea
 - `static IList<Blueprint> All { get; }` — Every blueprint in the game (its blueprint classes; not mods' recipes, see ModRecipes), sorted by name.
 - `static IList<Blueprint> Known { get; }` — The game blueprints the player knows (e3q.d()); empty without a player. Mods' recipes: ModRecipe.Known.
 - `static IList<ModRecipe> ModRecipes { get; }` — Every recipe the mods added (AddRecipe), known or not. A copy.
-- `static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, string result, params RecipeSlot[] slots)` — A new crafting recipe, shown in the crafting window while known (ModRecipe.Known). category: Weapons, Armor, Grenades, Ammo, Medicine, Traps, Devices, Processing (any case; ArgumentException otherwise). result: an item path. slots: its components (RecipeSlot.Item / AnyOf).
+- `static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, Func<RecipeCraft, Item> make, params RecipeSlot[] slots)` — Low-level: a crafting recipe whose result make returns, each time it is crafted: a new item (Items.Create; it may be made unique and edited, Item.MakeUnique) that is in no inventory yet. The game then sets its durability to full, uses up the components and puts it in the crafter's bag, as for its own blueprints. The bag stacks items by Code: an edited result keeping its base's code merges into stacks of the stock item (measured), so give it a code of its own (ItemDefinition.Code) after MakeUnique. Null: nothing is made (as with missing components). make also runs for the crafting window's preview of the result (the window builds the result each time its slots change: read from its code, not seen in game yet), so it must not change the game. Everything else as the overload with an item path; Result is null.
+- `static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, string result, params RecipeSlot[] slots)` — A new crafting recipe, shown in the crafting window while known (ModRecipe.Known). category: Weapons, Armor, Grenades, Ammo, Medicine, Traps, Devices, Processing (any case; ArgumentException otherwise). result: an item path, Count of it per craft. slots: its components (RecipeSlot.Item / AnyOf). Intent-level: built on the overload with a make function (Items.Create(result, Count)).
 - `static void ClearSlots()` **(preview)** — The open crafting window's component slots emptied without giving their items back (a copy whose real crafting was done elsewhere: its slots held copies of what the other game used up).
 - `static string CraftAs(Character who, string blueprintId, IDictionary<string, string> components)` **(preview)** — Crafts for who as the crafting window does for the player: the components (slot name -> a bag item's ItemMoves.KeyOf) taken from who's bag, the blueprint's own result (cwp.a: the product, the skills it needs, what's left of each component), checked against who's skills; then what's left goes back into the bag, the products in, and the game's "crafted" event (erv) for who. Null: crafted; else why not (nothing changed).
 - `static bool Learn(string idOrName)` — The player learns a stock blueprint (by id or name), as reading its blueprint item does. Saved with the game (the stock game knows every stock blueprint). False if there's no such blueprint or no player.
@@ -587,10 +588,11 @@ An NPC line in a mod's conversation, with the player's options or the line that 
 
 ## DialogPatch  _(class, DialogPatches.cs)_
 
-What a mod adds to one of the game's dialogs (Dialogs.Patch): options on its NPC lines and lines of the mod's own.
+What a mod does to one of the game's dialogs (Dialogs.Patch), each time it opens: options added to its NPC lines (AddOption, by text: Works decides where they go), lines of the mod's own, and (low-level, StockLines) any stock line or option changed, hidden, removed, moved or added exactly where the mod says.
 
-- `DialogPatch AddOption(string atLine, string text, string goTo, Condition when = null, params Outcome[] effects)` — An option on every stock NPC line whose text contains atLine, ignoring case (or whose node name is atLine), after the game's own options. The text is as loaded: in the game's language when it runs translated. On a line without options that goes on to lines with them, the option goes on those. when: shown only while it holds.
-- `DialogPatch AddOptionGreyed(string atLine, string text, string goTo, Condition enabledWhen, params Outcome[] effects)` — The same, greyed out unless enabledWhen holds (the game's skill-check look).
+- `IList<StockLine> StockLines { get; }` — Low-level: every NPC line of the stock dialog as it was just loaded (the order Dialogs.StockLines lists their texts), mods' earlier patches included. Changes go into this opening's copy only, never into the dialog's file or a save; the dialog is loaded fresh, and patched again, every time it opens. Valid only inside the patch function.
+- `DialogPatch AddOption(string atLine, string text, string goTo, Condition when = null, params Outcome[] effects)` — An option on every stock NPC line whose text contains atLine, ignoring case (or whose node name is atLine), after the game's own options. The text is as loaded: in the game's language when it runs translated. On a line without options that goes on to lines with them, the option goes on those (StockLine.OptionLines). when: shown only while it holds. Intent-level: built on StockLines / StockLine.InsertOption, applied after the patch function returns.
+- `DialogPatch AddOptionGreyed(string atLine, string text, string goTo, Condition enabledWhen, params Outcome[] effects)` — The same, greyed out unless enabledWhen holds (the game's skill-check look; StockOption.GreyWhen).
 - `DialogBranch Branch(string id)` — A silent choice between lines of the patch, by condition (DialogBuilder.Branch).
 - `DialogLine Line(string id, string text, params Outcome[] effects)` — A line of the mod's own, reached from an added option.
 
@@ -609,7 +611,7 @@ Conversations: mods' own, patches to the game's, and starting one with a charact
 - `static void Patch(WorksMod mod, string dialog, Action<DialogPatch> patch)` — Adds to a stock dialog each time it opens. Several mods may patch the same dialog (in load order).
 - `static bool Start(Character npc, string name)` — Opens the named conversation (a mod's or the game's) between the player and npc now. False: no game, the game refuses (combat, hostile, one already open), a Party rule or Dialogs.Starting stops it, or a mod's dialog fails to build (logged).
 - `static bool StartOwn(Character npc)` **(preview)** — The character's own conversation with the player, now and from where they stand (no walking over first, unlike a click): its dialog as the game's Talk action takes it (j7.fd()), Works' overrides included. False: it has none, or the game refuses (combat, hostile, one already open).
-- `static IList<string> StockLines(string dialog)` — The NPC lines of a stock dialog (in the game's language, as AddOption matches them), for finding where to patch; empty when there is no such dialog. Loads it from disk, mods' patches included.
+- `static IList<string> StockLines(string dialog)` — The NPC lines of a stock dialog (in the game's language, as AddOption matches them), for finding where to patch; empty when there is no such dialog. Loads it from disk, mods' patches included. Inside a patch, DialogPatch.StockLines gives the lines themselves.
 - `static string WriteDescription(string dialog)` — Writes the outline into the game folder (UnderRailWorks-dialog-<name>.txt); returns the file's path, null when there is no such dialog.
 
 ## DialogStart  _(class, Cancellable.cs)_
@@ -1168,6 +1170,7 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static string Add(WorksMod mod, string id, string basePath, Action<ItemDefinition> edit)` — A new kind of item: a copy of basePath's definition, edited, with the code "works.<mod>.<id>". Returns its path ("works\<mod>\<id>") for Inventory.Add, stores, loot and content packs. See the file's header on saves.
 - `static IList<string> All(ItemKind? kind = null)` — Every item path (as Inventory.Add takes them, e.g. "oddities\\abominationbrain"): the game's data, sorted, then the mods' defined ones (Items.Added); optionally only one kind (paths whose definition doesn't load are then left out). A copy: changing it changes nothing.
 - `static string Code(string path)` — The code of the items made from path ("currency.sc" for "currency\\StygianCoin"); null: no such item.
+- `static Item Create(string path, int stacks = 1)` — A new item of path (a stock or mod path, as Inventory.Add takes them), stacks of it, in no inventory yet: for Inventory.Put, Container.Put or a recipe's make function (Crafting.AddRecipe), after editing it if wanted (Item.MakeUnique). Not Items.Add, which defines a new kind of item. Null for an unknown path or stacks below 1.
 - `static string DebugKind(Item item)` **(preview)** — The game's class for an item and its quick-slot flag (for tests).
 - `static ItemDefinition Definition(string path)` — The shared definition of the items made from path (loaded if needed); null if there's no such item. Edits here reach every such item and last until the game closes; use EditDefinition to apply them every start.
 - `static void EditDefinition(WorksMod mod, string path, Action<ItemDefinition> edit)` — Edits path's shared definition whenever the game loads it (and now, if it has). Never saved.
@@ -1632,12 +1635,12 @@ What Mods.Match did: mods switched on and off (names), mods missing here ("id@ve
 A crafting recipe a mod added with Crafting.AddRecipe: its result, category and whether it is known.
 
 - `string Category { get; }` — The crafting category, as the game's enum names it ("Medicine"...).
-- `int Count { get; set; }` — How many of Result one craft makes (the result's stack size; default 1).
+- `int Count { get; set; }` — How many of Result one craft makes (the result's stack size; default 1). Not used when the mod's code makes the result: its item's own Stacks count.
 - `string Id { get; }` — "<mod id>.<id>" (the id given to AddRecipe, prefixed with the mod's).
 - `bool Known { get; set; }` — Known in the current game (per save; KnownByDefault until learned or forgotten).
 - `bool KnownByDefault { get; set; }` — Whether it is known in a game that hasn't learned or forgotten it yet (default true).
 - `string Name { get; }` — The name the crafting window shows.
-- `string Result { get; }` — The item path crafting it makes (as Inventory.Add takes them).
+- `string Result { get; }` — The item path crafting it makes (as Inventory.Add takes them); null when the mod's code makes the result (AddRecipe with a make function).
 - `void Forget()` — Makes it unknown in the current game (saved), as Known = false.
 - `void Learn()` — Makes it known in the current game (saved), as Known = true.
 
@@ -2086,6 +2089,14 @@ ModConfig: a number setting's range, shown as a slider from Min to Max; values r
 - `readonly float Max` — The slider's highest value.
 - `readonly float Min` — The slider's lowest value.
 
+## RecipeCraft  _(class, Recipes.cs)_
+
+One crafting of a mod recipe whose result the mod's code makes (Crafting.AddRecipe with a make function): the recipe, who crafts and the components in its slots.
+
+- `IDictionary<string, Item> Components { get; }` — The items in the recipe's slots, by slot label (empty optional slots left out). The game uses them up after the result is made; read them, don't change or move them.
+- `Character Crafter { get; }` — The character crafting (null if the game names no one Works finds in the zone).
+- `ModRecipe Recipe { get; }` — The recipe being crafted.
+
 ## RecipeSlot  _(class, Recipes.cs)_
 
 A component slot of a mod recipe: one item code or any of several, the skill it needs, optional or not.
@@ -2365,6 +2376,29 @@ Stealth detection: how fast observers notice a sneaking character, and what an o
 - `static Notice Notice(Character observer, Character target)` — The observer's view of any target as it stands now (the player, a companion, another NPC), by the rule for a sneaking character (whether or not the target sneaks; walls between aren't checked; the target's Stealth skill, light and position). Null: no observer or target, the same character, or not characters.
 - `static bool NoticesAt(Character observer, Point tile)` — Whether the observer would gain on the player if the player stood on that tile now: Stealth.NoticesAt(observer, World.Player, tile). False with no player, or as that.
 - `static bool NoticesAt(Character observer, Character target, Point tile)` — Whether the observer would gain on target if the target stood on that tile now, in the light the target stands in now (the game's detection rule with that tile's distance and angle; walls between aren't checked). For drawing where an enemy would notice someone: one rule check per tile, no search. False also beyond its sight range, with no observer or target, or when they are the same character.
+
+## StockLine  _(class, DialogPatches.cs)_
+
+Low-level: an NPC line of a stock dialog being patched (DialogPatch.StockLines), as loaded for this opening. Its options are those the game shows after it.
+
+- `string Name { get; }` — The line's node name in the dialog file (AddOption matches it too; not shown in game).
+- `IList<StockLine> OptionLines { get; }` — The lines whose options the game shows after this one: the line itself when it has options or goes nowhere; otherwise the first lines with options its option-less continuation reaches (through junctions and option-less lines; one per branch). DialogPatch.AddOption puts its options on these: an option on a line that only goes on makes the game show the options instead of going on, so the stock continuation would never show.
+- `IList<StockOption> Options { get; }` — The line's own player options, in the order the game lists them (hidden ones too; a copy). Empty on a line that only goes on (see OptionLines).
+- `string Text { get; set; }` — What the NPC says, as loaded (in the game's language when it runs translated). Setting it changes this opening's copy only. The game's own text codes (variables in braces) still work in a new text.
+- `StockOption InsertOption(int index, string text, string goTo, Condition when = null, params Outcome[] effects)` — A new player option at index among this line's options (0: first; Options.Count or more: last). goTo: one of the patch's lines (DialogPatch.Line, may be written later in the patch), "@" back to this line, "@text" the first stock line whose text contains text, Dialog.End (null) to close; one naming nothing leaves the option out (logged). when: shown only while it holds (null: always). effects run when it is chosen. Goes exactly here (see OptionLines for a line that only goes on).
+- `string ToString()` — The line's text.
+
+## StockOption  _(class, DialogPatches.cs)_
+
+Low-level: a player option of a stock dialog being patched (StockLine.Options, StockLine.InsertOption), on one line. Text and conditions belong to the option itself, so they change it wherever the dialog uses it; Remove and the Index setter change only this line's list.
+
+- `int Index { get; set; }` — Its place among its line's options (0 first), -1 once removed. Setting it moves the option there (past the end: last); a removed option stays removed.
+- `string Name { get; }` — The option's node name in the dialog file.
+- `string Text { get; set; }` — What the player says, as loaded (in the game's language when it runs translated). Setting it changes this opening's copy only.
+- `StockOption GreyWhen(Condition when)` — Greyed out (shown, can't be chosen: the game's failed-check look) while when holds, on top of the game's own greying. Can be called again: each condition greys it.
+- `StockOption HideWhen(Condition when)` — Hidden while when holds, on top of the game's own condition for it (shown only when that holds and when doesn't). Can be called again: each condition hides it.
+- `bool Remove()` — Takes the option off its line. False if it was already off.
+- `string ToString()` — The option's text.
 
 ## StoreRestock  _(class, LootStores.cs)_
 

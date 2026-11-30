@@ -7,6 +7,11 @@
 //   var r = Crafting.AddRecipe(this, "stim", "Field Stim", "Medicine", "consumables\\medicine\\healthhypo",
 //       RecipeSlot.Item("Syringe", "syringe", 20), RecipeSlot.Item("Herb", "cavehopperleg", 10, 2));
 //   r.Known = true;            // or r.Learn() from a quest, a book...
+// Low-level, the mod's code makes the result (any stock item, e.g. one made unique and edited):
+//   Crafting.AddRecipe(this, "tonic", "Strong Tonic", "Medicine", c =>
+//       { var i = Items.Create("consumables\\medicine\\healthhypo"); i.MakeUnique();
+//         i.Definition.Name = "Strong Tonic"; i.Definition.Code = "mymod.strongtonic"; return i; },
+//       RecipeSlot.Item("Syringe", "syringe", 20));
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,10 +44,13 @@ namespace UnderRailWorks
         public string Name { get; internal set; }
         // The crafting category, as the game's enum names it ("Medicine"...).
         public string Category { get; internal set; }
-        // The item path crafting it makes (as Inventory.Add takes them).
+        // The item path crafting it makes (as Inventory.Add takes them); null when the mod's code makes the result
+        // (AddRecipe with a make function).
         public string Result { get; internal set; }
-        // How many of Result one craft makes (the result's stack size; default 1).
+        // How many of Result one craft makes (the result's stack size; default 1). Not used when the mod's code makes the
+        // result: its item's own Stacks count.
         public int Count { get; set; } = 1;
+        internal Func<RecipeCraft, Item> Make;
         // Whether it is known in a game that hasn't learned or forgotten it yet (default true).
         public bool KnownByDefault { get; set; } = true;
         internal RecipeSlot[] Slots;
@@ -60,17 +68,52 @@ namespace UnderRailWorks
         public void Forget() { Known = false; }
     }
 
+    // One crafting of a mod recipe whose result the mod's code makes (Crafting.AddRecipe with a make function): the
+    // recipe, who crafts and the components in its slots.
+    public sealed class RecipeCraft
+    { internal RecipeCraft() { }
+        // The recipe being crafted.
+        public ModRecipe Recipe { get; internal set; }
+        // The character crafting (null if the game names no one Works finds in the zone).
+        public Character Crafter { get; internal set; }
+        // The items in the recipe's slots, by slot label (empty optional slots left out). The game uses them up after the
+        // result is made; read them, don't change or move them.
+        public IDictionary<string, Item> Components { get; internal set; }
+    }
+
     public static partial class Crafting
     {
         internal static readonly List<ModRecipe> Recipes = new List<ModRecipe>();
         // A new crafting recipe, shown in the crafting window while known (ModRecipe.Known). category: Weapons, Armor,
         // Grenades, Ammo, Medicine, Traps, Devices, Processing (any case; ArgumentException otherwise). result: an item
-        // path. slots: its components (RecipeSlot.Item / AnyOf).
+        // path, Count of it per craft. slots: its components (RecipeSlot.Item / AnyOf). Intent-level: built on the
+        // overload with a make function (Items.Create(result, Count)).
         public static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, string result, params RecipeSlot[] slots)
+        {
+            ModRecipe r = null;
+            r = AddRecipe(mod, id, name, category, c =>
+            {
+                var item = Items.Create(r.Result, Math.Max(1, r.Count));
+                if (item == null) Log.Write("recipes: " + r.Id + ": no item " + r.Result);
+                return item;
+            }, slots);
+            r.Result = result;
+            return r;
+        }
+        // Low-level: a crafting recipe whose result make returns, each time it is crafted: a new item (Items.Create; it
+        // may be made unique and edited, Item.MakeUnique) that is in no inventory yet. The game then sets its durability
+        // to full, uses up the components and puts it in the crafter's bag, as for its own blueprints. The bag stacks
+        // items by Code: an edited result keeping its base's code merges into stacks of the stock item (measured), so
+        // give it a code of its own (ItemDefinition.Code) after MakeUnique. Null: nothing is made (as with missing
+        // components). make also runs for the crafting window's preview of the result (the window builds the result
+        // each time its slots change: read from its code, not seen in game yet), so it must not change the game.
+        // Everything else as the overload with an item path; Result is null.
+        public static ModRecipe AddRecipe(WorksMod mod, string id, string name, string category, Func<RecipeCraft, Item> make, params RecipeSlot[] slots)
         {
             BlueprintCategory cat;
             if (!Enum.TryParse(category ?? "", true, out cat)) throw new ArgumentException("unknown recipe category " + category);
-            var r = new ModRecipe { Owner = mod, Id = mod.Id + "." + id, Name = name, Category = cat.ToString(), Result = result, Slots = slots ?? new RecipeSlot[0] };
+            if (make == null) throw new ArgumentNullException("make");
+            var r = new ModRecipe { Owner = mod, Id = mod.Id + "." + id, Name = name, Category = cat.ToString(), Make = make, Slots = slots ?? new RecipeSlot[0] };
             r.Blueprint = WorksBlueprint.Make(r, cat);
             Recipes.Add(r);
             Text.Set("ItemBlueprints", ((cwp)r.Blueprint).TechnicalName, name);
@@ -98,10 +141,17 @@ namespace UnderRailWorks.Internal
         {
             A_2 = null;
             if (!b(A_1)) return null;
-            var item = ez2.a(Recipe.Result);
-            if (item == null) { Log.Write("recipes: " + Recipe.Id + ": no item " + Recipe.Result); return null; }
-            if (Recipe.Count > 1) item.Stacks = Recipe.Count;
-            return item;
+            try
+            {
+                var craft = new RecipeCraft
+                {
+                    Recipe = Recipe, Crafter = Combat.OfData(A_0),
+                    Components = A_1 == null ? new Dictionary<string, Item>() : A_1.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => new Item(kv.Value)),
+                };
+                var item = Recipe.Make(craft);
+                return item == null ? null : item.Game;
+            }
+            catch (Exception ex) { Log.Write("recipes: " + Recipe.Id + "'s result failed: " + ex.Message); return null; }
         }
 
         static Type impl;

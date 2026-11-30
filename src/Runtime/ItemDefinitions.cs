@@ -158,6 +158,18 @@ namespace UnderRailWorks
         // path ("works\<mod>\<id>") for Inventory.Add, stores, loot and content packs. See the file's header on saves.
         public static string Add(WorksMod mod, string id, string basePath, Action<ItemDefinition> edit) { return ItemHooks.Define(mod.Id, id, basePath, edit); }
 
+        // A new item of path (a stock or mod path, as Inventory.Add takes them), stacks of it, in no inventory yet: for
+        // Inventory.Put, Container.Put or a recipe's make function (Crafting.AddRecipe), after editing it if wanted
+        // (Item.MakeUnique). Not Items.Add, which defines a new kind of item. Null for an unknown path or stacks below 1.
+        public static Item Create(string path, int stacks = 1)
+        {
+            if (path == null || stacks < 1) return null;
+            var item = ez2.a(path);
+            if (item == null) return null;
+            item.Stacks = stacks;
+            return new Item(item);
+        }
+
         // Edits every item tooltip as it's built (every window that shows them): edit gets the item and its Tooltip, to
         // add, insert or remove lines.
         public static void EditTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }

@@ -159,6 +159,39 @@ void Recipes()
         RecipeSlot.Item("Bandages", "med.bandage", 10, 2), RecipeSlot.Item("Flare", "flare"));
     r.KnownByDefault = false;
     Quests.Changed.Add(this, (quest, state) => { if (state == QuestState.Completed) r.Learn(); });
+    // Or the mod's code makes the result: here a health hypo of its own that remembers who made it.
+    Crafting.AddRecipe(this, "tonic", "Strong Tonic", "Medicine", c =>
+    {
+        var item = Items.Create("consumables\\medicine\\healthhypo");
+        item.MakeUnique();
+        item.Definition.Name = "Strong Tonic";
+        item.Definition.Code = "cookbook.strongtonic";     // its own code, or it stacks with stock hypos
+        item.SetValue("crafter", c.Crafter == null ? "" : c.Crafter.Name);
+        return item;
+    }, RecipeSlot.Item("Bandages", "med.bandage", 20, 3));
+}
+```
+
+## Dialogs
+
+Patch one of the game's conversations (an option by text, or any line and option directly).
+
+```csharp
+void DialogPatchExample()
+{
+    Dialogs.Patch(this, "characters\\bigbret1", p =>
+    {
+        // Intent-level: an option on the line containing this text, leading to a line of the mod's own.
+        p.AddOption("passed all the tests", "Heard anything odd lately?", "odd");
+        p.Line("odd", "Nothing worth your coin.").Option("Fair enough.", "@");
+        // Low-level: the loaded lines and options themselves (this opening's copy only, never saved).
+        foreach (var line in p.StockLines.Where(l => l.Text.Contains("Bret")))
+        {
+            var options = line.Options;
+            if (options.Count > 1) options[options.Count - 1].Index = 0;                  // the last option first
+            foreach (var o in options.Where(o => o.Text.Contains("discount"))) o.HideWhen(Condition.Flag("bret_angry"));
+        }
+    });
 }
 ```
 

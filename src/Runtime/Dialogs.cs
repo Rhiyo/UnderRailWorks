@@ -356,11 +356,13 @@ public static partial class Dialogs
 // Works' condition and action nodes inside a dialog model (never saved: models aren't).
 sealed class WorksCondition : dnh
 {
-    readonly Condition condition;
-    public WorksCondition(Condition condition) { this.condition = condition; }
+    readonly Func<bq8, bq8, bool> test;
+    public WorksCondition(Condition condition) { test = (c, t) => condition.Test(); }
+    // A test that also reads the game's own condition (StockOption.HideWhen / GreyWhen combine theirs with it).
+    public WorksCondition(Func<bq8, bq8, bool> test) { this.test = test; }
     public override bool cw(bq8 context, bq8 temp)
     {
-        try { return condition.Test(); }
+        try { return test(context, temp); }
         catch (Exception ex) { Log.Write("dialogs: a condition failed: " + ex.Message); return false; }
     }
 }

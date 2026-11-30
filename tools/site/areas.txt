@@ -35,7 +35,7 @@ TrapDisarm, TrapDisarmResult, TrapScore, TrapSpotted, DisarmOutcome
 [Items, equipment & crafting] Items and their definitions, the bag, gear and mod slots, crafting.
 Items, Item, ItemCodes, ItemDefinition, ItemKind, DamageRange, ItemUse, Tooltip, Inventory, Equipment, EquipSlot
 EquipAttempt, EquipChange, EquipmentSlots, ModSlot, ItemMoves, ItemMove, ItemSplit, ItemDrop, Crafting, Blueprint
-CraftPlan, CraftAttempt, Crafted, ModRecipe, RecipeSlot
+CraftPlan, CraftAttempt, Crafted, ModRecipe, RecipeSlot, RecipeCraft
 
 [Containers, loot & trade] Containers, loot, merchants and prices.
 Container, Containers, ContainerOpen, ItemTake, Loot, LootTarget, LootRoll, LootEquip, Stores, StoreRestock, StoreShipment, Trade, TradeDeal, TradeStart, Prices
@@ -46,7 +46,7 @@ World, Area, TileKind, Exit, Exits, Zones, ZoneLeave, Triggers, AreaTrigger, Wor
 PlayerHouse, HouseFloor, HouseRoom, Markers, MapMarker, WorldMap, Camera, Zones.EdgeExit
 
 [Dialogs, quests & text] Conversations, quests, the game's text and translations, messages to the player.
-Dialogs, Dialog, DialogBuilder, DialogLine, DialogBranch, DialogPatch, DialogStart, Condition, Outcome, Quests
+Dialogs, Dialog, DialogBuilder, DialogLine, DialogBranch, DialogPatch, StockLine, StockOption, DialogStart, Condition, Outcome, Quests
 QuestInfo, QuestState, Text, Translations, Notify
 
 [Interface] Building UI in the game's style, the HUD, the game's windows and menus, input.

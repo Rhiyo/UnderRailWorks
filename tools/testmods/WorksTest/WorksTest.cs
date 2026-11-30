@@ -936,6 +936,7 @@ public sealed partial class WorksTest : WorksMod
         glow.OnTick += (who, stacks) => Log.Info("glow tick on " + who.Name + " (" + stacks + ")");
         RollsTest();
         ActorsTest();
+        DialogCraftTest();
         GameEvents.ZoneLoaded.Add(this, (zone, first) =>
         {
             var pp = World.Player.Position; int px = (int)pp.X, py = (int)pp.Y;
