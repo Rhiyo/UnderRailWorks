@@ -10,6 +10,14 @@ members. All of these were fixed on Nov 30 2026.
 rule before it existed are listed in `tools/apidoc/exceptions.txt`. Nothing new goes on that list; take a line off when
 it's fixed (the build says which ones are).
 
+## Built for every modder, not only ours
+
+- **Offer the low-level way as well as the high-level one.** A member doesn't need a user among our own mods: Works
+  is a framework, and what modders build with it is up to them. Pair an intent-level member, which leaves the details
+  to Works and so lets Works change them later, with a low-level one for modders who want control. The intent-level
+  one is built on the low-level one, and the comments say which is which (`EscapeMenu.AddModAction` /
+  `EscapeMenu.AddButton`; Sean, Nov 30 2026).
+
 ## One home per concept
 
 - **Search before adding.** Look in `docs/API.md` (or `build/api-docs.txt`) for the concept, not just the name:
