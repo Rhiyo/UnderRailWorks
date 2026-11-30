@@ -9,8 +9,9 @@
 # ./build.sh install   also patches the local Steam copy.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GAME="$HOME/.local/share/Steam/steamapps/common/Underrail"
-CECIL=/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756/Mono.Cecil.dll
+# Both can be set from outside (GAME: another Steam library or the GOG copy; CECIL: another distro's Mono GAC).
+GAME="${GAME:-$HOME/.local/share/Steam/steamapps/common/Underrail}"
+CECIL="${CECIL:-/usr/lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756/Mono.Cecil.dll}"
 OUT="$HERE/dist/UnderRailWorks"
 DOTNET="${DOTNET:-$HOME/.dotnet10/dotnet}"     # the .NET 10 SDK (for the launcher)
 rm -rf "$HERE/dist" && mkdir -p "$OUT" "$HERE/build"
