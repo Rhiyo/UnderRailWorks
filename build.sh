@@ -145,6 +145,10 @@ mod Lantern "$HERE/build/Mods" "$HERE/examples/Lantern"
 mod Hologram "$HERE/build/Mods" "$HERE/examples/Hologram"
 # WorksTest (test keys, never shipped): into build/Mods.
 mod WorksTest "$HERE/build/Mods" "$HERE/tools/testmods/WorksTest"
+# PassProbe (tools/smoketest/passthrough.sh's probe, never shipped): a plain Harmony mod reading through Works' API.
+mkdir -p "$HERE/build/Mods/PassProbe"
+mcs -nologo -optimize+ -target:library -out:"$HERE/build/Mods/PassProbe/PassProbe.dll" -r:"$HARMONY" -r:"$FNA" -r:"$WORKS" -r:System.Core.dll "$HERE/tools/testmods/PassProbe/PassProbe.cs"
+cp "$HERE/tools/testmods/PassProbe/mod.json" "$HERE/build/Mods/PassProbe/"
 mod HalfBroken "$HERE/build/Mods" "$HERE/tools/testmods/HalfBroken"
 mod NeedsGoneCode "$HERE/build/Mods" "$HERE/tools/testmods/NeedsGoneCode"
 # mod.json "entry" (a plain Harmony mod) and "patcher" (preloader patchers in patchers/, against Works' Mono.Cecil):

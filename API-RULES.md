@@ -93,6 +93,9 @@ it's fixed (the build says which ones are).
 
 ## Before a release
 
+- **`tools/smoketest/passthrough.sh` passes**: with no mods, every Harmony patch is in the reviewed list
+  (`passthrough-patches.txt`, with why it changes nothing) and the game computes the same with and without them.
+
 - **Read the whole API reference**, not only what's new: duplicates, misplaced events, names that clash with others,
   comments that don't match their code. Use a reviewer that didn't write the code (an agent given `docs/API.md` and
   `src/Runtime`, not a list of what changed). Fix what it finds, or record why it stays, in TODO.md.

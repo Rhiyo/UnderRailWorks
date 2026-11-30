@@ -58,6 +58,9 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
 - Read your members in the regenerated `docs/API.md`, as a modder would.
 - A behaviour change: run the test that covers it (the `run-underrail` skill; `tools/smoketest/*.sh`), or add a
   `wt.*` command to WorksTest and a check to a smoke test.
+- A new or changed Harmony patch on the game: it must do nothing while no mod uses its API (return at once while its
+  hook has no handler; Works' own handler added only once a mod uses the intent-level member). List it in
+  `tools/smoketest/passthrough-patches.txt` with the reason, from its code, and run `tools/smoketest/passthrough.sh`.
 - Add an example to the cookbook (`tools/cookbook/Cookbook.cs`) when it's something modders will look for.
 
 ## 6. The docs go with it

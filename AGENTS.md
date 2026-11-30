@@ -529,6 +529,13 @@ the code changed, the bad tile moved by exactly one tile.
   info (default), debug; tests use `Log=debug`); `Log.Error`/`Log.Always` are written whatever it says. It has the
   resolution decisions, display modes, "interface: ..." lines once scaling/insets are active, option changes, errors,
   and the game's own Trace output as `game`. Chatty lines (every few seconds) go to `Log.Debug`.
+- **No mods = the stock game's logic**: `tools/smoketest/passthrough.sh` checks every Harmony patch Works makes
+  against the reviewed list `tools/smoketest/passthrough-patches.txt` (one line per patch: why it's a pass-through
+  with no mods, or the intended change), and runs the same scripted session (tools/testmods/PassProbe: stats, XP per
+  level, item values, a dialog, loot, a restock, status ticks, crafting, with the game's static Randoms seeded per
+  step) twice with the patches and once without (`UNDERRAILWORKS_TEST_NOPATCHES=1`, test copies only: UiHooks.Install
+  makes no patch), comparing the dumps. A new patch fails it until it's listed. Run it before a release and after
+  adding or changing a patch.
 - Other resolutions: `tools/gamescope-test.sh 7680 4320` (8K), `3840 2160`, `2160 3840` (portrait). Compare
   screenshots: 4K and 8K should look identical.
 - Done: 5120x1440 native, 4K and 8K (UI 200%, right-drag fixed), insets (floor clicks, edge clicks, Escape dim),

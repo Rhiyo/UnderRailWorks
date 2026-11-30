@@ -663,6 +663,7 @@ static class UiHooks
 
     internal static void Install()
     {
+        if (PatchInventory.Off) { Log.Write("test: UNDERRAILWORKS_TEST_NOPATCHES=1: Works makes no patches on the game (test copies only)"); return; }
         var harmony = new HarmonyLib.Harmony("UnderRailWorks.Ui");
         Postfix(harmony, typeof(ci3).GetConstructors(), "Hud");
         Postfix(harmony, typeof(a8k).GetConstructors(), "MainMenu");
@@ -741,6 +742,7 @@ static class UiHooks
         UnderRailWorks.MainMenu.Built((a8k)__instance);
         try { ContentPacks.CheckReferences(); } catch (Exception ex) { Log.Warn("content: checking references: " + ex.Message); }     // once, when the game's item data is there
         WorksHealth.Tell();
+        PatchInventory.LogOnce();
         var root = UiElement.Of((euz)__instance);
         if (UiEvents.MainMenuCreated.Any) UiEvents.MainMenuCreated.Run(h => h(root));
     } catch (Exception ex_) { PatchGuard.Failed("Ui.MainMenu", ex_); }

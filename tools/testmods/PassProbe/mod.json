@@ -1,0 +1,2 @@
+{ "id": "PassProbe", "name": "Pass-through probe", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.9",
+  "description": "Test only (tools/smoketest/passthrough.sh): loads a save, dumps what the game computes, with seeded randomness." }
