@@ -64,26 +64,44 @@ public static class SteamBridge
 
     static bool Bool(string command) { return Call(command) == "1"; }
 
-    public static bool InitSteam() { return Native ? SteamHelper_InitSteam() : Bool("InitSteam"); }
+    // The GOG version has no SteamHelper.dll: every Steam call would fail in the helper (DllNotFoundException, which the
+    // stock game also gets and takes as false), and the game retries InitSteam every 5 minutes. Then the Steam calls are
+    // answered false / 0 here, without the helper (which stays for GOG Galaxy), and the log says so once.
+    static bool? steamHelperThere;
+    static bool NoSteam
+    {
+        get
+        {
+            if (steamHelperThere == null)
+            {
+                steamHelperThere = File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SteamHelper.dll"));
+                if (!steamHelperThere.Value) Log.Write("helper: no SteamHelper.dll in the game folder (the GOG version): Steam calls answered false");
+            }
+            return !steamHelperThere.Value;
+        }
+    }
+
+    public static bool InitSteam() { return Native ? SteamHelper_InitSteam() : !NoSteam && Bool("InitSteam"); }
     public static void ShutdownSteam()
     {
         if (Native) { SteamHelper_ShutdownSteam(); return; }
-        Call("ShutdownSteam");
+        if (!NoSteam) Call("ShutdownSteam");
         lock (Gate) { shutDown = true; try { input?.Close(); host?.WaitForExit(2000); } catch { } host = null; }
     }
-    public static bool SetAchievement(string name) { return Native ? SteamHelper_SetAchievement(name) : Bool("SetAchievement " + name); }
-    public static bool ClearAchievement(string name) { return Native ? SteamHelper_ClearAchievement(name) : Bool("ClearAchievement " + name); }
+    public static bool SetAchievement(string name) { return Native ? SteamHelper_SetAchievement(name) : !NoSteam && Bool("SetAchievement " + name); }
+    public static bool ClearAchievement(string name) { return Native ? SteamHelper_ClearAchievement(name) : !NoSteam && Bool("ClearAchievement " + name); }
     public static int IncrementStat(string name)
     {
         if (Native) return SteamHelper_IncrementStat(name);
+        if (NoSteam) return 0;
         int v; return int.TryParse(Call("IncrementStat " + name), out v) ? v : 0;
     }
-    public static bool ResetAllStats(bool achievements) { return Native ? SteamHelper_ResetAllStats(achievements) : Bool("ResetAllStats " + (achievements ? 1 : 0)); }
+    public static bool ResetAllStats(bool achievements) { return Native ? SteamHelper_ResetAllStats(achievements) : !NoSteam && Bool("ResetAllStats " + (achievements ? 1 : 0)); }
     // The game's SteamHelper.dll doesn't have these two (EntryPointNotFound, which the game treats as false); the helper
     // answers "error ...", i.e. false here too.
-    public static bool IsOnSteamDeck() { return Native ? SteamHelper_IsOnSteamDeck() : (onDeck ?? (onDeck = Bool("IsOnSteamDeck")).Value); }
-    public static bool IsRunningOnWine() { return Native ? SteamHelper_IsRunningOnWine() : (onWine ?? (onWine = Bool("IsRunningOnWine")).Value); }
-    public static bool ShowKeyboard(int a, int b, int c, int d) { return Native ? SteamHelper_ShowKeyboard(a, b, c, d) : Bool("ShowKeyboard " + a + " " + b + " " + c + " " + d); }
+    public static bool IsOnSteamDeck() { return Native ? SteamHelper_IsOnSteamDeck() : (onDeck ?? (onDeck = !NoSteam && Bool("IsOnSteamDeck")).Value); }
+    public static bool IsRunningOnWine() { return Native ? SteamHelper_IsRunningOnWine() : (onWine ?? (onWine = !NoSteam && Bool("IsRunningOnWine")).Value); }
+    public static bool ShowKeyboard(int a, int b, int c, int d) { return Native ? SteamHelper_ShowKeyboard(a, b, c, d) : !NoSteam && Bool("ShowKeyboard " + a + " " + b + " " + c + " " + d); }
 
     // The same declarations as the game's (efl).
     [DllImport("SteamHelper.dll", CallingConvention = CallingConvention.Cdecl)] static extern bool SteamHelper_InitSteam();
