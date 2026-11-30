@@ -23,26 +23,29 @@ namespace UnderRailWorks
         internal ScriptCall() { }
         // The script's name, as the data gave it.
         public string Name { get; internal set; }
-        // Who or what started it (the player using an item, the speaker in a dialog), and who or what it acts on (the
-        // target, the trigger's character, the status effect's owner). Either may be null; an object (a door, a console)
-        // comes as a Character whose IsCharacter is false. Item uses pass the user as Target.
+        // Who or what started it (the speaker in a dialog), or null. An object (a door, a console) comes as a Character
+        // whose IsCharacter is false.
         public Character Initiator { get; internal set; }
+        // Who or what it acts on (the trigger's character, the status effect's owner; the player for pexecjoblet), or null.
+        // Which of the two an item use fills isn't checked yet: Subject covers both.
         public Character Target { get; internal set; }
         // The arguments the data gave (an item use's or job's property collection; the game adds "StatusEffect" for a
         // status effect's job). Never null.
         public IDictionary<string, object> Args { get; internal set; }
         // The target, else the initiator: who a script without a target acts on.
         public Character Subject { get { return Target ?? Initiator; } }
-        // An argument as text / a whole number / a number (fallback when it's missing or not a number).
+        // An argument as text (fallback when it's missing).
         public string Text(string key, string fallback = null)
         {
             object v; return Args.TryGetValue(key, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : fallback;
         }
+        // An argument as a whole number (fallback when it's missing or not a number).
         public int Number(string key, int fallback = 0)
         {
             object v; if (!Args.TryGetValue(key, out v) || v == null) return fallback;
             try { return Convert.ToInt32(v, CultureInfo.InvariantCulture); } catch { return fallback; }
         }
+        // An argument as a number (fallback when it's missing or not a number).
         public double Decimal(string key, double fallback = 0)
         {
             object v; if (!Args.TryGetValue(key, out v) || v == null) return fallback;

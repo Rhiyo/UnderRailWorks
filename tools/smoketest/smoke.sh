@@ -77,6 +77,7 @@ wt.rebind U
 works.reload GameText
 wait 2
 wt.text
+wt.script
 works.health
 STEPS
 timeout 100 "$SKILL/launch.sh" --save "$SAVE" 2560 720 >/dev/null 2>&1
@@ -125,6 +126,8 @@ check "damage from a damage handler stops" "recursion: handler ran [1-3] times, 
 check "content: unknown item named"       'WorksTest/content/checks.json: no item "nothing.noSuchItem"'
 check "content: two keys refused"         "checks.json: trigger 2: one condition per object"
 check "Mods.Call widens numbers"          "cross-mod call widened: 2.5, hook emptied twice: ok"
+check "named script: a mod's, run through the game's table" "script WorksTest.Ping: subject player, n=3, added by WorksTest"
+check "named script: the game's and the mods' names, a game script's refused" "scripts: ran True, [0-9]{3,} names, game script .+ refused: the game has a script named"
 check "hook order (first)"                "order: first"
 check "hook order (last)"                 "order: last"
 check "items into the bag"                "item added Stygian Coin x50"

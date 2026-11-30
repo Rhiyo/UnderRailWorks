@@ -83,6 +83,15 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("unaware key: " + World.Player.Name + " pressed the gift key: coins " + ok + ", window " + (w != null));
         });
         Progression.LeveledUp.Add(this, level => Log.Info("unaware: " + World.Player.Name + " reached level " + level));
+        Commands.Add(this, "wt.script", "wt.script: WorksTest.Ping run on the player through the game's script table; a game script's name refused", a =>
+        {
+            var ran = Scripts.Run("WorksTest.Ping", null, World.Player, new System.Collections.Generic.Dictionary<string, object> { { "n", 3 } });
+            var game = Scripts.Names.FirstOrDefault(n => Scripts.AddedBy(n) == null);
+            string refused;
+            try { Scripts.Add(this, game, c => { }); refused = "not refused"; } catch (InvalidOperationException ex) { refused = "refused: " + ex.Message; }
+            Log.Info("scripts: ran " + ran + ", " + Scripts.Names.Count + " names, game script " + game + " " + refused);
+            return "ok";
+        });
         Commands.Add(this, "wt.load", "wt.load <save>: load that save", a => "load: " + SaveGames.Load(a[0]));
         Commands.Add(this, "wt.save", "wt.save <name>: save the game into that folder now", a => { Log.Info("save " + a[0] + ": can save " + SaveGames.CanSave + ", in combat " + Combat.InCombat); return "saved: " + SaveGames.SaveNow(a[0]); });
         Commands.Add(this, "wt.throw", "wt.throw <name> <x> <y>: that character throws its first throwable at a tile", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); var g = c.Inventory.Items.FirstOrDefault(i => i.Code.Contains("frag")); if (g != null) Log.Info("to belt: " + c.Equipment.ToQuickSlot(g)); g = c.Equipment.QuickSlots.FirstOrDefault(i => i != null && i.Code.Contains("frag")) ?? g; var ok = g != null && c.UseAbility(g.AbilityId, g.Id, new Microsoft.Xna.Framework.Point(int.Parse(a[1]), int.Parse(a[2]))); Log.Info("throw " + (g == null ? "none" : g.ToString()) + ": " + ok); return "throw " + ok; });
@@ -200,6 +209,8 @@ public sealed partial class WorksTest : WorksMod
     {
         Me = this;
         DrawProbe();
+        // Named scripts: one of WorksTest's, run through the game's own script table (wt.script); a game script's name is refused.
+        Scripts.Add(this, "WorksTest.Ping", call => Log.Info("script " + call.Name + ": subject " + (call.Subject == null ? "none" : call.Subject.IsPlayer ? "player" : call.Subject.Name) + ", n=" + call.Number("n") + ", added by " + Scripts.AddedBy(call.Name)));
         SettingsPageTest();
         LogTest();
         LowLevelTest();
