@@ -38,7 +38,9 @@ R="$HOME/.cache/underrail-test/runs"; SAVES="$R/cooph, $R/coopj: Documents/My Ga
 left=$(find "$R/cooph" "$R/coopj" -mindepth 1 -type d -name 'coop-*' -path '*/Documents/My Games/Underrail/Saves/*' 2>/dev/null | wc -l)
 found=$(find "$R/cooph" -type d -path '*/Documents/My Games/Underrail/Saves/Co-op Saves/midfight' 2>/dev/null | wc -l)     # a co-op game's save: in Co-op Saves
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; sleep 5
-echo "=== LOAD ===" >> "$HL"
+# The load starts at the line the game logs for coop.stop (the log is held open by the game: a line appended from
+# here is overwritten by its next write).
+LOADED="WorksTest: autorun: coop.stop"
 printf 'coop.stop\nwait 2\nwt.load midfight\n' > "$HA"; sleep 25
 printf 'works.memory Waylon\nwt.near\n' > "$HA"; sleep 3
 for i in 1 2 3 4 5; do h timeout 20 "$SKILL/inp.sh" focus key 0x20 >/dev/null 2>&1; sleep 7; done
@@ -57,9 +59,9 @@ never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $
 never   "... no co-op save left behind (host)"  "$HL" "couldn't delete coop-host"
 never   "... no co-op save left behind (joiner)" "$JL" "couldn't delete coop-join"
 if [ "$found" = 1 ] && [ "$left" = 0 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: co-op saves on disk: $left, test save found: $found (in $SAVES; the test save in Co-op Saves)"; fi
-inorder "the fight goes on after the load"    "=== LOAD ===" "turn: Waylon AP"
-afterward "no turns for the missing player"   "=== LOAD ===" "turn: Mira"
-inorder "the party is the host alone"         "=== LOAD ===" "party ids: asd [0-9a-f-]+; "
+inorder "the fight goes on after the load"    "$LOADED" "turn: Waylon AP"
+afterward "no turns for the missing player"   "$LOADED" "turn: Mira"
+inorder "the party is the host alone"         "$LOADED" "party ids: asd [0-9a-f-]+; "
 check   "nothing failed"                      "$HL" "mods: [0-9]+ game members checked"
 # Test runs never connect to Steam (run-underrail's common.sh; WITH_STEAM=1 only to test Steam itself).
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done

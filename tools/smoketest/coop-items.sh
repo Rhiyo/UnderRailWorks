@@ -71,7 +71,10 @@ printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
 j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 1
 printf 'wt.giveto Mira consumables\\medicine\\bandage 2\n' > "$HA"; sleep 2; printf 'wt.giveto Mira devices\\flare 1\n' > "$HA"; sleep 6
 printf 'wt.bagof Mira\n' > "$HA"; sleep 2
-j "$SKILL/inp.sh" focus move 640 300 key 0x47 sleep 1500 move 145 234 sleep 300 click 145 234 sleep 800 move 118 455 sleep 300 click 118 455 sleep 800 move 168 455 sleep 300 click 168 455 sleep 800 move 369 629 sleep 300 click 369 629 >/dev/null 2>&1; sleep 6
+# The recipe's row found by its name (WorksTest's other Medicine recipes come before it in the list).
+j "$SKILL/inp.sh" focus move 640 300 key 0x47 >/dev/null 2>&1; sleep 2
+KIT=$(found "Works Field Kit" | grep -o ' at [0-9]* [0-9]*' | head -1 | sed 's/ at //'); KIT=${KIT:-145 234}
+j "$SKILL/inp.sh" focus move $KIT sleep 300 click $KIT sleep 800 move 118 455 sleep 300 click 118 455 sleep 800 move 168 455 sleep 300 click 168 455 sleep 800 move 369 629 sleep 300 click 369 629 >/dev/null 2>&1; sleep 6
 j "$SKILL/inp.sh" focus key 0x47 >/dev/null 2>&1; sleep 8
 printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
 # Players' status effects reach the joiner too (their own and the host's).
