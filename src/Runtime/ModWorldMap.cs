@@ -2,7 +2,7 @@
 // (data\Maps\World\SouthUnderrail.world: a locale per zone, by id); travelling to a zone it doesn't list fails
 // ("Zone transition failed."). Every mod's data\Maps\World\*.world (except SouthUnderrail.world, which the data overlay
 // already replaces whole) is merged in when the game loads the map: a locale with the id of one already there replaces
-// it, so a later mod in the load order wins. Read once, when the game starts or loads (d6f.q), as the game reads its own.
+// it, so a later mod in the load order wins (files laid in with DataOverlay.Add count too). Read once, when the game starts or loads (d6f.q), as the game reads its own.
 // Campaigns made with klowd92's campaign editor bring their zones in such a file (Maps\World\campaign.world).
 using System;
 using System.Collections.Generic;
@@ -29,25 +29,22 @@ static class ModWorldMap
         if (__result == null) return;
         var locales = (List<bfc>)List.GetValue(__result);
         int added = 0, replaced = 0;
-        foreach (var root in DataOverlayFiles.Roots)
+        // Every mod's *.world file under data\Maps\World (a data folder's or DataOverlay.Add's), in load order.
+        foreach (var e in DataOverlayFiles.AllUnder("Maps\\World", ".world"))
         {
-            var dir = Path.Combine(root.Value, "Maps", "World");
-            if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.GetFiles(dir, "*.world").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            string mod = e[0], file = e[2];
+            if (string.Equals(Path.GetFileName(e[1]), "SouthUnderrail.world", StringComparison.OrdinalIgnoreCase)) continue;
+            dse map;
+            try { map = eoq.DeserializeFromBinaryFileCompressed<dse>(file, dds.a(), tryToRetrieveDataModelVersion: true); }
+            catch (Exception ex) { Log.Write("world map: " + mod + ": " + Path.GetFileName(file) + " unreadable: " + ex.Message); continue; }
+            if (map == null) continue;
+            foreach (var l in (List<bfc>)List.GetValue(map))
             {
-                if (string.Equals(Path.GetFileName(file), "SouthUnderrail.world", StringComparison.OrdinalIgnoreCase)) continue;
-                dse map;
-                try { map = eoq.DeserializeFromBinaryFileCompressed<dse>(file, dds.a(), tryToRetrieveDataModelVersion: true); }
-                catch (Exception ex) { Log.Write("world map: " + root.Key + ": " + Path.GetFileName(file) + " unreadable: " + ex.Message); continue; }
-                if (map == null) continue;
-                foreach (var l in (List<bfc>)List.GetValue(map))
-                {
-                    if (l == null || l.Id == null) continue;
-                    int at = locales.FindIndex(x => x != null && string.Equals(x.Id, l.Id, StringComparison.OrdinalIgnoreCase));
-                    if (at >= 0) { locales[at] = l; replaced++; } else { locales.Add(l); added++; }
-                }
-                Log.Write("world map: " + root.Key + ": " + Path.GetFileName(file));
+                if (l == null || l.Id == null) continue;
+                int at = locales.FindIndex(x => x != null && string.Equals(x.Id, l.Id, StringComparison.OrdinalIgnoreCase));
+                if (at >= 0) { locales[at] = l; replaced++; } else { locales.Add(l); added++; }
             }
+            Log.Write("world map: " + mod + ": " + Path.GetFileName(e[1]));
         }
         if (added + replaced > 0) Log.Write("world map: " + added + " zone(s) added, " + replaced + " replaced by mods");
     } catch (Exception ex_) { PatchGuard.Failed("ModWorldMap.Loaded", ex_); }

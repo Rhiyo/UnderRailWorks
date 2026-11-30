@@ -8,7 +8,8 @@
 //
 // Translations (tModLoader's .hjson, SMAPI's i18n folder): Mods/<mod>/i18n/<language>.json, flat "key": "text"
 // ({0}, {1} for arguments). The language is the game's (English is "english"; others are their Localization folder
-// names); missing keys fall back to english.json, then to the key. Mod.T("key", args).
+// names); missing keys fall back to english.json, then to the key. Mod.T("key", args). Another mod can translate it:
+// Mods/<translator>/i18n/<mod id>/<language>.json, or Translations.AddFor from code.
 //
 // APIs between mods (SMAPI's GetApi, tModLoader's Mod.Call): a mod publishes an object (Mods.Provide) that others get
 // by mod id (Mods.Api<T>, by an interface both compile against, or Mods.Call(id, name, args) without a shared DLL),
@@ -31,6 +32,9 @@ namespace UnderRailWorks
         static readonly Dictionary<string, SaveData> stores = new Dictionary<string, SaveData>(StringComparer.OrdinalIgnoreCase);
         // The mod's data for the current game (the same object every call; WorksMod.SaveData is the same).
         public static SaveData Of(WorksMod mod) { return Store(mod.Id); }
+        // Another mod's data for the current game, by its id (installed or not: a save keeps the sections of mods that
+        // aren't here): to read what it saved. Changes made through it are saved as that mod's.
+        public static SaveData Of(string modId) { if (string.IsNullOrEmpty(modId)) throw new ArgumentException("no mod id", "modId"); return Store(modId); }
         // The mod's data about the player character: saved with the game like SaveData, and carried into an exported
         // character (a side file next to the .char) and back into the game that imports it.
         public static SaveData CharacterOf(WorksMod mod) { return Store(CharacterFiles.Prefix + mod.Id); }
@@ -110,20 +114,83 @@ namespace UnderRailWorks
         public Version WrittenBy { get { string v; return SaveFiles.Versions.TryGetValue(mod, out v) ? ModInfo.ParseVersion(v) : null; } }
     }
 
-    // The game's language, which mods' own texts (WorksMod.T, from i18n/<language>.json) follow.
+    // Mods' texts in the player's language: the game's language, a mod's text by key (WorksMod.T is built on
+    // Translations.Text), and translations of one mod shipped by another.
     public static class Translations
     {
         // The game's language: "english", or its Localization folder name (e.g. "srpski").
         public static string Language { get { var l = ActiveField.GetValue(null) as evo; return l == null || string.IsNullOrEmpty(l.a) ? "english" : l.a.ToLowerInvariant(); } }
         static readonly System.Reflection.FieldInfo ActiveField = typeof(aji).GetField("a");     // aji.a: the active localization (a field/method name clash)
 
-        static readonly Dictionary<string, Dictionary<string, string>> loaded = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
-        internal static void Forget() { loaded.Clear(); }
+        static readonly Dictionary<string, Dictionary<string, string>> loaded = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);     // file -> its table
+        sealed class Added { public string Translator, Mod, Language, File; }
+        static readonly List<Added> added = new List<Added>();
+        static readonly Dictionary<string, List<string>> sources = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);     // "mod|language" -> files, first asked first
+        // Files read again, translators looked up again (works.reload, mods switched).
+        internal static void Forget() { lock (loaded) { loaded.Clear(); sources.Clear(); } }
+        // A mod reloaded or switched off: the translations it added go.
+        internal static void Forget(string translator) { lock (loaded) { added.RemoveAll(x => x.Translator.Equals(translator, StringComparison.OrdinalIgnoreCase)); sources.Clear(); } }
         static readonly HashSet<string> warned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // A mod's text for key in one language, or null when there is none (the low-level way; WorksMod.T is the
+        // intent-level one, with its fall-backs). modId: the mod whose text it is, installed or not; language: as
+        // Translations.Language names them ("english", the game's Localization folder names). Looked up, the first
+        // that has the key wins: files added for the mod with Translations.AddFor (the latest first), then other mods'
+        // i18n/<modId>/<language>.json (translation-only mods; the latest in the load order first), then the mod's own
+        // i18n/<language>.json. Each file is read once (works.reload reads them again).
+        public static string Text(string modId, string language, string key)
+        {
+            if (string.IsNullOrEmpty(modId) || string.IsNullOrEmpty(language) || key == null) return null;
+            foreach (var file in Sources(modId, language))
+            {
+                var v = Lookup(file, key);
+                if (v != null) return v;
+            }
+            return null;
+        }
+
+        // Adds translator's file (a flat JSON "key": "text" table, as i18n/<language>.json; a path relative to the
+        // translator's folder) as modId's texts in language: so a mod can translate another (or itself into a language
+        // it doesn't ship). Without code, a mod's i18n/<modId>/<language>.json files are found the same way. Its keys
+        // win over the translated mod's own file (Translations.Text). Gone when the translator is reloaded or switched
+        // off. Throws ArgumentException for an empty modId or language, or a file outside the translator's folder; a
+        // missing file is logged.
+        public static void AddFor(WorksMod translator, string modId, string language, string file)
+        {
+            if (translator == null) throw new ArgumentNullException("translator");
+            if (string.IsNullOrEmpty(modId)) throw new ArgumentException("no mod id", "modId");
+            if (string.IsNullOrEmpty(language)) throw new ArgumentException("no language", "language");
+            var path = ModFiles.Resolve(translator, file, "translation of " + modId + " (" + language + ")");
+            lock (loaded) { added.Add(new Added { Translator = translator.Id, Mod = modId, Language = language.ToLowerInvariant(), File = path }); sources.Clear(); }
+            Log.Write("i18n: " + translator.Id + " translates " + modId + " into " + language + " (" + file + ")");
+        }
+
+        static List<string> Sources(string modId, string language)
+        {
+            var k = modId + "|" + language;
+            lock (loaded)
+            {
+                List<string> list;
+                if (sources.TryGetValue(k, out list)) return list;
+                list = new List<string>();
+                for (int i = added.Count - 1; i >= 0; i--)
+                    if (added[i].Mod.Equals(modId, StringComparison.OrdinalIgnoreCase) && added[i].Language.Equals(language, StringComparison.OrdinalIgnoreCase)) list.Add(added[i].File);
+                foreach (var m in ModLoader.Mods.Where(m => m.Loaded && !m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase)).OrderByDescending(m => m.LoadIndex))
+                {
+                    var f = Path.Combine(m.Folder, "i18n", modId, language + ".json");
+                    if (File.Exists(f)) list.Add(f);
+                }
+                var own = ModLoader.Find(modId);
+                if (own != null) list.Add(Path.Combine(own.Folder, "i18n", language + ".json"));
+                sources[k] = list;
+                return list;
+            }
+        }
+
+        // WorksMod.T: the player's language, else english.json (or en.json), else the key; then the arguments.
         internal static string Get(WorksMod mod, string key, params object[] args)
         {
-            string text = Lookup(mod.Info.Folder, Language, key) ?? Lookup(mod.Info.Folder, "english", key) ?? Lookup(mod.Info.Folder, "en", key);
+            string text = Text(mod.Id, Language, key) ?? Text(mod.Id, "english", key) ?? Text(mod.Id, "en", key);
             if (text == null)
             {
                 if (warned.Add(mod.Id) && Directory.Exists(Path.Combine(mod.Info.Folder, "i18n")))
@@ -134,23 +201,25 @@ namespace UnderRailWorks
             try { return string.Format(CultureInfo.InvariantCulture, text, args); } catch (FormatException) { return text; }
         }
 
-        static string Lookup(string folder, string language, string key)
+        static string Lookup(string file, string key)
         {
-            var file = Path.Combine(folder, "i18n", language + ".json");
             Dictionary<string, string> table;
-            if (!loaded.TryGetValue(file, out table))
+            lock (loaded)
             {
-                table = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (File.Exists(file))
+                if (!loaded.TryGetValue(file, out table))
                 {
-                    try
+                    table = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (File.Exists(file))
                     {
-                        var d = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>;
-                        if (d != null) foreach (var kv in d) table[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
+                        try
+                        {
+                            var d = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>;
+                            if (d != null) foreach (var kv in d) table[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
+                        }
+                        catch (Exception ex) { Log.Write("i18n: " + file + ": " + ex.Message); }
                     }
-                    catch (Exception ex) { Log.Write("i18n: " + file + ": " + ex.Message); }
+                    loaded[file] = table;
                 }
-                loaded[file] = table;
             }
             string v;
             return table.TryGetValue(key, out v) ? v : null;
@@ -263,7 +332,8 @@ namespace UnderRailWorks
         // stay as they are. A mod here at another version is left as it is and listed as missing. Before anything
         // changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching
         // twice keeps the player's own set; null: no backup); RestoreProfile switches back to it. In a game nothing
-        // changes (Failed says why).
+        // changes (Failed says why). Built on ModLoader.SaveProfile / SwitchOff / SwitchOn (mods switched with another
+        // because of a requirement are listed too).
         [Preview("multiplayer: built for Co-op so far")]
         public static ModMatch Match(IEnumerable<string> theirs, string backupProfile)
         {
@@ -276,60 +346,45 @@ namespace UnderRailWorks
                 int at = x.LastIndexOf('@');
                 want[at < 0 ? x : x.Substring(0, at)] = at < 0 ? "" : x.Substring(at + 1);
             }
-            if (backupProfile != null && !ModLoader.Profiles().Contains(ModLoader.ProfileName(backupProfile) ?? "", StringComparer.OrdinalIgnoreCase))
-                ModLoader.SaveProfile(backupProfile, ModLoader.Mods.Select(m => new KeyValuePair<string, bool>(m.Id, m.Loaded)), ModLoader.Mods.Where(m => m.Loaded).OrderBy(m => m.LoadIndex).Select(m => m.Id).ToList());
+            if (backupProfile != null && !ModLoader.HasProfile(backupProfile)) ModLoader.SaveProfile(backupProfile);
             foreach (var m in ModLoader.Mods.Where(m => m.Loaded && !m.ClientOnly && !want.ContainsKey(m.Id)).ToList())
             {
                 if (!m.Loaded) continue;     // went with a mod switched off before it
-                var e = ModReloader.SwitchOff(m);
+                var also = new List<string>();
+                var e = ModLoader.SwitchOff(m.Id, also);
                 if (e != null) r.failed.Add(m.Name + ": " + e); else r.off.Add(m.Name);
+                foreach (var x in also) r.off.Add(ModLoader.Find(x).Name);
             }
             foreach (var kv in want)
             {
                 var m = ModLoader.Find(kv.Key);
                 if (m == null || (kv.Value.Length > 0 && !LoadWarning.SameVersion(m.VersionText, kv.Value))) { r.missing.Add(kv.Key + "@" + kv.Value); continue; }
                 if (m.Loaded) continue;
-                var e = ModReloader.SwitchOn(m);
+                var also = new List<string>();
+                var e = ModLoader.SwitchOn(m.Id, also);
+                foreach (var x in also) r.on.Add(ModLoader.Find(x).Name);
                 if (e != null) r.failed.Add(m.Name + ": " + e); else r.on.Add(m.Name);
             }
-            if (r.on.Count + r.off.Count > 0) ModManager.MenuChanged();
             Log.Write("mods: matched another player's mods: on " + string.Join(", ", r.on.ToArray()) + "; off " + string.Join(", ", r.off.ToArray()) + "; missing " + string.Join(", ", r.missing.ToArray()) + (r.failed.Count > 0 ? "; failed " + string.Join("; ", r.failed.ToArray()) : ""));
             return r;
         }
 
-        // On the main menu: the mods switched to that profile now (each mod it names on or off as it says, then its
-        // order), and the profile deleted: going back after Match. False: in a game, no such profile, or a mod couldn't
-        // switch (the profile is kept then).
+        // On the main menu: going back after Match: the profile applied (ModLoader.ApplyProfile: each mod it names
+        // switched on or off as it says, then its order) and, when every switch was made, deleted (ModLoader.DeleteProfile).
+        // False: in a game, no such profile, or a mod couldn't switch (the profile is kept then).
         [Preview("multiplayer: built for Co-op so far")]
         public static bool RestoreProfile(string name)
         {
-            if (Hud.Exists) return false;
-            var p = ModLoader.ReadProfile(name);
-            if (p == null) return false;
-            bool ok = true, changed = false;
-            foreach (var kv in p.Value.Key.Where(kv => !kv.Value))
-            {
-                var m = ModLoader.Find(kv.Key);
-                if (m == null || !m.Loaded) continue;
-                if (ModReloader.SwitchOff(m) != null) ok = false; else changed = true;
-            }
-            var order = p.Value.Value;
-            foreach (var kv in p.Value.Key.Where(kv => kv.Value).OrderBy(kv => { int i = order.IndexOf(kv.Key); return i < 0 ? int.MaxValue : i; }))
-            {
-                var m = ModLoader.Find(kv.Key);
-                if (m == null || m.Loaded) continue;
-                if (ModReloader.SwitchOn(m) != null) ok = false; else changed = true;
-            }
-            ModLoader.SetPlayerOrder(order.Count > 0 ? order : null);
-            if (changed) ModManager.MenuChanged();
-            if (ok) ModLoader.DeleteProfile(name);
-            Log.Write("mods: profile " + name + " restored" + (ok ? "" : " (some mods couldn't switch)"));
-            return ok;
+            if (Hud.Exists || !ModLoader.HasProfile(name)) return false;
+            var failed = ModLoader.ApplyProfile(name);
+            if (failed == null) ModLoader.DeleteProfile(name);
+            Log.Write("mods: profile " + name + " restored" + (failed == null ? "" : " (some mods couldn't switch)"));
+            return failed == null;
         }
 
-        // A saved profile of that name exists (Mods screen -> Profiles).
-        [Preview("multiplayer: built for Co-op so far")]
-        public static bool HasProfile(string name) { return ModLoader.Profiles().Contains(ModLoader.ProfileName(name) ?? "", StringComparer.OrdinalIgnoreCase); }
+        // Moved: ModLoader.HasProfile (profiles live on ModLoader with the rest of the mod list).
+        [Obsolete("Moved: ModLoader.HasProfile")]
+        public static bool HasProfile(string name) { return ModLoader.HasProfile(name); }
     }
 
     // What Mods.Match did: mods switched on and off (names), mods missing here ("id@version": not installed, or another
@@ -355,7 +410,8 @@ namespace UnderRailWorks
     // save data.
     public abstract partial class WorksMod
     {
-        // This mod's text in the player's language (i18n/<language>.json).
+        // This mod's text in the player's language (i18n/<language>.json, or a translation another mod added), else
+        // English, else the key itself; args fill {0}, {1}... The intent-level way, built on Translations.Text.
         public string T(string key, params object[] args) { return Translations.Get(this, key, args); }
         // This mod's structured data for the current game.
         public SaveData SaveData { get { return SaveData.Of(this); } }

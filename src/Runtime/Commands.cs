@@ -35,6 +35,14 @@ namespace UnderRailWorks
         }
         internal static void Forget(string mod) { foreach (var k in all.Where(kv => kv.Value.Mod == mod).Select(kv => kv.Key).ToList()) all.Remove(k); }
 
+        // Every console command Works and the mods added (what the "works" command lists), sorted by name. Not the
+        // game's own commands.
+        public static IList<ConsoleCommand> All { get { return all.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c => new ConsoleCommand { Name = c.Name, Help = c.Help, Mod = c.Mod }).ToList(); } }
+
+        // Before any console line runs (typed in the console, or Commands.Execute): Cancel stops it (nothing runs),
+        // and a handler may change Line to run another line instead (a mod's command or the game's own).
+        public static readonly Hook<Action<ConsoleLine>> Running = new Hook<Action<ConsoleLine>>("Commands.Running");
+
         // Opens the game's console (as its ` key does; in game only).
         public static void OpenConsole() { var hud = Hud.Current; if (hud != null) hud.k(); }
         // Closes the game's console (in game only; nothing happens when it isn't open or there's no game).
@@ -47,13 +55,26 @@ namespace UnderRailWorks
         // Runs a console line from code: a mod's or Works' command, else the game's own (e.g. "playerGiveXp 100").
         public static void Execute(string line)
         {
-            if (Run(line)) return;
+            if (Run(ref line)) return;
+            executing = true;     // the game's own: Running already ran for this line
             try { var c = typeof(bdg).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).First(m => m.Name == "c" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(string)); c.Invoke(null, new object[] { line }); }
             catch (Exception ex) { Log.Write("console: " + line + ": " + ex.Message); }
+            finally { executing = false; }
         }
+        [ThreadStatic] static bool executing;
 
-        internal static bool Run(string line)
+        // A console line: Running's handlers, then a mod's or Works' command. True: done here (cancelled, or a command
+        // of ours ran); false: the game's own runs it (line as the handlers left it).
+        internal static bool Run(ref string line)
         {
+            if (executing) return false;
+            if (Running.Any)
+            {
+                var e = new ConsoleLine { Line = line };
+                Running.Run(h => h(e));
+                if (e.Cancel) { Log.Write("console: " + line + ": cancelled by a Commands.Running handler"); return true; }
+                if (e.Line != line) { Log.Write("console: " + line + ": changed to " + e.Line + " by a Commands.Running handler"); line = e.Line ?? ""; }
+            }
             var words = Split(line);
             Command c;
             if (words.Count == 0 || !all.TryGetValue(words[0], out c)) return false;
@@ -79,7 +100,7 @@ namespace UnderRailWorks
 
         internal static void Builtins()
         {
-            Add("UnderRailWorks", "works", "works: every console command Works and the mods added", a => string.Join("\n", all.Values.OrderBy(x => x.Name).Select(x => "[cmd]" + x.Name + "[/cmd]  " + x.Help + "  (" + x.Mod + ")")));
+            Add("UnderRailWorks", "works", "works: every console command Works and the mods added", a => string.Join("\n", All.Select(x => "[cmd]" + x.Name + "[/cmd]  " + x.Help + "  (" + x.Mod + ")")));
             Add("UnderRailWorks", "works.give", "works.give <item path> [count]: into the player's bag", a =>
             {
                 if (a.Length == 0) return "[error]works.give <item path> [count]";
@@ -233,9 +254,9 @@ namespace UnderRailWorks
                 if (a.Length < 2 || (a[0] != "on" && a[0] != "off")) return "works.mod on|off <mod id>";
                 var m = ModLoader.Find(a[1]);
                 if (m == null) return "[error]no mod " + a[1];
-                var also = new List<ModInfo>();
-                var r = a[0] == "on" ? ModReloader.SwitchOn(m, also) : ModReloader.SwitchOff(m, also);
-                return r != null ? "[error]" + m.Id + ": " + r : m.Id + " switched " + a[0] + (also.Count > 0 ? ", with " + string.Join(", ", also.Select(x => x.Id).ToArray()) : "");
+                var also = new List<string>();
+                var r = a[0] == "on" ? ModLoader.SwitchOn(m.Id, also) : ModLoader.SwitchOff(m.Id, also);
+                return r != null ? "[error]" + m.Id + ": " + r : m.Id + " switched " + a[0] + (also.Count > 0 ? ", with " + string.Join(", ", also.ToArray()) : "");
             });
             Add("UnderRailWorks", "works.drawtrace", "works.drawtrace [frames]: the next frames of the world step by step (every layer, who coloured, routed or drew it, post-processing) into drawtrace.txt", a => DrawTrace.Start(a.Length > 0 ? int.Parse(a[0]) : 1));
             Add("UnderRailWorks", "works.drawstats", "works.drawstats: what mods' drawing did since the last call (layers coloured, routed and drawn by mods, tile marks)", a => WorldDraw.Stats());
@@ -381,11 +402,36 @@ namespace UnderRailWorks
     }
 }
 
+namespace UnderRailWorks
+{
+    // A console command Works or a mod added (Commands.All).
+    public sealed class ConsoleCommand
+    {
+        internal ConsoleCommand() { }
+        // Its name, the line's first word (names ignore case).
+        public string Name { get; internal set; }
+        // The help line it was added with (what the "works" command lists).
+        public string Help { get; internal set; }
+        // The id of the mod that added it ("UnderRailWorks" for Works' own).
+        public string Mod { get; internal set; }
+    }
+
+    // Arguments of Commands.Running: a console line about to run (Cancel: nothing runs).
+    public sealed class ConsoleLine : Cancellable
+    {
+        internal ConsoleLine() { }
+        // The line as typed or passed to Commands.Execute; set it to run another line instead.
+        public string Line { get; set; }
+        // Commands.Running: true stops the line (no command runs, nothing is printed).
+        // Cancel: Cancellable
+    }
+}
+
 namespace UnderRailWorks.Internal
 {
     static class CommandHooks
     {
-        static bool Line(string __0) { try { return !Commands.Run(__0); } catch { return true; } }
+        static bool Line(ref string __0) { try { return !Commands.Run(ref __0); } catch { return true; } }
 
         internal static void Install(HarmonyLib.Harmony harmony)
         {

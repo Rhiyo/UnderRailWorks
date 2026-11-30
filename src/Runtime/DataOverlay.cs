@@ -2,7 +2,9 @@
 // Mods\<mod>\data\<path> instead when a loaded mod has it (the last in the load order wins, as for everything else);
 // folders the game scans list mods' added files too. So a mod replaces or adds the game's own files (items, characters,
 // stores, dialogs, maps, textures, sounds, fragments, localization) without touching the game folder, and switching
-// the mod off brings the game's files back.
+// the mod off brings the game's files back. Each folder is a set of per-file entries; DataOverlay.Add lays one file
+// from anywhere in a mod's folder over one game path the same way. Files are found when the folders are taken in (at
+// start, and when mods are switched): a file put into a data folder while the game runs counts after that.
 // How: the game reads data through a few .NET calls (File.OpenRead, File.Exists, File.ReadAll*, StreamReader(path),
 // Directory.Exists / GetFiles / GetDirectories). At start-up Works finds every game method that calls them (Cecil, on
 // the patched exe) and rewrites those calls to the ones below (Harmony transpilers); textures and sounds go through
@@ -21,7 +23,11 @@ using Mono.Cecil.Cil;
 
 namespace UnderRailWorks
 {
-    // Mods' data folders laid over the game's: which file a game data path is read from, and which mod serves it.
+    // Mods' data files laid over the game's: which file a game data path is read from, which mod serves it, and adding
+    // one file from code. Each mod's data folder is a set of per-file entries (one per file in it); DataOverlay.Add puts
+    // a single file in. Only what the game reads from now on follows a change: what it has already read and keeps
+    // (item and character definitions, most data read at its start, textures in its cache) stays as it was until a
+    // restart.
     public static class DataOverlay
     {
         // The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game
@@ -29,6 +35,39 @@ namespace UnderRailWorks
         public static string Resolve(string path) { string mod; return Internal.DataOverlayFiles.Map(path, out mod); }
         // The id of the mod that serves it (null: the game's own file, or a path outside the data folder).
         public static string ServedBy(string path) { string mod; Internal.DataOverlayFiles.Map(path, out mod); return mod; }
+
+        // The low-level way to lay a mod's file over one game data path (the data folder is the intent-level way: every
+        // file in Mods/<mod>/data/ is added as if by this). gamePath: relative to the game's data folder, e.g.
+        // "rules\\something.xml" ('/' works too), an existing game file to replace or a new one (folders the game
+        // scans then list it). file: any file in the mod's folder (relative to it). The same rules as the folder: the
+        // last mod in the load order wins, and within one mod a file added here wins over its data folder's. It lasts
+        // while the mod runs (gone when it is reloaded or switched off). Files the game has already read and cached
+        // don't change: add it in Load, before the game reads its data, for those. Throws ArgumentException for an
+        // empty, rooted or ".." gamePath, or a file outside the mod's folder; a missing file is logged.
+        public static void Add(WorksMod mod, string gamePath, string file)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            Internal.DataOverlayFiles.Add(mod.Id, gamePath, Internal.ModFiles.Resolve(mod, file, "data file " + gamePath));
+        }
+
+        // Every game data path a mod serves now, one entry per path (the mod that wins it), sorted by path.
+        public static IList<OverlayFile> Files { get { return Internal.DataOverlayFiles.Winners(); } }
+        // The loaded mods' data folders in use (mod id, full path), in load order.
+        public static IList<KeyValuePair<string, string>> Folders { get { return Internal.DataOverlayFiles.Roots; } }
+    }
+
+    // One file laid over the game's data (DataOverlay.Files).
+    public sealed class OverlayFile
+    {
+        internal OverlayFile() { }
+        // The mod that serves it.
+        public string Mod { get; internal set; }
+        // Its game data path, relative to the game's data folder (as DataOverlay.Add takes it).
+        public string GamePath { get; internal set; }
+        // The mod's file the game reads instead (full path).
+        public string File { get; internal set; }
+        // True: from the mod's data folder; false: added with DataOverlay.Add.
+        public bool FromFolder { get; internal set; }
     }
 }
 
@@ -37,32 +76,43 @@ namespace UnderRailWorks.Internal
     // The calls the game's code is rewritten to. Public: the rewritten game code calls them.
     public static class DataOverlayFiles
     {
-        sealed class Layer { public string Mod, Root; }
-        static List<Layer> layers = new List<Layer>();     // load order: the last wins
+        sealed class Entry { public string Mod, Rel, File; public bool Folder; }
+        static List<KeyValuePair<string, string>> roots = new List<KeyValuePair<string, string>>();     // mods' data folders, load order
+        static List<Entry> folderEntries = new List<Entry>();     // every file in those folders
+        static readonly List<Entry> added = new List<Entry>();     // DataOverlay.Add
+        // Rebuilt on every change (and replaced whole, so a reader on another thread sees one or the other):
+        static Dictionary<string, Entry> files = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);     // rel -> the winner
+        static List<Entry> ordered = new List<Entry>();     // every entry, load order (later wins), folder before added
+        static HashSet<string> dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // every folder (rel) holding an entry, and their parents
         // Each mod's data folder (mod id, full path), in load order.
-        internal static IList<KeyValuePair<string, string>> Roots { get { return layers.Select(l => new KeyValuePair<string, string>(l.Mod, l.Root)).ToList(); } }
+        internal static IList<KeyValuePair<string, string>> Roots { get { return roots.ToList(); } }
         static string gameData;
         static readonly StringComparison Ci = StringComparison.OrdinalIgnoreCase;
         internal static int Served;
         static readonly HashSet<string> told = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         static string GameData { get { return gameData ?? (gameData = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data")).TrimEnd('\\', '/')); } }
+        static string Norm(string rel) { return rel.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar); }
 
-        // The mods (load order) whose data folders count; reports files two mods both have.
+        // The mods (load order) whose data folders count: each file in them becomes an entry; reports files two mods
+        // both have.
         internal static void Use(IEnumerable<ModInfo> mods)
         {
-            var list = new List<Layer>();
+            var list = new List<KeyValuePair<string, string>>();
+            var entries = new List<Entry>();
             var owner = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in mods)
             {
                 var root = Path.Combine(m.Folder, "data");
                 if (!Directory.Exists(root)) continue;
-                list.Add(new Layer { Mod = m.Id, Root = Path.GetFullPath(root).TrimEnd('\\', '/') });
-                int files = 0, replacing = 0;
+                root = Path.GetFullPath(root).TrimEnd('\\', '/');
+                list.Add(new KeyValuePair<string, string>(m.Id, root));
+                int count = 0, replacing = 0;
                 foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
                 {
-                    var rel = f.Substring(root.Length).TrimStart('\\', '/');
-                    files++;
+                    var rel = Norm(f.Substring(root.Length));
+                    count++;
+                    entries.Add(new Entry { Mod = m.Id, Rel = rel, File = f, Folder = true });
                     if (File.Exists(Path.Combine(GameData, rel))) replacing++;
                     string before;
                     if (owner.TryGetValue(rel, out before))
@@ -72,20 +122,77 @@ namespace UnderRailWorks.Internal
                     }
                     owner[rel] = m.Id;
                 }
-                Log.Write("data: " + m.Id + " lays " + files + " file(s) over the game's data (" + replacing + " replacing the game's, " + (files - replacing) + " new)");
+                Log.Write("data: " + m.Id + " lays " + count + " file(s) over the game's data (" + replacing + " replacing the game's, " + (count - replacing) + " new)");
             }
-            layers = list;
+            lock (added) { roots = list; folderEntries = entries; Rebuild(); }
+        }
+
+        // DataOverlay.Add (file: already resolved inside the mod's folder).
+        internal static void Add(string mod, string gamePath, string file)
+        {
+            if (string.IsNullOrWhiteSpace(gamePath)) throw new ArgumentException("data file: no game path");
+            var rel = Norm(gamePath.Trim());
+            if (rel.Length == 0 || Path.IsPathRooted(gamePath) || rel.Split(Path.DirectorySeparatorChar).Any(p => p == ".." || p == "."))
+                throw new ArgumentException("data file: " + gamePath + ": a path relative to the game's data folder");
+            lock (added)
+            {
+                added.RemoveAll(e => e.Rel.Equals(rel, Ci) && e.Mod.Equals(mod, Ci));
+                added.Add(new Entry { Mod = mod, Rel = rel, File = file });
+                Rebuild();
+            }
+            Log.Write("data: " + mod + " lays " + file + " over data\\" + rel);
+        }
+
+        // A mod reloaded, switched off or failed: the files it added go (its data folder goes with Use).
+        internal static void Forget(string mod)
+        {
+            lock (added) { if (added.RemoveAll(e => e.Mod.Equals(mod, Ci)) > 0) Rebuild(); }
+        }
+
+        // Ranks by load order (LoadIndex; a mod still loading, -1, after the others), folder entries before added ones.
+        static void Rebuild()
+        {
+            var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Func<string, int> at = id =>
+            {
+                int r;
+                if (rank.TryGetValue(id, out r)) return r;
+                var m = ModLoader.Find(id);
+                rank[id] = r = m == null || m.LoadIndex < 0 ? int.MaxValue / 2 : m.LoadIndex;
+                return r;
+            };
+            var all = folderEntries.Concat(added).Select((e, i) => new { e, i }).OrderBy(x => at(x.e.Mod)).ThenBy(x => x.e.Folder ? 0 : 1).ThenBy(x => x.i).Select(x => x.e).ToList();
+            var win = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in all)
+            {
+                win[e.Rel] = e;
+                for (var d = Path.GetDirectoryName(e.Rel); !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d)) folders.Add(d);
+            }
+            ordered = all; files = win; dirs = folders;
+        }
+
+        internal static IList<OverlayFile> Winners()
+        {
+            return files.Values.OrderBy(e => e.Rel, StringComparer.OrdinalIgnoreCase).Select(e => new OverlayFile { Mod = e.Mod, GamePath = e.Rel, File = e.File, FromFolder = e.Folder }).ToList();
+        }
+        // Every entry in that folder (rel) with that extension, in load order, all of them (not only the winners), as
+        // { mod id, rel, file }: for data that merges every mod's file (the world map).
+        internal static IList<string[]> AllUnder(string relFolder, string extension)
+        {
+            var dir = Norm(relFolder);
+            return ordered.Where(e => string.Equals(Path.GetDirectoryName(e.Rel), dir, Ci) && e.Rel.EndsWith(extension, Ci)).Select(e => new[] { e.Mod, e.Rel, e.File }).ToList();
         }
 
         // The relative path under the game's data folder, or null.
         static string Relative(string path)
         {
-            if (string.IsNullOrEmpty(path) || layers.Count == 0) return null;
+            if (string.IsNullOrEmpty(path) || files.Count == 0) return null;
             string full;
             try { full = Path.GetFullPath(path); } catch { return null; }
             var root = GameData;
             if (full.Length <= root.Length || !full.StartsWith(root, Ci) || (full[root.Length] != '\\' && full[root.Length] != '/')) return null;
-            return full.Substring(root.Length + 1);
+            return Norm(full.Substring(root.Length + 1));
         }
 
         internal static string Map(string path, out string mod)
@@ -93,18 +200,12 @@ namespace UnderRailWorks.Internal
             mod = null;
             var rel = Relative(path);
             if (rel == null) return path;
-            for (int i = layers.Count - 1; i >= 0; i--)
-            {
-                var candidate = Path.Combine(layers[i].Root, rel);
-                if (File.Exists(candidate))
-                {
-                    mod = layers[i].Mod;
-                    lock (told) if (told.Add(rel)) Log.Write("data: data\\" + rel + " from " + mod);
-                    Served++;
-                    return candidate;
-                }
-            }
-            return path;
+            Entry e;
+            if (!files.TryGetValue(rel, out e) || !File.Exists(e.File)) return path;
+            mod = e.Mod;
+            lock (told) if (told.Add(rel)) Log.Write("data: data\\" + rel + " from " + mod);
+            Served++;
+            return e.File;
         }
         static string Map(string path) { string mod; return Map(path, out mod); }
 
@@ -133,7 +234,7 @@ namespace UnderRailWorks.Internal
         {
             if (Directory.Exists(path)) return true;
             var rel = Relative(path);
-            return rel != null && layers.Any(l => Directory.Exists(Path.Combine(l.Root, rel)));
+            return rel != null && dirs.Contains(rel);
         }
         public static string[] GetFiles(string path) { return GetFiles(path, "*", SearchOption.TopDirectoryOnly); }
         public static string[] GetFiles(string path, string pattern) { return GetFiles(path, pattern, SearchOption.TopDirectoryOnly); }
@@ -145,15 +246,12 @@ namespace UnderRailWorks.Internal
             var own = Directory.Exists(path) ? Directory.GetFiles(path, pattern, option) : new string[0];
             var seen = new HashSet<string>(own.Select(f => Tail(f, path)), StringComparer.OrdinalIgnoreCase);
             var added = new List<string>();
-            foreach (var l in layers)
+            var match = Pattern(pattern);
+            foreach (var e in ordered)
             {
-                var dir = Path.Combine(l.Root, rel);
-                if (!Directory.Exists(dir)) continue;
-                foreach (var f in Directory.GetFiles(dir, pattern, option))
-                {
-                    var tail = Tail(f, dir);
-                    if (seen.Add(tail)) added.Add(Path.Combine(path, tail));
-                }
+                var tail = Under(e.Rel, rel, option);
+                if (tail == null || !match(Path.GetFileName(tail))) continue;
+                if (seen.Add(tail)) added.Add(Path.Combine(path, tail));
             }
             return added.Count == 0 ? own : own.Concat(added).ToArray();
         }
@@ -166,13 +264,28 @@ namespace UnderRailWorks.Internal
             var own = Directory.Exists(path) ? Directory.GetDirectories(path, pattern, option) : new string[0];
             var seen = new HashSet<string>(own.Select(f => Tail(f, path)), StringComparer.OrdinalIgnoreCase);
             var added = new List<string>();
-            foreach (var l in layers)
+            var match = Pattern(pattern);
+            foreach (var d in dirs.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
             {
-                var dir = Path.Combine(l.Root, rel);
-                if (!Directory.Exists(dir)) continue;
-                foreach (var d in Directory.GetDirectories(dir, pattern, option)) { var tail = Tail(d, dir); if (seen.Add(tail)) added.Add(Path.Combine(path, tail)); }
+                var tail = Under(d, rel, option);
+                if (tail == null || !match(Path.GetFileName(tail))) continue;
+                if (seen.Add(tail)) added.Add(Path.Combine(path, tail));
             }
             return added.Count == 0 ? own : own.Concat(added).ToArray();
+        }
+        // item's path below folder (both rel), or null: not below it, or deeper than one level for TopDirectoryOnly.
+        static string Under(string item, string folder, SearchOption option)
+        {
+            if (item.Length <= folder.Length + 1 || !item.StartsWith(folder, Ci) || item[folder.Length] != Path.DirectorySeparatorChar) return null;
+            var tail = item.Substring(folder.Length + 1);
+            return option == SearchOption.TopDirectoryOnly && tail.IndexOf(Path.DirectorySeparatorChar) >= 0 ? null : tail;
+        }
+        // A file name pattern as Directory.GetFiles takes it ('*' any run, '?' one character; "*.*" anything).
+        static Func<string, bool> Pattern(string pattern)
+        {
+            if (string.IsNullOrEmpty(pattern) || pattern == "*" || pattern == "*.*") return n => true;
+            var rx = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return n => rx.IsMatch(n);
         }
         static string Tail(string full, string dir) { return full.Substring(dir.TrimEnd('\\', '/').Length).TrimStart('\\', '/'); }
 
@@ -264,7 +377,7 @@ namespace UnderRailWorks.Internal
 
         static bool OpenContent(Microsoft.Xna.Framework.Content.ContentManager __instance, string assetName, ref Stream __result)
         {
-            if (layers.Count == 0) return true;
+            if (files.Count == 0) return true;
             var path = Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, __instance.RootDirectory ?? ""), assetName + ".xnb");
             string mod; var mapped = Map(path, out mod);
             if (mod == null) return true;

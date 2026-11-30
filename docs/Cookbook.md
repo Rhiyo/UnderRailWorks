@@ -341,6 +341,29 @@ Typed in the game's console (`), also callable with Commands.Execute.
 void ConsoleExample()
 {
     Commands.Add(this, "kills", "kills: hostiles killed in this game", args => "kills: " + SaveData.Get<double>("kills"));
+    // Every line before it runs (typed or Commands.Execute): refuse one, or run another line instead.
+    Commands.Running.Add(this, line =>
+    {
+        if (line.Line.StartsWith("playerGiveXp", StringComparison.OrdinalIgnoreCase) && Hud.Exists) line.Cancel = true;
+        else if (line.Line == "k") line.Line = "kills";
+    });
+}
+```
+
+## Files, icons and translations
+
+One game data file from the mod's folder, an icon cut from a texture, another mod translated.
+
+```csharp
+void FilesExample()
+{
+    // One file laid over the game's data (as if it sat in Mods/<mod>/data/); add it in Load, before the game reads it.
+    DataOverlay.Add(this, "rules/items/works/mytool.item", "items/mytool.item");
+    // An icon from part of a texture (here one of the game's, as it draws it now), shown for an item code.
+    var atlas = Assets.Game("Icons\\armors");
+    if (atlas != null) Icons.SetItemIconName(this, "myArmor", Icons.Add(this, "myArmor", atlas, new Rectangle(0, 0, 33, 33)));
+    // Another mod's texts in a language it doesn't ship (no code needed: i18n/<mod id>/<language>.json does the same).
+    Translations.AddFor(this, "SomeMod", "srpski", "translations/somemod-srpski.json");
 }
 ```
 

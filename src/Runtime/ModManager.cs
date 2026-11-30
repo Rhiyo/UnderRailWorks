@@ -386,12 +386,12 @@ static class ModManager
     {
         var p = ModLoader.ReadProfile(name);
         if (p == null) return;
-        foreach (var kv in p.Value.Key)
+        foreach (var kv in p.Switches)
         {
             var m = ModLoader.Find(kv.Key);
             if (m != null && Wants(m) != kv.Value) { want[m] = kv.Value; messages[m] = "Switched " + (kv.Value ? "on" : "off") + " by the profile \"" + name + "\"."; }
         }
-        var wanted = p.Value.Value ?? new List<string>();
+        var wanted = p.Order.ToList();
         Func<ModInfo, int> rank = m => { int r = wanted.FindIndex(id => id.Equals(m.Id, StringComparison.OrdinalIgnoreCase)); return r < 0 ? int.MaxValue : r; };
         order = ModLoader.Mods.Where(Wants).OrderBy(rank).ThenBy(m => m.Loaded ? m.LoadIndex : int.MaxValue).ToList();
         orderChanged = wanted.Count > 0; automatic = false; profile = name;

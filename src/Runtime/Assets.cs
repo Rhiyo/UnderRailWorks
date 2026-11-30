@@ -46,8 +46,16 @@ namespace UnderRailWorks
         // never unloaded by the game's cache.
         public static void Replace(WorksMod mod, string gameAsset, Texture2D texture) { AssetStore.Replace(mod.Id, gameAsset, texture); }
 
-        // Writes one of the game's textures to a PNG (to edit for a replacement or a texture pack; folders made as
-        // needed). False if it isn't a texture, it can't be loaded or written (logged), or the graphics aren't up.
+        // The texture the game draws for gameAsset now (its name under data, without the extension, as Replace takes
+        // it): asked from the game's resource cache as the game asks, so a mod's replacement (Replace, a texture pack,
+        // a data folder's .xnb) comes back, not the original. Loads it into the cache if it isn't there yet. Null if it
+        // isn't a texture, can't be loaded (logged), or the game's services aren't up yet. The game owns it: don't
+        // dispose or change it (copy it to draw on it).
+        public static Texture2D Game(string gameAsset) { return AssetStore.Game(gameAsset); }
+
+        // Writes the texture the game draws for gameAsset (Assets.Game: a mod's replacement if there is one) to a PNG,
+        // un-premultiplied (to edit for a replacement or a texture pack; folders made as needed). False if it isn't a
+        // texture, it can't be loaded or written (logged), or the graphics aren't up.
         public static bool Export(string gameAsset, string pngFile) { return AssetStore.Export(gameAsset, pngFile); }
 
         // What the game's resource cache holds now, by name (to find the texture behind something on screen); empty
@@ -59,7 +67,7 @@ namespace UnderRailWorks
         public static IList<string> GameTextures { get { return AssetStore.GameNames().ToList(); } }
     }
 
-    // Icons from pictures in a mod's folder: new icon names, and item icons by item code.
+    // Icons: new icon names from pictures or textures, the game's icons replaced, and item icons by item code.
     public static class Icons
     {
         // A new icon name ("works:<mod>:<id>") for a picture in the mod's folder (drawn scaled into the icon's square):
@@ -71,10 +79,40 @@ namespace UnderRailWorks
             AssetStore.Icon(name, ModFiles.Resolve(mod, file, "icon " + id));
             return name;
         }
+        // A new icon name ("works:<mod>:<id>") for a texture the mod has (made or loaded itself, or one of the game's
+        // from Assets.Game): source, the part of it to show (null: all of it), drawn scaled into the icon's square.
+        // The texture is used as given (not premultiplied). Throws ArgumentNullException for no texture.
+        public static string Add(WorksMod mod, string id, Texture2D texture, Rectangle? source = null)
+        {
+            if (texture == null) throw new ArgumentNullException("texture");
+            var name = "works:" + mod.Id + ":" + id;
+            AssetStore.Icon(name, texture, source ?? new Rectangle(0, 0, texture.Width, texture.Height));
+            return name;
+        }
+
+        // The game draws the picture wherever it asks for the icon gameIconName by name: an item atlas cell
+        // ("armors.12", as an item definition names its icon), a feat's ("Feat.<key>"; Feats.SetIcon is built on this)
+        // and other icons the game looks up by name. file: a picture in the mod's folder, drawn scaled into the
+        // icon's square. Gone when the mod is reloaded or switched off. Throws ArgumentException for no file or one
+        // outside the mod's folder; a missing file is logged.
+        public static void Replace(WorksMod mod, string gameIconName, string file)
+        {
+            if (string.IsNullOrEmpty(gameIconName)) throw new ArgumentException("no icon name", "gameIconName");
+            AssetStore.IconAlias(mod.Id, gameIconName, ModFiles.Resolve(mod, file, "icon " + gameIconName));
+        }
 
         // Items with this code show the picture as their icon (inventory, quick slots, trade, containers, tooltips).
-        // Throws as Add.
-        public static void SetItemIcon(WorksMod mod, string itemCode, string file) { AssetStore.ItemIcon(itemCode, Add(mod, "item." + itemCode, file)); }
+        // The intent-level way, built on Icons.Add and SetItemIconName. Throws as Add.
+        public static void SetItemIcon(WorksMod mod, string itemCode, string file) { SetItemIconName(mod, itemCode, Add(mod, "item." + itemCode, file)); }
+        // Items with this code show the icon of that name (the low-level way): one Icons.Add made (from a file or a
+        // texture), or one of the game's ("armors.12", as another item definition names it). Saves keep the item's own
+        // icon name (a quick slot holding it records the item definition's own name, not this one). Gone when the mod is reloaded or switched off.
+        public static void SetItemIconName(WorksMod mod, string itemCode, string iconName)
+        {
+            if (string.IsNullOrEmpty(itemCode)) throw new ArgumentException("no item code", "itemCode");
+            if (string.IsNullOrEmpty(iconName)) throw new ArgumentException("no icon name", "iconName");
+            AssetStore.ItemIcon(itemCode, iconName, mod.Id);
+        }
     }
 
     // The main menu: mods' buttons and pages on it, and its background picture.
@@ -199,12 +237,23 @@ namespace UnderRailWorks.Internal
             return s;
         }
 
+        internal static Texture2D Game(string name)
+        {
+            if (Device == null) return null;
+            Apply();     // a replacement made this frame is in the cache first
+            var r = dr3.a();
+            if (r == null) return null;
+            try { return r.GetResource<Texture2D>(Norm(name)); }
+            catch (Exception ex) { Log.Write("assets: " + name + ": " + ex.Message); return null; }
+        }
+
         internal static bool Export(string name, string png)
         {
             if (Device == null) return false;
             try
             {
-                var t = content.Load<Texture2D>(Norm(name));
+                var t = Game(name);
+                if (t == null) return false;
                 // Content textures are premultiplied; a PNG for editing shouldn't be.
                 var px = new Color[t.Width * t.Height];
                 t.GetData(px);
@@ -285,15 +334,19 @@ namespace UnderRailWorks.Internal
         static bool Unloading(object __0) { var t = __0 == null ? null : entryObject.GetValue(__0) as Texture2D; return t == null || !ours.Contains(t); }
 
         // --- Icons ---------------------------------------------------------------------------------------------------
-        internal static void Icon(string name, string file) { iconFiles[name] = file; icons.Remove(name); }
-        // A game icon name (e.g. "Feat.<key>") answered with a mod's picture.
-        internal static void IconAlias(string name, string file) { iconFiles[name] = file; icons.Remove(name); aliases.Add(name); }
-        static readonly HashSet<string> aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        internal static void Icon(string name, string file) { iconFiles[name] = file; iconTextures.Remove(name); icons.Remove(name); }
+        // An icon from a texture: the part of it to show.
+        internal static void Icon(string name, Texture2D texture, Rectangle source) { iconTextures[name] = new KeyValuePair<Texture2D, Rectangle>(texture, source); iconFiles.Remove(name); icons.Remove(name); }
+        static readonly Dictionary<string, KeyValuePair<Texture2D, Rectangle>> iconTextures = new Dictionary<string, KeyValuePair<Texture2D, Rectangle>>(StringComparer.OrdinalIgnoreCase);
+        // A game icon name (e.g. "Feat.<key>", "armors.12") answered with a mod's picture (Icons.Replace).
+        internal static void IconAlias(string mod, string name, string file) { iconFiles[name] = file; iconTextures.Remove(name); icons.Remove(name); aliases[name] = mod; }
+        static readonly Dictionary<string, string> aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);     // name -> mod
+        static bool Ours(string name) { return name.StartsWith("works:", StringComparison.Ordinal) || aliases.ContainsKey(name); }
         static readonly Dictionary<string, string> itemIconOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        internal static void ItemIcon(string code, string icon) { itemIcons[code] = icon; itemIconOwners[code] = ModScope.Current; }
+        internal static void ItemIcon(string code, string icon, string mod) { itemIcons[code] = icon; itemIconOwners[code] = mod; }
 
         // A mod switched off or reloaded: its texture replacements go back to the game's own (dropped from the game's
-        // cache, so the next request loads the original), its item icons too. Reloaded: Load and the texture pack put
+        // cache, so the next request loads the original), its item icons and replaced game icons too. Reloaded: Load and the texture pack put
         // them back.
         internal static void Forget(string mod)
         {
@@ -307,6 +360,7 @@ namespace UnderRailWorks.Internal
                 }
             }
             foreach (var code in itemIconOwners.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { itemIcons.Remove(code); itemIconOwners.Remove(code); }
+            foreach (var name in aliases.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { aliases.Remove(name); iconFiles.Remove(name); icons.Remove(name); }
             dirty = true;
         }
         internal static bool Replaces(string mod) { return replaced.Values.Any(p => string.Equals(p.Mod, mod, StringComparison.OrdinalIgnoreCase)); }
@@ -318,12 +372,19 @@ namespace UnderRailWorks.Internal
             object made;
             if (icons.TryGetValue(name, out made)) return made;
             string file;
-            if (!iconFiles.TryGetValue(name, out file)) return null;
-            var t = Load(file);
-            if (t == null) return null;     // graphics not up yet: try again next time
+            KeyValuePair<Texture2D, Rectangle> tex;
+            Texture2D t; Rectangle part;
+            if (iconTextures.TryGetValue(name, out tex)) { t = tex.Key; part = tex.Value; if (t == null || t.IsDisposed) return null; }
+            else
+            {
+                if (!iconFiles.TryGetValue(name, out file)) return null;
+                t = Load(file);
+                if (t == null) return null;     // graphics not up yet: try again next time
+                part = new Rectangle(0, 0, t.Width, t.Height);
+            }
             var icon = new c3i();
             IconSize.SetValue(icon, new esj(33, 33));     // c3i.a: the game's icon cell (bj8.a); a field/method name clash
-            icon.b.Add((abu)PieceCtor.Invoke(new object[] { t, new Rectangle(0, 0, t.Width, t.Height), 1f }));     // abu(Texture2D, Rectangle, float)
+            icon.b.Add((abu)PieceCtor.Invoke(new object[] { t, part, 1f }));     // abu(Texture2D, Rectangle, float)
             icons[name] = icon;
             return icon;
         }
@@ -331,7 +392,7 @@ namespace UnderRailWorks.Internal
         // ejh.b(name): any icon by name.
         static bool IconByName(string __0, ref c3i __result)
         { try {
-            if (__0 == null || (!__0.StartsWith("works:", StringComparison.Ordinal) && !aliases.Contains(__0))) return true;
+            if (__0 == null || !Ours(__0)) return true;
             __result = IconFor(__0) as c3i;
             return false;
         } catch (Exception ex_) { PatchGuard.Failed("Assets.IconByName", ex_); return true; }
@@ -342,6 +403,7 @@ namespace UnderRailWorks.Internal
         { try {
             string name;
             if (__0 == null || __0.Definition == null || itemIcons.Count == 0 || !itemIcons.TryGetValue(__0.Definition.a5() ?? "", out name)) return true;
+            if (!Ours(name)) return true;     // a game icon name: the game looks it up (a3 below answers it)
             var icon = IconFor(name) as c3i;
             if (icon == null) return true;
             __result = icon;
@@ -356,7 +418,7 @@ namespace UnderRailWorks.Internal
         static bool IconNameOf(bk3 __instance, ref string __result)
         { try {
             string name;
-            if (stockName || itemIcons.Count == 0 || !itemIcons.TryGetValue(__instance.a5() ?? "", out name) || IconFor(name) == null) return true;
+            if (stockName || itemIcons.Count == 0 || !itemIcons.TryGetValue(__instance.a5() ?? "", out name) || (Ours(name) && IconFor(name) == null)) return true;
             __result = name;
             return false;
         } catch (Exception ex_) { PatchGuard.Failed("Assets.IconNameOf", ex_); return true; }
@@ -365,7 +427,9 @@ namespace UnderRailWorks.Internal
         static void ProxyIconCopied(av __0)
         {
             var item = __0 == null ? null : __0.b9() as coh;
-            if (item == null || item.Definition == null || __0.i == null || !__0.i.StartsWith("works:", StringComparison.Ordinal)) return;
+            string given;
+            if (item == null || item.Definition == null || __0.i == null) return;
+            if (!__0.i.StartsWith("works:", StringComparison.Ordinal) && !(itemIcons.TryGetValue(item.Definition.a5() ?? "", out given) && given == __0.i)) return;     // a game icon name given with Icons.SetItemIconName: the item's own instead
             stockName = true;
             try { __0.i = item.Definition.a3(); } finally { stockName = false; }
         }

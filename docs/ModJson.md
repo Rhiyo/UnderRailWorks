@@ -56,5 +56,6 @@ typo ("require" for "requires") and ignored.
 | `content/*.json` | A content pack: items, recipes, dialogs, quests, placements, triggers, stores, loot ([Cookbook](Cookbook.md) and the [content API](https://github.com/Rhiyo/UnderRailWorks/blob/main/UnderRailWorks.md)). |
 | `data/` | Laid over the game's `data` folder: a file the game reads from `data\<path>` is read from the mod's `data\<path>` when it has one ([Modding guide](ModdingGuide.md)). |
 | `i18n/<language>.json` | The mod's own text in each language (`T("key")` in code). |
+| `i18n/<mod id>/<language>.json` | Another mod's text in that language: a translation-only mod needs nothing else (its keys win over the translated mod's own; `Translations.AddFor` does the same from code). |
 | `icon.png` | Shown on the Mods screen. |
 | `settings.ini` | Written by Works from the mod's `ModConfig` (the player's settings). Don't ship one: Works writes the defaults on first start, and a shipped one would overwrite the player's settings on every update. |

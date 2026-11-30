@@ -3,7 +3,7 @@
 # Format: "[Area title] One-line description." then the area's types, comma-separated, on the lines below.
 
 [Mod setup & loading] What a mod is: its class, manifest, dependencies, logging, the game's expansions.
-WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModLog, ModMatch, Updates, PreviewAttribute, Expansions
+WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModProfile, ModLog, ModMatch, Updates, PreviewAttribute, Expansions
 
 [Events, hooks & other mods] Reacting to the game, ordering and cancelling, and talking to other mods.
 GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods
@@ -60,7 +60,7 @@ MapObject, MapTile, DrawContext, GameBatch, Outlines, TileMarks, TileMarkStyle, 
 WorldDraw.ColourHandler, WorldDraw.OffsetHandler
 
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.
-Assets, Icons, Music, Sound, SoundHandle, SoundKind, DataOverlay, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, GameCode
+Assets, Icons, Music, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, ConsoleCommand, ConsoleLine, GameCode
 
 [Multiplayer (preview)] What the Co-op mod is built on: sessions, players, mirrored screens and orders. May change.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind

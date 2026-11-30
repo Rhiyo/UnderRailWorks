@@ -83,14 +83,15 @@ namespace UnderRailWorks
         }
         // The picture a feat (a mod's or the game's, by key as Character.HasFeat takes it) shows as its icon, wherever
         // the game asks for its icon by name ("Feat.<key>": the level-up screen, the character sheet). file: a picture in
-        // the mod's folder, drawn scaled into the icon's square. False: no such feat. Throws ArgumentException for no
-        // file or one outside the mod's folder (as Icons.Add); a missing file is logged.
+        // the mod's folder, drawn scaled into the icon's square: Icons.Replace of the feat's icon name, found from its key.
+        // False: no such feat. Throws ArgumentException for no file or one outside the mod's folder (as Icons.Add); a
+        // missing file is logged.
         public static bool SetIcon(WorksMod mod, string key, string file)
         {
             var path = ModFiles.Resolve(mod, file, "feat icon " + key);
             var feat = ck.a(key);
             if (feat == null) { Log.Write("feats: " + mod.Id + ": no feat " + key + " for an icon"); return false; }
-            AssetStore.IconAlias("Feat." + ck.a(feat.GetType()), path);
+            AssetStore.IconAlias(mod.Id, "Feat." + ck.a(feat.GetType()), path);     // as Icons.Replace("Feat.<type key>", file)
             return true;
         }
         // --- The game's own feats (by key, as Character.Feats lists them; mod feats work too) ----------------------

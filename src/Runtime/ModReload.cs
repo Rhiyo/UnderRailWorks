@@ -245,6 +245,7 @@ namespace UnderRailWorks.Internal
             finally { ModScope.Current = was; }
             mod.Instance = null; mod.Loaded = false; mod.LoadIndex = -1; mod.Error = null;
             var left = ModScope.LeftBy(mod.Id);
+            Translations.Forget();     // its i18n/<other mod> files no longer count
             Log.Always("mods: switched off " + mod.Id + (left.Length > 0 ? " (" + string.Join(", ", left) + " stay until a restart)" : ""));
             return null;
         }
@@ -300,6 +301,7 @@ namespace UnderRailWorks.Internal
             finally { ModScope.Current = was; }
             if (!mod.Loaded) { if (mod.Error == null) mod.Error = "failed to load"; mod.LoadIndex = -1; return mod.Error; }
             mod.LoadIndex = ModLoader.Mods.Max(m => m.LoadIndex) + 1;     // after the mods already loaded (its place by the rules from the next start)
+            Translations.Forget();     // its i18n/<other mod> files count now
             Log.Always("mods: switched on " + mod.Id + " " + mod.VersionText);
             var on = mod.Id;
             if (Mods.Reloaded.Any) Mods.Reloaded.Run(h => h(on));     // mods that use its API (optional) ask again
@@ -362,6 +364,8 @@ namespace UnderRailWorks.Internal
             step("item edits", () => ItemHooks.Forget(id));
             step("api", () => Mods.Forget(id));
             step("pictures", () => AssetStore.Forget(id));
+            step("data files", () => DataOverlayFiles.Forget(id));
+            step("translations", () => Translations.Forget(id));
             step("new game options", () => NewGameOptions.Forget(id));
             step("main menu buttons", () => MainMenu.Forget(id));
             step("party rules", () => { Party.Forget(id); Exits.Forget(id); WorldMap.Forget(id); });

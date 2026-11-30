@@ -561,15 +561,18 @@ private static `a(b5s)` keeps those entries from being disposed. Replacements ar
 in, and before a menu background is built (`czo.a`). Hit-test masks stay the game's (keyed by name), so a sprite
 sheet must keep its layout.
 - `Assets.Texture(mod, file)` (PNG/JPEG, premultiplied on load like the game's content), `Assets.Sound(mod, file)`
-  (WAV), `Assets.Replace(mod, gameAsset, file | texture)`, `Assets.Export(gameAsset, png)` (un-premultiplied, to
-  edit), `Assets.Loaded` (what the game has loaded now: find the texture behind something on screen),
+  (WAV), `Assets.Replace(mod, gameAsset, file | texture)`, `Assets.Game(gameAsset)` (the texture the game draws now,
+  from its resource cache `dr3.a().GetResource<Texture2D>`, so replacements included), `Assets.Export(gameAsset, png)`
+  (Assets.Game's texture un-premultiplied, to edit), `Assets.Loaded` (what the game has loaded now: find the texture behind something on screen),
   `Assets.GameTextures`.
 - **Texture packs without code**: `Mods/<mod>/textures/<game asset path>.png`, e.g.
   `textures/Portraits/Male/ag1_l.png`, `textures/Locale/Creatures/pl_ds/id.png`.
 - Icons: names like `armors.12` are cells of atlases (`Icons\armors`, 33x33, ten a row) resolved by `ejh.b(name)`;
   most of the game asks it with the item definition's icon name `bk3.a3()`. `Icons.Add(mod, id, file)` gives a
-  `works:<mod>:<id>` name `ejh.b` answers; `Icons.SetItemIcon(mod, itemCode, file)` makes `a3()` return it for that
-  code. The quick-slot proxy saves the name it copies (`av.i`, `CP:I`, in `ejh.a(av, ...)`): a postfix puts the
+  `works:<mod>:<id>` name `ejh.b` answers (`Icons.Add(mod, id, texture, source)` cuts one from a texture);
+  `Icons.SetItemIconName(mod, itemCode, name)` makes `a3()` return a name (ours or a game one) for that code, and
+  `Icons.SetItemIcon(mod, itemCode, file)` is Add + SetItemIconName. `Icons.Replace(mod, gameIconName, file)` answers
+  a game name in `ejh.b` with a picture (`Feats.SetIcon` does it for "Feat.<key>"); gone when the mod goes. The quick-slot proxy saves the name it copies (`av.i`, `CP:I`, in `ejh.a(av, ...)`): a postfix puts the
   game's own name back, so saves never hold a mod's icon name (**not yet tested with an item in a quick slot**).
 - `MainMenu.SetBackground(mod, file)`: replaces every main-menu concept art variant (`concept\*mm\<aspect>`); the
   logo is part of the art. BackgroundFit decides crop or letterbox.
@@ -629,7 +632,10 @@ From `~/UnderRailWorks-research/specs/clock-items-crafting.md` (not committed):
   UnderRailWorks.json and no `GameEvents.Saved`. Mod statuses of mods not installed are kept, and statuses are tied
   to the character's unique id (names repeat), with its key as a fallback for older saves.
 - `WorksMod.T(key, args)` / `Translations`: `Mods/<mod>/i18n/<language>.json`; the language is the game's
-  (`aji.a.a`, the Localization folder name; null: "english"), falling back to english.json, then the key.
+  (`aji.a.a`, the Localization folder name; null: "english"), falling back to english.json, then the key. T is
+  built on `Translations.Text(modId, language, key)` (null when missing), which looks in files added with
+  `Translations.AddFor(translator, modId, language, file)`, then other loaded mods' `i18n/<modId>/<language>.json`,
+  then the mod's own.
 - `Mods.Provide(mod, api)`, `Mods.Api<T>(id)`, `Mods.Call(id, method, args)`, `Mods.Event(name)` / `Raise`.
   `Api<T>` with an interface of the asking mod's own (Nov 2026, as SMAPI's GetApi): ApiProxy.cs emits a class that
   implements it and forwards each member to the API object (methods by name and parameter types, properties and events

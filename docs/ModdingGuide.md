@@ -113,7 +113,8 @@ with Up / Down buttons (the new order applies from the next start; it's saved as
 "Automatic order" clears it). The player's order never overrides requirements. A handler that must run before other
 mods' uses `HookOrder.First` (Co-op's do), not load order. Players can save the switched-on mods and their order as
 profiles (the Mods screen's Profiles button; files in `Mods/profiles/`, the same lines as `mods.ini`), as RimWorld's
-saved mod lists. `"startsOff": true` leaves a new mod switched off until the player switches it on (for gameplay
+saved mod lists. From code, on the main menu: `ModLoader.SwitchOn` / `SwitchOff` (what a mod requires, or what
+requires it, switches too) and `ModLoader.Profiles()` / `SaveProfile` / `ReadProfile` / `ApplyProfile` / `DeleteProfile`. `"startsOff": true` leaves a new mod switched off until the player switches it on (for gameplay
 rules and difficulty changes).
 `"expansions": ["Expedition", "Heavy Duty"]` (or the game's ids, `xpbl` / `xphw`) for a mod that needs the game's
 expansions (their zones, items, feats): a player without one doesn't get the mod loaded, and the Mods screen says
@@ -233,7 +234,9 @@ world files) list a mod's added files too.
 - **Saves:** a replaced file defines the game's own data (an item's stats), so saves stay the stock game's format. A
   save may still need the mod for what it adds: a new item shows as "?" in the unmodded game.
 - **In code:** `DataOverlay.Resolve(path)` gives the file a game data path is read from now, and `ServedBy(path)` gives
-  which mod serves it.
+  which mod serves it. `DataOverlay.Add(mod, gamePath, file)` lays one file from anywhere in the mod's folder over one
+  game path (as if it were in `data/`); `DataOverlay.Files` lists what mods serve. Files the game has already read
+  and keeps don't change until a restart, so add them in `Load`.
 
 ## 6. Update checks and mod managers
 

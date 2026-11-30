@@ -72,7 +72,7 @@ public sealed partial class Coop
 
     string RestoreMine()
     {
-        if (!Mods.HasProfile(BackupProfile)) return "nothing to restore (your mods weren't matched to a host's)";
+        if (!ModLoader.HasProfile(BackupProfile)) return "nothing to restore (your mods weren't matched to a host's)";
         if (World.Player != null) return "mods are switched from the main menu (Escape -> main menu)";
         var ok = Mods.RestoreProfile(BackupProfile);
         var r = ok ? "your own mods are back" : "some of your mods couldn't switch back (see the Mods screen)";

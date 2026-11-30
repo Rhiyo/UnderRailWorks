@@ -75,7 +75,8 @@ Mods' own pictures and sounds, loaded from their folders, and replacing the game
 
 - `static IList<string> GameTextures { get; }` — Every asset name in the game's data folder (each .xnb file, without the extension: textures, and sounds and other content too), as Replace and Export take them.
 - `static IList<string> Loaded { get; }` — What the game's resource cache holds now, by name (to find the texture behind something on screen); empty before the cache is ready.
-- `static bool Export(string gameAsset, string pngFile)` — Writes one of the game's textures to a PNG (to edit for a replacement or a texture pack; folders made as needed). False if it isn't a texture, it can't be loaded or written (logged), or the graphics aren't up.
+- `static bool Export(string gameAsset, string pngFile)` — Writes the texture the game draws for gameAsset (Assets.Game: a mod's replacement if there is one) to a PNG, un-premultiplied (to edit for a replacement or a texture pack; folders made as needed). False if it isn't a texture, it can't be loaded or written (logged), or the graphics aren't up.
+- `static Texture2D Game(string gameAsset)` — The texture the game draws for gameAsset now (its name under data, without the extension, as Replace takes it): asked from the game's resource cache as the game asks, so a mod's replacement (Replace, a texture pack, a data folder's .xnb) comes back, not the original. Loads it into the cache if it isn't there yet. Null if it isn't a texture, can't be loaded (logged), or the game's services aren't up yet. The game owns it: don't dispose or change it (copy it to draw on it).
 - `static void Replace(WorksMod mod, string gameAsset, Texture2D texture)` — The same with a texture the mod made: used as given (not premultiplied as pictures from files are). It is never unloaded by the game's cache.
 - `static void Replace(WorksMod mod, string gameAsset, string file)` — The game draws the mod's picture instead of its own texture gameAsset (its name under data, without the extension, e.g. "Portraits\\Male\\m_01"; GameTextures lists them). Same size as the original for sprite sheets and atlases (their cells and hit-test shapes stay the game's); any size for whole pictures.
 - `static SoundEffect Sound(WorksMod mod, string file)` — A sound from the mod's folder (16-bit PCM WAV), loaded once; null if the file can't be read (logged, not tried again).
@@ -363,6 +364,8 @@ A fight as the HUD shows it (fighters in turn order, whose turn, the round), to 
 
 The game's developer console: mods' own commands, running a line and printing to it.
 
+- `static readonly Hook<Action<ConsoleLine>> Running` — Before any console line runs (typed in the console, or Commands.Execute): Cancel stops it (nothing runs), and a handler may change Line to run another line instead (a mod's command or the game's own).
+- `static IList<ConsoleCommand> All { get; }` — Every console command Works and the mods added (what the "works" command lists), sorted by name. Not the game's own commands.
 - `static void Add(WorksMod mod, string name, string help, Func<string[], string> run)` — A console command: run gets the words after the name (quotes keep spaces) and returns a line to print (or null). Name it after the mod ("mymod.heal"): mods' commands are tried before the game's, so a plain name could hide one of the game's; a name another mod already uses replaces it (logged). Names ignore case. help is the line the "works" command lists. If run throws, the console shows "<name> failed: ..." and the mod's error is reported.
 - `static void CloseConsole()` — Closes the game's console (in game only; nothing happens when it isn't open or there's no game).
 - `static void Execute(string line)` — Runs a console line from code: a mod's or Works' command, else the game's own (e.g. "playerGiveXp 100").
@@ -382,6 +385,20 @@ A condition on game state, for options, branches and lines.
 - `bool Holds()` — Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that throws counts as false (logged).
 - `static Condition Not(Condition c)` — Holds when c doesn't.
 - `static Condition Quest(string id, QuestState state)` — A quest is in this state (Quests.State).
+
+## ConsoleCommand  _(class, Commands.cs)_
+
+A console command Works or a mod added (Commands.All).
+
+- `string Help { get; }` — The help line it was added with (what the "works" command lists).
+- `string Mod { get; }` — The id of the mod that added it ("UnderRailWorks" for Works' own).
+- `string Name { get; }` — Its name, the line's first word (names ignore case).
+
+## ConsoleLine  _(class, Commands.cs)_
+
+Arguments of Commands.Running: a console line about to run (Cancel: nothing runs).
+
+- `string Line { get; set; }` — The line as typed or passed to Commands.Execute; set it to run another line instead.
 
 ## Container  _(class, Containers.cs)_
 
@@ -526,8 +543,11 @@ A weapon's damage of one type, from Min to Max.
 
 ## DataOverlay  _(class, DataOverlay.cs)_
 
-Mods' data folders laid over the game's: which file a game data path is read from, and which mod serves it.
+Mods' data files laid over the game's: which file a game data path is read from, which mod serves it, and adding one file from code. Each mod's data folder is a set of per-file entries (one per file in it); DataOverlay.Add puts a single file in. Only what the game reads from now on follows a change: what it has already read and keeps (item and character definitions, most data read at its start, textures in its cache) stays as it was until a restart.
 
+- `static IList<OverlayFile> Files { get; }` — Every game data path a mod serves now, one entry per path (the mod that wins it), sorted by path.
+- `static IList<KeyValuePair<string, string>> Folders { get; }` — The loaded mods' data folders in use (mod id, full path), in load order.
+- `static void Add(WorksMod mod, string gamePath, string file)` — The low-level way to lay a mod's file over one game data path (the data folder is the intent-level way: every file in Mods/<mod>/data/ is added as if by this). gamePath: relative to the game's data folder, e.g. "rules\\something.xml" ('/' works too), an existing game file to replace or a new one (folders the game scans then list it). file: any file in the mod's folder (relative to it). The same rules as the folder: the last mod in the load order wins, and within one mod a file added here wins over its data folder's. It lasts while the mod runs (gone when it is reloaded or switched off). Files the game has already read and cached don't change: add it in Load, before the game reads its data, for those. Throws ArgumentException for an empty, rooted or ".." gamePath, or a file outside the mod's folder; a missing file is logged.
 - `static string Resolve(string path)` — The file a game data path is read from now: a mod's, or the path itself. Any path (relative to the game folder or full); paths outside the game's data folder come back unchanged.
 - `static string ServedBy(string path)` — The id of the mod that serves it (null: the game's own file, or a path outside the data folder).
 
@@ -791,7 +811,7 @@ Feats: mods' new feats, bonuses and requirements, and giving a feat to a charact
 - `static bool Give(Character who, string key)` — Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent, no requirement checked: Feats.CanTake), and rebuilds its stats; a ModFeat's OnGain runs. The low-level way; Character.TakeFeat is the level-up screen's (a point, the requirements) built on it. False: no such feat, or not a character (true when it had the feat already: nothing changes).
 - `static bool Remove(Character who, string key)` — Takes a feat (a mod's or the game's, by key) away from a character, as the game's own removal does (an2.b: the feat's own "lost" step, so a ModFeat's OnLose runs), and rebuilds its stats (the feat's bonuses go). No feat point is given back. False: no such feat, not a character, or it doesn't have the feat.
 - `static bool SetDescription(WorksMod mod, string key, string text)` — Replaces a feat's description (by key; the level-up screen and the character sheet). False: no such feat.
-- `static bool SetIcon(WorksMod mod, string key, string file)` — The picture a feat (a mod's or the game's, by key as Character.HasFeat takes it) shows as its icon, wherever the game asks for its icon by name ("Feat.<key>": the level-up screen, the character sheet). file: a picture in the mod's folder, drawn scaled into the icon's square. False: no such feat. Throws ArgumentException for no file or one outside the mod's folder (as Icons.Add); a missing file is logged.
+- `static bool SetIcon(WorksMod mod, string key, string file)` — The picture a feat (a mod's or the game's, by key as Character.HasFeat takes it) shows as its icon, wherever the game asks for its icon by name ("Feat.<key>": the level-up screen, the character sheet). file: a picture in the mod's folder, drawn scaled into the icon's square: Icons.Replace of the feat's icon name, found from its key. False: no such feat. Throws ArgumentException for no file or one outside the mod's folder (as Icons.Add); a missing file is logged.
 - `static void SetRequirements(WorksMod mod, string key, FeatRequirements requires)` — Replaces a feat's requirements (abilities, skills, level) on the level-up screen; key as Character.HasFeat takes it. Ability and skill names the game doesn't know are left out; an unknown key is only logged.
 
 ## FeedLine  _(class, Feeds.cs)_  **Preview**: may change in any Works release
@@ -993,10 +1013,13 @@ A HUD part showing lines of text (a status readout, a tracker): create it once i
 
 ## Icons  _(class, Assets.cs)_
 
-Icons from pictures in a mod's folder: new icon names, and item icons by item code.
+Icons: new icon names from pictures or textures, the game's icons replaced, and item icons by item code.
 
+- `static string Add(WorksMod mod, string id, Texture2D texture, Rectangle? source = null)` — A new icon name ("works:<mod>:<id>") for a texture the mod has (made or loaded itself, or one of the game's from Assets.Game): source, the part of it to show (null: all of it), drawn scaled into the icon's square. The texture is used as given (not premultiplied). Throws ArgumentNullException for no texture.
 - `static string Add(WorksMod mod, string id, string file)` — A new icon name ("works:<mod>:<id>") for a picture in the mod's folder (drawn scaled into the icon's square): use it wherever the game takes an icon name. Throws ArgumentException for no file or one outside the mod's folder; a missing file is logged.
-- `static void SetItemIcon(WorksMod mod, string itemCode, string file)` — Items with this code show the picture as their icon (inventory, quick slots, trade, containers, tooltips). Throws as Add.
+- `static void Replace(WorksMod mod, string gameIconName, string file)` — The game draws the picture wherever it asks for the icon gameIconName by name: an item atlas cell ("armors.12", as an item definition names its icon), a feat's ("Feat.<key>"; Feats.SetIcon is built on this) and other icons the game looks up by name. file: a picture in the mod's folder, drawn scaled into the icon's square. Gone when the mod is reloaded or switched off. Throws ArgumentException for no file or one outside the mod's folder; a missing file is logged.
+- `static void SetItemIcon(WorksMod mod, string itemCode, string file)` — Items with this code show the picture as their icon (inventory, quick slots, trade, containers, tooltips). The intent-level way, built on Icons.Add and SetItemIconName. Throws as Add.
+- `static void SetItemIconName(WorksMod mod, string itemCode, string iconName)` — Items with this code show the icon of that name (the low-level way): one Icons.Add made (from a file or a texture), or one of the game's ("armors.12", as another item definition names it). Saves keep the item's own icon name (a quick slot holding it records the item definition's own name, not this one). Gone when the mod is reloaded or switched off.
 
 ## IncomingDamage  _(class, Combat.cs)_
 
@@ -1614,9 +1637,19 @@ Every mod folder Works found, in load order, and where mods come from.
 
 - `static readonly bool Managed` — The mods come from a mod manager (--mods-path): it installs, updates and removes them; Works switches and orders.
 - `static readonly string ModsFolder` — The game's Mods folder, or the one a mod manager passes on the command line: --mods-path <folder> (r2modman and other profile-based managers keep each profile's mods outside the game). Under Proton a Linux path ("/home/...") is taken as Wine's Z: drive.
+- `static string CurrentProfile { get; }` — The profile saved or used last (mods.ini's "@profile" line; the Mods screen shows it as "In use"), or null.
 - `static IReadOnlyList<ModInfo> Mods { get; }` — Every mod found (loaded or not): the ones that could load in load order, then the rest (off or failing at the start) by name; folders added with the Mods screen's Refresh come after. Read-only to mods.
+- `static string ApplyProfile(string name)` — On the main menu: the mods switched to the profile now, as SwitchOff / SwitchOn do (and so written to mods.ini): first each mod it names as off, then each it names as on, in its order; then its order is written for the next start (mods it doesn't name stay as they are) and it becomes CurrentProfile. Null when every switch was made, else why not (no such profile, in a game, or each mod that couldn't switch as "id: why"; the rest are still made).
+- `static bool DeleteProfile(string name)` — Deletes the saved profile (the mods themselves stay as they are; CurrentProfile is null if it was this one). False: no such profile, or it couldn't be deleted (logged).
 - `static ModInfo Find(string id)` — The mod with this id (any case), loaded or not; null: none found.
+- `static bool HasProfile(string name)` — A saved profile of that name exists (names ignore case; characters a file name can't hold count as '_').
 - `static bool IsLoaded(string id)` — A mod with this id (any case) is loaded and running; false when missing, off or failed.
+- `static IList<string> Profiles()` — The saved profiles' names (Mods/profiles/*.ini, as the Mods screen's Profiles button lists them), sorted; empty when there are none.
+- `static ModProfile ReadProfile(string name)` — What a saved profile holds (its file read now), or null: no such profile, or it couldn't be read (logged).
+- `static bool SaveProfile(string name)` — Saves the mods as they run now as the profile name (replacing one of that name): every mod found, on when it is loaded, and the loaded ones' load order. The intent-level way; the other SaveProfile writes a set the caller chooses. False: an empty name, or the file couldn't be written (logged). It becomes CurrentProfile.
+- `static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order)` — Saves a profile as given: mods, mod id -> on; order, mod ids first to last (null or empty: none, the mods' own order when it is applied). Ids aren't checked against the mods found (a profile may name mods not installed here). False: an empty name, or the file couldn't be written (logged). It becomes CurrentProfile.
+- `static string SwitchOff(string id, IList<string> alsoSwitched = null)` — On the main menu: switches the mod off now (the low-level way, as the Mods screen's Accept). Mods that require it go first. Its Unload runs, and everything Works knows it registered goes (hooks, patches, commands, interface, placements, its data folder from DataOverlay); mods.ini keeps it off for the next start; the main menu is built again. What the game itself already holds (item definitions, feats, pictures...) stays until a restart. alsoSwitched, when given, gets the ids of the mods switched off with it. Null when it is off (or already was), else why not: no such mod, or in a game.
+- `static string SwitchOn(string id, IList<string> alsoSwitched = null)` — On the main menu: switches the mod on now (the low-level way: the Mods screen's Accept and works.mod do the same). What it requires is switched on first; then its code, content pack, texture pack and PostLoad, after the mods already loaded; mods.ini keeps it on for the next start. Mods.Reloaded runs for it, its data folder joins DataOverlay, and the main menu is built again (its buttons). alsoSwitched, when given, gets the ids of the mods switched on with it. Null when it is loaded (or already was), else why not: no such mod, in a game, a missing or incompatible mod, or its load failed (it stays switched on then, as after a start where it failed, and ModInfo.Error says why). What the game reads only at its start (items, most data files) needs a restart.
 
 ## ModLog  _(class, WorksMod.cs)_
 
@@ -1635,6 +1668,14 @@ What Mods.Match did: mods switched on and off (names), mods missing here ("id@ve
 - `IList<string> Missing { get; }` — Their mods not installed here, or here at another version, as "id@version" (left as they are).
 - `IList<string> SwitchedOff { get; }` — Names of the mods Match switched off (running here, not in their list, not "client" mods).
 - `IList<string> SwitchedOn { get; }` — Names of the mods Match switched on.
+
+## ModProfile  _(class, ModLoader.cs)_
+
+A saved mod profile as ModLoader.ReadProfile read it: which mods it switches on or off, and their order.
+
+- `string Name { get; }` — The profile's name (its file's, Mods/profiles/<name>.ini).
+- `IList<string> Order { get; }` — The load order it sets, mod ids first to last; empty: it leaves the order to the mods' own rules.
+- `IReadOnlyDictionary<string, bool> Switches { get; }` — Mod id (any case) -> true for on, false for off: every mod the profile names, installed here or not.
 
 ## ModRecipe  _(class, Recipes.cs)_
 
@@ -1659,12 +1700,13 @@ Between mods: another mod's API, named events any mod can raise, and comparing m
 - `static object Call(string modId, string method, params object[] args)` — Calls a public method of another mod's API by name, without referencing its DLL (tModLoader's Mod.Call). Returns its result, or null if the mod, its API or the method is missing, no overload takes these arguments (numbers are converted to a number or enum parameter), or the method throws (both logged); null for a void method.
 - `static string[] Differences(IEnumerable<string> theirs, IEnumerable<string> mine, string theirName = "they have", string myName = "you have")` — How the mods "theirs" (Running's form) differ from "mine", as lines for a player: missing here, only here, other versions. Empty: the same mods and versions (order isn't compared: in co-op the host's game is the one that runs).
 - `static Hook<Action<object>> Event(string name)` — A named event any mod can raise and handle (e.g. "Bounties.Completed"; names ignore case), with one object of data. Handle it with Add; raise it with Mods.Raise (the hook's own Run(mod, ...) refuses every mod: none made it).
-- `static bool HasProfile(string name)` **(preview)** — A saved profile of that name exists (Mods screen -> Profiles).
-- `static ModMatch Match(IEnumerable<string> theirs, string backupProfile)` **(preview)** — On the main menu: this game's mods made like another player's (co-op's "Match host"). theirs: Running(true)'s form ("id@version", the mods that must match). Each of them switched on when it's here at that version; each mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods stay as they are. A mod here at another version is left as it is and listed as missing. Before anything changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching twice keeps the player's own set; null: no backup); RestoreProfile switches back to it. In a game nothing changes (Failed says why).
+- `static ModMatch Match(IEnumerable<string> theirs, string backupProfile)` **(preview)** — On the main menu: this game's mods made like another player's (co-op's "Match host"). theirs: Running(true)'s form ("id@version", the mods that must match). Each of them switched on when it's here at that version; each mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods stay as they are. A mod here at another version is left as it is and listed as missing. Before anything changes, the current set is saved as the profile backupProfile unless that profile already exists (so matching twice keeps the player's own set; null: no backup); RestoreProfile switches back to it. In a game nothing changes (Failed says why). Built on ModLoader.SaveProfile / SwitchOff / SwitchOn (mods switched with another because of a requirement are listed too).
 - `static void Provide(WorksMod mod, object api)` — Publishes this mod's API object (call in Load). Others get it by the mod's id.
 - `static void Raise(string name, object data = null)` — Runs every handler of the named event (Event(name)) with data; nothing happens if it has none.
-- `static bool RestoreProfile(string name)` **(preview)** — On the main menu: the mods switched to that profile now (each mod it names on or off as it says, then its order), and the profile deleted: going back after Match. False: in a game, no such profile, or a mod couldn't switch (the profile is kept then).
+- `static bool RestoreProfile(string name)` **(preview)** — On the main menu: going back after Match: the profile applied (ModLoader.ApplyProfile: each mod it names switched on or off as it says, then its order) and, when every switch was made, deleted (ModLoader.DeleteProfile). False: in a game, no such profile, or a mod couldn't switch (the profile is kept then).
 - `static string[] Running(bool shared = false)` — The mods running now, as "id@version" in load order, for comparing with another game (a save's list, another player's): shared = only those every player of a multiplayer game needs (mod.json "multiplayer": "both").
+
+_Old names, still working for mods built with them (the compiler warns):_ `HasProfile` (Moved: ModLoader.HasProfile).
 
 ## ModSettings  _(class, ModSettings.cs)_
 
@@ -1904,6 +1946,15 @@ Creature outlines (eg0 builds them while Tab or the reverse-highlight key is hel
 - `static bool IsHidden(Layer outline)` — Built only because a mod asked: the game doesn't draw it.
 - `static void PickThrough(WorksMod mod, Func<bool> wanted)` — Hidden outlines still pick their creature, as Tab's outlines do: the game checks outline layers before the world's and keeps their creature even when a wall comes next (a7m's hit test), so a character behind scenery can be hovered and clicked without Tab. Ask with Request too (no outline, nothing to pick). wanted: checked each frame.
 - `static void Request(WorksMod mod, Func<bool> wanted)` — Asks for outlines on every creature Tab would outline, all the time and during zone transitions, while wanted returns true (checked each frame, e.g. "my effect is on"); the extra ones are hidden (IsHidden). A wanted that throws is reported, and that mod's Request questions are dropped.
+
+## OverlayFile  _(class, DataOverlay.cs)_
+
+One file laid over the game's data (DataOverlay.Files).
+
+- `string File { get; }` — The mod's file the game reads instead (full path).
+- `bool FromFolder { get; }` — True: from the mod's data folder; false: added with DataOverlay.Add.
+- `string GamePath { get; }` — Its game data path, relative to the game's data folder (as DataOverlay.Add takes it).
+- `string Mod { get; }` — The mod that serves it.
 
 ## PackArgs  _(class, ContentPacks.cs)_
 
@@ -2197,6 +2248,7 @@ A mod's structured data saved with the game (next to the save, never in the game
 - `object Get(string key)` — The stored value as it is (double for numbers, List<object>, Dictionary<string, object>...); null: missing.
 - `T Get<T>(string key, T fallback = null)` — A value: string, bool, a number, a List<object> or a Dictionary<string, object> of those (as Json reads them; numbers come back as double, converted to T where it can). Fallback when the key is missing, null, or can't be converted to T.
 - `bool Has(string key)` — The key is stored (even with a null value).
+- `static SaveData Of(string modId)` — Another mod's data for the current game, by its id (installed or not: a save keeps the sections of mods that aren't here): to read what it saved. Changes made through it are saved as that mod's.
 - `static SaveData Of(WorksMod mod)` — The mod's data for the current game (the same object every call; WorksMod.SaveData is the same).
 - `void Remove(string key)` — Removes the key; nothing happens if it isn't there.
 - `void Set(string key, object value)` — Stores a value under key (replacing any): null, string, bool, a finite number (int, long, uint, short, byte, float, double; not decimal), or lists and string-keyed dictionaries of those. Numbers are kept as double, lists and dictionaries as their JSON copies (later changes to the passed object aren't seen). Throws ArgumentNullException for a null key, ArgumentException for any other value (saying where in it the bad part is).
@@ -2206,6 +2258,7 @@ A mod's structured data saved with the game (next to the save, never in the game
 Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
 
 - `static bool CanSave { get; }` — The game would let the player save now (d6f.arh): a game with a player, not in combat, and the current zone doesn't have its SavingDisabled property set. Always false on a multiplayer mirror (Simulation.IsMirror).
+- `static string LoadedFrom { get; }` — The save (folder name, as Load and Names take it) the game running now (or the last one, back on the main menu) was loaded from, set before GameEvents.GameLoaded runs; null for a game started new, and before any. Saving under another name doesn't change it: it says where this session's game came from.
 - `static string Location { get; }` — Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones (Co-op: "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves) keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game, Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it. The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
 - `static IList<string> Names { get; }` — The saves the Load Game window lists, newest first (folder names, as Load takes them); empty before the game's services exist.
 - `static bool Delete(string name)` — Deletes that save as the Load Game window's Delete does (cnk.arn). False: no such save, or it couldn't be deleted.
@@ -2654,9 +2707,11 @@ Arguments of Trade.Opening: the merchant whose barter window is about to open (C
 
 ## Translations  _(class, Framework.cs)_
 
-The game's language, which mods' own texts (WorksMod.T, from i18n/<language>.json) follow.
+Mods' texts in the player's language: the game's language, a mod's text by key (WorksMod.T is built on Translations.Text), and translations of one mod shipped by another.
 
 - `static string Language { get; }` — The game's language: "english", or its Localization folder name (e.g. "srpski").
+- `static void AddFor(WorksMod translator, string modId, string language, string file)` — Adds translator's file (a flat JSON "key": "text" table, as i18n/<language>.json; a path relative to the translator's folder) as modId's texts in language: so a mod can translate another (or itself into a language it doesn't ship). Without code, a mod's i18n/<modId>/<language>.json files are found the same way. Its keys win over the translated mod's own file (Translations.Text). Gone when the translator is reloaded or switched off. Throws ArgumentException for an empty modId or language, or a file outside the translator's folder; a missing file is logged.
+- `static string Text(string modId, string language, string key)` — A mod's text for key in one language, or null when there is none (the low-level way; WorksMod.T is the intent-level one, with its fall-backs). modId: the mod whose text it is, installed or not; language: as Translations.Language names them ("english", the game's Localization folder names). Looked up, the first that has the key wins: files added for the mod with Translations.AddFor (the latest first), then other mods' i18n/<modId>/<language>.json (translation-only mods; the latest in the load order first), then the mod's own i18n/<language>.json. Each file is read once (works.reload reads them again).
 
 ## Trap  _(class, Traps.cs)_
 
@@ -2984,7 +3039,7 @@ A mod's main class: derive from it once per mod DLL; Works creates it and gives 
 - `T GetConfig<T>()` — The mod's ModConfig class (ModConfig.cs), loaded from settings.ini on first use.
 - `virtual void Load()` — Called once when the mod is loaded (at startup, after the mods it requires; or when switched on or reloaded): add hook handlers and settings here. An exception marks the mod failed and removes what it registered.
 - `virtual void PostLoad()` — Called after every mod's Load, in load order: the place to look at other mods (ModLoader.IsLoaded). An exception marks the mod failed, removes what it registered, and the mods requiring it go too.
-- `string T(string key, params object[] args)` — This mod's text in the player's language (i18n/<language>.json).
+- `string T(string key, params object[] args)` — This mod's text in the player's language (i18n/<language>.json, or a translation another mod added), else English, else the key itself; args fill {0}, {1}... The intent-level way, built on Translations.Text.
 - `virtual void Unload()` — Called before the mod is switched off or its code reloaded (works.reload, HotReload=1), not at game exit: undo what Works doesn't know about (threads, files, game objects changed directly). An exception is only logged.
 
 ## WorksSettings  _(class, Interface.cs)_

@@ -357,10 +357,13 @@ static class Saves
         Run("re-applying placements", World.ReapplyAll);
         if (written && GameEvents.Saved.Any) GameEvents.Saved.Run(h => h(__0)); } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveDone", ex_); }
     }
-    static void NewGameCreated() { SaveFiles.NewGame(); World.ForgetAll(); Run("imported character data", CharacterFiles.NewGame); if (!World.CreationOnly) NewGameEvents(); }
+    static void NewGameCreated() { LoadedFrom = null; SaveFiles.NewGame(); World.ForgetAll(); Run("imported character data", CharacterFiles.NewGame); if (!World.CreationOnly) NewGameEvents(); }
     static void NewGameEvents() { if (GameEvents.NewGame.Any) GameEvents.NewGame.Run(h => h()); if (GameEvents.GameStarted.Any) GameEvents.GameStarted.Run(h => h()); }
 
-    static void Loading(string __0) { try { loading = true; CharacterFiles.Forget(); SaveFiles.Load(__0); World.ForgetAll(); Log.Write("saves: loading " + __0); } catch (Exception ex_) { PatchGuard.Failed("Saves.Loading", ex_); }
+    // The save being loaded (SaveGames.LoadedFrom once it has loaded).
+    static string loadingSave;
+    internal static string LoadedFrom;
+    static void Loading(string __0) { try { loading = true; loadingSave = __0; CharacterFiles.Forget(); SaveFiles.Load(__0); World.ForgetAll(); Log.Write("saves: loading " + __0); } catch (Exception ex_) { PatchGuard.Failed("Saves.Loading", ex_); }
     }
 
     static Exception LoadFinished(Exception __exception)
@@ -368,6 +371,7 @@ static class Saves
         loading = false;
         SaveLocation.Apply();
         if (__exception != null) return __exception;
+        LoadedFrom = loadingSave;
         Run("restoring mod quests", RestoreQuests);
         Combat.Round = 1;     // the last game's count isn't this one's (a save made mid-fight starts counting again)
         statusPending = true;

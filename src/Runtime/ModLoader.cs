@@ -151,6 +151,21 @@ public sealed class ModInfo
     }
 }
 
+// A saved mod profile as ModLoader.ReadProfile read it: which mods it switches on or off, and their order.
+public sealed class ModProfile
+{
+    internal ModProfile(string name, Dictionary<string, bool> switches, List<string> order)
+    {
+        Name = name; Switches = new System.Collections.ObjectModel.ReadOnlyDictionary<string, bool>(switches); Order = order.AsReadOnly();
+    }
+    // The profile's name (its file's, Mods/profiles/<name>.ini).
+    public string Name { get; private set; }
+    // Mod id (any case) -> true for on, false for off: every mod the profile names, installed here or not.
+    public IReadOnlyDictionary<string, bool> Switches { get; private set; }
+    // The load order it sets, mod ids first to last; empty: it leaves the order to the mods' own rules.
+    public IList<string> Order { get; private set; }
+}
+
 // Every mod folder Works found, in load order, and where mods come from.
 public static class ModLoader
 {
@@ -305,6 +320,7 @@ public static class ModLoader
             catch (Exception ex) { mod.Error = "PostLoad failed: " + ex.Message; mod.Loaded = false; Log.Write("mods: " + mod.Id + " PostLoad failed: " + ex); Unregister(mod); }
         }
         ModScope.Current = null;
+        Translations.Forget();     // texts asked for during Load were looked up before later mods (translators) had loaded
         // A mod whose requirement failed in PostLoad goes too (and so on down), so nothing runs against a missing mod.
         for (bool more = true; more; )
         {
@@ -607,19 +623,24 @@ public static class ModLoader
 
     // Mod profiles (as RimWorld's saved mod lists and tModLoader's mod packs): Mods/profiles/<name>.ini, the same lines
     // as mods.ini (<id>=1/0 and @order). Using one writes them into mods.ini (next start); mods it doesn't name keep
-    // their current state. mods.ini "@profile" names the last one used.
+    // their current state. mods.ini "@profile" names the last one saved or used.
     static string ProfileFolder { get { return Path.Combine(ModsFolder, "profiles"); } }
-    internal static List<string> Profiles()
+    // The saved profiles' names (Mods/profiles/*.ini, as the Mods screen's Profiles button lists them), sorted; empty
+    // when there are none.
+    public static IList<string> Profiles()
     {
         try { return Directory.Exists(ProfileFolder) ? Directory.GetFiles(ProfileFolder, "*.ini").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList() : new List<string>(); }
         catch (Exception ex) { Log.Write("mods: profiles: " + ex.Message); return new List<string>(); }
     }
+    // A saved profile of that name exists (names ignore case; characters a file name can't hold count as '_').
+    public static bool HasProfile(string name) { return Profiles().Contains(ProfileName(name) ?? "", StringComparer.OrdinalIgnoreCase); }
     internal static string ProfileName(string name)
     {
         var clean = new string((name ?? "").Trim().Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray());
         return clean.Length == 0 ? null : clean;
     }
-    internal static string CurrentProfile
+    // The profile saved or used last (mods.ini's "@profile" line; the Mods screen shows it as "In use"), or null.
+    public static string CurrentProfile
     {
         get
         {
@@ -627,7 +648,17 @@ public static class ModLoader
             catch { return null; }
         }
     }
-    internal static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order)
+    // Saves the mods as they run now as the profile name (replacing one of that name): every mod found, on when it is
+    // loaded, and the loaded ones' load order. The intent-level way; the other SaveProfile writes a set the caller
+    // chooses. False: an empty name, or the file couldn't be written (logged). It becomes CurrentProfile.
+    public static bool SaveProfile(string name)
+    {
+        return SaveProfile(name, All.Select(m => new KeyValuePair<string, bool>(m.Id, m.Loaded)), All.Where(m => m.Loaded).OrderBy(m => m.LoadIndex).Select(m => m.Id).ToList());
+    }
+    // Saves a profile as given: mods, mod id -> on; order, mod ids first to last (null or empty: none, the mods' own
+    // order when it is applied). Ids aren't checked against the mods found (a profile may name mods not installed
+    // here). False: an empty name, or the file couldn't be written (logged). It becomes CurrentProfile.
+    public static bool SaveProfile(string name, IEnumerable<KeyValuePair<string, bool>> mods, IList<string> order)
     {
         name = ProfileName(name);
         if (name == null) return false;
@@ -635,7 +666,7 @@ public static class ModLoader
         {
             Directory.CreateDirectory(ProfileFolder);
             var lines = new List<string> { "; UnderRailWorks mod profile \"" + name + "\": which mods are on (<id>=1/0) and their load order. Main menu -> Mods -> Profiles." };
-            lines.AddRange(mods.Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
+            lines.AddRange((mods ?? new KeyValuePair<string, bool>[0]).Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
             if (order != null && order.Count > 0) lines.Add(OrderKey + "=" + string.Join(",", order.ToArray()));
             File.WriteAllText(Path.Combine(ProfileFolder, name + ".ini"), string.Join("\n", lines) + "\n");
             SetLine("@profile", name);
@@ -644,8 +675,8 @@ public static class ModLoader
         }
         catch (Exception ex) { Log.Write("mods: profile " + name + ": " + ex.Message); return false; }
     }
-    // The profile's switches (id -> on) and order, or null.
-    internal static KeyValuePair<Dictionary<string, bool>, List<string>>? ReadProfile(string name)
+    // What a saved profile holds (its file read now), or null: no such profile, or it couldn't be read (logged).
+    public static ModProfile ReadProfile(string name)
     {
         var file = Path.Combine(ProfileFolder, (ProfileName(name) ?? "") + ".ini");
         if (!File.Exists(file)) return null;
@@ -660,23 +691,97 @@ public static class ModLoader
             if (k.Equals(OrderKey, StringComparison.OrdinalIgnoreCase)) order = v.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
             else if (!k.StartsWith("@")) on[k] = !(v == "0" || v.Equals("off", StringComparison.OrdinalIgnoreCase));
         }
-        return new KeyValuePair<Dictionary<string, bool>, List<string>>(on, order);
+        return new ModProfile(ProfileName(name), on, order);
     }
-    // Into mods.ini for the next start.
+    // On the main menu: the mods switched to the profile now, as SwitchOff / SwitchOn do (and so written to mods.ini):
+    // first each mod it names as off, then each it names as on, in its order; then its order is written for the next
+    // start (mods it doesn't name stay as they are) and it becomes CurrentProfile. Null when every switch was made, else
+    // why not (no such profile, in a game, or each mod that couldn't switch as "id: why"; the rest are still made).
+    public static string ApplyProfile(string name)
+    {
+        if (Hud.Exists) return "mods are switched on and off from the main menu";
+        var p = ReadProfile(name);
+        if (p == null) return "no profile " + name;
+        var failed = new List<string>();
+        foreach (var kv in p.Switches.Where(kv => !kv.Value))
+        {
+            var m = Find(kv.Key);
+            if (m == null || !m.Loaded) continue;
+            var r = SwitchOff(m.Id);
+            if (r != null) failed.Add(m.Id + ": " + r);
+        }
+        var order = p.Order;
+        foreach (var kv in p.Switches.Where(kv => kv.Value).OrderBy(kv => { int i = order.IndexOf(kv.Key); return i < 0 ? int.MaxValue : i; }))
+        {
+            var m = Find(kv.Key);
+            if (m == null || m.Loaded) continue;
+            var r = SwitchOn(m.Id);
+            if (r != null) failed.Add(m.Id + ": " + r);
+        }
+        SetPlayerOrder(order.Count > 0 ? order.ToList() : null);
+        SetLine("@profile", p.Name);
+        Log.Write("mods: profile " + p.Name + " applied" + (failed.Count > 0 ? " (couldn't switch: " + string.Join("; ", failed.ToArray()) + ")" : ""));
+        return failed.Count == 0 ? null : string.Join("; ", failed.ToArray());
+    }
+    // Into mods.ini for the next start (the Mods screen stages it and switches on Accept).
     internal static bool UseProfile(string name)
     {
         var p = ReadProfile(name);
         if (p == null) return false;
-        foreach (var kv in p.Value.Key) if (Find(kv.Key) != null) SetEnabled(kv.Key, kv.Value);
-        SetPlayerOrder(p.Value.Value.Count > 0 ? p.Value.Value : null);
-        SetLine("@profile", ProfileName(name));
+        foreach (var kv in p.Switches) if (Find(kv.Key) != null) SetEnabled(kv.Key, kv.Value);
+        SetPlayerOrder(p.Order.Count > 0 ? p.Order.ToList() : null);
+        SetLine("@profile", p.Name);
         Log.Write("mods: profile " + name + " used");
         return true;
     }
-    internal static bool DeleteProfile(string name)
+    // Deletes the saved profile (the mods themselves stay as they are; CurrentProfile is null if it was this one). False: no such profile, or it couldn't be
+    // deleted (logged).
+    public static bool DeleteProfile(string name)
     {
-        try { var f = Path.Combine(ProfileFolder, (ProfileName(name) ?? "") + ".ini"); if (!File.Exists(f)) return false; File.Delete(f); Log.Write("mods: profile " + name + " deleted"); return true; }
+        try { var f = Path.Combine(ProfileFolder, (ProfileName(name) ?? "") + ".ini"); if (!File.Exists(f)) return false; File.Delete(f); if (string.Equals(CurrentProfile, ProfileName(name), StringComparison.OrdinalIgnoreCase)) SetLine("@profile", null); Log.Write("mods: profile " + name + " deleted"); return true; }
         catch (Exception ex) { Log.Write("mods: profile " + name + ": " + ex.Message); return false; }
+    }
+
+    // On the main menu: switches the mod on now (the low-level way: the Mods screen's Accept and works.mod do the
+    // same). What it requires is switched on first; then its code, content pack, texture pack and PostLoad, after the
+    // mods already loaded; mods.ini keeps it on for the next start. Mods.Reloaded runs for it, its data folder joins
+    // DataOverlay, and the main menu is built again (its buttons). alsoSwitched, when given, gets the ids of the mods
+    // switched on with it. Null when it is loaded (or already was), else why not: no such mod, in a game, a missing
+    // or incompatible mod, or its load failed (it stays switched on then, as after a start where it failed, and
+    // ModInfo.Error says why). What the game reads only at its start (items, most data files) needs a restart.
+    public static string SwitchOn(string id, IList<string> alsoSwitched = null)
+    {
+        var m = Find(id);
+        if (m == null) return "no mod " + id;
+        bool was = m.Loaded;
+        var also = new List<ModInfo>();
+        var r = ModReloader.SwitchOn(m, also);
+        if (alsoSwitched != null) foreach (var x in also) alsoSwitched.Add(x.Id);
+        if (also.Count > 0 || (r == null && !was)) Switched();
+        return r;
+    }
+    // On the main menu: switches the mod off now (the low-level way, as the Mods screen's Accept). Mods that require
+    // it go first. Its Unload runs, and everything Works knows it registered goes (hooks, patches, commands, interface,
+    // placements, its data folder from DataOverlay); mods.ini keeps it off for the next start; the main menu is built
+    // again. What the game itself already holds (item definitions, feats, pictures...) stays until a restart.
+    // alsoSwitched, when given, gets the ids of the mods switched off with it. Null when it is off (or already was),
+    // else why not: no such mod, or in a game.
+    public static string SwitchOff(string id, IList<string> alsoSwitched = null)
+    {
+        var m = Find(id);
+        if (m == null) return "no mod " + id;
+        bool was = m.Loaded;
+        var also = new List<ModInfo>();
+        var r = ModReloader.SwitchOff(m, also);
+        if (alsoSwitched != null) foreach (var x in also) alsoSwitched.Add(x.Id);
+        if (also.Count > 0 || (r == null && was)) Switched();
+        return r;
+    }
+    // After switching from code: data folders follow, and the main menu is built again.
+    static void Switched()
+    {
+        try { DataOverlayFiles.Use(All.Where(m => m.Loaded)); } catch (Exception ex) { Log.Write("data: " + ex.Message); }
+        ModManager.MenuChanged();
     }
     static void SetLine(string key, string value)
     {

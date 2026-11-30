@@ -296,6 +296,10 @@ namespace UnderRailWorks
             catch (Exception ex) { Log.Write("saves: deleting " + name + ": " + ex.Message); }
             return !System.IO.Directory.Exists(Folder(name));
         }
+        // The save (folder name, as Load and Names take it) the game running now (or the last one, back on the main
+        // menu) was loaded from, set before GameEvents.GameLoaded runs; null for a game started new, and before any. Saving under another name
+        // doesn't change it: it says where this session's game came from.
+        public static string LoadedFrom { get { return Saves.LoadedFrom; } }
         // The save's folder on disk (it may not exist).
         public static string Folder(string name) { return d5x.d(name); }
         // Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder

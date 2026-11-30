@@ -90,7 +90,7 @@ public sealed partial class Coop
             case "idle":
                 if (hostMods != null) button("Match host", () => MatchHost());
                 button("Join a game...", AskJoin);
-                if (Mods.HasProfile(BackupProfile)) button("Restore my mods", () => RestoreMine());
+                if (ModLoader.HasProfile(BackupProfile)) button("Restore my mods", () => RestoreMine());
                 break;
             case "host":
                 if (World.Player != null) button("Give...", OpenGive);
