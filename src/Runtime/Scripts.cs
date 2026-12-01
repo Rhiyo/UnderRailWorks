@@ -117,7 +117,7 @@ namespace UnderRailWorks.Internal
                 var table = ea5.b();
                 lock (mods) foreach (var e in mods.Values) Put(table, e);
             }
-            catch (Exception ex) { Log.Write("scripts: adding the mods' named scripts: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("scripts: adding the mods' named scripts: " + ex.Message); }
         }
 
         static void Put(Dictionary<string, af7> table, Entry e)
@@ -125,7 +125,7 @@ namespace UnderRailWorks.Internal
             af7 had;
             if (table.TryGetValue(e.Name, out had) && had != e.Delegate)
             {
-                Log.Write("scripts: " + e.Mod + "'s " + e.Name + ": the game has a script of that name; the game's is kept");
+                Log.Warn("scripts: " + e.Mod + "'s " + e.Name + ": the game has a script of that name; the game's is kept");
                 return;
             }
             table[e.Name] = e.Delegate;
