@@ -8,9 +8,17 @@
 //     rathounds fight the gunners); InvestigatingAt before.
 //   wt.jnoise [radius]: Stealth.MakeNoise at the tile (radius 10): who was sent; InvestigatingAt for each J character.
 //   wt.jtrack [seconds]: every second, each J character's distance to the tile and InvestigatingAt (default 20 s).
-//   wt.jflare: the player throws a stock flare at the tile with Items.UseAt; Items.Using logs ItemUse.Tile and cancels it.
+//   wt.jflare [live]: the player throws a stock flare at the tile with Items.UseAt; Items.Using logs ItemUse.Tile and
+//     cancels it ("live": not cancelled, thrown for real at a tile 3 tiles from the player, for comparing with the
+//     Noisemaker: the flare left burning there).
 //   wt.jthrow: the player gets a Noisemaker (if the example is installed) and throws it at the tile (Items.UseAt): the
-//     example's Items.Using makes the noise (its log line), one Noisemaker fewer.
+//     example's Items.Landing makes the noise where it lands (its log line). Every Items.Landing is logged ("j: landing
+//     ..."): the item, thrower, tile, ms since the last jthrow/jflare/jslot, AP and the item's count then.
+//   wt.jafter: ms since the throw, the thrown item's count and the player's AP now, and how many new non-character
+//     objects the zone has since the throw (World.ObjectIds; a burning flare is one).
+//   wt.jslot: the Noisemaker into quick slot 0, and the tile's place on screen (for a real click: noise.sh).
+//   wt.jcombat: a hostile rathound next to the player (god mode on); on the player's first turn a Noisemaker is thrown
+//     at the tile with Items.UseAt (AP logged before; Items.Landing logs it after).
 //   wt.jcodes: the item codes of the recipe's components.
 //   wt.jsounds <text>: the game's sound ids containing text.
 using System;
@@ -20,9 +28,12 @@ using UnderRailWorks;
 
 public sealed partial class WorksTest
 {
-    Point jTile;
+    Point jTile, jAimed;
     double jTrackLeft = -1, jTrackTick;
-    bool jCancel;
+    bool jCancel, jCombat;
+    System.Diagnostics.Stopwatch jSince;
+    string jCode;
+    System.Collections.Generic.ICollection<string> jObjects;
 
     void NoiseTest()
     {
@@ -117,11 +128,39 @@ public sealed partial class WorksTest
             if (jCancel && u.Item != null && u.Item.Code == "flare") u.Cancel = true;
         });
 
-        Commands.Add(this, "wt.jflare", "wt.jflare: a stock flare thrown at the tile with Items.UseAt, cancelled (NoiseTest.cs)", a =>
+        Func<Character, string> ap = c => Combat.InCombat ? Combat.ActionPoints(c).ToString() : "none (not in combat)";
+        Action<string> started = code => { jAimed = jTile; jCode = code; jSince = System.Diagnostics.Stopwatch.StartNew(); jObjects = World.ObjectIds; };
+        Items.Landing.Add(this, u =>
+        {
+            Log.Info("j: landing " + (u.Item == null ? "?" : u.Item.Code) + " by " + (u.Character == null ? "?" : u.Character.Name) + " at " + (u.Tile == null ? "none" : u.Tile.Value.X + "," + u.Tile.Value.Y)
+                + " (aimed " + jAimed.X + "," + jAimed.Y + "), " + (jSince == null ? "-" : jSince.ElapsedMilliseconds.ToString()) + " ms after the use, AP " + (u.Character == null ? "-" : ap(u.Character))
+                + ", count " + (u.Character == null || u.Item == null ? "-" : u.Character.Inventory.Count(u.Item.Code).ToString()));
+        });
+        Commands.Add(this, "wt.jafter", "wt.jafter: after a throw: time, count, AP, new objects (NoiseTest.cs)", a =>
+        {
+            var p = World.Player;
+            var fresh = jObjects == null ? new string[0] : World.ObjectIds.Where(i => !jObjects.Contains(i)).ToArray();
+            Log.Info("j: after " + (jSince == null ? "-" : jSince.ElapsedMilliseconds.ToString()) + " ms: " + jCode + " count " + (jCode == null ? "-" : p.Inventory.Count(jCode).ToString()) + ", AP " + ap(p) + ", new objects " + fresh.Length
+                + string.Concat(fresh.Select(World.ObjectById).Where(o => o != null).Select(o => " [" + o.Name + " at " + (int)Math.Floor(o.Position.X) + "," + (int)Math.Floor(o.Position.Y) + "]").ToArray()));
+            return "after";
+        });
+        Commands.Add(this, "wt.jflare", "wt.jflare [live]: a stock flare thrown at the tile with Items.UseAt, cancelled (NoiseTest.cs)", a =>
         {
             var p = World.Player;
             if (p.Inventory.Count("flare") < 1) p.Inventory.Add("devices\\flare", 1, false);
             var flare = p.Inventory.Items.FirstOrDefault(i => i.Code == "flare");
+            if (a.Length > 0 && a[0] == "live")
+            {
+                var pp = new Vector2(p.Position.X, p.Position.Y);
+                var spot = World.FreeTilesNear((int)pp.X, (int)pp.Y, 4).OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 3)).First();
+                int had = p.Inventory.Count("flare");
+                started("flare");
+                bool thrown = Items.UseAt(p, flare, spot);
+                jAimed = spot;
+                Log.Info("j: live flare at " + spot.X + "," + spot.Y + " UseAt " + thrown + ", flares " + had + " -> " + p.Inventory.Count("flare") + ", AP " + ap(p));
+                Commands.CloseConsole();
+                return "live flare";
+            }
             jCancel = true;
             bool used = Items.UseAt(p, flare, jTile);
             bool outside = Items.UseAt(p, flare, new Point(-4, -4));
@@ -140,10 +179,60 @@ public sealed partial class WorksTest
             if (p.Inventory.Count(code) < 2) p.Inventory.Add(path, 2, false);
             int before = p.Inventory.Count(code);
             var item = p.Inventory.Items.First(i => i.Code == code);
+            started(code);
             bool used = Items.UseAt(p, item, jTile);
             Log.Info("j: noisemaker [" + code + "] " + item.Name + ", icon " + item.Definition.Icon + ", UseAt " + used + ", count " + before + " -> " + p.Inventory.Count(code));
             Commands.CloseConsole();
             return "thrown";
+        });
+
+        Commands.Add(this, "wt.jslot", "wt.jslot: a Noisemaker into quick slot 0, the tile's place on screen (NoiseTest.cs)", a =>
+        {
+            var p = World.Player;
+            const string path = "works\\Noisemaker\\noisemaker";
+            if (!Items.Exists(path)) return "no Noisemaker";
+            var code = Items.Code(path);
+            if (p.Inventory.Count(code) < 2) p.Inventory.Add(path, 2, false);
+            var item = p.Inventory.Items.First(i => i.Code == code);
+            bool slotted = p.Equipment.ToQuickSlot(item, 0);
+            var at = World.ToScreen(new Vector3(jTile.X, jTile.Y, 0));
+            started(code);
+            Log.Info("j: slot " + slotted + ", count " + p.Inventory.Count(code) + ", quick slots [" + string.Join(", ", p.Equipment.QuickSlots.Select(i => i == null ? "-" : i.Code).ToArray()) + "], tile on screen " + (at == null ? "none" : (int)at.Value.X + " " + (int)at.Value.Y));
+            Commands.CloseConsole();
+            return "slotted";
+        });
+
+        Commands.Add(this, "wt.jcombat", "wt.jcombat: a fight; the Noisemaker thrown on the player's first turn (NoiseTest.cs)", a =>
+        {
+            var p = World.Player;
+            Variables.Global.Set("wt_god", true);
+            var pp = new Vector2(p.Position.X, p.Position.Y);
+            var spot = World.FreeTilesNear((int)pp.X, (int)pp.Y, 4).OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 2)).First();
+            var r = World.Spawn("creatures\\rathound", p.Area, spot.X, spot.Y, SpawnSide.Hostile, 1);
+            if (r != null) r.Name = "JBiter";
+            jCombat = true;
+            Log.Info("j: combat: rathound " + (r != null) + " at " + spot.X + "," + spot.Y);
+            Commands.CloseConsole();
+            return "combat";
+        });
+        // The throw a second into the player's turn (right at TurnStarted the game refused it once: UseAt False).
+        double jCombatIn = -1;
+        Combat.TurnStarted.Add(this, c => { if (jCombat && c != null && c.IsPlayer) { jCombat = false; jCombatIn = 1; } });
+        GameEvents.Update.Add(this, dt =>
+        {
+            if (jCombatIn < 0) return;
+            jCombatIn -= dt;
+            if (jCombatIn >= 0) return;
+            var c = World.Player;
+            if (c == null || !Combat.InCombat) return;
+            const string path = "works\\Noisemaker\\noisemaker";
+            if (!Items.Exists(path)) return;
+            var code = Items.Code(path);
+            if (c.Inventory.Count(code) < 1) c.Inventory.Add(path, 1, false);
+            int before = c.Inventory.Count(code), apBefore = Combat.ActionPoints(c);
+            started(code);
+            bool used = Items.UseAt(c, c.Inventory.Items.First(i => i.Code == code), jTile);
+            Log.Info("j: combat throw: AP " + apBefore + " -> " + Combat.ActionPoints(c) + " at once, UseAt " + used + ", count " + before + " -> " + c.Inventory.Count(code));
         });
 
         Commands.Add(this, "wt.jsounds", "wt.jsounds <text>: the game's sound ids containing text (NoiseTest.cs)", a =>

@@ -449,9 +449,10 @@ character before it sneaked, so the game skipped the rate); Difficulty Dial's "h
   `ddq.an`; a stock type, saved), `Ai.InvestigatingAt`. `Stealth.MakeNoise(tile, radius)`: everyone in the player's
   area within radius who can investigate, not the party, not fighting. `ItemUse.Tile` (a throw's `ak1` target) and
   `Items.UseAt(user, item, tile)`.
-- **Noisemaker** (examples/Noisemaker): a copy of the flare (the game's own throw targeting); `Items.Using` cancels
-  the flare's throw, takes one, ticks `ExplosiveTick` (looped `Sound.Start`, volume by distance) and calls
-  MakeNoise. Gap found: `Items.Code` of a mod's own item fails during Load ("Failed to locate service d67"); the mod
+- **Noisemaker** (examples/Noisemaker): a copy of the flare (the game's own throw targeting); at first its
+  `Items.Using` cancelled the throw and made the noise at once (no animation, no flight, no AP: the owner noticed in
+  game, Dec 1). Now the game's whole throw happens and `Items.Landing` (below) cancels the flare's landing and ticks
+  `ExplosiveTick` (looped `Sound.Start`, volume by distance) and calls MakeNoise where it landed. Gap found: `Items.Code` of a mod's own item fails during Load ("Failed to locate service d67"); the mod
   uses Items.Add's documented code `works.<mod>.<id>`.
 - Tested (tools/smoketest/noise.sh, the dgg save, 22 checks): MakeNoise radius 10 sent two neutral gunners 6 tiles
   away and a hostile one 6.7 away that hadn't seen the player; they walked from 6.3/6.1/6.7 to 1.0/1.1/4.0 tiles of
@@ -460,6 +461,23 @@ character before it sneaked, so the game skipped the rate); Difficulty Dial's "h
   made its noise and was used up. **Not working in the headless test:** the player's own throw (quick slot key, then
   a click on the tile): the aiming cursor shows, but the click throws nothing, a stock flare included, so the test
   input is the suspect; the game's own throw goes through `amc.a` -> `cp.b` -> `cp.a` (Items.Using), as UseAt does.
+- **`Items.Landing`** (Dec 1 2026; `ItemUse`, cancellable): the flare's throw (capability `kh` "ThrowFlare", action
+  `ekm`) picks the landing tile in `ekm.fr` (the aimed one, or a nearby one when it scatters: `awq.a` with `euf.c`
+  of skill and distance) and queues one sequence `qy`: throw sound, the projectile's flight (`es2.a`), `c7` (the
+  projectile taken off), then the landing: "NetFall" and "Flare" sounds, `blt` (the burning flare entity and its
+  light), `awb` with `ekm.b` (creatures on the tile; `awq.a` with the thrower for hostile ones), `eu8` (a status on
+  creatures of kind `d8o.g` around it). A transpiler routes `ekm.fr`'s `cix.g9(sequence)` through
+  `ActivityHooks.QueueFlare`, which notes the sequence with its `c7`; a prefix on `c7.a()` raises the event (tile =
+  the projectile's position then) and on Cancel removes the actions after `c7`. A prefix on `ix.g9` never saw this
+  call although `ekm.fr` ran (not found out why; probably inlined). Only the flare's throw so far: each grenade has
+  its own action class.
+- Measured (noise.sh, 28 checks): the Noisemaker thrown with `Items.UseAt` landed 2.4 s after the call (animation +
+  flight), the game used one up, no new object in the zone and no light (noise-landed.png); a stock flare thrown the
+  same way left a burning `Flare` object on exactly Items.Landing's tile and lit the room (noise-flare.png). Throws
+  scatter: aimed 31,21, landed 34,19. In a fight (a hostile rathound): AP 50 -> 35 at landing, landed 1.8-2.0 s
+  after the call. A copy of the flare shares its cooldown ("throwFlare", 5 s, standing still in a fight): a fight
+  that started under 5 s after a flare's throw refused the Noisemaker (UseAt False) in two runs. The player's quick-slot throw still can't be driven headless (Dec 1): `Q` (the slot's key) and clicking
+  the slot both left the normal cursor and a click on the floor walked there, while other keys (I: inventory) work.
 
 ## Places that survive resolution changes (Nov 2026)
 

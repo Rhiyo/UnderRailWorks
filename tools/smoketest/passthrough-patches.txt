@@ -121,6 +121,8 @@ postfix dca.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: _
 postfix dcw.g(coh) <- Saves.ItemAddedHook | pass-through: returns while Inventory ItemAdded has no handler
 postfix ddi.kq(b0b) <- ControlHooks.Passable | pass-through: Simulation.Frozen false and no taken characters: __result never set
 postfix dea.dt() <- ActivityHooks.Used | pass-through: returns while Items.Used has no handler
+transpiler ekm.fr(TimeSpan,TimeSpan) <- ActivityHooks.FlareQueue | pass-through: the sequence is queued through QueueFlare, which calls the same cix.g9 with the same arguments; it only notes the sequence while Items.Landing has a handler
+prefix c7.a() <- ActivityHooks.Landed | pass-through: returns at once while Items.Landing has no handler; the sequence is changed only when a handler cancels
 postfix dei.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
 postfix dka.amw(b0b,b0b) <- Saves.TradeHook | pass-through: Trade.Opened handlers only
 postfix dql.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched

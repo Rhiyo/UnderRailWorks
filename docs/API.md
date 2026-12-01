@@ -1202,6 +1202,7 @@ Places in a character's inventory window (gear and quick slots, bag items), and 
 Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medicine\\bandage"): the code the game counts and takes items by, and the shown name.
 
 - `static readonly Hook<Action<ItemDrop>> Dropping` **(preview)** — The player is about to drop an item on the ground (see ItemDrop; Cancel: it goes back).
+- `static readonly Hook<Action<ItemUse>> Landing` — A thrown item has reached the tile it lands on (the projectile's flight is over, it has just been taken off the map), before what it does there: ItemUse.Tile is that tile, Character the thrower, Item the item thrown. Cancel: none of its landing happens (for a flare: no burning flare left on the ground, no light, no landing and burning sounds, no effect on creatures on or around the tile); the throw itself (its AP cost, the animation, the flight, the item used up) has happened either way. So far only the flare's throw (the game's ThrowFlare capability: stock flares and items copied from one with Items.Add) raises it, for any thrower; grenades and other throws don't yet. Measured with Items.UseAt (the player's own quick-slot throw runs the same action, ekm, but couldn't be driven in the headless test). A throw saved and loaded in mid-flight lands without it.
 - `static readonly Hook<Action<ItemUse>> Used` — An item was used: only consumable uses (the game's a62 action), when committed, the stack already taken.
 - `static readonly Hook<Action<ItemUse>> Using` — An item is about to be used by any character (set Cancel to stop it: nothing is queued): every use of an item's capability (cp.a), Items.Use too.
 - `static IList<string> Added { get; }` — Every new item's path the mods defined.
@@ -1217,7 +1218,7 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static bool Exists(string path)` — Whether an item definition exists at path (the game's or a mod's, Items.Add).
 - `static string Name(string path)` — The shown name of the items made from path; null if there's no such item.
 - `static bool Use(Character user, Item item, Character target = null)` — A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's treatment; a grenade is thrown at target), as the game's own AI does: queued as the character's next action, with the AP cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user itself). Uses the item's first capability. False if user isn't a character, the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in combat).
-- `static bool UseAt(Character user, Item item, Point tile)` — As Items.Use, but on a map tile in the user's own area: a grenade or a flare thrown at a spot, as the game's AI throws a flare at where it lost the player (cp.b with the tile). Items.Using then has the tile in ItemUse.Tile. False also when the tile is outside the user's area, as Use, or when an Items.Using handler cancels it. The throwing range isn't checked here (the game's targeting checks it for the player; its AI checks it itself). Character.UseAbility does the same for any capability by its game type name; this is the way for an item.
+- `static bool UseAt(Character user, Item item, Point tile)` — As Items.Use, but on a map tile in the user's own area: a grenade or a flare thrown at a spot, as the game's AI throws a flare at where it lost the player (cp.b with the tile): queued as the user's next action, then the game's whole throw (AP in combat, the throwing animation, the flight; Items.Landing where it lands; measured with a flare: 15 AP, landed about 2-2.5 s after the call). Items.Using then has the tile in ItemUse.Tile. False also when the tile is outside the user's area, as Use, or when an Items.Using handler cancels it. The throwing range isn't checked here (the game's targeting checks it for the player; its AI checks it itself). Character.UseAbility does the same for any capability by its game type name; this is the way for an item.
 - `static bool UseOn(Character user, Item item, Item target)` — The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an overload of Use made Use(c, item, null) ambiguous.)
 
 _Old names, still working for mods built with them (the compiler warns):_ `ModifyTooltip` (Renamed: Items.EditTooltip (as Items.EditDefinition; Modify... names are hooks that change a number)); `Paths` (Use Items.All(), which also has the mods' items).
@@ -1241,13 +1242,13 @@ Arguments of Containers.ItemTaking: who is about to take which item from which c
 
 ## ItemUse  _(class, Activities.cs)_
 
-Arguments of Items.Using (Cancel stops it) and Items.Used: who uses which item, how, and on what.
+Arguments of Items.Using (Cancel stops it), Items.Used and Items.Landing (Cancel: no landing effect): who uses which item, how, and on what.
 
 - `string Action { get; }` — The capability's name ("Use", "Throw", ...).
 - `Character Character { get; }` — Who uses it (any character: the player, NPCs, their AI).
 - `Item Item { get; }` — The item being used.
 - `object Target { get; }` — What it is used on: a Character (the user itself when Items.Use is given no target), an Item (ammo on a weapon...), or null for anything else (a tile: see Tile).
-- `Point? Tile { get; }` — The map tile it is used on (a throw at a spot: a grenade, a flare), in the user's area; null when the target isn't a tile (Target then says what it is).
+- `Point? Tile { get; }` — The map tile it is used on (a throw at a spot: a grenade, a flare), in the user's area; null when the target isn't a tile (Target then says what it is). In Items.Landing: the tile it landed on, which can be next to the one aimed at when the throw scattered.
 
 ## Keybind  _(class, Keybinds.cs)_
 

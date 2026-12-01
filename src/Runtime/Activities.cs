@@ -7,6 +7,13 @@
 //   the character sheet...; not inventory, loot, barter or crafting).
 // - Items are used through capabilities: cp.a(proxy, user, target) queues the action (all users, NPCs too); the
 //   use is committed in dea.dt() of a consumable action (a62), the stack already taken.
+// - A flare's throw (capability kh "ThrowFlare", action ekm): ekm.fr picks the landing tile (the aimed one, or one
+//   near it when the throw scatters: awq.a with euf.c of the skill and distance) and queues one sequence (qy) on the
+//   zone's action manager (cix.g9, rerouted through ActivityHooks.QueueFlare): throw sound, the projectile's flight, c7 (takes the projectile away: it has
+//   landed), then the landing: sounds, the burning flare entity (blt: its light), an area effect on the tile (awb with
+//   ekm.b: each creature on it, awq.a with the thrower for hostile ones) and eu8 (a status, axo, on creatures of kind
+//   d8o.g within the throw's range + 5). Items.Landing runs in c7 (prefix on its
+//   private a()), and its Cancel removes what comes after c7 in the sequence.
 // - Crafting: ahu.i() takes the components and returns the results (cfe: a items, d crafted); the player crafts.
 // - Pickpocketing: each item goes through rc.kj (b87.b adds the item's suspicion b87.a(thief, victim, item, k) to
 //   the victim; caught at 1.5, no dice); rc.a(item) a success, rc.a() caught.
@@ -14,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using UnderRailWorks.Internal;
 
@@ -34,7 +42,8 @@ namespace UnderRailWorks
         static cyt State { get { var g = bpo.GetService<cnk>(); return g == null ? null : g.aqu(); } }
     }
 
-    // Arguments of Items.Using (Cancel stops it) and Items.Used: who uses which item, how, and on what.
+    // Arguments of Items.Using (Cancel stops it), Items.Used and Items.Landing (Cancel: no landing effect): who uses
+    // which item, how, and on what.
     public sealed class ItemUse : Cancellable
     { internal ItemUse() { }
         // Who uses it (any character: the player, NPCs, their AI).
@@ -47,9 +56,11 @@ namespace UnderRailWorks
         // weapon...), or null for anything else (a tile: see Tile).
         public object Target { get; internal set; }
         // The map tile it is used on (a throw at a spot: a grenade, a flare), in the user's area; null when the target
-        // isn't a tile (Target then says what it is).
+        // isn't a tile (Target then says what it is). In Items.Landing: the tile it landed on, which can be next to the
+        // one aimed at when the throw scattered.
         public Point? Tile { get; internal set; }
-        // Items.Using: true stops the use (nothing happens, no AP spent).
+        // Items.Using: true stops the use (nothing happens, no AP spent). Items.Landing: true stops what the item does
+        // where it lands (the throw itself has happened).
         // Cancel: Cancellable
     }
 
@@ -60,6 +71,16 @@ namespace UnderRailWorks
         public static readonly Hook<Action<ItemUse>> Using = new Hook<Action<ItemUse>>("Items.Using");
         // An item was used: only consumable uses (the game's a62 action), when committed, the stack already taken.
         public static readonly Hook<Action<ItemUse>> Used = new Hook<Action<ItemUse>>("Items.Used");
+        // A thrown item has reached the tile it lands on (the projectile's flight is over, it has just been taken off
+        // the map), before what it does there: ItemUse.Tile is that tile, Character the thrower, Item the item thrown.
+        // Cancel: none of its landing happens (for a flare: no burning flare left on the ground, no light, no landing
+        // and burning sounds, no effect on creatures on or around the tile); the throw itself (its
+        // AP cost, the animation, the flight, the item used up) has happened either way. So far only the flare's throw
+        // (the game's ThrowFlare capability: stock flares and items copied from one with Items.Add) raises it, for any
+        // thrower; grenades and other throws don't yet. Measured with Items.UseAt (the player's own quick-slot throw
+        // runs the same action, ekm, but couldn't be driven in the headless test). A throw saved and loaded in
+        // mid-flight lands without it.
+        public static readonly Hook<Action<ItemUse>> Landing = new Hook<Action<ItemUse>>("Items.Landing");
         // The player is about to drop an item on the ground (see ItemDrop; Cancel: it goes back).
         [Preview("multiplayer: built for Co-op so far")] public static readonly Hook<Action<ItemDrop>> Dropping = new Hook<Action<ItemDrop>>("Items.Dropping");
 
@@ -75,7 +96,10 @@ namespace UnderRailWorks
         public static bool UseOn(Character user, Item item, Item target) { return UseWith(user, item, target == null ? null : (object)target.Game); }
 
         // As Items.Use, but on a map tile in the user's own area: a grenade or a flare thrown at a spot, as the game's AI
-        // throws a flare at where it lost the player (cp.b with the tile). Items.Using then has the tile in ItemUse.Tile.
+        // throws a flare at where it lost the player (cp.b with the tile): queued as the user's next action, then the
+        // game's whole throw (AP in combat, the throwing animation, the flight; Items.Landing where it lands; measured
+        // with a flare: 15 AP, landed about 2-2.5 s after the call). Items.Using
+        // then has the tile in ItemUse.Tile.
         // False also when the tile is outside the user's area, as Use, or when an Items.Using handler cancels it. The throwing range isn't checked here (the
         // game's targeting checks it for the player; its AI checks it itself). Character.UseAbility does the same for
         // any capability by its game type name; this is the way for an item.
@@ -282,6 +306,8 @@ namespace UnderRailWorks.Internal
             harmony.Patch(d6f.GetMethod("a", any, null, new[] { typeof(object), typeof(c4i) }, null), postfix: m("Time"));
             harmony.Patch(typeof(cp).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(eu7), typeof(c5x), typeof(object) }, null), prefix: m("Using"));
             harmony.Patch(typeof(dea).GetMethod("dt", any, null, Type.EmptyTypes, null), postfix: m("Used"));
+            harmony.Patch(typeof(ekm).GetMethod("fr", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null), transpiler: m("FlareQueue"));
+            harmony.Patch(typeof(c7).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null), prefix: m("Landed"));
             harmony.Patch(typeof(ahu).GetMethod("i", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null), postfix: m("Craft"));
             harmony.Patch(typeof(b87).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(efk), typeof(efk), typeof(coh), typeof(double) }, null), postfix: m("Suspicion"));
             harmony.Patch(typeof(rc).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(coh) }, null), postfix: m("Stolen"));
@@ -335,6 +361,63 @@ namespace UnderRailWorks.Internal
                 if (action == null) return;
                 var u = Use(action.e(), action.q(), action.h());
                 if (u != null) Items.Used.Run(h => h(u));
+            }
+            catch (Exception ex) { Log.Warn("items: " + ex.Message); }
+        }
+
+        // Items.Landing: ekm.fr's queuing of its sequence (cix.g9) goes through QueueFlare, which notes the sequence with its
+        // c7 (the projectile taken off: landed), whose a() raises the event once. (Measured: a prefix on ix.g9 never saw
+        // this call although ekm.fr ran; not found out why, probably the JIT inlining it.)
+        sealed class Flight { public qy Sequence; public ad5 Use; }
+        static readonly ConditionalWeakTable<c7, Flight> flights = new ConditionalWeakTable<c7, Flight>();
+        static readonly MethodInfo LandedEntity = typeof(c7).GetMethod("b", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+        static readonly MethodInfo Queue = typeof(cix).GetMethod("g9", new[] { typeof(auv), typeof(atp) });
+
+        static IEnumerable<HarmonyLib.CodeInstruction> FlareQueue(IEnumerable<HarmonyLib.CodeInstruction> code)
+        {
+            var helper = typeof(ActivityHooks).GetMethod("QueueFlare", BindingFlags.Static | BindingFlags.Public);
+            int n = 0;
+            foreach (var i in code)
+            {
+                if ((i.opcode == System.Reflection.Emit.OpCodes.Callvirt || i.opcode == System.Reflection.Emit.OpCodes.Call) && Equals(i.operand, Queue))
+                {
+                    yield return new HarmonyLib.CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0);
+                    i.opcode = System.Reflection.Emit.OpCodes.Call; i.operand = helper; n++;
+                }
+                yield return i;
+            }
+            if (n != 1) Log.Write("items: ekm.fr: the queue call found " + n + " times (Items.Landing)");
+        }
+
+        // ekm.fr's mgr.g9(sequence, p), unchanged; notes the sequence while Items.Landing has a handler.
+        public static void QueueFlare(cix mgr, auv action, atp p, ekm self)
+        {
+            if (Items.Landing.Any)
+                try
+                {
+                    var seq = action as qy;
+                    var landed = seq == null ? null : seq.ad().OfType<c7>().FirstOrDefault();
+                    if (landed != null && self != null && self.vg() != null) { flights.Remove(landed); flights.Add(landed, new Flight { Sequence = seq, Use = self.vg() }); }
+                }
+                catch (Exception ex) { Log.Warn("items: " + ex.Message); }
+            mgr.g9(action, p);
+        }
+
+        static void Landed(c7 __instance)
+        {
+            Flight f;
+            if (!Items.Landing.Any || !flights.TryGetValue(__instance, out f)) return;
+            flights.Remove(__instance);
+            try
+            {
+                var u = Use(f.Use.e(), f.Use.q(), f.Use.h());
+                var projectile = LandedEntity.Invoke(__instance, null) as b0b;
+                if (u == null) return;
+                if (projectile != null) u.Tile = new Point((int)Math.Floor(projectile.Location.X), (int)Math.Floor(projectile.Location.Y));
+                Items.Landing.Run(h => h(u));
+                if (!u.Cancel) return;
+                var list = f.Sequence.ad(); int i = list.IndexOf(__instance);
+                if (i >= 0 && i + 1 < list.Count) list.RemoveRange(i + 1, list.Count - i - 1);     // the landing's actions, not run yet
             }
             catch (Exception ex) { Log.Warn("items: " + ex.Message); }
         }

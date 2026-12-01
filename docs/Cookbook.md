@@ -283,8 +283,11 @@ void NoiseExample()
     // Low-level: one NPC, with your own rules for who hears it.
     var guard = World.Characters.FirstOrDefault(c => c.IsHostile && Ai.CanInvestigate(c));
     if (guard != null && Ai.Investigate(guard, new Point(40, 22))) Log.Info(guard.Name + " heads to " + Ai.InvestigatingAt(guard));
-    // Where a thrown item is aimed: ItemUse.Tile (a grenade, a flare, or a mod's item copied from one).
-    Items.Using.Add(this, u => { if (u.Item.Code == "flare" && u.Tile != null) Stealth.MakeNoise(u.Tile.Value, 6); });
+    // Where a thrown item is aimed: ItemUse.Tile in Items.Using (a grenade, a flare, or a mod's item copied from one).
+    Items.Using.Add(this, u => { if (u.Item.Code == "flare" && u.Tile != null) Log.Info("a flare thrown at " + u.Tile.Value); });
+    // Where it lands, after the throw and the flight: Items.Landing (so far the flare's throw). Cancel replaces the
+    // flare's own landing (its burning flare and light) with yours.
+    Items.Landing.Add(this, u => { if (u.Item.Code == "flare" && u.Tile != null) { u.Cancel = true; Stealth.MakeNoise(u.Tile.Value, 6); } });
 }
 ```
 
