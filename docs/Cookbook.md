@@ -291,6 +291,31 @@ void NoiseExample()
 }
 ```
 
+## Objects and effects
+
+A prop put on the map for a while, the game's sparks and explosions played at a spot.
+
+```csharp
+void ObjectsAndEffectsExample()
+{
+    var spot = World.HoveredTile;
+    if (spot == null) return;
+    // Intent-level: a prop in the middle of a tile, blocking nothing (walked over, seen and shot through), on top
+    // of whatever is there. Never saved; gone with the zone, or when you Remove it.
+    var charge = World.SpawnObject("objects\\explosives\\tnt-active", spot.Value);
+    // Intent-level: one run of an effect's animation in the middle of a tile (VisualEffects.Names lists them).
+    VisualEffects.PlayAt("empblast", spot.Value);
+    // Low-level: any area of the current zone, an exact map position (here a little above the floor), the
+    // blueprint's own blocking kept; the effect looped for 2 seconds.
+    var area = World.Player.Area;
+    var bucket = World.SpawnObject("objects\\items\\bucket", area, new Vector3(spot.Value.X + 0.2f, spot.Value.Y + 0.2f, 0), true);
+    VisualEffects.Play("electricity", area, new Vector3(spot.Value.X + 0.5f, spot.Value.Y + 0.5f, 0.2f), 0, 2);
+    // Gone with a zap: the game's short-circuit sound and electricity where it was.
+    if (charge != null && charge.Remove()) { Sound.Play("ShortCircuited"); VisualEffects.PlayAt("electricitycreep", spot.Value); }
+    if (bucket != null) bucket.Remove();
+}
+```
+
 ## UI
 
 Windows, lists, sliders, tooltips, HUD parts that layout mods can move.

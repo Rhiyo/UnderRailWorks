@@ -204,6 +204,7 @@ public sealed partial class Placement
     public string Store { get; set; }             // makes it a merchant with this game store (data/Rules/Stores, e.g. "bigbret")
     public Action<Character> Setup { get; set; }  // anything else, after it's placed
     internal bool Temporary;         // World.Spawn: once only, forgotten when the zone goes
+    internal Vector3? At;            // World.SpawnObject: the exact map position (else the tile X, Y)
 }
 
 public static partial class World
@@ -351,6 +352,56 @@ public static partial class World
     }
     static int spawned;
 
+    // Low-level: an object (any non-character entity blueprint, World.Blueprints: a prop such as
+    // "objects\\items\\bucket") put on the map now, in an area of the current zone, at a map position (tiles, with
+    // fractions: the entity's own Location, its corner nearest the map's origin; Z its height). Like World.Spawn it is
+    // created once: never saved (taken out around saves, as placements are, and put back after), gone when the zone is
+    // left or another game loaded, never re-created. WorldObject.Remove takes it away earlier. For a character use
+    // World.Spawn. blocking: true keeps what the blueprint blocks (its tile formation codes, which the game's walking,
+    // sight and shot checks read from the tiles under it); false clears them (an empty set, as the game's scripts do
+    // when they switch a blocking object off: a42, which sets codes 0, 1, 2 to switch it on), so characters walk, see
+    // and shoot through it. Its footprint (b0b.z, the space a character takes) isn't changed.
+    // objects\\explosives\\tnt-active (the game's armed charge) has no codes and no footprint: the player walked onto it
+    // either way, measured. Nothing already on the spot is moved or checked: it may overlap characters, loot bags and
+    // other objects (measured: a character, a bag, a second one on the same tile). Null: no game, the area isn't one
+    // of the current zone's, the blueprint wasn't found or makes a character (it is taken away again), or in a copy
+    // of another game (Simulation.IsMirror) outside Simulation.Apply.
+    [Preview("returns WorldObject, itself a preview type (built for Co-op so far)")]
+    public static WorldObject SpawnObject(string blueprint, Area area, Vector3 at, bool blocking = true)
+    {
+        if (string.IsNullOrEmpty(blueprint) || Simulation.Refuses("World.SpawnObject")) return null;
+        var zone = ZoneId;
+        var current = Areas.CurrentZone();
+        if (zone == null || area == null || current == null || area.Game.Zone != current) return null;
+        var id = "object:" + (++spawned);
+        var p = new Placement { Id = id, Zone = zone, Area = area.Name, X = (int)Math.Floor(at.X), Y = (int)Math.Floor(at.Y), At = at, Blueprint = blueprint, Friendly = false, Temporary = true };
+        Place(p);
+        p.When = Condition.Code(() => false);     // created: never again
+        c5x e;
+        if (!placed.TryGetValue(id, out e) || e.Area == null) return null;
+        if (e.GetAspect<amc>() != null) { bool gone; DespawnPlaced(e, out gone); Log.Write("world: SpawnObject: " + blueprint + " is a character (World.Spawn places those)"); return null; }
+        if (!blocking) e.TileFormationModifiers = new bjp();     // no codes: as a field that is switched off (a42); the setter refreshes the tile (z())
+        return new WorldObject(e);
+    }
+
+    // Intent-level: an object from a blueprint (as World.SpawnObject(blueprint, area, at)) on a tile of the player's
+    // area, Works choosing where on the tile and how it stands there: today in its middle (the entity centred on the
+    // tile by its size, on the floor), blocking nothing (blocking: false). Null as SpawnObject, or with no player.
+    [Preview("returns WorldObject, itself a preview type (built for Co-op so far)")]
+    public static WorldObject SpawnObject(string blueprint, Point tile)
+    {
+        var player = Player;
+        var area = player == null ? null : player.Area;
+        if (area == null) return null;
+        var o = SpawnObject(blueprint, area, new Vector3(tile.X, tile.Y, 0), false);
+        if (o != null)
+        {
+            var size = o.Entity.Size;
+            o.Entity.Location = new Vector3(tile.X + 0.5f - size.X / 2, tile.Y + 0.5f - size.Y / 2, o.Entity.Location.Z);     // b0b.Location's setter tells the area (as a creature's step does)
+        }
+        return o;
+    }
+
     // A character made in code (not from a blueprint) treated as a Spawn: taken out around saves, forgotten with the zone.
     internal static void Adopt(Character c, string name)
     {
@@ -458,19 +509,27 @@ public static partial class World
     public static bool Despawn(Character c)
     {
         if (c == null) return false;
-        var kv = placed.FirstOrDefault(x => x.Value == c.Entity);
-        if (kv.Key != null)
-        {
-            placed.Remove(kv.Key);
-            lock (placements) placements.RemoveAll(x => x.Id == kv.Key && x.Temporary);
-            despawned.Add(kv.Key);     // not back with the next Place in this zone (SpawnPlacements), only on a new visit
-            if (kv.Value.Area == null) return false;
-            kv.Value.an();
-            return true;
-        }
+        bool removed;
+        if (DespawnPlaced(c.Entity, out removed)) return removed;
         var e = c.Entity as c5x;
         if (e == null || e.IsPlayer || e.Area == null || Simulation.Refuses("Despawn")) return false;
         e.w(); e.an();
+        return true;
+    }
+
+    // A placed or spawned entity (World.Place, World.Spawn, World.SpawnObject) taken out for the rest of this visit:
+    // false when it isn't one (removed: it was on the map and is now off it).
+    internal static bool DespawnPlaced(b0b entity, out bool removed)
+    {
+        removed = false;
+        var kv = placed.FirstOrDefault(x => x.Value == entity);
+        if (kv.Key == null) return false;
+        placed.Remove(kv.Key);
+        lock (placements) placements.RemoveAll(x => x.Id == kv.Key && x.Temporary);
+        despawned.Add(kv.Key);     // not back with the next Place in this zone (SpawnPlacements), only on a new visit
+        if (kv.Value.Area == null) return true;
+        kv.Value.an();
+        removed = true;
         return true;
     }
 
@@ -527,7 +586,7 @@ public static partial class World
             if (!wanted) continue;
             try
             {
-                var at = (bt4)LocationCtor.Invoke(new object[] { p.Area, new Vector3(p.X, p.Y, 0) });     // bt4(area, Vector3): XNA in its signature
+                var at = (bt4)LocationCtor.Invoke(new object[] { p.Area, p.At ?? new Vector3(p.X, p.Y, 0) });     // bt4(area, Vector3): XNA in its signature
                 var e = vq.a(p.Blueprint, zone, at);
                 if (e == null) { Log.Write("world: " + p.Id + ": no blueprint " + p.Blueprint + " or no area " + p.Area); continue; }
                 placed[p.Id] = e;

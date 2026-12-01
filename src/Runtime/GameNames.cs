@@ -83,13 +83,17 @@ static class Entities
     public static aud AreaOf(b0b e) { return e == null ? null : e.Area; }
     // Solid objects, measured (Nov 2026, entity dumps in three areas): everything solid has the cd0 aspect ("SEA"; its
     // subclasses a9g "WEA", e4x "FOSEA", ask "TOSEA"); doors also have cnb ("DEA"); unnamed solids are the wall pieces,
-    // named ones the props (Desk, Shelves, Barrel, Locker...). Characters and non-solid objects: Nothing.
+    // named ones the props (Desk, Shelves, Barrel, Locker...). Characters and non-solid objects: Nothing. A visual
+    // effect playing (the dha cycling aspect boj.a starts: VisualEffects.Play, the game's own sparks and explosions)
+    // has cd0 and no name but blocks nothing (no tile formation codes): Nothing, measured Dec 1 2026 (it was the
+    // only one with dha among the solid entities of a test area, 582 entity-tile pairs; before, an effect made its
+    // tiles Wall for KindAt, so MoveTo refused them while it played).
     public static TileKind Solid(b0b e)
     {
         var c = e as c5x;
         if (c == null || Character(e) != null) return TileKind.Nothing;
         if (c.GetAspect<cnb>() != null) return TileKind.Door;
-        if (c.GetAspect<cd0>() == null) return TileKind.Nothing;
+        if (c.GetAspect<cd0>() == null || c.GetAspect<dha>() != null) return TileKind.Nothing;
         return string.IsNullOrEmpty(Name(e)) ? TileKind.Wall : TileKind.Prop;
     }
     // How a character stands towards the player (as eg0 decides the Tab outline's colour); None for non-characters.

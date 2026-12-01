@@ -21,6 +21,28 @@
 //     at the tile with Items.UseAt (AP logged before; Items.Landing logs it after).
 //   wt.jcodes: the item codes of the recipe's components.
 //   wt.jsounds <text>: the game's sound ids containing text.
+//   wt.jeffects <text>: VisualEffects.Names containing text.
+//   wt.jobject <blueprint> [dx dy [blocking]]: World.SpawnObject(blueprint, tile) at the tile (+ dx, dy) (with
+//     "blocking": the low-level SpawnObject(blueprint, area, at, true) at the tile's corner); its name, place, KindAt.
+//   wt.jclear: the J characters despawned; a neutral Ironhead gunner "JWalker" 3-5 tiles from the tile (no noise sent
+//     it anywhere yet: it only walks where it's told); the player's Throwing at 250.
+//   wt.jtarget <landed|player|near|bag|prop|x y>: the tile for jthrow/jwalk/jpos: where the last throw landed, the
+//     player's tile, discovered floor about 2.5 tiles from the player with floor all round (throws go wide),
+//     wt.jbag's bag, a solid prop 2-5 tiles away; what stands on it (characters, objects) is remembered.
+//   wt.jbag: the player drops an item (a loot bag where it stands; Containers.DropOnGround).
+//   wt.jdevices: the Noisemakers' devices on the map (objects named Noisemaker), and whether what was on the target
+//     tile is still there, unmoved (the bag too).
+//   wt.jwalk <player|name> [dx dy | off]: the player or a J character walks to the tile (Character.WalkTo); "off": to
+//     free floor 2+ steps from it.
+//   wt.jpos <player|name> [dx dy]: where it stands and its distance to the tile.
+//   wt.jremove: WorldObject.Remove on the last jobject (twice: the second is false).
+//   wt.jeffect <name> [dx dy [seconds]]: VisualEffects.PlayAt at the tile (+ dx, dy); with seconds, VisualEffects.Play
+//     looping it that long.
+//   wt.jgone: how many of the effects the last wt.jlow / wt.jeffect played are still on the map.
+//   wt.jtileat <x> <y>: the tile for jobject/jeffect: the free floor tile nearest that screen point.
+//   wt.jlow: the low-level members and their refusals: SpawnObject(blueprint, area, at) at a fractional place, a
+//     character blueprint, an area of no zone; VisualEffects.Play with loops/seconds, loops and seconds 0, no name, an
+//     unknown one.
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -34,13 +56,19 @@ public sealed partial class WorksTest
     System.Diagnostics.Stopwatch jSince;
     string jCode;
     System.Collections.Generic.ICollection<string> jObjects;
+    WorldObject jObject;
+    Point jLanded;
+    Container jBag;
+    Vector3 jBagAt;
+    System.Collections.Generic.Dictionary<string, Vector3> jNearby;
+    System.Collections.Generic.List<string> jEffectIds;
 
     void NoiseTest()
     {
         Func<string, Character> named = n => World.Characters.FirstOrDefault(c => c.Name == n);
         Func<Character, string> where = c => { var t = Ai.InvestigatingAt(c); return t == null ? "none" : t.Value.X + "," + t.Value.Y; };
         Func<Character, double> dist = c => Vector2.Distance(new Vector2(c.Position.X, c.Position.Y), new Vector2(jTile.X, jTile.Y));
-        string[] names = { "JNear", "JNear2", "JFar", "JHound", "JFoe" };
+        string[] names = { "JNear", "JNear2", "JFar", "JHound", "JFoe", "JWalker" };
 
         Commands.Add(this, "wt.jsetup", "wt.jsetup: a noise tile, gunners near and far from it, a hostile one, a rathound (NoiseTest.cs)", a =>
         {
@@ -115,10 +143,10 @@ public sealed partial class WorksTest
         {
             if (jTrackLeft < 0) return;
             jTrackLeft -= dt; jTrackTick -= dt;
+            if (jTrackLeft < 0) { Log.Info("j: track done"); return; }
             if (jTrackTick > 0) return;
             jTrackTick = 1;
             Log.Info("j: track " + string.Join("; ", names.Select(n => named(n)).Where(c => c != null).Select(c => c.Name + " " + dist(c).ToString("0.0") + (c.IsWalking ? " walking" : "") + " -> " + where(c) + (c.IsHostile ? (c.HasNoticed(World.Player) ? " noticed" : " unaware") : "")).ToArray()) + (Combat.InCombat ? "; COMBAT" : ""));
-            if (jTrackLeft < 0) Log.Info("j: track done");
         });
 
         Items.Using.Add(this, u =>
@@ -132,6 +160,7 @@ public sealed partial class WorksTest
         Action<string> started = code => { jAimed = jTile; jCode = code; jSince = System.Diagnostics.Stopwatch.StartNew(); jObjects = World.ObjectIds; };
         Items.Landing.Add(this, u =>
         {
+            if (u.Tile != null) jLanded = u.Tile.Value;
             Log.Info("j: landing " + (u.Item == null ? "?" : u.Item.Code) + " by " + (u.Character == null ? "?" : u.Character.Name) + " at " + (u.Tile == null ? "none" : u.Tile.Value.X + "," + u.Tile.Value.Y)
                 + " (aimed " + jAimed.X + "," + jAimed.Y + "), " + (jSince == null ? "-" : jSince.ElapsedMilliseconds.ToString()) + " ms after the use, AP " + (u.Character == null ? "-" : ap(u.Character))
                 + ", count " + (u.Character == null || u.Item == null ? "-" : u.Character.Inventory.Count(u.Item.Code).ToString()));
@@ -233,6 +262,182 @@ public sealed partial class WorksTest
             started(code);
             bool used = Items.UseAt(c, c.Inventory.Items.First(i => i.Code == code), jTile);
             Log.Info("j: combat throw: AP " + apBefore + " -> " + Combat.ActionPoints(c) + " at once, UseAt " + used + ", count " + before + " -> " + c.Inventory.Count(code));
+        });
+
+        Func<string[], int, Point> jAt = (a, i) => { int dx = 0, dy = 0; if (a.Length > i + 1) { int.TryParse(a[i], out dx); int.TryParse(a[i + 1], out dy); } return new Point(jTile.X + dx, jTile.Y + dy); };
+        Func<Vector3, string> jScreen = v => { var at = World.ToScreen(v); return at == null ? "none" : (int)at.Value.X + " " + (int)at.Value.Y; };
+        Func<WorldObject, string> jDescribe = o => o == null ? "null" : o.Name + " at " + o.Position.X.ToString("0.00") + "," + o.Position.Y.ToString("0.00") + "," + o.Position.Z.ToString("0.00");
+        Commands.Add(this, "wt.jeffects", "wt.jeffects <text>: the game's visual effect names containing text (NoiseTest.cs)", a =>
+        {
+            var t = a.Length > 0 ? a[0] : "";
+            var all = VisualEffects.Names;
+            var found = all.Where(i => i.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            Log.Info("j: effects '" + t + "' " + found.Count + " of " + all.Count + ": " + string.Join(" ", found.ToArray()));
+            return found.Count + " effects";
+        });
+        Commands.Add(this, "wt.jobject", "wt.jobject <blueprint> [dx dy [blocking]]: World.SpawnObject at the tile (NoiseTest.cs)", a =>
+        {
+            if (a.Length < 1) return "blueprint?";
+            if (jTile == Point.Zero) { var pp = World.Player.Position; jTile = new Point((int)pp.X + 2, (int)pp.Y + 2); }
+            var t = jAt(a, 1);
+            bool blocking = a.Length > 3 && a[3] == "blocking";
+            jObject = blocking ? World.SpawnObject(a[0], World.Player.Area, new Vector3(t.X, t.Y, 0), true) : World.SpawnObject(a[0], t);
+            Log.Info("j: object " + a[0] + (blocking ? " (low-level, blocking)" : "") + " on " + t.X + "," + t.Y + ": " + "kind " + World.Player.Area.KindAt(t.X, t.Y, false) + ", " + jDescribe(jObject) + (jObject == null ? "" : ", id " + jObject.EntityId + ", listed " + World.ObjectIds.Contains(jObject.EntityId)) + ", on screen " + jScreen(jObject == null ? new Vector3(t.X + 0.5f, t.Y + 0.5f, 0) : jObject.Position));
+            Commands.CloseConsole();
+            return jObject == null ? "none" : "placed";
+        });
+        // Walking onto the device's tile: the player or a J character ordered there (Character.MoveTo), then wt.jpos.
+        Commands.Add(this, "wt.jwalk", "wt.jwalk <player|name> [dx dy | off]: WalkTo the tile, or off it (NoiseTest.cs)", a =>
+        {
+            var c = a.Length < 1 || a[0] == "player" ? World.Player : named(a[0]);
+            if (c == null) return "who?";
+            var t = a.Length > 1 && a[1] == "off"
+                ? World.FreeTilesNear(jTile.X, jTile.Y, 4).Where(f => Math.Abs(f.X - jTile.X) + Math.Abs(f.Y - jTile.Y) >= 2).FirstOrDefault()
+                : jAt(a, 1);
+            bool ordered = c.WalkTo(t.X, t.Y);
+            Log.Info("j: walk " + c.Name + " from " + c.Position.X.ToString("0.00") + "," + c.Position.Y.ToString("0.00") + " to " + t.X + "," + t.Y + " (kind " + c.Area.KindAt(t.X, t.Y, false) + "): ordered " + ordered);
+            Commands.CloseConsole();
+            return ordered ? "walking" : "refused";
+        });
+        Commands.Add(this, "wt.jpos", "wt.jpos <player|name> [dx dy]: where it stands, and how far from the tile (NoiseTest.cs)", a =>
+        {
+            var c = a.Length < 1 || a[0] == "player" ? World.Player : named(a[0]);
+            if (c == null) return "who?";
+            var t = jAt(a, 1);
+            Log.Info("j: pos " + c.Name + " " + c.Position.X.ToString("0.00") + "," + c.Position.Y.ToString("0.00") + ", " + Vector2.Distance(new Vector2(c.Position.X, c.Position.Y), new Vector2(t.X, t.Y)).ToString("0.00") + " from " + t.X + "," + t.Y + (c.IsWalking ? ", walking" : ""));
+            return "pos";
+        });
+        // Occupied tiles: what's on a tile (characters, objects) and where each stands, to see nothing was moved.
+        Func<Point, System.Collections.Generic.Dictionary<string, Vector3>> onTile = t =>
+        {
+            var d = new System.Collections.Generic.Dictionary<string, Vector3>();
+            foreach (var c in World.Characters.Where(c => c.Area == World.Player.Area && (int)Math.Round(c.Position.X) == t.X && (int)Math.Round(c.Position.Y) == t.Y)) d[c.Name] = c.Position;
+            foreach (var o in World.ObjectIds.Select(World.ObjectById).Where(o => o != null && o.Name != "Noisemaker" && Vector2.Distance(new Vector2(o.Position.X, o.Position.Y), new Vector2(t.X + 0.5f, t.Y + 0.5f)) < 1.2f)) d[o.EntityId.Substring(0, 8) + (string.IsNullOrEmpty(o.Name) ? "" : " " + o.Name)] = o.Position;
+            return d;
+        };
+        Func<System.Collections.Generic.Dictionary<string, Vector3>, string> listed = d => string.Join("; ", d.Select(kv => kv.Key + " " + kv.Value.X.ToString("0.00") + "," + kv.Value.Y.ToString("0.00")).ToArray());
+        Commands.Add(this, "wt.jclear", "wt.jclear: the J characters despawned; a neutral gunner JWalker 3-5 tiles from the tile (NoiseTest.cs)", a =>
+        {
+            int gone = 0;
+            foreach (var n in names) { var c = named(n); if (c != null && World.Despawn(c)) gone++; }
+            var p = World.Player; var tv = new Vector2(jTile.X, jTile.Y);
+            var spot = World.FreeTilesNear(jTile.X, jTile.Y, 6).Where(t => { var d = Vector2.Distance(new Vector2(t.X, t.Y), tv); return d >= 3 && d <= 5 && p.Area.KindAt(t.X, t.Y, true) == TileKind.Floor; }).FirstOrDefault();
+            var w = spot == default(Point) ? null : World.Spawn("creatures\\generichumans\\ironheadgunner", p.Area, spot.X, spot.Y, SpawnSide.Neutral, 6);
+            if (w != null) w.Name = "JWalker";
+            p.SetBaseSkill("Throwing", 250);     // throws that land where they're aimed (two on one tile)
+            Log.Info("j: clear: throwing " + p.Skill("Throwing") + ", " + gone + " despawned; JWalker " + (w == null ? "none" : "at " + spot.X + "," + spot.Y + ", can investigate " + Ai.CanInvestigate(w)));
+            return "clear";
+        });
+        Commands.Add(this, "wt.jtarget", "wt.jtarget <landed|player|near|bag|prop|x y>: the tile for jthrow/jwalk/jpos (NoiseTest.cs)", a =>
+        {
+            var p = World.Player; var pp = new Vector2(p.Position.X, p.Position.Y);
+            var w = a.Length > 0 ? a[0] : "landed";
+            if (w == "landed") jTile = jLanded;
+            else if (w == "player") jTile = new Point((int)Math.Round(p.Position.X), (int)Math.Round(p.Position.Y));
+            else if (w == "near")
+            {
+                // Floor with floor all round it, 2 tiles out if there is such a spot (a throw that goes wide, as one 2 tiles
+                // off was seen to, still lands on plain floor).
+                Func<Point, int, bool> open = (t, r) => { for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (p.Area.KindAt(t.X + dx, t.Y + dy, false) != TileKind.Floor) return false; return true; };
+                var floor = World.FreeTilesNear((int)Math.Round(pp.X), (int)Math.Round(pp.Y), 5).Where(t => p.Area.KindAt(t.X, t.Y, true) == TileKind.Floor).OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 2.5)).ToList();
+                jTile = floor.Where(t => open(t, 2)).Concat(floor.Where(t => open(t, 1))).Concat(floor).First();
+            }
+            else if (w == "bag" && jBag != null) jTile = new Point((int)Math.Floor(jBagAt.X), (int)Math.Floor(jBagAt.Y));
+            else if (w == "prop")
+            {
+                // A solid prop (a locker, a table) 2-5 tiles away, discovered.
+                var props = new System.Collections.Generic.List<Point>();
+                for (int dy = -6; dy <= 6; dy++) for (int dx = -6; dx <= 6; dx++)
+                {
+                    var t = new Point((int)pp.X + dx, (int)pp.Y + dy); var d = Vector2.Distance(new Vector2(t.X, t.Y), pp);
+                    if (d >= 2 && d <= 5 && p.Area.KindAt(t.X, t.Y, true) == TileKind.Prop) props.Add(t);
+                }
+                if (props.Count == 0) return "no prop";
+                jTile = props.OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 3)).First();
+            }
+            else if (a.Length > 1) jTile = new Point(int.Parse(a[0]), int.Parse(a[1]));
+            jNearby = onTile(jTile);
+            Log.Info("j: target " + w + " " + jTile.X + "," + jTile.Y + " (kind " + p.Area.KindAt(jTile.X, jTile.Y, false) + ", " + Vector2.Distance(new Vector2(jTile.X, jTile.Y), pp).ToString("0.0") + " from the player): on it " + listed(jNearby));
+            return "target";
+        });
+        Commands.Add(this, "wt.jbag", "wt.jbag: the player drops an item where it stands (a loot bag) (NoiseTest.cs)", a =>
+        {
+            var p = World.Player;
+            p.Inventory.Add("components\\scraps\\electronicscraps", 1, false);
+            var item = p.Inventory.Items.FirstOrDefault(i => i.Code == "electronicScraps");
+            bool out_ = item != null && p.Inventory.Remove(item);
+            jBag = out_ ? Containers.DropOnGround(p, item) : null;
+            if (jBag != null) jBagAt = jBag.Position;
+            Log.Info("j: bag " + (jBag == null ? "none" : jBag.EntityId.Substring(0, 8) + " at " + jBagAt.X.ToString("0.00") + "," + jBagAt.Y.ToString("0.00") + ", items " + jBag.Items.Count));
+            return "bag";
+        });
+        // The Noisemakers' devices on the map now, and whether what was on the target tile (wt.jtarget) is still where it was.
+        Commands.Add(this, "wt.jdevices", "wt.jdevices: Noisemaker devices on the map; the target tile's things unmoved (NoiseTest.cs)", a =>
+        {
+            var devices = World.ObjectIds.Select(World.ObjectById).Where(o => o != null && o.Name == "Noisemaker").ToList();
+            var now = onTile(jTile);
+            int moved = jNearby == null ? 0 : jNearby.Count(kv => !now.ContainsKey(kv.Key) || Vector3.Distance(now[kv.Key], kv.Value) > 0.05f);
+            Log.Info("j: devices " + devices.Count + (devices.Count > 0 ? " [" + string.Join(" ", devices.Select(o => o.Position.X.ToString("0.00") + "," + o.Position.Y.ToString("0.00")).ToArray()) + "]" : "")
+                + "; on " + jTile.X + "," + jTile.Y + ": " + (jNearby == null ? "-" : jNearby.Count + " before, " + moved + " moved or gone") + (jBag != null ? "; bag listed " + World.ObjectIds.Contains(jBag.EntityId) + " at " + jBag.Position.X.ToString("0.00") + "," + jBag.Position.Y.ToString("0.00") + " (was " + jBagAt.X.ToString("0.00") + "," + jBagAt.Y.ToString("0.00") + ")" : "")
+                + " | now " + listed(now));
+            return devices.Count + " devices";
+        });
+        Commands.Add(this, "wt.jtileat", "wt.jtileat <x> <y>: the tile for jobject/jeffect: the free floor tile nearest that screen point (NoiseTest.cs)", a =>
+        {
+            int sx = int.Parse(a[0]), sy = int.Parse(a[1]); var pp = World.Player.Position;
+            jTile = World.FreeTilesNear((int)pp.X, (int)pp.Y, 12).OrderBy(t => { var v = World.ToScreen(new Vector3(t.X + 0.5f, t.Y + 0.5f, 0)); return v == null ? 1e9 : Vector2.Distance(v.Value, new Vector2(sx, sy)); }).First();
+            Log.Info("j: tile " + jTile.X + "," + jTile.Y + " on screen " + jScreen(new Vector3(jTile.X + 0.5f, jTile.Y + 0.5f, 0)));
+            return "tile";
+        });
+        Commands.Add(this, "wt.jremove", "wt.jremove: the last jobject removed (NoiseTest.cs)", a =>
+        {
+            if (jObject == null) return "no object";
+            var id = jObject.EntityId;
+            bool first = jObject.Remove(), second = jObject.Remove();
+            Log.Info("j: remove " + first + ", again " + second + ", listed " + World.ObjectIds.Contains(id));
+            return "removed";
+        });
+        Commands.Add(this, "wt.jeffect", "wt.jeffect <name> [dx dy]: VisualEffects.PlayAt at the tile (NoiseTest.cs)", a =>
+        {
+            if (a.Length < 1) return "name?";
+            if (jTile == Point.Zero) { var pp = World.Player.Position; jTile = new Point((int)pp.X + 2, (int)pp.Y + 2); }
+            var t = jAt(a, 1);
+            var before = World.ObjectIds;
+            double secs = 0;
+            bool played = a.Length > 3 && double.TryParse(a[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out secs) && secs > 0
+                ? VisualEffects.Play(a[0], World.Player.Area, new Vector3(t.X + 0.5f, t.Y + 0.5f, 0), 0, secs)
+                : VisualEffects.PlayAt(a[0], t);
+            jEffectIds = World.ObjectIds.Where(i => !before.Contains(i)).ToList();
+            Log.Info("j: effect " + a[0] + " on " + t.X + "," + t.Y + " (screen " + jScreen(new Vector3(t.X + 0.5f, t.Y + 0.5f, 0)) + "): " + played + ", new objects " + World.ObjectIds.Count(i => !before.Contains(i)));
+            Commands.CloseConsole();
+            return played ? "played" : "not played";
+        });
+        Commands.Add(this, "wt.jlow", "wt.jlow: SpawnObject / VisualEffects.Play low-level members and refusals (NoiseTest.cs)", a =>
+        {
+            var p = World.Player; var area = p.Area;
+            if (jTile == Point.Zero) { var pp = p.Position; jTile = new Point((int)pp.X + 2, (int)pp.Y + 2); }
+            var at = new Vector3(jTile.X + 0.3f, jTile.Y + 0.6f, 0);
+            var o = World.SpawnObject("objects\\items\\bucket", area, at);
+            var c = World.SpawnObject("creatures\\rathound", area, new Vector3(jTile.X, jTile.Y, 0));
+            var none = World.SpawnObject("objects\\items\\nosuchthing", area, at);
+            bool removed = o != null && o.Remove();
+            var before = World.ObjectIds;
+            bool looped = VisualEffects.Play("smallspark", area, new Vector3(jTile.X + 0.5f, jTile.Y + 0.5f, 0), 3, 0);
+            var afterLooped = World.ObjectIds;
+            bool timed = VisualEffects.Play("electricity", area, new Vector3(jTile.X + 0.5f, jTile.Y + 0.5f, 0), 0, 1.5);
+            Log.Info("j: low effects: looped " + string.Join(" ", afterLooped.Where(i => !before.Contains(i)).Select(i => i.Substring(0, 8)).ToArray()) + ", timed " + string.Join(" ", World.ObjectIds.Where(i => !afterLooped.Contains(i)).Select(i => i.Substring(0, 8)).ToArray()));
+            int fresh = World.ObjectIds.Count(i => !before.Contains(i));
+            bool both0 = VisualEffects.Play("smallspark", area, at, 0, 0), noAnimation = VisualEffects.Play("spark", area, at), noName = VisualEffects.Play("", area, at), unknown = VisualEffects.Play("nosucheffect", area, at), noArea = VisualEffects.Play("spark", null, at);
+            Log.Info("j: low object " + jDescribe(o) + " (asked " + at.X.ToString("0.00") + "," + at.Y.ToString("0.00") + (o == null ? "" : ", its middle " + (o.Position.X - at.X).ToString("0.00") + "," + (o.Position.Y - at.Y).ToString("0.00") + " further") + "), removed " + removed + "; character " + (c == null ? "null" : "placed") + ", unknown " + (none == null ? "null" : "placed")
+                + "; effects looped " + looped + ", timed " + timed + ", new objects " + fresh + "; refused: both 0 " + both0 + ", no animation " + noAnimation + ", no name " + noName + ", unknown " + unknown + ", no area " + noArea);
+            jEffectIds = World.ObjectIds.Where(i => !before.Contains(i)).ToList();
+            return "low";
+        });
+        Commands.Add(this, "wt.jgone", "wt.jgone: are the effects from wt.jlow / wt.jeffect still on the map (NoiseTest.cs)", a =>
+        {
+            var ids = World.ObjectIds;
+            Log.Info("j: gone: " + (jEffectIds == null ? "-" : jEffectIds.Count(i => ids.Contains(i)) + " of " + jEffectIds.Count + " left") + (jEffectIds == null ? "" : string.Concat(jEffectIds.Where(i => ids.Contains(i)).Select(i => " [" + i.Substring(0, 8) + "]").ToArray())));
+            return "gone";
         });
 
         Commands.Add(this, "wt.jsounds", "wt.jsounds <text>: the game's sound ids containing text (NoiseTest.cs)", a =>

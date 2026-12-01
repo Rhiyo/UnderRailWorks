@@ -24,9 +24,11 @@ namespace UnderRailWorks
         internal WorldObject(c5x e) { Entity = e; }
         // The game's own id for the object (kept in saves), as World.ObjectById and Character.UseObject take it.
         public string EntityId { get { return Entity.qe().ToString(); } }
-        // Its name, as the game holds it for the entity (y8).
-        public string Name { get { return Entity.y8(); } }
-        // Its map position (tiles, with its height).
+        // Its name, as the game holds it for the entity (y8): the label shown when it is hovered (empty for plain
+        // scenery such as wall pieces). Set: renames this one object (c5x.q, as a placement's Name does; a game object
+        // keeps it in saves; not in a copy of another game outside Simulation.Apply).
+        public string Name { get { return Entity.y8(); } set { if (!Simulation.Refuses("WorldObject.Name")) Entity.q(value ?? ""); } }
+        // Its map position: the middle of its box (Location + Size / 2, b0b.aj: tiles, Z halfway up it).
         public Vector3 Position { get { return Entity.aj(); } }
 
         // It has a switch (light switches, power switches...).
@@ -46,11 +48,14 @@ namespace UnderRailWorks
         // Its lock (doors and containers), null if none.
         public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
 
-        // Takes it off the map (a copy following its original: destroyed or set off there). False: already off the map,
-        // or in a copy of another game outside Simulation.Apply.
+        // Takes it off the map (a copy following its original: destroyed or set off there; one from World.SpawnObject
+        // for good). False: already off the map, or in a copy of another game outside Simulation.Apply.
         public bool Remove()
         {
-            if (Simulation.Refuses("WorldObject.Remove") || Entity.Area == null) return false;
+            if (Simulation.Refuses("WorldObject.Remove")) return false;
+            bool removed;
+            if (World.DespawnPlaced(Entity, out removed)) return removed;
+            if (Entity.Area == null) return false;
             Entity.an();
             return true;
         }
