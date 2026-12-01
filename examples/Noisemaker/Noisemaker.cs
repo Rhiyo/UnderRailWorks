@@ -2,9 +2,11 @@
 // seconds; enemies (and anyone else whose AI follows up noises) within earshot go to see what it was, the way the
 // game's own enemies go to check a spot where they half-saw a sneaking player. Throw it with the game's own targeting
 // (from a quick slot, like a flare: AP, animation, flight); it ticks where it lands, and it's used up. Crafted
-// (Devices: a digital timer and electronic scraps) or bought from Big Bret in South Gate Station. Built from Works'
-// API only (Items.Add, Items.Landing with ItemUse.Tile, Stealth.MakeNoise on Ai.Investigate, Sound.Start,
-// Icons.SetItemIcon, Crafting.AddRecipe, Stores.AddRestock, ModConfig).
+// (Devices: a digital timer and electronic scraps) or bought from Big Bret in South Gate Station. While it ticks it
+// lies where it landed (a small charge with a blinking light, blocking nothing); then it shorts out in a burst of
+// electricity and is gone. Several can tick at once, on the same tile too. Built from Works' API only (Items.Add,
+// Items.Landing with ItemUse.Tile, Stealth.MakeNoise on Ai.Investigate, Sound.Start, World.SpawnObject,
+// VisualEffects.Play, Icons.SetItemIcon, Crafting.AddRecipe, Stores.AddRestock, ModConfig).
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -25,11 +27,19 @@ public sealed class Noisemaker : WorksMod
 {
     // The game's sound it plays, looped: a charge's timer tick.
     const string Beep = "ExplosiveTick";
+    // What lies on the tile while it ticks: the game's armed charge (a small box with a blinking red light). It never
+    // reaches a save: Works keeps World.SpawnObject's objects out of saves and drops them with the zone.
+    const string Device = "objects\\explosives\\tnt-active";
+    // How it ends: the game's electricity effects (the bolts of a shock, and its crackle on the floor) and its
+    // short-circuit sound.
+    const string Bolts = "electricity", Crackle = "electricitycreep", Zap = "ShortCircuited";
+    const double BoltSeconds = 1.5, CrackleSeconds = 2;
     NoisemakerConfig config;
     string path, code;
-    SoundHandle sound;
-    Point at;
-    double left;
+
+    // One thrown Noisemaker, ticking where it landed.
+    sealed class Ticking { public Point At; public SoundHandle Sound; public WorldObject Device; public double Left; }
+    readonly System.Collections.Generic.List<Ticking> ticking = new System.Collections.Generic.List<Ticking>();
 
     public override void Load()
     {
@@ -51,37 +61,68 @@ public sealed class Noisemaker : WorksMod
 
         Items.Landing.Add(this, Landed);
         GameEvents.Update.Add(this, Tick);
-        GameEvents.ZoneLeaving.Add(this, z => Quiet());
-        GameEvents.GameLoaded.Add(this, Quiet);
+        // Leaving the zone or loading a game: all quiet (Works has already taken the devices off the map).
+        GameEvents.ZoneLeaving.Add(this, z => StopAll("zone left"));
+        GameEvents.GameLoaded.Add(this, () => StopAll("game loaded"));
     }
 
     void Landed(ItemUse u)
     {
         if (u.Item == null || u.Item.Code != code || u.Tile == null) return;
         u.Cancel = true;     // never the flare's own landing (its light, its burning)
-        at = u.Tile.Value;
-        Quiet();
-        sound = Sound.Start(this, Beep, 1f, loop: true);
-        left = config.Seconds;
-        var sent = Stealth.MakeNoise(at, config.Radius);
-        Log.Info("noisemaker landed at " + at.X + "," + at.Y + " (radius " + config.Radius + (sound == null ? ", no sound" : "") + "): " + sent.Count + " going to look"
-            + (sent.Count > 0 ? ": " + string.Join(", ", sent.Select(c => c.Name).ToArray()) : ""));
+        var t = new Ticking { At = u.Tile.Value, Left = config.Seconds };
+        t.Sound = Sound.Start(this, Beep, 1f, loop: true);
+        // On the tile with whatever is already there (a character, a bag, another Noisemaker): it blocks nothing.
+        t.Device = World.SpawnObject(Device, t.At);
+        if (t.Device != null) t.Device.Name = "Noisemaker";
+        ticking.Add(t);
+        Volume(t);
+        var sent = Stealth.MakeNoise(t.At, config.Radius);
+        Log.Info("noisemaker landed at " + t.At.X + "," + t.At.Y + " (radius " + config.Radius + (t.Sound == null ? ", no sound" : "") + (t.Device == null ? ", no device" : "") + "): " + sent.Count + " going to look"
+            + (sent.Count > 0 ? ": " + string.Join(", ", sent.Select(c => c.Name).ToArray()) : "") + "; ticking " + ticking.Count);
     }
 
-    // The ticking fades with the player's distance from it, and stops after Seconds.
+    // Each one ticks for Seconds, fading with the player's distance from it; then it shorts out.
     void Tick(double seconds)
     {
-        if (sound == null) return;
-        left -= seconds;
-        var p = World.Player;
-        if (left <= 0 || p == null) { Quiet(); return; }
-        float d = Vector2.Distance(new Vector2(p.Position.X, p.Position.Y), new Vector2(at.X, at.Y));
-        sound.Volume = MathHelper.Clamp(1f - d / 30f, 0.15f, 1f);
+        if (ticking.Count == 0) return;
+        if (World.Player == null) { StopAll("no player"); return; }
+        foreach (var t in ticking.ToList())
+        {
+            t.Left -= seconds;
+            if (t.Left > 0) { Volume(t); continue; }
+            ticking.Remove(t);
+            if (t.Sound != null) t.Sound.Stop();
+            var area = World.Player.Area;
+            var middle = new Vector3(t.At.X + 0.5f, t.At.Y + 0.5f, 0);
+            bool bolts = VisualEffects.Play(Bolts, area, middle + new Vector3(0, 0, 0.2f), 0, BoltSeconds);
+            bool crackle = VisualEffects.Play(Crackle, area, middle, 0, CrackleSeconds);
+            Sound.Play(Zap, Heard(t.At));
+            bool removed = t.Device != null && t.Device.Remove();
+            Log.Info("noisemaker shorted out at " + t.At.X + "," + t.At.Y + ": effects " + bolts + "/" + crackle + ", device removed " + removed + "; ticking " + ticking.Count);
+        }
     }
 
-    void Quiet()
+    // How loud it is where the player stands: full next to it, fading over 30 tiles (never below 0.15).
+    static float Heard(Point at)
     {
-        if (sound != null) sound.Stop();
-        sound = null;
+        var p = World.Player;
+        if (p == null) return 0.15f;
+        float d = Vector2.Distance(new Vector2(p.Position.X, p.Position.Y), new Vector2(at.X, at.Y));
+        return MathHelper.Clamp(1f - d / 30f, 0.15f, 1f);
+    }
+
+    static void Volume(Ticking t) { if (t.Sound != null) t.Sound.Volume = Heard(t.At); }
+
+    void StopAll(string why)
+    {
+        if (ticking.Count == 0) return;
+        foreach (var t in ticking)
+        {
+            if (t.Sound != null) t.Sound.Stop();
+            if (t.Device != null) t.Device.Remove();
+        }
+        Log.Info("noisemaker: " + why + ": " + ticking.Count + " stopped, sounds playing " + ticking.Count(t => t.Sound != null && t.Sound.IsPlaying) + ", devices on the map " + ticking.Count(t => t.Device != null && World.ObjectIds.Contains(t.Device.EntityId)));
+        ticking.Clear();
     }
 }
