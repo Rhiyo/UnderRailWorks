@@ -7,7 +7,10 @@
 #   Ai.InvestigatingAt; the three walk towards the tile (the hostile one still unaware, no fight), the far one stays
 #   (positions every second; screenshots noise-before.png, noise-walking.png, noise-after.png);
 # - ItemUse.Tile and Items.UseAt with a stock flare (cancelled in Items.Using);
-# - the Noisemaker example: thrown with Items.UseAt, its Items.Using makes the noise, one used up.
+# - the Noisemaker example thrown with Items.UseAt: the game's whole throw (Items.Landing a flight's time after the use,
+#   not at once), the noise made where it lands, one used up, no burning flare left (World.ObjectIds; screenshot
+#   noise-landed.png) where a stock flare thrown the same way leaves one (noise-flare.png);
+# - in a fight (a hostile rathound, god mode): the Noisemaker thrown on the player's turn costs AP.
 # Usage: tools/smoketest/noise.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -41,7 +44,17 @@ run 'wt.jnoise 10' 'wt.jtrack 15'; sleep 5
 waitfor "$LOG" "j: track done" 40
 "$SKILL/shot.sh" "$WORK/noise-after.png" 50 >/dev/null 2>&1
 run 'wt.jflare'; sleep 2
-run 'wt.jthrow' 'wt.jtrack 4'; waitfor "$LOG" "j: track done" 20
+run 'wt.jthrow'; waitfor "$LOG" "Noisemaker: noisemaker landed" 15; sleep 1
+"$SKILL/shot.sh" "$WORK/noise-landed.png" 50 >/dev/null 2>&1
+run 'wt.jafter' 'wt.jtrack 4'; waitfor "$LOG" "j: track done" 20
+run 'wt.jflare live'; waitfor "$LOG" "j: landing flare" 15; sleep 2
+"$SKILL/shot.sh" "$WORK/noise-flare.png" 50 >/dev/null 2>&1
+run 'wt.jafter'; sleep 1
+# The Noisemaker shares the flare's cooldown ("throwFlare", 5 s; it stands still in a fight): a fight started within
+# 5 s of the flare's throw refused the Noisemaker (UseAt False). Wait it out.
+sleep 6
+run 'wt.jcombat'; waitfor "$LOG" "j: landing works.Noisemaker.noisemaker .* AP [0-9]" 40; sleep 1
+run 'wt.jafter'; sleep 1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -68,8 +81,17 @@ check "the hostile one walked over unaware"       "j: track .*JFoe [0-9.]+ walki
 never "... and no fight started"                  "j: track .*COMBAT"
 check "ItemUse.Tile for a stock flare (UseAt)"    "j: using flare by .*, action Throw Flare, tile [0-9]+,[0-9]+, target null"
 check "... cancelled, kept; outside refused"      "j: flare UseAt False .*outside the area False; flares left 1"
-check "the Noisemaker thrown: noise, sound"       "Noisemaker: noisemaker at [0-9]+,[0-9]+ \(radius 10\): 3 going to look"
-check "... one used up, its icon"                 "j: noisemaker \[works.Noisemaker.noisemaker\] Noisemaker, icon works:Noisemaker:item.works.Noisemaker.noisemaker, UseAt False, count 2 -> 1"
+check "the Noisemaker thrown (UseAt queues it)"   "j: noisemaker \[works.Noisemaker.noisemaker\] Noisemaker, icon works:Noisemaker:item.works.Noisemaker.noisemaker, UseAt True, count 2 -> "
+check "... it flies: lands 200+ ms after the use" "j: landing works.Noisemaker.noisemaker by .* at [0-9]+,[0-9]+ \(aimed [0-9]+,[0-9]+\), ([2-9][0-9]{2}|[0-9]{4,}) ms after the use"
+check "... the noise where it landed"             "Noisemaker: noisemaker landed at [0-9]+,[0-9]+ \(radius 10\): 3 going to look"
+check "... one used up, no flare left"            "j: after [0-9]+ ms: works.Noisemaker.noisemaker count 1, AP none \(not in combat\), new objects 0"
+check "a stock flare lands too, leaves one"       "j: after [0-9]+ ms: flare count 0, AP none \(not in combat\), new objects 1 "
+# ItemUse.Tile in Items.Landing is where the game put the burning flare.
+landed=$(grep -oE "j: landing flare by .* at [0-9]+,[0-9]+ " "$LOG" | grep -oE "[0-9]+,[0-9]+ $" | head -1)
+lying=$(grep -oE "j: after [0-9]+ ms: flare count .*\[[^]]* at [0-9]+,[0-9]+\]" "$LOG" | grep -oE "[0-9]+,[0-9]+\]$" | tr -d ']' | head -1)
+if [ -n "$landed" ] && [ "${landed% }" = "$lying" ]; then ok; else bad "the flare lies on Items.Landing's tile (landing ${landed:-?}, flare at ${lying:-?})"; fi
+check "in a fight: thrown, AP spent"              "j: combat throw: AP [0-9]+ -> [0-9]+ at once, UseAt True"
+check "... landed with less AP"                   "j: landing works.Noisemaker.noisemaker by .*, AP [0-9]+, count 0"
 never "nothing failed"                            "j: .*Exception|noisemaker.*Exception|PatchGuard"
-echo "noise test: $pass passed, $fail failed (log: $LOG; shots: $WORK/noise-before.png, noise-walking.png, noise-after.png)"
+echo "noise test: $pass passed, $fail failed (log: $LOG; shots: $WORK/noise-before.png, noise-walking.png, noise-after.png, noise-landed.png, noise-flare.png)"
 [ $fail = 0 ]

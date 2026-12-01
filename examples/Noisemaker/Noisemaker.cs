@@ -1,10 +1,10 @@
 // Noisemaker: an UnderRailWorks mod (a player's idea). A small gadget that, thrown at a spot, ticks there for a few
 // seconds; enemies (and anyone else whose AI follows up noises) within earshot go to see what it was, the way the
 // game's own enemies go to check a spot where they half-saw a sneaking player. Throw it with the game's own targeting
-// (from a quick slot, like a flare); it's used up. Crafted (Devices: a digital timer and electronic
-// scraps) or bought from Big Bret in South Gate Station. Built from Works' API only (Items.Add, Items.Using with
-// ItemUse.Tile, Stealth.MakeNoise on Ai.Investigate, Sound.Start, Icons.SetItemIcon, Crafting.AddRecipe,
-// Stores.AddRestock, ModConfig).
+// (from a quick slot, like a flare: AP, animation, flight); it ticks where it lands, and it's used up. Crafted
+// (Devices: a digital timer and electronic scraps) or bought from Big Bret in South Gate Station. Built from Works'
+// API only (Items.Add, Items.Landing with ItemUse.Tile, Stealth.MakeNoise on Ai.Investigate, Sound.Start,
+// Icons.SetItemIcon, Crafting.AddRecipe, Stores.AddRestock, ModConfig).
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -34,8 +34,8 @@ public sealed class Noisemaker : WorksMod
     public override void Load()
     {
         config = GetConfig<NoisemakerConfig>();
-        // A copy of the flare: thrown at a spot with the game's own targeting and AP cost. Items.Using stops the flare's
-        // own throw (no flare is lit) and makes the noise instead.
+        // A copy of the flare: thrown at a spot with the game's own targeting, AP cost, animation and flight. Where it
+        // lands, Items.Landing stops the flare's own landing (no flare is lit) and the ticking starts instead.
         path = Items.Add(this, "noisemaker", "devices\\flare", d =>
         {
             d.Name = "Noisemaker";
@@ -49,26 +49,22 @@ public sealed class Noisemaker : WorksMod
             RecipeSlot.Item("Digital Timer", "digitalTimer", 15), RecipeSlot.Item("Electronic Scraps", "electronicScraps", 0, 2)).Count = 2;
         Stores.AddRestock(this, "bigbret", path, 3);
 
-        Items.Using.Add(this, Thrown);
+        Items.Landing.Add(this, Landed);
         GameEvents.Update.Add(this, Tick);
         GameEvents.ZoneLeaving.Add(this, z => Quiet());
         GameEvents.GameLoaded.Add(this, Quiet);
     }
 
-    void Thrown(ItemUse u)
+    void Landed(ItemUse u)
     {
-        if (u.Item == null || u.Item.Code != code) return;
-        u.Cancel = true;     // never the flare's own throw
-        var who = u.Character;
-        if (who == null || u.Tile == null) return;
-        if (Combat.InCombat) { if (who.IsPlayer) Notify.OverPlayer("No use in a fight: they're already looking"); return; }
-        if (who.Inventory.Take(code, 1, false) < 1) return;
+        if (u.Item == null || u.Item.Code != code || u.Tile == null) return;
+        u.Cancel = true;     // never the flare's own landing (its light, its burning)
         at = u.Tile.Value;
         Quiet();
         sound = Sound.Start(this, Beep, 1f, loop: true);
         left = config.Seconds;
         var sent = Stealth.MakeNoise(at, config.Radius);
-        Log.Info("noisemaker at " + at.X + "," + at.Y + " (radius " + config.Radius + (sound == null ? ", no sound" : "") + "): " + sent.Count + " going to look"
+        Log.Info("noisemaker landed at " + at.X + "," + at.Y + " (radius " + config.Radius + (sound == null ? ", no sound" : "") + "): " + sent.Count + " going to look"
             + (sent.Count > 0 ? ": " + string.Join(", ", sent.Select(c => c.Name).ToArray()) : ""));
     }
 
