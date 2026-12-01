@@ -1180,8 +1180,8 @@ ranked, is in TODO.md.
 
 For data that runs a mod's code by name: campaigns from the campaign editor (an item's use, a trigger's job, a
 status effect's job naming `Campaign.Buff`), and any mod whose data files name its scripts.
-`Scripts.Add(mod, name, call => ...)` ([Preview]; `ScriptCall`: Name, Initiator, Target, Subject, Args, Text /
-Number / Decimal) adds the name to the game's own table of named scripts (`ea5`, name -> `af7`(c5x initiator, c5x
+`Scripts.Add(mod, name, call => ...)` ([Preview]; `ScriptCall`: Name, Initiator, Target, Subject, Args, and readers
+named as PackArgs': Has / Text / Number / Int / Bool / Raw) adds the name to the game's own table of named scripts (`ea5`, name -> `af7`(c5x initiator, c5x
 target, Dictionary<string, object>)). The game fills that table once (`ea5.c()`, on its first lookup) from classes
 marked `[euj]` with methods marked `[ayh(name)]`; a Harmony postfix on `ea5.c()` puts mods' names in after that, and
 later additions go straight in. What then reaches a mod's script, with no other patch:
@@ -1197,8 +1197,11 @@ never saved and data names scripts only by text, so saves stay stock-loadable (t
 nothing). A handler that throws is reported with the mod's name (ModErrors).
 Tested (Dec 2026) outside the game, on the stock 1.3.1.2 code under .NET Framework x86 (the game's services
 bootstrapped as the campaign editor's tools do): the game's 244 scripts plus a mod's added before and after the fill;
-run by name, through an XJL job and through a status effect's job name (dv0); refusals; reload; Forget. Not yet in
-the game (Works' FNA build, a WorksTest check).
+run by name, through an XJL job and through a status effect's job name (dv0); refusals; reload; Forget. In the game
+(Dec 2026, Windows, the GOG copy, Works' FNA build): the campaign editor's CampaignRuntime mod ran Campaign.Buff and
+Campaign.Mount from items' uses. WorksTest's wt.script and its smoke.sh checks are written, not yet run (Proton).
+The patch on ea5.c() returns at once while no mod has added a script (passthrough-patches.txt); a script added after
+the game filled its table (ea5's static bool) goes straight in.
 
 ## What the modder writes vs what Works does
 

@@ -184,6 +184,7 @@ postfix rs.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonus
 postfix rs.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
 postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor() <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
 postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor(ISurrogateSelector,StreamingContext) <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
+postfix ea5.c() <- ScriptTable.Filled | pass-through: no mod has added a named script (Scripts.Add): returns at once, the game's script table as it filled it
 postfix tb.Update(GameTime) <- UiHooks.Updated | pass-through: Works' per-frame ticks; with no mods they read input and Works' own state only (Online asks the Steam helper only once a mod uses Online)
 postfix zq.n1(e89) <- Saves.DialogOpened | pass-through: remembers the dialog's name; Dialogs.Started handlers only
 postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: no active TalkAs: returns

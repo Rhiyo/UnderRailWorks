@@ -266,7 +266,7 @@ that, but so far only against the player's 8 saves (Nov 2026: all pass). Types t
   on a Works game. Works has `Scripts` (named scripts, [Preview]; UnderRailWorks.md, "Named scripts"), checked outside
   the game, built with build.sh, with a WorksTest check in smoke.sh (not run yet). The editor's CampaignRuntime mod
   (src/Underrail.Campaign.Works there: Campaign.Buff / Mount / weapon abilities / icons / loot, through Scripts,
-  Character.GameObject, DataOverlay.Folders and its own Harmony patches, incl. status effects' action names) passes its
+  Character.GameObject, DataOverlay.Folders (upstream's) and its own Harmony patches, incl. status effects' action names) passes its
   ctool works-test against this build outside the game. Still to do: in-game tests of a campaign on Works (the stim, the
   bike, the flamer, saving in a campaign zone and the stock loader); campaign zips and installers bringing CampaignRuntime.
   Measured Nov 29 (~/UnderRailWorks-research/campaign/FINDINGS.md): its campaigns run as plain Works mods (data

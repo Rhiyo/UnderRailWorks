@@ -53,8 +53,10 @@ public sealed partial class Character
     static readonly ConditionalWeakTable<b0b, Character> Wrappers = new ConditionalWeakTable<b0b, Character>();
     // One wrapper per game character, so == and dictionaries work across frames.
     internal static Character Of(b0b entity) { return entity == null ? null : Wrappers.GetValue(entity, e => new Character(e)); }
-    // The game's own object for this character or object: for mods that work below the API, by reflection or GameCode.
-    // Opaque to everything else; its type and members change with game updates.
+    // The game's own object for this character or object (low-level): for mods that work below the API, by reflection
+    // or GameCode (the campaign editor's CampaignRuntime finds what it needs by save tags and signatures). Opaque to
+    // everything else; its type and members change with game updates. To tell characters apart or find one again,
+    // Character.EntityId (the game's id as text) and World.ByEntityId are the API's way.
     [Preview("below the API: the game's object")]
     public object GameObject { get { return Entity; } }
 

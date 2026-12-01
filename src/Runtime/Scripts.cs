@@ -4,7 +4,7 @@
 // job (its applied / expired / removed job falls back to the table when no job type has the name: dv0.a), and the dev
 // console's "pexecjoblet <name> [asInitiator]". A mod adds its own names to that table, so data a mod or a campaign
 // ships (an item, a zone, a dialog made in the campaign editor) can run the mod's code by name:
-//   Scripts.Add(this, "MyMod.Heal", call => call.Target?.Heal(call.Number("amount", 10)));
+//   Scripts.Add(this, "MyMod.Reward", call => call.Subject?.GiveExperience(call.Int("xp", 100), "MyMod reward"));
 // Names are global, as the game's: prefix them with the mod's id. A name the game already has is refused.
 // Saves: the table is never saved; data names a script only by its text, so a save made with the mod loads in the stock
 // game, where the name finds nothing and the game does nothing (as for any name it doesn't know).
@@ -34,23 +34,32 @@ namespace UnderRailWorks
         public IDictionary<string, object> Args { get; internal set; }
         // The target, else the initiator: who a script without a target acts on.
         public Character Subject { get { return Target ?? Initiator; } }
-        // An argument as text (fallback when it's missing).
+        // Whether the data gave an argument of this name.
+        public bool Has(string key) { return Args.ContainsKey(key); }
+        // An argument as text (fallback when it's missing or null). The readers are named as PackArgs' (a content pack's
+        // arguments): Text, Number, Int, Bool, Raw.
         public string Text(string key, string fallback = null)
         {
             object v; return Args.TryGetValue(key, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : fallback;
         }
-        // An argument as a whole number (fallback when it's missing or not a number).
-        public int Number(string key, int fallback = 0)
-        {
-            object v; if (!Args.TryGetValue(key, out v) || v == null) return fallback;
-            try { return Convert.ToInt32(v, CultureInfo.InvariantCulture); } catch { return fallback; }
-        }
         // An argument as a number (fallback when it's missing or not a number).
-        public double Decimal(string key, double fallback = 0)
+        public double Number(string key, double fallback = 0)
         {
             object v; if (!Args.TryGetValue(key, out v) || v == null) return fallback;
             try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); } catch { return fallback; }
         }
+        // An argument as a whole number (Number rounded towards zero; fallback when it's missing or not a number).
+        public int Int(string key, int fallback = 0) { return (int)Number(key, fallback); }
+        // An argument as true / false: a bool, or the text "true" / "1" (fallback when it's missing).
+        public bool Bool(string key, bool fallback = false)
+        {
+            object v; if (!Args.TryGetValue(key, out v) || v == null) return fallback;
+            if (v is bool) return (bool)v;
+            var t = Convert.ToString(v, CultureInfo.InvariantCulture);
+            return string.Equals(t, "true", StringComparison.OrdinalIgnoreCase) || t == "1";
+        }
+        // An argument as the data holds it (the game's own objects too, e.g. "StatusEffect"), or null.
+        public object Raw(string key) { object v; return Args.TryGetValue(key, out v) ? v : null; }
     }
 
     // Named scripts: code the game's data runs by name (script jobs in dialogs, triggers and usable objects; item uses;
@@ -84,8 +93,11 @@ namespace UnderRailWorks.Internal
     {
         sealed class Entry { public string Mod, Name; public Action<ScriptCall> Run; public af7 Delegate; }
         static readonly Dictionary<string, Entry> mods = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        // The game fills its table once (ea5.c(), on its first lookup); mods' scripts go in after that.
+        // The game fills its table once (ea5.c(), on its first lookup; then its static bool is true); mods' scripts go in
+        // after that: in the postfix on ea5.c() when they were added before, at once when added after.
         static bool installed;
+        static readonly System.Reflection.FieldInfo FilledFlag = typeof(ea5).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Single(f => f.FieldType == typeof(bool));
+        static bool GameFilled { get { return (bool)FilledFlag.GetValue(null); } }
 
         internal static void Install(HarmonyLib.Harmony harmony)
         {
@@ -95,9 +107,10 @@ namespace UnderRailWorks.Internal
         }
 
         // After the game's fill (every lookup calls it; it fills only the first time): put the mods' scripts in once.
+        // Pass-through with no mod scripts: returns at once (tools/smoketest/passthrough-patches.txt).
         static void Filled()
         {
-            if (installed) return;
+            if (installed || mods.Count == 0) return;
             installed = true;
             try
             {
@@ -118,7 +131,8 @@ namespace UnderRailWorks.Internal
             table[e.Name] = e.Delegate;
         }
 
-        static Dictionary<string, af7> GameTable { get { return installed ? ea5.b() : null; } }
+        // The game's table once it is filled (null before: the postfix puts mods' scripts in then).
+        static Dictionary<string, af7> GameTable { get { if (!installed && GameFilled) installed = true; return installed ? ea5.b() : null; } }
 
         internal static void Add(string mod, string name, Action<ScriptCall> run)
         {

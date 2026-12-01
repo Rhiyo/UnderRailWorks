@@ -183,6 +183,7 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `string Faction { get; set; }` — Its faction id (efk.FactionId), which the faction table's attitudes go by; settable.
 - `int FeatPoints { get; set; }` — Unspent feat points, as SkillPoints (player sheets only, 0 for others, at least 0).
 - `IList<string> Feats { get; }` — The display names of the feats it has.
+- `object GameObject { get; }` **(preview)** — The game's own object for this character or object (low-level): for mods that work below the API, by reflection or GameCode (the campaign editor's CampaignRuntime finds what it needs by save tags and signatures). Opaque to everything else; its type and members change with game updates. To tell characters apart or find one again, Character.EntityId (the game's id as text) and World.ByEntityId are the API's way.
 - `bool HasPlayerSheet { get; }` **(preview)** — It has a whole player sheet (the player, or a character from SpawnFromCharacterFile).
 - `float Health { get; set; }` — Its current hit points. Setting it on a dead character does nothing (it would get hit points and stay dead).
 - `string Id { get; }` — The game's template id (null for a placed object, empty for a character spawned from a blueprint).
@@ -2308,6 +2309,32 @@ Saves: listing, saving, loading and deleting them from code, and whether the gam
 - `static object ModData(WorksMod mod, string save, string key)` — A mod's saved value (SaveData.Of(mod).Get(key)) from a save on disk, without loading it: e.g. a lobby showing the characters a save has. Null: no such save, value, or data.
 - `static bool SaveNow(string name)` — Writes the current game into the save folder name now (replacing it). False: not in a game, an empty name, or no save came out. Doesn't check CanSave.
 - `static void UseLocation(WorksMod mod, string folder)` — Sets Location: folder (a single folder name inside Saves) or null for the game's own. Throws ArgumentNullException without a mod, ArgumentException for an empty name, one with path characters or only dots, or the Saves folder's own name.
+
+## ScriptCall  _(class, Scripts.cs)_  **Preview**: may change in any Works release
+
+One run of a named script: who started it, who it acts on, and the data's arguments.
+
+- `IDictionary<string, object> Args { get; }` — The arguments the data gave (an item use's or job's property collection; the game adds "StatusEffect" for a status effect's job). Never null.
+- `Character Initiator { get; }` — Who or what started it (the speaker in a dialog), or null. An object (a door, a console) comes as a Character whose IsCharacter is false.
+- `string Name { get; }` — The script's name, as the data gave it.
+- `Character Subject { get; }` — The target, else the initiator: who a script without a target acts on.
+- `Character Target { get; }` — Who or what it acts on (the trigger's character, the status effect's owner; the player for pexecjoblet), or null. Which of the two an item use fills isn't checked yet: Subject covers both.
+- `bool Bool(string key, bool fallback = false)` — An argument as true / false: a bool, or the text "true" / "1" (fallback when it's missing).
+- `bool Has(string key)` — Whether the data gave an argument of this name.
+- `int Int(string key, int fallback = 0)` — An argument as a whole number (Number rounded towards zero; fallback when it's missing or not a number).
+- `double Number(string key, double fallback = 0)` — An argument as a number (fallback when it's missing or not a number).
+- `object Raw(string key)` — An argument as the data holds it (the game's own objects too, e.g. "StatusEffect"), or null.
+- `string Text(string key, string fallback = null)` — An argument as text (fallback when it's missing or null). The readers are named as PackArgs' (a content pack's arguments): Text, Number, Int, Bool, Raw.
+
+## Scripts  _(class, Scripts.cs)_  **Preview**: may change in any Works release
+
+Named scripts: code the game's data runs by name (script jobs in dialogs, triggers and usable objects; item uses; status effects' jobs).
+
+- `static IList<string> Names { get; }` — Every name: the game's and the mods'.
+- `static void Add(WorksMod mod, string name, Action<ScriptCall> run)` — Adds a named script. Refused (an exception) when the game has the name, or another mod added it.
+- `static string AddedBy(string name)` — The mod that added a script (null: the game's, or none).
+- `static bool Exists(string name)` — Whether a script of this name exists: the game's or a mod's.
+- `static bool Run(string name, Character initiator, Character target, IDictionary<string, object> args = null)` — Runs a script now, as the game's data would (a game script or a mod's). False: no script has the name.
 
 ## SellPrice  _(class, Hud.cs)_
 

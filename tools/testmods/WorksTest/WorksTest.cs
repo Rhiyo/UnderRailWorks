@@ -83,9 +83,9 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("unaware key: " + World.Player.Name + " pressed the gift key: coins " + ok + ", window " + (w != null));
         });
         Progression.LeveledUp.Add(this, level => Log.Info("unaware: " + World.Player.Name + " reached level " + level));
-        Commands.Add(this, "wt.script", "wt.script: WorksTest.Ping run on the player through the game's script table; a game script's name refused", a =>
+        Commands.Add(this, "wt.script", "wt.script: WorksTest.Script run on the player through the game's script table; a game script's name refused", a =>
         {
-            var ran = Scripts.Run("WorksTest.Ping", null, World.Player, new System.Collections.Generic.Dictionary<string, object> { { "n", 3 } });
+            var ran = Scripts.Run("WorksTest.Script", null, World.Player, new System.Collections.Generic.Dictionary<string, object> { { "n", 3 } });
             var game = Scripts.Names.FirstOrDefault(n => Scripts.AddedBy(n) == null);
             string refused;
             try { Scripts.Add(this, game, c => { }); refused = "not refused"; } catch (InvalidOperationException ex) { refused = "refused: " + ex.Message; }
@@ -210,7 +210,7 @@ public sealed partial class WorksTest : WorksMod
         Me = this;
         DrawProbe();
         // Named scripts: one of WorksTest's, run through the game's own script table (wt.script); a game script's name is refused.
-        Scripts.Add(this, "WorksTest.Ping", call => Log.Info("script " + call.Name + ": subject " + (call.Subject == null ? "none" : call.Subject.IsPlayer ? "player" : call.Subject.Name) + ", n=" + call.Number("n") + ", added by " + Scripts.AddedBy(call.Name)));
+        Scripts.Add(this, "WorksTest.Script", call => Log.Info("script " + call.Name + ": subject " + (call.Subject == null ? "none" : call.Subject.IsPlayer ? "player" : call.Subject.Name) + ", n=" + call.Number("n") + ", added by " + Scripts.AddedBy(call.Name)));
         SettingsPageTest();
         LogTest();
         LowLevelTest();
