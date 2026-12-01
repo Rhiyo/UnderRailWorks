@@ -90,7 +90,9 @@ cp "$HERE/build/harmony/lib/net10.0/0Harmony.dll" "$OUT/"
 # (32-bit, MinGW), used with the launch option WINEDLLOVERRIDES="mscoree=n,b" %command%. Shipped in dist, and kept in
 # build/start for tools/smoketest/profile.sh.
 START="$HERE/build/start"; rm -rf "$START"; mkdir -p "$START"
-mcs -nologo -target:library -sdk:4 -out:"$START/UnderRailWorks.Start.dll" "$HERE/src/Start/Start.cs"
+# Against .NET Framework 4.8's reference assemblies, as the patcher: it runs inside the game's .NET Framework on Windows.
+API48=/usr/lib/mono/4.8-api
+mcs -nologo -target:library -nostdlib -r:"$API48/mscorlib.dll" -r:"$API48/System.dll" -r:"$API48/System.Core.dll" -out:"$START/UnderRailWorks.Start.dll" "$HERE/src/Start/Start.cs"
 cp "$HERE/src/Start/underrail.exe.config" "$START/underrail.exe.config"
 command -v i686-w64-mingw32-gcc >/dev/null || { echo "build.sh: i686-w64-mingw32-gcc is needed for mscoree.dll (the start file for Linux / Steam Deck)" >&2; exit 1; }
 i686-w64-mingw32-gcc -O2 -shared -municode -s -Wl,--kill-at -o "$START/mscoree.dll" "$HERE/src/Start/mscoree.c" "$HERE/src/Start/mscoree.def"
