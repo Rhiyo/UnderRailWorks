@@ -17,6 +17,10 @@ in the same commit as the work it shapes.
   replaced the patcher that replaced the exe). Wine takes the game folder's stand-in `mscoree.dll` with no override
   (measured); Windows reads `underrail.exe.config`. The same install for GitHub, Thunderstore and mod managers, and
   Steam's file check and the stock game always see the original (docs/internal/install-method.md).
+- **No standalone patcher program in the release** (2026-12-03): the patching is `UnderRailWorks.Patching.dll`, a
+  library the launcher loads; installing and uninstalling are copying and deleting files. Players don't need a patcher,
+  VirusTotal flagged `UnderRailWorks-Patcher.exe` (3/69, ML "dropper" heuristics), and the mkbundle'd Linux patcher was
+  ~18 MB. No migration of UnderRailFixes 1.x either: players uninstall it with its own patcher first.
 - **The start files start the stock game when Works isn't wanted** (2026-11-30): no launcher, or `--vanilla`. Mod
   managers leave a profile's start files in the game folder; playing vanilla must still give the stock game.
 - **After an unsupported game update Works tells the player once per version and starts the stock game** (2026-12-02,

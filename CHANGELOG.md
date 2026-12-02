@@ -89,6 +89,19 @@ or removed in a later release, and each such change is listed here. Nothing is m
   its `requires` / `sortAfter` / `sortBefore` put it, then after the mods the player ordered, with the default on/off.
   A mod that is there but switched off (on the Mods screen or by a mod manager) keeps its place and setting. Profiles,
   the mod's settings file and its data in saves are left alone.
+- **Installing is only copying files; no patcher program.** The patching that builds the game Works runs is
+  `UnderRailWorks\UnderRailWorks.Patching.dll`, a library the launcher loads at each start (it rebuilds the patched
+  game when the game or Works changed, as before). Uninstalling is deleting the three start files and the
+  `UnderRailWorks` folder.
+- `WorksSettings.Get` reads `UnderRailWorks.ini` only (no fallback to UnderRailFixes' `UnderrailFix.ini`).
+- An `underrail.exe` that UnderRailFixes still patches isn't patched: Works says, at each start, to uninstall
+  UnderRailFixes with its own patcher or verify the game files, and starts the game as it is installed.
+
+### Removed
+
+- `UnderRailWorks\UnderRailWorks-Patcher.exe` (install, `--uninstall`, `--remove-mods`) and the Linux patcher
+  (`underrailworks-patcher` and `linux\`, about 18 MB): delete them from an earlier dev build's folder.
+- Keeping another mod's `underrail.exe.config` aside as `underrail.exe.config.<mod>.backup` (only the patcher did).
 
 ### How it behaves (for mod authors)
 
