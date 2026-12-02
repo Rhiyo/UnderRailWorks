@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "label": "VirusTotal (dev build)",
+  "message": "not scanned yet",
+  "color": "lightgrey",
+  "namedLogo": "virustotal"
+}
