@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 640">
+<rect width="1280" height="640" fill="#15191D"/>
+<image href="logo.svg" x="90" y="120" width="400" height="400"/>
+<text x="540" y="300" font-family="Fira Sans" font-weight="800" font-size="92" fill="#EDE6D8">UnderRail<tspan fill="#B85A1C">Works</tspan></text>
+<text x="544" y="372" font-family="Fira Sans" font-weight="400" font-size="38" fill="#A9B1B8">Mod framework and engine fixes</text>
+<text x="544" y="420" font-family="Fira Sans" font-weight="400" font-size="38" fill="#A9B1B8">for UnderRail</text>
+</svg>

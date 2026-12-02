@@ -1,0 +1,12 @@
+{
+  "quests": [
+    { "id": "dotq", "group": "WorksTest", "text": "[DQ] A quest whose id has a dot (workstest.dotq), started and completed by the game's own dialog actions.", "xp": 40, "oddityXp": 1 },
+    { "id": "dotq2", "group": "WorksTest", "text": "[DQ] Started and failed by the game's own quest jobs." },
+    { "id": "dotq3", "group": "WorksTest", "text": "[DQ] Started and completed by the game's own quest jobs." },
+    { "id": "dotq4", "group": "WorksTest", "text": "[DQ] Started and failed by the game's own dialog actions." },
+    { "id": "dotq5", "group": "WorksTest", "text": "[DQ] Named by the data with the mod id's own case (WorksTest.dotq5)." },
+    { "id": "dotq6", "group": "WorksTest", "text": "[DQ] Named by the data without the mod id (dotq6, DotQ6): Works resolves it." },
+    { "id": "dotclash", "group": "WorksTest", "text": "[DQ] A short id QuestShort's pack uses too: WorksTest's is used (later in the load order)." },
+    { "id": "TargetPracticeC", "group": "WorksTest", "text": "[DQ] Named like a game quest: game data naming TargetPracticeC acts on the game's (a warning on WorksTest's card)." }
+  ]
+}

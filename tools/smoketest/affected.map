@@ -1,0 +1,173 @@
+# Hand-written part of tools/smoketest/affected.sh: changed file -> what it needs, for files the API map
+# (build/test-map.txt) can't place: no public API members (launcher, installer, start files, the mod loader's
+# internals, the Steam helper, engine fixes), mods, test mods, docs. Read top to bottom; the FIRST matching line
+# wins. For src/Runtime/*.cs a line here is used in addition to the API map.
+#   <glob> | <what> | <why>
+# glob: fnmatch on the repo path ("*" also crosses "/"). what, space separated:
+#   <script>.sh       a tools/smoketest script
+#   none              no game run (docs, build-only checks, unit tests)
+#   check:<command>   a check outside tools/smoketest, printed apart from the scripts (check-release.sh starts no
+#                     game; check-saves.sh is printed with --play, which starts games)
+#   @self             the script itself (tools/smoketest/*.sh)
+#   @named            every script whose text names the file's name (a test mod's content file, a list a script reads)
+#   @mod              every script that loads the mod in the path (names it, or MODSET=all for examples); examples.sh
+#                     for every example and released mod (MODSET=examples)
+#   @workstest        WorksTest's code: the scripts naming the wt.* commands the changed lines belong to
+#   @coop             (only a marker: Co-op scripts stay out of the Works release gate unless Co-op changed)
+# Lines whose scripts are all Co-op ones (coop*.sh) are kept out of --release unless the change is in mods/Coop or
+# in API Co-op's code uses (affected.sh decides).
+
+# --- No game run --------------------------------------------------------------------------------------------------
+*.md                                   | none | documentation
+docs/*                                 | none | the docs site (mkdocs build --strict checks it)
+mkdocs.yml                             | none | the docs site
+tools/site/*                           | none | the docs site
+api/*                                  | none | the stable-API baseline (build.sh compares it)
+LICENSE                                | none | licence text
+assets/logo/README.md                  | none | documentation
+assets/logo/*                          | none | the logo: the icon of Works' programs (build.sh embeds it; a broken one fails the build), README, Thunderstore
+docs/assets/*                          | none | the docs site's copies of the logo (build.sh compares them)
+src/Release/program.*                  | msnet.sh check:tools/check-release.sh | the patcher's and the Steam helper's Win32 resources (version, asInvoker manifest)
+src/Release/*                          | none | licence texts in the zip
+.github/*                              | none | GitHub templates and the docs workflow
+.claude/skills/run-underrail/scripts/* | smoke.sh nomods.sh | how every script starts the game (Linux only)
+.claude/*                              | none | agent skills
+.editorconfig                          | none | editor settings
+.gitignore                             | none | git
+release.sh                             | none | the release script (never run unasked)
+release-mod.sh                         | none | the mod release script (never run unasked)
+tests/*                                | none | unit tests (./build.sh runs them)
+tools/apicheck/*                       | none | build-time API checks (./build.sh runs them)
+tools/apidoc/*                         | none | build-time API docs (./build.sh runs them)
+tools/cookbook/*                       | none | the cookbook (./build.sh compiles it)
+tools/release-notes/*                  | none | release notes drafts
+tools/vortex/*                         | none | another site's packaging
+tools/nexus/*                          | none | another site's packaging
+tools/thunderstore/*                   | none | Thunderstore packaging (profile.sh with PACKAGES=<folder> when the layout changed)
+tools/sdk-test.sh                      | none | ./build.sh runs it
+tools/fetch-fna.sh                     | check:tools/check-release.sh | FNA is fetched once; check-release checks the bundle
+tools/names/maps/*                     | smoke.sh | the game name map shipped with Works (works.gamecode check)
+tools/names/*                          | check:tools/names/test-remap.sh check:tools/names/test-namemap.sh | the name tools (no game)
+tools/check-release.sh                 | check:tools/check-release.sh | itself
+tools/refcheck/*                       | msnet.sh check:tools/check-release.sh | the .NET Framework reference check
+tools/env.sh                           | smoke.sh check:tools/check-release.sh | the machine paths every script reads (.env, else the defaults)
+.env.example                           | none | the list of .env variables
+tools/savecheck/StockCheck.cs          | msnet.sh check:tools/savecheck/check-saves.sh | the stock loader check (msnet.sh runs it on Microsoft's CLR)
+tools/savecheck/*                      | check:tools/savecheck/check-saves.sh | itself
+tools/trim-runtime.py                  | nomods.sh check:tools/check-release.sh | the trimmed .NET runtime in dist
+src/Build/ListHooks.cs                 | check:tools/check-release.sh | the hooks list check-release compares
+src/Build/*                            | check:tools/check-release.sh | build helpers
+src/Bundle/*                           | check:tools/check-release.sh | the Linux patcher's mono.config
+
+# --- The smoke scripts and their helpers --------------------------------------------------------------------------
+tools/smoketest/affected.*             | none | this selector
+tools/smoketest/README.md              | none | documentation
+tools/smoketest/msnet/*                | msnet.sh | msnet.sh's probe
+tools/smoketest/gamecopy.sh            | smoke.sh nomods.sh examples.sh | the test game copy every script makes (smoke: MODSET=all; nomods: NOPATCHER=1; examples: MODSET=examples)
+tools/smoketest/coopsave.py            | coop.sh coop-shop.sh | makes the co-op save
+tools/smoketest/passthrough-patches.txt | passthrough.sh | the reviewed patch list
+tools/smoketest/*.sh                   | @self | the script itself
+
+# --- Starting the game: start files, launcher, installer, Steam helper ---------------------------------------------
+src/Start/*                            | vanilla.sh nomods.sh profile.sh steam.sh msnet.sh check:tools/check-release.sh | the start files: stock game with them (vanilla), a copy-only install (nomods), a mod manager's profile (profile), the Steam helper beside the stand-in mscoree.dll (steam)
+src/Launcher/*                         | nomods.sh layout.sh profile.sh unpatchable.sh msnet.sh check:tools/check-release.sh | the launcher: first start builds the cache (nomods, layout), --works-root/--mods-path (profile), gate, crash message (unpatchable)
+src/Installer/ModPatchers.cs           | patchers.sh check:tools/check-release.sh | mods' preloader patchers
+src/Installer/Tokens.cs                | patchers.sh check:tools/check-release.sh | stock metadata tokens
+src/Installer/GameBuilds.cs            | unpatchable.sh check:tools/check-release.sh | the known-builds gate
+src/Installer/GameRefs.cs              | unpatchable.sh check:tools/check-release.sh | the game name check
+src/Installer/Installer.cs             | smoke.sh check:tools/check-release.sh | the Cecil hooks (the loader hook, the game object, the 64-bit layer)
+src/Installer/*                        | nomods.sh msnet.sh check:tools/check-release.sh | the patching
+src/SteamHost/OnlineHost.cs            | coop-online.sh | the store lobby (Online), only Co-op uses it
+src/SteamHost/*                        | layout.sh steam.sh msnet.sh | the Steam/GOG helper (steam.sh needs Steam running)
+src/Runtime/SteamBridge.cs             | layout.sh steam.sh | the Steam helper's pipe (steam.sh needs Steam running)
+src/Runtime/GalaxyBridge.cs            | layout.sh | the GOG Galaxy calls through the helper (no GOG test)
+build.sh                               | smoke.sh nomods.sh check:tools/check-release.sh | the build and dist's layout
+sdk/*                                  | sdk.sh | the mod SDK template
+
+# --- src/Runtime files the API map can't place (used in addition to it) ---------------------------------------------
+src/Runtime/ModLoader.cs               | loader.sh contexts.sh kfixes.sh smoke.sh | the mod loader
+src/Runtime/ModManager.cs              | loader.sh plumbing.sh | the Mods screen, profiles
+src/Runtime/ModCheck.cs                | loader.sh smoke.sh | a mod built for a newer Works refused
+src/Runtime/ModProblems.cs             | loader.sh hooks.sh | the Mods button's problem count, the notice
+src/Runtime/ModReload.cs               | contexts.sh sdk.sh | works.reload, hot reload
+src/Runtime/LoadWarning.cs             | modzone.sh | the Load Game window's warnings (modzone.sh: a save made in a mod's zone)
+src/Runtime/PatchGuard.cs              | hooks.sh unpatchable.sh | guarded patches, the mod named
+src/Runtime/PatchInventory.cs          | passthrough.sh loader.sh | the patch list, Unpatcher's patches put back
+src/Runtime/PerGame.cs                 | loader.sh | per-game state (wt.pergame)
+src/Runtime/FileRetry.cs               | smoke.sh layout.sh log.sh | Works' file replaces tried again (unit tests): the save side file (smoke), mods' settings (layout), the log kept as .old (log)
+src/Runtime/OwnedStack.cs              | contexts.sh cleanups.sh | two mods using one name
+src/Runtime/Stacks.cs                  | contexts.sh cleanups.sh | two mods using one name
+src/Runtime/UpdateKeys.cs              | none | pure logic, unit tests
+src/Runtime/UpdateCheck.cs             | none | network update checks (no script; unit tests for UpdateKeys)
+src/Runtime/WorksVersion.cs            | loader.sh | mod.json "works" against this build (also unit tests)
+src/Runtime/Version.cs                 | loader.sh | the version mods are checked against
+src/Runtime/Stable.cs                  | none | the [Stable] attribute (build.sh checks)
+src/Runtime/Preview.cs                 | none | the [Preview] attribute (build.sh checks)
+src/Runtime/WorksHealth.cs             | unpatchable.sh | what didn't fit this game version
+src/Runtime/WorksHome.cs               | profile.sh layout.sh nomods.sh | where Works' files are
+src/Runtime/ConfigDefaults.cs          | nomods.sh newstate.sh msnet.sh check:tools/savecheck/check-saves.sh | a new config.dat
+src/Runtime/DrawTrace.cs               | drawing.sh | works.drawtrace
+src/Runtime/SpriteMasks.cs             | drawing.sh | layers' solid pixels
+src/Runtime/ApiProxy.cs                | smoke.sh | cross-mod calls (Mods.Api)
+src/Runtime/ModWorldMap.cs             | plumbing.sh | mods' world map zones
+src/Runtime/DataOverlay.cs             | plumbing.sh contexts.sh | mods' data folders
+src/Runtime/FnaMode.cs                 | smoke.sh nomods.sh msnet.sh check:tools/savecheck/check-saves.sh | FNA mode, saved type names
+src/Runtime/CoreCompat.cs              | newstate.sh passthrough.sh msnet.sh check:tools/savecheck/check-saves.sh | BinaryFormatter on .NET 10
+src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
+src/Runtime/Startup.cs                 | nomods.sh unpatchable.sh | the game's Main
+src/Runtime/EngineFixHooks.cs          | drawing.sh menus.sh nomods.sh | the engine fixes' Harmony hooks: resolution, dropdowns (menus.sh), interface scale, insets, zoom, the world drawing points (drawing.sh), Options tab, save screenshots (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
+src/Runtime/Settings.cs                | log.sh nomods.sh sdk.sh | UnderRailWorks.ini (migration, rewrite)
+src/Runtime/WorksLog.cs                | log.sh | UnderRailWorks.log
+src/Runtime/ModSettings.cs             | layout.sh sdk.sh | mods' settings files
+src/Runtime/DisplayModes.cs            | drawing.sh | resolutions (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
+src/Runtime/UiScale.cs                 | drawing.sh | interface scale (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
+src/Runtime/FrameRate.cs               | smoke.sh | the frame rate fix
+src/Runtime/WindowIcon.cs              | smoke.sh | the window icon
+src/Runtime/Screenshot.cs              | newstate.sh | save screenshots
+src/Runtime/Music.cs                   | hooks.sh smoke.sh | music without SFML
+src/Runtime/GameNames.cs               | smoke.sh unpatchable.sh | the name check
+src/Runtime/GameCode.cs                | smoke.sh unpatchable.sh | works.gamecode check
+src/Runtime/Online.cs                  | coop-online.sh | Works' store lobbies (only Co-op uses them)
+src/Runtime/Remote.cs                  | coop.sh | pieces for co-op (only Co-op uses them)
+src/Runtime/WorldDrawHooks.cs          | drawing.sh extras.sh | the world drawing points
+src/Runtime/LayerRoute.cs              | drawing.sh extras.sh | layer routing
+src/Runtime/PostProcess.cs             | drawing.sh | post-processing
+src/Runtime/Hooks.cs                   | hooks.sh | the hooks' contract
+src/Runtime/Commands.cs                | plumbing.sh hooks.sh | console commands, Commands.Running
+src/Runtime/Options.cs                 | layout.sh sdk.sh | the Works tab in Options
+src/Runtime/ModOptions.cs              | layout.sh sdk.sh | the Works tab in Options
+
+# --- Mods ----------------------------------------------------------------------------------------------------------
+mods/WallVision/*                      | drawing.sh extras.sh examples.sh | Wall Vision (its release runs drawing.sh; examples.sh: it loads and registers)
+mods/HudLayout/*                       | examples.sh | a HUD part dragged with the arrange key, kept in config\HudLayout.ini and after the HUD is rebuilt
+mods/MovableWindows/*                  | examples.sh | the inventory dragged by its title bar, StaysOpen beside other windows
+mods/DevTools/*                        | examples.sh | loaded in every run; examples.sh checks it loads and registers
+mods/Coop/CoopShop.cs                  | coop-shop.sh | the shared shop
+mods/Coop/CoopTrade.cs                 | coop-shop.sh coop-items.sh | joiner's own changes, stock
+mods/Coop/CoopGive.cs                  | coop-shop.sh coop-items.sh | gifts, quest items
+mods/Coop/CoopLoot.cs                  | coop-loot.sh | looting
+mods/Coop/CoopDeath.cs                 | coop-down.sh | downed players
+mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
+mods/Coop/CoopTalk.cs                  | coop-intro.sh | conversations
+mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP
+mods/Coop/CoopScreens.cs               | coop-levelup.sh | player screens on the joiner
+mods/Coop/CoopMatch.cs                 | coop.sh | mod mismatches
+mods/Coop/CoopJoinUi.cs                | coop.sh coop-create.sh coop-online.sh | the joiner's window
+mods/Coop/CoopLobby.cs                 | coop.sh coop-create.sh coop-intro.sh coop-expansions.sh | the lobby
+mods/Coop/CoopLobbyUi.cs               | coop.sh coop-intro.sh | the host's lobby window
+mods/Coop/CoopLobbyView.cs             | coop.sh | the lobby layout
+mods/Coop/CoopPlayersUi.cs             | coop.sh | the players table
+mods/Coop/CoopColors.cs                | coop.sh | players' colours
+mods/Coop/CoopHost.cs                  | coop.sh coop-down.sh | host options, Co-op's API
+mods/Coop/CoopUi.cs                    | coop.sh | the Co-op window
+mods/Coop/Net.cs                       | coop.sh coop-online.sh | the network layer
+mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-fightgear.sh | the joiner in the host's world
+mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh | Co-op's core
+mods/Coop/*                            | coop.sh | Co-op (mod.json...)
+
+# --- Test mods and examples ------------------------------------------------------------------------------------------
+tools/testmods/WorksTest/*.cs          | @workstest | WorksTest's commands
+tools/testmods/WorksTest/*             | @named | WorksTest's content, art, i18n: the scripts naming the file
+tools/testmods/*                       | @mod | a test mod: the scripts loading it
+examples/README.md                     | none | documentation
+examples/*                             | @mod | an example: the scripts loading it

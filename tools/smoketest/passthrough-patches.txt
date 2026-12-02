@@ -1,0 +1,462 @@
+# Every Harmony patch Works makes on the game with no mods installed, reviewed (tools/smoketest/passthrough.sh
+# compares this list with the patches Works logs at the main menu and with those in place at the end of a session).
+# One line per patch: "<kind> <game method>(<parameter types>) <- <Works class>.<method> | <why>", where why is
+#   pass-through: why it leaves the game's logic, results and state as the stock game's while no mod uses its API
+#                 (written from the patch's code), or
+#   INTENDED:     a deliberate change Works makes with no mods, and why it's harmless.
+# A new or changed patch makes the test fail until it is reviewed and listed here. Only the part before " | " is
+# compared. Not listed: the launcher's Cecil patches (tools/check-release.sh checks their exact set: the FNA / 64-bit
+# layer, saves' type names, the Steam bridge, the frame rate and window icon (EngineFixHooks.cs says why
+# those stay Cecil)), and patches a mod's use of the API adds later (FeatRegistry's j0/cy postfixes once a mod changes a feat).
+# Reviewed (k-fixes). Made pass-through then: Works' own handlers on Loot.Rolling, Stores.Loading and
+# StatusEffects.Ticked are added only once a mod uses Loot.Add / Stores.AddRestock|AddOnce / a ModStatus;
+# AssetStore.Apply no longer swaps the game's resource cache when nothing is replaced; no UnderRailWorks.json is
+# written into a save with no mod data and no mods running.
+# Made only once a mod lays files over the game's data (a data folder, DataOverlay.Add), so not made in
+# this test; reviewed the same way, kept here as comments:
+#   prefix Microsoft.Xna.Framework.Content.ContentManager.OpenStream(String) <- DataOverlayFiles.OpenContent | pass-through: no mod data files: returns true
+#   transpiler a4i.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler a4i.b() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler a4i.c() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler a4q.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler a4q.a(Texture2D,String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler aji.a(azm,String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler aji.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ajk.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler amf.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ao6.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler axd.a(esj) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler az0.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b06.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b2e.a(Dictionary<String,c5k>) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b2e.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b2e.b(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b2e.c() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b6d.ad4(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b82.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler b82.b(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bau.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bcx.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bdo.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bl1.a(String,doq&) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmg.a(ccc,String,String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmg.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmg.c(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmg.d(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmz.y3(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler bmz.y4(azm) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler c1a.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler c5k.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler c8j.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ccc.b(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ccc.c(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ccc.f(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cjf.a(DirectoryInfo,DirectoryInfo) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cjf.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cka.a(b0b) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cka.b() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cka.c() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler crr.qy() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler cyt.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d2a.c(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d2j.a(c5x,c5x,Dictionary<String,Object>) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d33.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d37.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d37.a(Gender,List<dxs>) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d37.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d4s.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.a(bfc) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.arb(ls) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.arg(String,Boolean,Boolean) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.ari(String,Boolean) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.arm() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.arn(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.ars() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.arv() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.c(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.l() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler d6f.q() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dau.a(e3q) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dbn.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dbn.a(String,cvq) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dbn.b(String,cvq) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler di4.ev(Exception,btm) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dk2.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler dkr.c() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler doq.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler e3v.a(GraphicsDevice,String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler e6e.av1() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler e7u.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler e7u.b() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ecg.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler eeq.gt() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ejh.b() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler enu.a(Object,UnhandledExceptionEventArgs) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler enu.atu(Object) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler etb.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler eti.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ez2.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ez2.b(String,Boolean) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler hu.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler l8.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ls.a() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler mw.av(c1a,cyt) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler o9.gt() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler qv.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler qv.a(String,String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler ri.gt() <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+#   transpiler w3.a(String) <- DataOverlayFiles.Rewrite | pass-through: file reads go through Works' wrappers, which map no path while no mod has a data folder
+finalizer ajk.b(String) <- CharacterFiles.Written | pass-through: no mod character data: no side file; returns the exception unchanged
+finalizer amc.a(Int32,String) <- ProgressionHooks.Given | pass-through: clears it; exceptions rethrown
+finalizer amc.a(List<ak1>) <- PartyHooks.TriggerDone | pass-through: __state null
+finalizer awq.a(Int32,String) <- ProgressionHooks.Given | pass-through: clears it; exceptions rethrown
+finalizer b64.aci(TimeSpan,Double) <- PartyHooks.ReactionActed | pass-through: __state null
+finalizer bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acted | pass-through: Party.End restores it; exceptions rethrown
+finalizer bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStored | pass-through: nothing was stripped to put back; returns the exception unchanged
+finalizer bpr.fr(TimeSpan,TimeSpan) <- ControlHooks.StepDone | pass-through: clears that field; exceptions rethrown
+finalizer bq1.f7() <- AiHooks.Unhide | pass-through: __state null; returns the exception unchanged
+finalizer br5.a(Double,Boolean) <- ProgressHooks.LoopEnd | pass-through: Deferred is empty without mod removals; returns the exception unchanged
+finalizer br5.b() <- ProgressHooks.LoopEnd | pass-through: Deferred is empty without mod removals; returns the exception unchanged
+finalizer byh.aci(TimeSpan,Double) <- PartyHooks.ReactionActed | pass-through: __state null
+finalizer d6f.ari(String,Boolean) <- Saves.LoadFinished | pass-through: no mod quests to rebuild, no save location; returns the exception unchanged
+finalizer d6f.b(String,Boolean) <- Saves.GlobalWritten | pass-through: nothing to put back; returns the exception unchanged
+finalizer dka.a(c5x,c7j) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.a(c5x,Object,b14,Int32,Nullable<Point>,String) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.a(c5x,wv) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.am3(String) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.am8(b0b,Object,csy) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.anc() <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
+finalizer dka.c() <- WindowSideHooks.Cleared | pass-through: __state null; returns the exception unchanged
+finalizer dka.d() <- WindowSideHooks.Cleared | pass-through: __state null; returns the exception unchanged
+finalizer ds.fr(TimeSpan,TimeSpan) <- PartyHooks.TriggerDone | pass-through: __state null
+finalizer ds.fr(TimeSpan,TimeSpan) <- TrapHooks.Disarmed | pass-through: __state null; returns the exception unchanged
+finalizer efk.bl() <- StatHooks.Rebuilt | pass-through: __state null; returns the exception unchanged
+finalizer ery.mx() <- LootHooks.After | pass-through: clears Works' thread-static
+finalizer nw.a(cwt) <- CombatHooks.DamageDone | pass-through: Works' depth counter; returns the exception unchanged
+finalizer ya.e(b0b) <- PartyHooks.TriggerDone | pass-through: __state null
+finalizer ya.f(b0b) <- PartyHooks.TriggerDone | pass-through: __state null
+finalizer ya.g(b0b) <- PartyHooks.TriggerDone | pass-through: __state null
+finalizer ya.h(b0b) <- PartyHooks.TriggerDone | pass-through: __state null
+postfix a2n.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix a2n.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix a7m.a(b0b,Boolean) <- LightsHooks.Lit | pass-through: __result untouched while Lights.Modify has no handler (Works' GameLighting handler is added only once a mod asks for GameLighting)
+postfix a8k..ctor(azl) <- UiHooks.MainMenu | INTENDED: Works' Mods button on the main menu (the game's buttons move to make room); a popup only if a hook group failed
+postfix bim.a(c5x,String,Boolean,Boolean) <- ObjectEventHooks.Used | pass-through: returns at once while World.ObjectUsed has no handler
+postfix dcw.f(coh) <- InventoryEventHooks.Removed | pass-through: returns at once while Inventory.ItemRemoved has no handler
+prefix aud.bc(Boolean) <- CharacterEventHooks.AreaStarting | pass-through: counts a depth of its own, nothing else
+finalizer aud.bc(Boolean) <- CharacterEventHooks.AreaStarted | pass-through: undoes AreaStarting; exceptions rethrown
+postfix b0b.bc(Boolean) <- CharacterEventHooks.EntityStarted | pass-through: returns at once while Characters.Spawned has no handler
+postfix arv..ctor(SavedGameManipulationMode,abx) <- UiHooks.SaveLoadScreen | pass-through: returns at once while LoadGameScreen.Created / SaveGameScreen.Created have no handler
+postfix cco..ctor() <- UiHooks.CreditsScreen | pass-through: returns at once while CreditsScreen.Created has no handler
+postfix acd.a(coh) <- EquipmentHooks.Off | pass-through: returns while Equipment.Unequipped has no handler
+postfix acd.b(coh) <- EquipmentHooks.On | pass-through: returns while Equipment.Equipped has no handler
+postfix acd.i() <- ModSlots.WornPostfix | pass-through: no mod gear slots: the list is unchanged
+postfix adx.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix adx.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix ahu.i() <- ActivityHooks.Craft | pass-through: read-only; handlers only while Crafting.Crafted has one
+postfix aji.a(azm,String) <- Dialogs.Patched | pass-through: no dialog patches registered (only mods and content packs add them): the model is untouched
+postfix ajk.a(String) <- CharacterFiles.Read | pass-through: reads a side .works.json into Works' table, if any
+postfix amc.a(cwt,Boolean) <- Saves.Died | pass-through: Combat.Died handlers only (none)
+postfix amc.a(List<ak1>) <- TrapHooks.Scanned | pass-through: __state null; returns
+postfix amm.a(cku) <- CreationHooks.Closed | pass-through: returns while Progression.LevelUpAccepted has no handler
+postfix amm.a(cku) <- ProgressHooks.ScreenClosed | pass-through: reads the level into Works' field; LeveledUp handlers only
+postfix arv.a(a3r) <- LoadWarning.Selected | INTENDED: Load window line; text only when the save's recorded mods differ from those running
+postfix b3m.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix b6d.c() <- AudioHooks.Built | pass-through: keeps the sound bank; no mod songs or sounds to add
+postfix b6o.d() <- HudHooks.SellFactorHook | pass-through: the factor unchanged while Prices.ModifySelling has no handler
+postfix b6o.h(Object,b25) <- HudHooks.DealDone | pass-through: Trade.Dealt handlers only (none)
+postfix b6s.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix b87.a(efk,efk,coh,Double) <- ActivityHooks.Suspicion | pass-through: __result untouched while Stealing.ModifySuspicion has no handler
+postfix bec.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix bec.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix bhn.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix bhn.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix bq0.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix bq0.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix bq1.f7() <- AiHooks.Target | pass-through: __result changes only while Ai.ChooseTarget has a handler
+postfix br5.a(els,Boolean,Boolean,Boolean) <- ProgressHooks.Applied | pass-through: returns while StatusEffects.Applied has no handler
+postfix br5.c(els) <- ProgressHooks.Removed | pass-through: returns while StatusEffects.Removed has no handler
+postfix bui.a(efk,Int32,Int32,Double,Double,Double,Double,Boolean) <- StealthHooks.Rate | pass-through: __result untouched while Stealth.ModifyDetection has no handler
+postfix bui.a(Int32,Int32) <- StealthHooks.Instant | pass-through: __result untouched while Stealth.ModifyInstant has no handler
+postfix bvt/a.kq(b0b) <- ControlHooks.Passable | pass-through: Simulation.Frozen false and no taken characters: __result never set
+postfix c0b.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix c0b.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix c2h.a(Int32,ExperienceSystem,Int32) <- ProgressionHooks.Needed | pass-through: __result untouched while Progression.ModifyXpNeeded has no handler
+postfix c3p.a() <- CharacterRuleHooks.CanRaise | pass-through: the creation maximum is the game's: __result untouched
+postfix c7j.kk(dbi,coh,Object) <- ContainerHooks.Put | pass-through: returns while Containers.ItemPut has no handler
+postfix c7j.kl(dbi,coh,Object) <- ContainerHooks.Taken | pass-through: returns while Containers.ItemTaken has no handler
+postfix c7j.mz(c5x,String) <- ContainerHooks.Opened | pass-through: returns while Containers.Opened has no handler
+postfix c8j.a(String) <- StoreHooks.Read | pass-through: returns while Stores.Loading has no handler (Works' own is added with the first Stores.AddRestock/AddOnce)
+postfix c9v.a(Boolean) <- NewGameScreenHooks.Accepted | pass-through: no mod new-game options
+postfix c9v..ctor(Boolean,Boolean) <- NewGameScreenHooks.Built | pass-through: no mod new-game options: no Mods tab
+postfix c9y.c() <- LootHooks.Rolled | pass-through: returns unless a roll was noted (Loot.Rolling has a handler)
+postfix cef.a() <- EscapeMenuHooks.Built | pass-through: no mod Escape menu buttons: nothing added or moved
+postfix cef..ctor(b9n) <- EscapeMenuHooks.Constructed | pass-through: no extra rows: nothing moves
+postfix ci3.a(Boolean) <- HudHooks.Toggled | pass-through: no tracked HUD parts and no VisibilityChanged handler
+postfix ci3..ctor(ps) <- UiHooks.Hud | pass-through: Works' own HUD state and log line; Hud.Created handlers only
+postfix cm3.a(InterfaceElementSize2,String,Nullable<Color>,Nullable<Color>,String,String) <- TalkHooks.RichText | pass-through: rebuilds runs only for text with \u0002 (Works' colour mark; stock text has none)
+postfix cq4.a(coh,efk,Object,Boolean,Boolean,eg,c3n,Nullable<Double>,Boolean) <- ItemHooks.Tooltip | pass-through: returns while no tooltip edits are registered
+postfix crp.ahn(amc,Boolean) <- CombatHooks.CombatStart | pass-through: sets Works' Combat.Round = 1 only
+postfix crp.ahn(amc,Boolean) <- Saves.CombatStartedHook | pass-through: Combat.Started handlers only
+postfix crp.ahr() <- Saves.CombatEnded | pass-through: Combat.Ended handlers only (none)
+postfix crp.c() <- CombatHooks.RoundEnd | pass-through: counts Works' Combat.Round; handlers only while RoundEnded has one
+postfix crp.d() <- CombatHooks.TurnStartDone | pass-through: returns at once unless a mod ended a turn inside TurnStarted
+postfix crp.f() <- CombatHooks.TurnStart | pass-through: handlers only run while Combat.TurnStarted has one
+postfix crp.g() <- CombatHooks.TurnStartDone | pass-through: returns at once unless a mod ended a turn inside TurnStarted
+postfix csn.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix csn.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix ct7.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix ct7.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix d2b.a(amc,LockType,Int32) <- ContainerHooks.LockAfter | pass-through: __state null: returns
+postfix d4n.a() <- CombatHooks.Refill | pass-through: returns while Combat.ModifyTurnPoints has no handler
+postfix d6f.a(bfc) <- Saves.FirstVisitHook | pass-through: reads __result only
+postfix d6f.a(Object,c4i) <- ActivityHooks.Time | pass-through: returns while GameEvents.GameTimeAdvanced has no handler
+postfix d6f.aq0() <- ZoneHooks.IndexReady | pass-through: no mod zones to add to the index
+postfix d6f.arf() <- Saves.NewGameCreated | pass-through: resets Works' own state
+postfix d6f.arg(String,Boolean,Boolean) <- Saves.SaveDone | pass-through: writes Works' UnderRailWorks.json only when a mod has data or is running (fixed: it wrote one into every save)
+postfix d6f.arh() <- RemoteHooks.CanSave | pass-through: __result changes only on a multiplayer mirror (Simulation.IsMirror)
+postfix d6f.arp(Boolean,Boolean) <- Saves.ZoneLoadedHook | pass-through: sets a Works flag
+postfix d6f.d1(e6d) <- Saves.GameUpdated | pass-through: ZoneSettled handlers only
+postfix d6f.q() <- ModWorldMap.Loaded | pass-through: no mod world map entries
+postfix dca.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix dca.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix dcw.g(coh) <- Saves.ItemAddedHook | pass-through: returns while Inventory ItemAdded has no handler
+postfix ddi.kq(b0b) <- ControlHooks.Passable | pass-through: Simulation.Frozen false and no taken characters: __result never set
+postfix dea.dt() <- ActivityHooks.Used | pass-through: returns while Items.Used has no handler
+transpiler ekm.fr(TimeSpan,TimeSpan) <- ActivityHooks.FlareQueue | pass-through: the sequence is queued through QueueFlare, which calls the same cix.g9 with the same arguments; it only notes the sequence while Items.Landing has a handler
+prefix c7.a() <- ActivityHooks.Landed | pass-through: returns at once while Items.Landing has no handler; the sequence is changed only when a handler cancels
+postfix dei.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix dka.amw(b0b,b0b) <- Saves.TradeHook | pass-through: Trade.Opened handlers only
+postfix dql.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix dql.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix dvp.aqd(efk) <- HudHooks.Markup | pass-through: Prices.Buy returns the markup unchanged while Prices.ModifyBuying has no handler
+postfix e3q.a() <- CharacterRuleHooks.LeveledUp | pass-through: every rule at the game's value: no change written
+postfix e3q.a() <- ProgressionHooks.PointsAfter | pass-through: __state null: returns
+postfix e3q.b() <- CharacterRuleHooks.Created | pass-through: every rule at the game's value: no change written
+postfix e3q.c(Int32) <- Saves.XpHook | pass-through: XP event handlers only
+postfix e44.a(e3q) <- CharacterRuleHooks.RowsBuilt | pass-through: the creation minimum is the game's: returns
+postfix e5n.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix e70.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix e70.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix e74.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix e74.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix e7u/b.g0(String) <- CharacterFiles.Deleted | pass-through: deletes Works' side file only
+postfix e8k.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix e8k.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix eed.b() <- CancelHooks.Refreshed | pass-through: returns at once unless a handler refused a craft
+postfix eed.c() <- RecipeHooks.Built | pass-through: no mod recipes: the lists stay stock
+postfix eg0.a(e5q,d69) <- WorldMapHooks.Node | pass-through: no map marks
+postfix ehb.b4(e6d) <- Saves.Arrived | pass-through: sets a Works flag
+postfix ea5.c() <- ScriptTable.Filled | pass-through: no mod has added a named script (Scripts.Add): returns at once, the game's script table as it filled it
+postfix ejh.a(av,cne,Boolean) <- AssetStore.ProxyIconCopied | pass-through: only "works:" icon names (none)
+postfix ek2.atb(String,Boolean) <- Saves.QuestHook | pass-through: returns while Quests.Changed has no handler
+postfix ek2.atc(String,Boolean) <- Saves.QuestHook | pass-through: returns while Quests.Changed has no handler
+postfix ek2.atd(String,Boolean) <- Saves.QuestHook | pass-through: returns while Quests.Changed has no handler
+postfix els.e(Double) <- ProgressHooks.TimeTick | pass-through: as TurnTick
+postfix els.o() <- ProgressHooks.TurnTick | pass-through: returns while StatusEffects.Ticked has no handler (Works' ModStatus handler is added with the first ModStatus)
+postfix eq1.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix erc.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix erc.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix ery.mx() <- ContainerHooks.Rolled | pass-through: __state null: returns
+postfix euf.a(efk,efk,cmn,Double,cd1) <- CombatHooks.Chance | pass-through: returns while Combat.ModifyHitChance has no handler (__result untouched)
+postfix euf.a(efk,efk,cmn,Double,Nullable<Boolean>,Double,cd1,Boolean) <- CombatHooks.Built | pass-through: remembers the attack's weapon in Works' own weak table; the attack is untouched
+postfix euf.a(efk,efk,Double,cmn,Double,Double,Boolean,AmmoType,Boolean,Double,Boolean,cd1,Nullable<Int32>,Boolean,Nullable<Double>) <- CombatHooks.Built | pass-through: remembers the attack's weapon in Works' own weak table; the attack is untouched
+postfix euf.a(efk,efk,Double,Double,Boolean,AmmoType,Boolean,Double,cmn,cd1,Nullable<Int32>) <- CombatHooks.Chance | pass-through: returns while Combat.ModifyHitChance has no handler (__result untouched)
+postfix euf.a(efk,efk,Double,Double,Boolean,Boolean,Double,c3u,Double) <- CombatHooks.Chance | pass-through: returns while Combat.ModifyHitChance has no handler (__result untouched)
+postfix ez2.b(String,Boolean) <- ItemHooks.Loaded | pass-through: no definition edits registered
+postfix fd.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix fd.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix fh.f7() <- AiHooks.Choose | pass-through: __result changes only while Ai.ShouldFlee has a handler
+postfix h1.a() <- CreationHooks.Shown | pass-through: returns while CharacterCreation.Opened has no handler
+postfix h1.a() <- Saves.CreationBuilt | pass-through: returns while Session.CreationOnly is false (a mod call)
+postfix ii.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix iw.a(Object,el5) <- CharacterFiles.Chosen | pass-through: Works' own save data keys only
+postfix iw.c() <- CustomStatsTab.Built | pass-through: no custom abilities or skills: no extra tab
+postfix iw..ctor(e3q,a9m,Boolean) <- CustomStatsTab.Opened | pass-through: clears a Works dictionary
+postfix iw.d() <- CustomStatsTab.ImportButton | pass-through: Session.CreationImport is true unless a mod sets it
+postfix jk.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix ls.a() <- ConfigDefaults.Loaded | INTENDED: a fresh config.dat (none yet) gets Sprite Target Mask on (as the stock game does under Wine for fresh configs); stock-readable
+postfix nh.fr(TimeSpan,TimeSpan) <- ReloadHooks.Reloaded | pass-through: __state null
+postfix nw.a(cwt) <- CombatHooks.Resolved | pass-through: read-only, only while Combat.AttackResolved has a handler
+postfix p5.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix p5.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix qw.a(efk) <- TrapHooks.Scored | pass-through: returns at once while Traps.ModifyDetection has no handler: __result untouched
+postfix qr.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix r7.kq(b0b) <- ControlHooks.Passable | pass-through: Simulation.Frozen false and no taken characters: __result never set
+postfix rc.a(coh) <- ActivityHooks.Stolen | pass-through: returns while Stealing.Stolen has no handler
+postfix rs.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
+postfix rs.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched
+postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor() <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
+postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor(ISurrogateSelector,StreamingContext) <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
+postfix tb.Update(GameTime) <- UiHooks.Updated | pass-through: Works' per-frame ticks; with no mods they read input and Works' own state only (Online asks the Steam helper only once a mod uses Online)
+postfix zq.n1(e89) <- Saves.DialogOpened | pass-through: remembers the dialog's name (and its character while Dialogs.Started or Ended has a handler); Dialogs.Started handlers only
+postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: no active TalkAs: returns
+postfix zq.n2(el5) <- Saves.DialogClosed | pass-through: Dialogs.Ended handlers only
+postfix zq.n2(el5) <- TalkHooks.Closed | pass-through: clears Works' own field only
+postfix zq.nz() <- TalkHooks.Shown | pass-through: remembers the controller in Works' field; Dialogs.LineShown has no handler
+prefix a0l.a(c5x,c2w,Int32,Nullable<Point>) <- CancelHooks.Leave | pass-through: Party.Allows is true with no added members (the player alone); returns true
+prefix a4q.a(b5s) <- AssetStore.Unloading | pass-through: keeps only textures Works replaced (none) from being unloaded
+prefix a96.a(b2h) <- FeedHooks.Adding_ | pass-through: returns while Notify.FeedLineAdded has no handler
+prefix ahu.i() <- CancelHooks.Craft | pass-through: returns true while Crafting.Attempting has no handler
+prefix ajk.b(String) <- CharacterFiles.Writing | pass-through: strips only mod statuses and slots (none) from exported characters
+prefix ale.a(ak1,ya) <- PartyHooks.ToExit | pass-through: no exits disabled by mods
+prefix amc.a(cwt,Boolean) <- PartyHooks.ScriptDeath | pass-through: Party.Safeguards off: returns true
+prefix amc.a(cwt,Boolean) <- Saves.Dying | pass-through: returns true at once while Combat.Dying and GameEvents.GameOver have no handler
+prefix amc.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
+prefix amc.a(List<ak1>) <- PartyHooks.ScanStarting | pass-through: Party.TrapsCountMembers is off unless a mod sets it
+prefix amc.a(List<ak1>) <- TrapHooks.Scanning | pass-through: read-only, only while Traps.Detected has a handler
+prefix amm.a(cku) <- CustomStatsTab.Closing | pass-through: clears Works' own pending import keys only
+prefix ar4.a(esj) <- Keybinds.AddRows | pass-through: adds rows for mod key slots only (none)
+prefix arv.c(Object,b25) <- LoadWarning.Pressed | INTENDED: asks first only when a mod that isn't running left data in the save; else returns true
+prefix awq.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
+prefix b3g.yb(coh,Boolean) <- CancelHooks.Drop | pass-through: returns true while Items.Dropping has no handler
+prefix b64.aci(TimeSpan,Double) <- PartyHooks.ReactionActing | pass-through: Party.ReactionsCountMembers off
+prefix b64.acj(TimeSpan,Double) <- PartyHooks.ReactionCondition | pass-through: Party.ReactionsCountMembers off: returns true
+prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-through: no remaps: the sound name is untouched
+prefix b6o.h(Object,b25) <- HudHooks.DealStarting | pass-through: returns true while Trade.Dealing has no handler
+prefix bdg.c(String) <- CommandHooks.Line | INTENDED: console lines starting "works" are Works' own commands; every other line goes to the game
+prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acting | pass-through: Party.Begin changes nothing for the player or non-members
+prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Using | pass-through: no added party members and no placements: returns true
+prefix bk3.a3() <- AssetStore.IconNameOf | pass-through: returns true while no mod item icons are registered
+prefix bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStoring | pass-through: strips only mod statuses, mod slots and Works placements from the zone file (none without mods)
+prefix bm6.r7(eds) <- ControlHooks.Step | pass-through: returns true while no mod has taken a character (CharacterControl)
+prefix bpr.fr(TimeSpan,TimeSpan) <- ControlHooks.StepStarting | pass-through: notes the walker in Works' thread-static field
+prefix bq1.f7() <- AiHooks.Hide | pass-through: only while Ai.IgnoresTarget has a handler (then sets Passive for the choice)
+prefix br5.a(Double,Boolean) <- ProgressHooks.LoopStart | pass-through: counts Works' loop depth
+prefix br5.a(els,Boolean,Boolean,Boolean) <- ProgressHooks.Applying | pass-through: returns true while StatusEffects.Applying has no handler
+prefix br5.b() <- ProgressHooks.LoopStart | pass-through: counts Works' loop depth (removals asked for by mods wait until the loop ends)
+prefix bx4.cr(epm) <- MonitorHooks.Event | pass-through: returns while Monitors.ViewChanged has no handler
+prefix byh.aci(TimeSpan,Double) <- PartyHooks.ReactionActing | pass-through: Party.ReactionsCountMembers off
+prefix c1a.a(String) <- ZoneHooks.ZoneFile | pass-through: no mod zones: the path is unchanged
+prefix c4m.ai6() <- AudioHooks.Choose | pass-through: no mod music choosers or "works:" songs: returns true (notes the song playing)
+prefix c69.a(ebk,ebk,coh,Boolean) <- CancelHooks.Move | pass-through: returns true while ItemMoves.Moving and Equipment.Equipping have no handler
+prefix c7j.kj(dbi,coh,Object) <- CancelHooks.Take | pass-through: returns true while Containers.ItemTaking has no handler
+prefix c7j.mz(c5x,String) <- CancelHooks.Open | pass-through: returns true while Containers.Opening has no handler
+prefix c7j.mz(c5x,String) <- ContainerHooks.OpenBefore | pass-through: reads Inspected into __state
+prefix cb2.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
+prefix cbx.a(ls) <- Keybinds.Save | pass-through: only mod key slots are kept out of config.dat; the game's rows are written by the game
+prefix cp.a(eu7,c5x,Object) <- ActivityHooks.Using | pass-through: returns true while Items.Using has no handler
+prefix cp.b(eu7,c5x,Object) <- AiHooks.Act | pass-through: returns true while Ai.Acting has no handler
+prefix crp.ahn(amc,Boolean) <- CombatHooks.CombatStarting | pass-through: void, reads whether combat was on into __state
+prefix crp.ahn(amc,Boolean) <- CombatViewHooks.Starting | pass-through: returns true unless Simulation.IsMirror
+prefix crp.ahn(amc,Boolean) <- Saves.CombatBefore | pass-through: reads whether combat was on
+prefix crp.aho(e6d) <- RemoteHooks.Combat | pass-through: returns true unless Simulation.Frozen
+prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatHooks.TurnEnd | pass-through: void; reads the fighter; handlers only while Combat.TurnEnding has one
+prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatViewHooks.EndingTurn | pass-through: returns true unless Simulation.IsMirror (set only by a multiplayer mod)
+prefix crp.ahr() <- Saves.CombatEnding | pass-through: void, reads whether a fight was going into __state
+prefix crp.ahs(Boolean,Boolean) <- CombatViewHooks.Ending | pass-through: returns true unless Simulation.IsMirror
+prefix crp.ahs(Boolean,Boolean) <- PartyHooks.MayEnd | pass-through: no members besides the player: returns true
+prefix czo.a(esj) <- AssetStore.BeforeBackground | pass-through: AssetStore.Apply does nothing until a mod replaced an asset (fixed: it used to swap the game's resource cache for a case-insensitive copy)
+prefix d1o.a(Hotkey) <- Keybinds.KeyOf | pass-through: as LabelOf
+prefix d1o.c(Hotkey) <- Keybinds.LabelOf | pass-through: only mod key slots (ids from 100000, none without mods); returns true for the game's
+prefix d2b.a(amc,LockType,Int32) <- ContainerHooks.LockBefore | pass-through: returns true while the Locks hooks have no handler
+prefix d5x.d(String) <- SaveLocation.SaveFolder | pass-through: as Folder
+prefix d5x.k() <- SaveLocation.Folder | pass-through: returns true while SaveGames.Location isn't set (a mod call)
+prefix d6f.a(bfc) <- ZoneHooks.FirstVisit | pass-through: no mod zones: returns true
+prefix d6f.arg(String,Boolean,Boolean) <- Saves.SaveStarting | pass-through: records into Works' own in-memory save data; Saving handlers only
+prefix d6f.ari(String,Boolean) <- Saves.Loading | pass-through: reads the save's UnderRailWorks.json if there is one; resets Works' own state
+prefix d6f.b(String,Boolean) <- Saves.GlobalWriting | pass-through: takes only mod quests out of global.dat (none without mods)
+prefix dcu.a(WeaponKey) <- CancelHooks.Switch | pass-through: returns true while Combat.WeaponSwitching has no handler
+prefix dgz.cr(f8) <- DeathHooks.Over | pass-through: returns true while Death.GameOver has no handler
+prefix dka.a(c5x,c7j) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.a(c5x,Object,b14,Int32,Nullable<Point>,String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.a(c5x,wv) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.am3(String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.am8(b0b,Object,csy) <- PartyHooks.Pickpocket | pass-through: Party.Safeguards off
+prefix dka.am8(b0b,Object,csy) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.amu(String,b0b,b0b,List<ble>,Boolean,Boolean,Boolean,PropertyCollection,Boolean,Boolean) <- ContentHooks.DialogByName | pass-through: no mod dialogs or overrides and Dialogs.Starting has no handler: returns true
+prefix dka.amw(b0b,b0b) <- CancelHooks.Trade | pass-through: returns true while Trade.Opening has no handler
+prefix dka.anc() <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
+prefix dka.a(Object,ane) <- UiWindows.KeyPressed | pass-through: returns true while no Works/mod window is open
+prefix dka.c() <- WindowSideHooks.Clearing | pass-through: only windows a mod keeps open (StaysOpen; none)
+prefix dka.d() <- WindowSideHooks.Clearing | pass-through: only windows a mod keeps open (none)
+prefix dkk.a(Object,EventArgs) <- ItemMoveHooks.Split | pass-through: returns true while ItemMoves.Splitting has no handler
+prefix ds.fr(TimeSpan,TimeSpan) <- PartyHooks.DisarmStarting | pass-through: Party.TrapsCountMembers off
+prefix ds.fr(TimeSpan,TimeSpan) <- TrapHooks.Disarming | pass-through: returns true, __state null while Traps.Disarming/Disarmed have no handler
+prefix e1k.avi() <- AiHooks.Turn | pass-through: returns true while Ai.TakingTurn has no handler
+prefix e3q.a() <- ProgressionHooks.PointsBefore | pass-through: __state null while Progression.ModifyLevelPoints has no handler
+prefix e3q.c(Int32) <- ProgressionHooks.Gain | pass-through: the amount untouched while Progression.ModifyXp has no handler
+prefix e7c.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
+prefix efk.a(cwt,cru,Boolean) <- DeathHooks.Dies | pass-through: returns true while Death.Dying and GameOver have no handler
+prefix efk.bl() <- StatHooks.Rebuilding | pass-through: returns while Stats.Modify has no handler
+prefix ejh.a(coh,cne) <- AssetStore.ItemIconOf | pass-through: returns true while no mod item icons are registered
+prefix ejh.b(String,cne) <- AssetStore.IconByName | pass-through: only "works:" names or mod aliases (none)
+prefix ejl..ctor(Int32,String,Int32,Boolean,Object) <- TalkHooks.AnswerRow | pass-through: the text is only rewritten by TalkAs.AnswerText handlers
+prefix ek2.atb(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
+prefix ek2.atc(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
+prefix ek2.atd(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
+prefix ek2.atb(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
+prefix ek2.atc(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
+prefix ek2.atd(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
+prefix enj.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
+prefix ery.mx() <- ContainerHooks.RollBefore | pass-through: __state null while Loot.Generated has no handler
+prefix ery.mx() <- LootHooks.Before | pass-through: notes the roll only while Loot.Rolling has a handler (Works' own is added with the first Loot.Add)
+prefix ez2.b(String,Boolean) <- ItemHooks.Load | pass-through: no mod items (Items.Add): returns true, __result untouched
+prefix h1.a(Object,el5) <- Saves.CreationClosing | pass-through: returns true unless a CharacterCreation.Accepting handler sends it back to the main menu
+prefix h1.a() <- Saves.CreationOpeningHook | pass-through: returns true unless a mod called Session.StartNewGameAs
+prefix hj.a(Object,el5) <- Saves.RulesClosingHook | pass-through: returns true unless Session.ChooseNewGameRules is waiting (a mod call)
+prefix iw.a(Object,b25) <- CustomStatsTab.ImportClicked | pass-through: Session.CreationImport true: returns true
+prefix iw.c(Object,b25) <- Saves.CreationCancel | pass-through: returns true while Session.CreationOnly is false
+prefix ix.a(TimeSpan,TimeSpan) <- RemoteHooks.Tick | pass-through: returns true unless Simulation.Frozen (set only by mod calls)
+prefix ls.a() <- ConfigDefaults.Loading | pass-through: notes whether config.dat exists
+prefix nh.fr(TimeSpan,TimeSpan) <- ReloadHooks.Reloading | pass-through: returns true while Reloading/Reloaded have no handler
+prefix nw.a(cwt) <- CombatHooks.Incoming | pass-through: Works' depth counter; the damage is untouched while ModifyIncomingDamage has no handler
+prefix qv.b(String) <- ContentHooks.TextFirst | pass-through: no mod texts: returns true
+prefix rc.a() <- ActivityHooks.Caught | pass-through: returns while Stealing.Caught has no handler
+prefix tf.lj(bad) <- RemoteHooks.Order | pass-through: returns true while Remote.PlayerOrdering has no handler
+prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix zq.n1(e89) <- TalkHooks.Opening | pass-through: returns while no TalkAs is pending (only TalkAs.Start sets one)
+prefix zq.n2(el5) <- TalkHooks.Closing | pass-through: no active TalkAs: returns
+
+# The engine fixes' Harmony hooks (EngineFixHooks.cs), made at the start before the mods; each makes the change the
+# launcher's Cecil hook made in the launcher earlier (the transpiled IL was compared instruction by instruction with the Cecil
+# patched game's: identical). Each fix still decides at run time from UnderRailWorks.ini, as before.
+transpiler cnt..ctor() <- EngineFixHooks.SettingsMade | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix in UnderRailWorks.ini: the resolution the ini asks for; with it off the stock value
+transpiler cnt..ctor(SerializationInfo,StreamingContext) <- EngineFixHooks.SettingsRead | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix: the ini's resolution over config.dat's (config.dat's value kept for writing back); with it off the stock value
+transpiler cnt.GetObjectData(SerializationInfo,StreamingContext) <- EngineFixHooks.SettingsWritten | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): config.dat only ever gets a resolution the stock game knows (the nearest stock one)
+transpiler efw.a() <- EngineFixHooks.ModeList | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix: the monitor's modes added to the resolution list, smallest first; with it off the stock list
+transpiler efw.a(DisplayResolution) <- EngineFixHooks.ModeGet | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): the stock lookup, plus the nearest size instead of a crash for a value the table lacks
+transpiler egd.ToString() <- EngineFixHooks.ModeLabel | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix: no aspect suffix on resolution labels; with it off the stock label
+transpiler aw9.a() <- EngineFixHooks.DropdownOpened | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): long dropdowns (ResolutionFix, or the Works tab's own) fit their page with the game's scrollbar; others untouched
+transpiler aw9.b() <- EngineFixHooks.DropdownClosed | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): removes the scrollbar DropdownOpened added; nothing for other dropdowns
+transpiler tb.k0() <- EngineFixHooks.ScreenSize | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler tb.k4() <- EngineFixHooks.ScreenSize | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler cp9.a(RasterizerState) <- EngineFixHooks.BeginFive | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler bc2.w3(SpriteSortMode,BlendState,SamplerState,DepthStencilState,RasterizerState,Effect) <- EngineFixHooks.BeginSix | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler TimelapseVertigo.Materialization.Batching.UrGenericSpriteBatchBase`2[[b04, underrail, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null],[dyj, underrail, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null]].b() <- EngineFixHooks.Projection | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler daj.iz(MouseState) <- EngineFixHooks.SurfaceBounds | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; the stock bounds at 100% scale with no insets
+transpiler a7m.a(cp9,a2f,Boolean,bkx) <- EngineFixHooks.LayerDraw | pass-through (moved from the launcher's Cecil hook, the same IL): WorldDraw's events with no handler; the layer's own f3 draw
+transpiler a7m.b(ak1,e6d,cp9) <- EngineFixHooks.TileStep | pass-through (moved from the launcher's Cecil hook, the same IL): WorldDraw.TileExtras with no handler, then the game's own tile step
+transpiler a7m.b(cp9) <- EngineFixHooks.ShaderPass | pass-through (moved from the launcher's Cecil hook, the same IL): Outlines hide nothing while no mod requests outlines; the pass events with no handler
+transpiler a7m.vo(e6d,cp9) <- EngineFixHooks.WorldPass | pass-through (moved from the launcher's Cecil hook, the same IL): WorldStarting / WorldDone with no handler (no post-processing, no split picture)
+transpiler eg0.a(a7m,c5x,amc,e6d) <- EngineFixHooks.CreatureOutline | pass-through (moved from the launcher's Cecil hook, the same IL): Outlines.Interactive / Reverse return the game's value while no mod requests outlines; Add adds the layer as the game does (no player colours without Co-op)
+postfix t1.h() <- EngineFixHooks.OptionsBuilt | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): the Options -> Works tab
+postfix t1.d() <- EngineFixHooks.OptionsAccepted | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): Accept writes the Works tab's values to UnderRailWorks.ini
+postfix d6f.a(ls) <- EngineFixHooks.OptionsApplied | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): lays the interface out again only after the Works tab changed scale, insets or zoom
+transpiler dka.b(e6d) <- EngineFixHooks.ZoomLimits | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ZoomFix/UiScaleFix in UnderRailWorks.ini; the stock value with both off
+transpiler b5r.iv(e6d,cp9) <- EngineFixHooks.ZoomLabel | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ZoomFix/UiScaleFix in UnderRailWorks.ini; the stock value with both off
+transpiler mv.it(Object,b25) <- EngineFixHooks.ZoomWheel | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ZoomFix/UiScaleFix in UnderRailWorks.ini; the stock value with both off
+transpiler ci3.b(Object,b25) <- EngineFixHooks.ZoomButton | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ZoomFix/UiScaleFix in UnderRailWorks.ini; the stock value with both off
+transpiler ci3.c(Object,b25) <- EngineFixHooks.ZoomButton | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ZoomFix/UiScaleFix in UnderRailWorks.ini; the stock value with both off
+transpiler tb.Update(GameTime) <- EngineFixHooks.MouseOne | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler zj.yf(euz) <- EngineFixHooks.MouseOne | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler dm1.yf(euz) <- EngineFixHooks.MouseOne | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler c9p.yf(euz) <- EngineFixHooks.MouseOne | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler dka.a(Object,a3x) <- EngineFixHooks.MouseOne | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler tb.Draw(GameTime) <- EngineFixHooks.DrawSizes | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler euz.iv(e6d,cp9) <- EngineFixHooks.ScissorThree | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler a7m.vo(e6d,cp9) <- EngineFixHooks.ScissorThree | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler a7m.b(cp9) <- EngineFixHooks.ScissorThree | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler by8.a(cp9,a2f,bkx) <- EngineFixHooks.ScissorTwo | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+prefix bso.abb(Point) <- EngineFixHooks.CursorWarp | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler ci3.a() <- EngineFixHooks.WorldSizing | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler ci3.iv(e6d,cp9) <- EngineFixHooks.WorldShake | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler a7m.b(Int32,Int32) <- EngineFixHooks.FloorPosition | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): the floor position always from screen coordinates, the same as stock while the world view is at 0,0 (always without insets)
+prefix d0p.a(cp9,Color,Rectangle,Boolean,Boolean) <- EngineFixHooks.Dim | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+prefix czo.a(esj) <- EngineFixHooks.BackgroundStart | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+postfix czo.a(esj) <- EngineFixHooks.BackgroundEnd | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets; BackgroundFit=1 letterboxes the art
+transpiler bg1.iv(e6d,cp9) <- EngineFixHooks.BackgroundRectangle | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
+transpiler tb.Draw(GameTime) <- EngineFixHooks.ScreenshotDraw | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix + SaveScreenshots: save screenshots of screens over 2048 px show the 1080p view; unchanged up to 2048 px

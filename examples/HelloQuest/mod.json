@@ -1,0 +1,2 @@
+{ "id": "HelloQuest", "name": "Hello Quest", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Example: a quest and a conversation (End talks to the nearest visible character)." }

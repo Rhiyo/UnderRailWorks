@@ -1,0 +1,34 @@
+name: API request
+description: Your mod needs something UnderRailWorks' API doesn't offer.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search the [API reference](https://rhiyo.github.io/UnderRailWorks/api/) and the [Cookbook](https://rhiyo.github.io/UnderRailWorks/Cookbook/) first: what you need may already be there under another name.
+  - type: textarea
+    id: need
+    attributes:
+      label: What the mod needs to do
+      description: >-
+        In game terms ("know when an NPC notices the player", "add a row to the inventory window"), and what the mod does with it. Not only the member you'd like to have: there may be a better shape for it.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: The API members you looked at or used, and why they don't do it. A Harmony patch you use instead, if any (which game method, what it does).
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: An idea of the shape (optional)
+      description: How you'd like to use it, e.g. a few lines of the code you'd write.
+      render: csharp
+  - type: input
+    id: mod
+    attributes:
+      label: Your mod
+      description: Its name and a link, if it's public.

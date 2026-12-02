@@ -1,0 +1,99 @@
+<p align="center"><img src="assets/logo/social-preview.png" alt="UnderRailWorks: mod framework and engine fixes for UnderRail"></p>
+
+UnderRailWorks is a mod loader and engine upgrade for [UnderRail](https://store.steampowered.com/app/250520/UnderRail/).
+It runs the game as a modern 64-bit program, fixes how it looks on today's screens, and lets you install, switch and
+configure mods from the main menu.
+
+> **Early release.** Works is new and its mod API may still change between versions. It has been tested on Linux
+> (Steam / Proton); Windows reports are very welcome: see [Testing on Windows](docs/TestingWindows.md).
+
+## Features
+
+- **Any resolution** your monitor supports, including ultrawide, 4K and 8K.
+- **Zoom and interface scale** that look right on big screens, and insets to keep the HUD centred on ultrawide.
+- **64-bit on .NET 10**, bundled: nothing else to install.
+- **A mod loader:** drop mods into the `Mods` folder; a Mods screen on the main menu switches them on and off, sets
+  their order and shows what's wrong. Each mod's settings are in Options -> Works.
+- **Mods that survive game updates:** UnderRail's code names are scrambled and change with every patch. Works maps
+  them to stable, readable names and gives mods an API on top, so after a game patch only Works needs an update, not
+  every mod.
+- **Safe:** your game files are never changed, and saves stay loadable without Works.
+
+## Requirements
+
+- UnderRail 1.3.1 (Steam or GOG), on Windows 10/11 (64-bit) or Linux.
+
+## Install
+
+1. Close the game and download the latest `UnderRailWorks-X.Y.Z.zip` from
+   [Releases](https://github.com/Rhiyo/UnderRailWorks/releases).
+2. Open the game folder. Steam: right-click UnderRail -> Manage -> Browse local files. GOG Galaxy: the game's settings
+   -> Manage installation -> Show folder.
+3. Extract the zip and copy its contents into the game folder, next to `underrail.exe`: the `UnderRailWorks` folder and
+   the three files `underrail.exe.config`, `UnderRailWorks.Start.dll` and `mscoree.dll`.
+4. Start the game as usual. The main menu now has a **Mods** button.
+
+Coming from UnderRailFixes 1.x? After copying the files in, run
+`UnderRailWorks\UnderRailWorks-Patcher.exe` (Linux: `UnderRailWorks/underrailworks-patcher`) once to restore the
+original `underrail.exe`.
+
+## Mods
+
+### Installing a mod
+
+1. Extract the mod's zip into the game's `Mods` folder, so you get `Mods/<Mod name>/` (Works creates `Mods` on its
+   first start).
+2. Start the game, open **Mods** on the main menu and make sure the mod is switched on.
+3. Its settings, if it has any, are in **Options -> Works**.
+
+### Mods from the Works developer
+
+These mods are made alongside Works and published as their own downloads on this repository's
+[Releases](https://github.com/Rhiyo/UnderRailWorks/releases) page:
+
+| Mod | What it does |
+|---|---|
+| **Wall Vision** | See and select characters hidden behind walls and scenery. |
+| **HUD Layout** | Move the HUD's parts where you want them. |
+| **Movable Windows** | Drag the game's windows (inventory, notes, map...) by their title bar. |
+
+## Updating
+
+- **Works:** copy the new release over the old one. Your settings in `UnderRailWorks\config\` are kept.
+- **Mods:** replace the mod's folder; its settings are kept.
+- **After a game update:** nothing to do. If Works doesn't support the new game version yet, it tells you and starts
+  the game without mods until Works is updated.
+
+## Uninstall
+
+Delete the three start files and the `UnderRailWorks` folder (and `Mods` if you like). To play without Works for a
+while, just move the three start files out of the game folder (`underrail.exe.config` first).
+
+Your saves stay loadable without Works. The one exception: a save made inside a new area a mod adds needs that mod.
+
+## Help
+
+See [Troubleshooting](docs/Troubleshooting.md), or [open an issue](https://github.com/Rhiyo/UnderRailWorks/issues)
+with `UnderRailWorks\UnderRailWorks.log` attached.
+
+## FAQ
+
+**Does Works go online?** Only to check GitHub (and Nexus Mods, for mods that use it) for updates, at most twice a
+day. Nothing about you or your game is sent. Turn it off with `UpdateChecks=0` in
+`UnderRailWorks\config\UnderRailWorks.ini`.
+
+**Does it use BepInEx?** No, Works is its own loader, like SMAPI for Stardew Valley. Harmony is included, so
+BepInEx-style patches port easily.
+
+**Will a Works update break my mods?** The API is still experimental, so a mod may occasionally need an update. Works
+then names that mod on the Mods screen instead of crashing, and your saves are safe.
+
+## Making mods
+
+Guides, a first-mod walkthrough and the API reference: **https://rhiyo.github.io/UnderRailWorks/**. Building Works
+itself: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+MIT ([LICENSE](LICENSE)). Third-party notices are in the release's `THIRD-PARTY-NOTICES.txt`. UnderRail is made by
+Stygian Software; this project is not affiliated with them.

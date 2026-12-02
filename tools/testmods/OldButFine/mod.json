@@ -1,0 +1,2 @@
+{ "id": "OldButFine", "name": "Old but fine (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only: compiled against another UnderRailWorks.dll, using nothing this one lacks, so it must load." }

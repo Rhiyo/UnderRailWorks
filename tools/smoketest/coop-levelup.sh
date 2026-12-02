@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Co-op level-ups: XP reaches the joined character on the host (Mira levels up there); the joiner spends the points on
+# the game's character screen (Works' level-up screen API, then its Accept, as a player's clicks would) and the host
+# spends the same totals a point at a time with the screen's rules (LEVELUP). Before, the points spent stayed on the
+# joiner's copy only (the host's sheet still had them unspent) and the next sheet from the host undid them.
+#   tools/smoketest/coop-levelup.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
+SKILL="$REPO/.claude/skills/run-underrail/scripts"
+DIST="$REPO/dist/UnderRailWorks"; MODS="$REPO/build/Mods"
+. "$HERE/../env.sh"     # GAME, DOTNET, STEAM... (tools/env.sh: the repo's .env, else the defaults)
+WORK="${WORK:-$CACHE/cooplevel}"; need_save; PORT=27684; OUT="${SHOTS:-}"; [ -n "$OUT" ] && mkdir -p "$OUT"
+HOST="$WORK/host" JOIN="$WORK/join"
+[ -d "$DIST/../mods/Coop" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
+. "$HERE/gamecopy.sh"
+h() { TEST_GAME="$HOST" RUN=coopVh "$@"; }
+j() { TEST_GAME="$JOIN" RUN=coopVj "$@"; }
+waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
+h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1
+HL="$HOST/UnderRailWorks/UnderRailWorks.log" JL="$JOIN/UnderRailWorks/UnderRailWorks.log"
+HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
+coophost coopVh     # the host at its menu, hosting the save with Mira (gamecopy.sh)
+printf 'wait 8\ncoop.join 127.0.0.1:%s tester\nwait 15\ncoop.pick 1\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
+j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "tester will play Mira" 90; sleep 2
+printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "tester is in the world" 120; sleep 5
+h "$SKILL/inp.sh" focus move 640 300 >/dev/null 2>&1; j "$SKILL/inp.sh" focus move 640 300 >/dev/null 2>&1
+shot() { h "$SKILL/shot.sh" "$OUT/$1-host.png" 50 >/dev/null; j "$SKILL/shot.sh" "$OUT/$1-join.png" 50 >/dev/null; }
+shot() { [ -z "$OUT" ] && return; h "$SKILL/shot.sh" "$OUT/$1-host.png" 50 >/dev/null; j "$SKILL/shot.sh" "$OUT/$1-join.png" 50 >/dev/null; }
+printf 'works.var wt_god true\nwt.goto 19 3\n' > "$HA"; sleep 4; printf 'wt.put Mira 17 3\n' > "$HA"; sleep 5
+printf 'wt.xpto Mira 3000\n' > "$HA"
+sleep 8
+j "$SKILL/inp.sh" focus move 640 300 key 0x53 >/dev/null 2>&1; sleep 4; shot 1-screen
+printf 'wt.spendall\n' > "$JA"; sleep 10; shot 2-spent
+printf 'wt.statsof Mira\n' > "$HA"; printf 'wt.statsof\n' > "$JA"; sleep 3
+j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+
+pass=0; fail=0
+check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
+never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $(grep -m1 -E "$3" "$2" | cut -c1-160))"; else pass=$((pass+1)); fi; }
+is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
+check "the joiner got the world"                       "$HL" "Coop: tester is in the world"
+check "Mira levels up on the host"                     "$HL" "Mira reached level 2"
+check "the joiner spends every point and accepts"       "$JL" "wt.spendall -> spent, left 0/0/0"
+check "the host spends the same with the screen's rules" "$HL" "Coop: Mira: level-up from tester: done \\(left 0/0/0\\)"
+h1=$(grep 'wt.statsof Mira ->' "$HL" | tail -1 | sed 's/.*stats Mira: //'); j1=$(grep 'wt.statsof ->' "$JL" | tail -1 | sed 's/.*stats Mira: //')
+if [ -n "$h1" ] && [ "$h1" = "$j1" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: both have the same character (host: $h1 | joiner: $j1)"; fi
+is    "... with the feat taken"                         "$h1" "feats .*,.*,"
+never "the joined character can always be exported"     "$HL" "can.t export"
+check "nothing failed"                                  "$HL" "mods: [0-9]+ game members checked"
+[ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
+echo "co-op level-up test: $pass passed, $fail failed (logs: $HL, $JL)"
+[ "$fail" -eq 0 ]

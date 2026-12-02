@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UnderRailWorks on modern .NET: this is underrail.exe. It runs the patched game (UnderRail.Game.exe) on .NET 10,
+       with the runtime in the game folder's dotnet\ (AppHostDotNetSearch=AppRelative), so no install and no launch options. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>dotnet</AppHostRelativeDotNet>
+    <AssemblyName>UnderRailLauncher</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Game data and saves are .NET BinaryFormatter data: the compatibility package brings it back on .NET 9+. -->
+    <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- No pdb and no build paths in the shipped dll (a pdb path would carry the build machine's home folder). -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/_/src/Launcher</PathMap>
+    <!-- app.manifest: per-monitor DPI awareness, Windows 10/11, long paths (its comment). WFAC010 asks for
+         ApplicationHighDpiMode instead, which only applies to programs that call ApplicationConfiguration.Initialize;
+         this one runs the game's own Main, so the manifest is what sets it. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Works' own logo (assets/logo): Explorer, shortcuts and the task manager show it for the launcher. The game's
+         window keeps the game's icon (src/Runtime/WindowIcon.cs). -->
+    <ApplicationIcon>../../assets/logo/logo.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+  <!-- Windows' own globalization (NLS) instead of ICU: the same culture data the stock game had on .NET Framework,
+       and no dependency on ICU (icu.dll: Windows 10 1903+ only; Wine's is incomplete). The launcher's log says which
+       is in use. (A <UseNls> property doesn't exist: the SDK ignored it, measured Dec 2 2026; this item writes
+       System.Globalization.UseNls into the runtimeconfig.json.) -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Runtime.Serialization.Formatters" Version="10.0.14" />
+  </ItemGroup>
+</Project>

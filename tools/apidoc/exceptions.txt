@@ -1,0 +1,12 @@
+# Parts of the public API from before a rule of API-RULES.md (checked by apidoc.py on
+# every build). Nothing gets added here: new parts keep to the rules. Take a line off when it's fixed.
+
+[undocumented]
+
+[loose-events]
+
+[func-hooks]
+
+[entity-args]
+
+[gameevents]

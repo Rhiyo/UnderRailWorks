@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit tests for the parts of UnderRailWorks that are pure logic (no game, no FNA): build.sh runs them
+       (dotnet test). Each tested source file is compiled in from src/Runtime as it is, so it must not touch the game.
+       A new one: add a <Compile Include> line below and a *Tests.cs file here (xunit). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Runtime/WorksVersion.cs" Link="Runtime/WorksVersion.cs" />
+    <Compile Include="../../src/Installer/GameBuilds.cs" Link="Installer/GameBuilds.cs" />
+    <Compile Include="../../src/Runtime/OwnedStack.cs" Link="Runtime/OwnedStack.cs" />
+    <Compile Include="../../src/Runtime/UpdateKeys.cs" Link="Runtime/UpdateKeys.cs" />
+    <Compile Include="../../src/Runtime/ModIds.cs" Link="Runtime/ModIds.cs" />
+    <Compile Include="../../src/Runtime/Json.cs" Link="Runtime/Json.cs" />
+    <Compile Include="../../src/Runtime/SideFile.cs" Link="Runtime/SideFile.cs" />
+    <Compile Include="../../src/Runtime/FileRetry.cs" Link="Runtime/FileRetry.cs" />
+    <Compile Include="../../src/Runtime/ModIconPath.cs" Link="Runtime/ModIconPath.cs" />
+    <Compile Include="../../src/Runtime/ModsIni.cs" Link="Runtime/ModsIni.cs" />
+    <Compile Include="../../src/Runtime/SteamBridge.cs" Link="Runtime/SteamBridge.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+{ "id": "DevTools", "name": "Dev Tools", "version": "0.0.1", "author": "UnderRailWorks", "works": "0.0.1-dev", "multiplayer": "client",
+  "description": "Shortcuts for testing, switched on only by launch options (nothing happens without them). -devtools-quickchar: every new character's creation comes filled in with a random valid build and name; -devtools-quickchar accept: and accepted.",
+  "updateKeys": ["GitHub:Rhiyo/UnderRailWorks@DevTools"]
+}

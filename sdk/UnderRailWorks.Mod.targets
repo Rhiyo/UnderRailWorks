@@ -1,0 +1,87 @@
+<!--
+  UnderRailWorks mod build. It ships with Works, in the game folder (UnderRailWorks\sdk\UnderRailWorks.Mod.targets),
+  and a mod's .csproj imports it from there (the template's MyMod.csproj: it finds the game, sets UnderRailPath, and
+  imports this file), so a mod's repository holds no copy of it: a Works update that changes the install layout or the
+  build rules reaches every mod's build at once. It:
+  - references Works' UnderRailWorks.dll (with UnderRailWorks.xml beside it: hover text in the IDE) and FNA.dll from
+    $(UnderRailPath)/UnderRailWorks, Works' folder in the game folder, without copying them;
+  - fails the build when mod.json is missing next to the project, or has no "id" or "works";
+  - names the mod's folder (Mods/<id>) and its zip after mod.json's "id";
+  - takes the mod's version from mod.json ("version"; the zip's name), so there is one number to change;
+  - after each build copies the mod into $(UnderRailPath)/Mods/$(ModId): the DLL, its .pdb (for a debugger and
+    exception line numbers) and libraries it copies locally, and every other file in the project folder, as Works'
+    own build does (mod.json, icon.png, content/, data/, i18n/, textures/, patchers/*.dll, sounds and pictures...):
+    all but source (*.cs), project files (*.csproj, *.sln, *.props, *.targets, *.user), bin/ and obj/, hidden
+    files and folders (.git, .vs...), NOTES.md and TODO.md (so `dotnet build` is enough to try it in game);
+  - `dotnet build -t:PackMod` writes bin/<ModId>-<version>.zip for release, with the same files.
+  UnderRailPath (the game folder, the one with underrail.exe) is set by the project before it imports this file.
+-->
+<Project>
+  <PropertyGroup>
+    <_ModJson Condition="Exists('$(MSBuildProjectDirectory)/mod.json')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/mod.json'))</_ModJson>
+    <ModId Condition="'$(ModId)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_ModJson)', '"id"\s*:\s*"([^"]*)"').Groups[1].Value)</ModId>
+    <_ModWorks>$([System.Text.RegularExpressions.Regex]::Match('$(_ModJson)', '"works"\s*:\s*"([^"]*)"').Groups[1].Value)</_ModWorks>
+    <ModVersion Condition="'$(ModVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_ModJson)', '"version"\s*:\s*"([^"]*)"').Groups[1].Value)</ModVersion>
+    <Version Condition="'$(ModVersion)' != ''">$([System.Text.RegularExpressions.Regex]::Match('$(ModVersion)', '^[0-9]+(\.[0-9]+){0,3}').Value)</Version>
+    <ModFolder>$(UnderRailPath)/Mods/$(ModId)</ModFolder>
+    <UnderRailWorksPath Condition="'$(UnderRailWorksPath)' == ''">$(UnderRailPath)/UnderRailWorks</UnderRailWorksPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="UnderRailWorks"><HintPath>$(UnderRailWorksPath)/UnderRailWorks.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FNA"><HintPath>$(UnderRailWorksPath)/FNA.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony" Condition="'$(UseHarmony)' == 'true'"><HintPath>$(UnderRailWorksPath)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <Target Name="CheckUnderRailPath" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(UnderRailPath)' == '' or !Exists('$(UnderRailWorksPath)/UnderRailWorks.dll')"
+           Text="UnderRailWorks isn't installed at UnderRailPath='$(UnderRailPath)' (no UnderRailWorks/UnderRailWorks.dll there). Install it, then set UnderRailPath to the game folder (Directory.Build.props, an environment variable or -p:UnderRailPath=...)." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/mod.json')" Text="mod.json is missing next to the project (id, name, version, works)." />
+    <Error Condition="Exists('$(MSBuildProjectDirectory)/mod.json') and '$(ModId)' == ''" Text="mod.json has no &quot;id&quot;: every mod needs one (ASCII letters, digits, _ and -; docs/ModJson.md)." />
+    <Error Condition="Exists('$(MSBuildProjectDirectory)/mod.json') and '$(_ModWorks)' == ''" Text="mod.json has no &quot;works&quot;: the lowest UnderRailWorks version the mod needs (e.g. &quot;0.0.1&quot;; docs/ModJson.md)." />
+  </Target>
+
+  <!-- Everything else in the project folder (tools/sdk-test.sh checks the list; build.sh runs it). -->
+  <PropertyGroup>
+    <_ModDir>$(MSBuildProjectDirectory)/</_ModDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ModFile Include="$(_ModDir)**/*"
+             Exclude="$(_ModDir)**/bin/**;$(_ModDir)**/obj/**;$(_ModDir)$(BaseOutputPath)**;$(_ModDir)$(BaseIntermediateOutputPath)**;$(_ModDir)**/.*/**;$(_ModDir)**/.*;$(_ModDir)**/*.cs;$(_ModDir)**/*.csproj;$(_ModDir)**/*.sln;$(_ModDir)**/*.user;$(_ModDir)**/*.props;$(_ModDir)**/*.targets;$(_ModDir)NOTES.md;$(_ModDir)TODO.md" />
+  </ItemGroup>
+
+  <!-- What the build made: the DLL, its .pdb, and libraries copied locally (references with Private true). -->
+  <Target Name="ModBuildFiles">
+    <ItemGroup>
+      <ModBuilt Include="$(TargetPath)" />
+      <ModBuilt Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+      <ModBuilt Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll' or '%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Each file's path inside the mod folder (as in the project). -->
+  <Target Name="ModFilePaths">
+    <ItemGroup>
+      <ModFile><Rel>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)/', '%(FullPath)'))</Rel></ModFile>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="DeployMod" AfterTargets="Build" DependsOnTargets="ModFilePaths;ModBuildFiles" Condition="'$(UnderRailPath)' != ''">
+    <MakeDir Directories="$(ModFolder)" />
+    <Copy SourceFiles="@(ModBuilt)" DestinationFolder="$(ModFolder)" />
+    <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(ModFolder)/%(Rel)')" />
+    <Message Importance="high" Text="$(ModId) -> $(ModFolder)" />
+  </Target>
+
+  <Target Name="PackMod" DependsOnTargets="Build;ModFilePaths;ModBuildFiles">
+    <PropertyGroup><ModZip>$(MSBuildProjectDirectory)/bin/$(ModId)-$(ModVersion).zip</ModZip><PackDir>$(IntermediateOutputPath)pack/$(ModId)</PackDir></PropertyGroup>
+    <RemoveDir Directories="$(IntermediateOutputPath)pack" />
+    <Copy SourceFiles="@(ModBuilt)" DestinationFolder="$(PackDir)" />
+    <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(PackDir)/%(Rel)')" />
+    <Delete Files="$(ModZip)" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)pack" DestinationFile="$(ModZip)" />
+    <Message Importance="high" Text="Packed $(ModZip) (unzip into the game's Mods folder)" />
+  </Target>
+</Project>

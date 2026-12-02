@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An UnderRailWorks mod (docs: https://rhiyo.github.io/UnderRailWorks/FirstMod/). `dotnet build` builds it and copies
+       it into the game's Mods folder; `dotnet build -t:PackMod` makes a release zip. Rename MyMod (here, in mod.json and
+       MyMod.cs) to your mod's id. -->
+  <PropertyGroup>
+    <!-- The game runs on .NET 10 under Works, so a mod can use what .NET 10 has. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>MyMod</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- <UnderRailPath>/path/to/Underrail</UnderRailPath>  (the game folder, if it isn't found by itself) -->
+    <!-- <UseHarmony>true</UseHarmony>  (only to patch the game where Works has no hook) -->
+  </PropertyGroup>
+
+  <!-- The game folder (the one with underrail.exe): set it in Directory.Build.props, an environment variable or with
+       -p:UnderRailPath=...; otherwise Steam's and GOG's default folders are tried. -->
+  <PropertyGroup>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('$(HOME)/.local/share/Steam/steamapps/common/Underrail/underrail.exe')">$(HOME)/.local/share/Steam/steamapps/common/Underrail</UnderRailPath>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('C:\Program Files (x86)\Steam\steamapps\common\Underrail\underrail.exe')">C:\Program Files (x86)\Steam\steamapps\common\Underrail</UnderRailPath>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('$(HOME)/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Underrail/underrail.exe')">$(HOME)/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Underrail</UnderRailPath>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('C:\Program Files\Steam\steamapps\common\Underrail\underrail.exe')">C:\Program Files\Steam\steamapps\common\Underrail</UnderRailPath>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('C:\GOG Games\Underrail\underrail.exe')">C:\GOG Games\Underrail</UnderRailPath>
+    <UnderRailPath Condition="'$(UnderRailPath)' == '' and Exists('C:\Program Files (x86)\GOG Galaxy\Games\Underrail\underrail.exe')">C:\Program Files (x86)\GOG Galaxy\Games\Underrail</UnderRailPath>
+    <!-- Works' folder in it (a mod manager's profile keeps one elsewhere: set UnderRailWorksPath to that). -->
+    <UnderRailWorksPath Condition="'$(UnderRailWorksPath)' == ''">$(UnderRailPath)/UnderRailWorks</UnderRailWorksPath>
+  </PropertyGroup>
+
+  <!-- The build rules ship with Works (references to its DLLs, copying the mod into Mods, PackMod): imported from the
+       installed Works, so they always match it and the project holds no copy. -->
+  <Import Project="$(UnderRailWorksPath)/sdk/UnderRailWorks.Mod.targets" Condition="Exists('$(UnderRailWorksPath)/sdk/UnderRailWorks.Mod.targets')" />
+  <Target Name="NoUnderRailWorks" BeforeTargets="ResolveAssemblyReferences;Build" Condition="!Exists('$(UnderRailWorksPath)/sdk/UnderRailWorks.Mod.targets')">
+    <Error Text="UnderRailWorks isn't installed at UnderRailPath='$(UnderRailPath)' (no UnderRailWorks/sdk/UnderRailWorks.Mod.targets there). Install it, then set UnderRailPath to the game folder (Directory.Build.props, an environment variable or -p:UnderRailPath=...)." />
+  </Target>
+</Project>

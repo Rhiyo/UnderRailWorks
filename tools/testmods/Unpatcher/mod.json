@@ -1,0 +1,2 @@
+{ "id": "Unpatcher", "name": "Unpatcher (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/loader.sh): its Load and its Unload call Harmony's UnpatchAll() with no id, which removes every patch in the game, Works' too." }

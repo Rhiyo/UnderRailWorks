@@ -1,0 +1,2 @@
+{ "id": "PatchClash", "name": "Patch clash (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/contexts.sh, unpatchable.sh): a raw Harmony postfix on the game method Works patches too; throws with boom.txt in its folder." }

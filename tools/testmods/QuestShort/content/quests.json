@@ -1,0 +1,5 @@
+{
+  "quests": [
+    { "id": "dotclash", "group": "Tests", "text": "QuestShort's dotclash: WorksTest's quest of that short id is later in the load order, so game data naming dotclash acts on WorksTest's." }
+  ]
+}

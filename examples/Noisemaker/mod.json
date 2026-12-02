@@ -1,0 +1,3 @@
+{ "id": "Noisemaker", "name": "Noisemaker", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "A throwable ticking gadget: throw it at a spot (from a quick slot, like a flare) and for a few seconds it ticks there; enemies within earshot go to see what it was, the way the game's own enemies check a spot where they half-saw you. Crafted (Devices) or bought from Big Bret. Radius and duration in its settings.",
+  "updateKeys": ["GitHub:Rhiyo/UnderRailWorks@Noisemaker"] }

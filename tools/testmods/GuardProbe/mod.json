@@ -1,0 +1,2 @@
+{ "id": "GuardProbe", "name": "Save guard probe (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev", "startsOff": true,
+  "description": "Test only (tools/smoketest/loader.sh): switched on from the main menu (so loaded from memory), it puts an object of its own into the game's global variables, which are saved." }

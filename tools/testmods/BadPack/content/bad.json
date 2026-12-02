@@ -1,0 +1,11 @@
+{
+  "dialogs": {
+    "badpack/lost": { "start": "hello", "nodes": {
+      "hello": { "text": "Hi.", "options": [ { "text": "Go", "goto": "nowhere" } ] } } },
+    "badpack/typo": { "start": "hello", "nodes": {
+      "hello": { "text": "Hi.", "do": [ { "give": "weapons\\NoSuchGun" } ], "options": [ { "text": "Bye.", "texts": "typo" } ] } } }
+  },
+  "triggers": [ { "id": "typo", "on": "zoneEntered", "zon": "LU-SouthGateStation-N", "do": [ { "log": "entered" } ] } ],
+  "itemEdits": [ { "path": "weapons\\pistols\\pistol01", "damage": [ { "type": "Laser", "min": 1, "max": 2 } ] } ],
+  "quests": [ { "id": "badpack_quest", "text": "A quest.", "xpp": 10 } ]
+}

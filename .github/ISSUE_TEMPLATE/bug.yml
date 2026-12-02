@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in UnderRailWorks or one of its mods doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A problem in someone else's mod goes to that mod's author (the Mods screen shows which mod had errors).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Steps to make it happen again, if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: |
+        Attach `UnderRailWorks.log` from the `UnderRailWorks` folder inside the game folder (Steam: right-click UnderRail -> Manage -> Browse local files; with a mod manager, the `UnderRailWorks` folder of its profile).
+        Works keeps the run before as `UnderRailWorks.old.log`: if you started the game again after the problem, attach that one. For a problem at startup, add `UnderRailLauncher.log` from the same folder.
+        In game, the console (`` ` `` key) command `works.health` lists versions and problems: paste its output too.
+      placeholder: Drag the log file here.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Works and game versions
+      description: The first lines of the log have both (Options -> Works shows Works' version; the main menu shows the game's).
+      placeholder: UnderRailWorks 0.0.1, UnderRail 1.3.1.2
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux (Steam / Proton)
+        - Steam Deck
+        - Other (say below)
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Store
+      options:
+        - Steam
+        - GOG
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Mods
+      description: The mods you have switched on, with versions (the log lists them; the Mods screen too).
+      placeholder: Wall Vision 0.0.1, HUD Layout 0.0.1
+  - type: dropdown
+    id: manager
+    attributes:
+      label: How Works is installed
+      options:
+        - By hand (copied into the game folder)
+        - r2modman
+        - Gale
+        - Thunderstore Mod Manager
+        - Vortex
+        - Other (say below)
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, your resolution and interface size for display problems, whether it happens without mods.

@@ -1,0 +1,2 @@
+{ "id": "NativeProbe", "name": "Native DLL probe (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev", "startsOff": true,
+  "description": "Test only (tools/smoketest/loader.sh): ships a native DLL (npnative.dll, 64-bit) and a library whose types can't all load (ProbeLib.dll) next to its own DLL; switched on in the session, so its code comes from memory." }

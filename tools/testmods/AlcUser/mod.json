@@ -1,0 +1,2 @@
+{ "id": "AlcUser", "name": "Referencing mod (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev", "requires": ["AlcBase"],
+  "description": "Test only (tools/smoketest/contexts.sh): references AlcBase.dll directly." }

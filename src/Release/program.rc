@@ -1,0 +1,38 @@
+// The Win32 resources of Works' .NET Framework programs (UnderRailWorks-Patcher.exe, UnderrailSteamHost.exe): the icon
+// (Works' logo), the version information (mcs writes none of its own once it is given a resource file, so the same fields are here) and
+// the manifest (src/Release/program.manifest). mcs has no /win32manifest: build.sh compiles this with windres into a
+// .res and passes it with -win32res, after filling in the @...@ places: NUMS (0,0,1,0), FILEVER (0.0.1.0), VERSION (0.0.1
+// or a dev build's full version), PROGRAM (UnderRailWorks-Patcher), DESCRIPTION and MANIFEST (the filled-in manifest's
+// file name).
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @NUMS@
+PRODUCTVERSION @NUMS@
+FILEOS VOS__WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "000004b0"
+        BEGIN
+            VALUE "CompanyName", "UnderRailWorks (github.com/Rhiyo/UnderRailWorks)"
+            VALUE "FileDescription", "@DESCRIPTION@"
+            VALUE "FileVersion", "@FILEVER@"
+            VALUE "InternalName", "@PROGRAM@"
+            VALUE "OriginalFilename", "@PROGRAM@.exe"
+            VALUE "ProductName", "UnderRailWorks"
+            VALUE "ProductVersion", "@VERSION@"
+            VALUE "LegalCopyright", "MIT License, see LICENSE.txt"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0, 1200
+    END
+END
+
+// Works' logo (assets/logo/logo.ico, copied beside this file by build.sh): the first icon is the one Explorer shows.
+1 ICON "logo.ico"
+
+1 24 "@MANIFEST@"

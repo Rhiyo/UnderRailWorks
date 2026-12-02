@@ -1,0 +1,2 @@
+{ "id": "BadPack", "name": "Bad pack (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/contexts.sh): a content pack with mistakes Works must report at load." }

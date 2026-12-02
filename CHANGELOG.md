@@ -1,0 +1,176 @@
+# Changelog
+
+What changed in UnderRailWorks for mod authors and players, release by release, in the style of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are explained in
+[docs/Versioning.md](docs/Versioning.md). Each release lists what was **added**, **changed**, **removed** and
+**promoted to stable**. Read this instead of diffing the API reference. A mod built for an earlier release that uses
+something since renamed or removed is refused by Works, which names what it needs, so it can't crash the game.
+
+The section for the next release is "Unreleased". `release.sh` refuses a release that has no section of its own here:
+rename "Unreleased (X.Y.Z)" to "X.Y.Z - <date>" when releasing it. Dev builds (`0.0.2-dev.14`) have no section; they
+are on the way to the next release, so read "Unreleased" for what they contain.
+
+## Unreleased (0.0.1)
+
+The first release. **The whole API is experimental** (docs/Versioning.md): any type or member may be renamed, changed
+or removed in a later release, and each such change is listed here. Nothing is marked stable yet.
+
+### Added
+
+- **The game on 64-bit .NET 10 and FNA**, started by three start files beside the game's own, unchanged
+  `underrail.exe` (Windows, Linux / Proton, Steam Deck; Steam and GOG). Saves stay loadable by the unmodded game.
+- **Engine fixes**: any resolution, zoom that looks the same on every screen, interface scale and insets, frame rate,
+  DPI awareness, and the window icon under Wayland. Each can be switched off in Options -> Works.
+- **The mod loader**: mods are folders in `Mods` with a `mod.json` (id, version, `"works"` (the lowest Works they
+  need), dependencies, load order, expansions, update keys), a .NET DLL and/or JSON content. There is a Mods screen on
+  the main menu, mods switch on and off live, profiles are supported, and mod managers can use `--mods-path` and
+  `--works-root`. Each mod is checked against what it uses before it loads (its DLLs and those in its `lib/`; one
+  that can't be checked keeps the mod from loading). A preloader patcher whose mod needs a newer Works doesn't run.
+- **The API** (namespace `UnderRailWorks`) has readable names for the game's code: events and hooks, characters,
+  stats and feats, combat and AI, stealth, items and crafting, containers and trade, quests, dialogs and world
+  objects, zones and the world map, the interface (windows, HUD, menus, settings pages, keybinds), drawing in the
+  world, assets and sounds, content packs and data overlays, mod data in saves, the console, multiplayer plumbing, and
+  stable names for the game's code (GameCode). Harmony 2.4.3 is bundled for what the API doesn't cover yet.
+- **The mod SDK** (`sdk/`): a template that builds, deploys and packs a mod. Its project imports the build rules from
+  the installed Works (`UnderRailWorks\sdk\UnderRailWorks.Mod.targets`), so a mod's repository holds no copy of them.
+- `World.ObjectUsed`: an object in the world was used (doors, containers, switches, anything usable), with who
+  used it and its kind (`ObjectUse`: `Character`, `Object`, `Kind`, `Door`, `Container`).
+- `Inventory.ItemRemoved` (an item left a bag whole) and `Inventory.StackChanged` (a stack's count changed: `Before`,
+  `After`), beside `Inventory.ItemAdded`.
+- `Characters.Spawned`: a character came into the world, with its zone (`CharacterSpawn.WithZone`) or added while
+  it ran (the game's spawns and scripts, `World.Spawn` / `Place`).
+- `LoadGameScreen.Created`, `SaveGameScreen.Created` and `CreditsScreen.Created`: the game's Load Game, Save Game
+  and Credits screens were just built (their root control; for Load Game also whether it opened in a game).
+- Ways to take back a callback registration: `Items.RemoveTooltipEdit`, `Music.RemoveOverride`,
+  `Lights.RemoveGameLighting`, `Loot.Remove`, `Outlines.RemoveRequest`, `Outlines.RemovePickThrough` (each also goes
+  when its mod is reloaded or switched off).
+- Content packs: a `statuses` section (status effects of the mod's own: name, icon, bonuses to abilities, skills and
+  stats, stacks), named by their id in the `effect` effect, the `status` condition and the `statusApplied` trigger.
+  `UnderRailWorks-content.txt` (`works.content`) lists the game's zones too.
+- Drawing: `WorldView.BeginLikeWorld` (the world pass's own batch states, for drawing that must cover exactly the
+  game's pixels), and for debugging `WorldDraw.Trace` / `WorldDraw.Tracing` (a mod's lines in `works.drawtrace`'s
+  drawtrace.txt) and `WorldDraw.SavePicture` (a picture's pixels, unchanged, as a PNG in `drawdumps\`).
+- The Load Game screen marks a save made inside a zone a mod added (`Zones.Add`, a mod's world map or map files): while
+  that mod isn't running, a red line "Made in <mod>'s zone <zone>", and Load asks first (without the mod the game
+  can't load such a save; the save stays as it is). The save's `UnderRailWorks.json` records the zone and its mod
+  (`"zone"`).
+- mod.json `"entry"` methods may take a `WorksMod`: the mod's handle (`Info`, `Log`, `Settings`, and what it registers
+  owned by the mod), so a plain Harmony mod can use Works' API that takes a mod (`EscapeMenu.AddModAction`, settings,
+  keybinds) with no class of its own.
+- `Ui.Draggable` (`UiDraggable`, `PanelMove`): an element the player drags by its title bar or a handle, kept reachable
+  and brought to the front; the intent-level way beside `UiDrag`. Movable Windows uses it.
+- **Mod logos:** the Mods screen shows the selected mod's logo on its card, beside its name and author: `icon.png` in
+  the mod's folder (a 256x256 PNG, Thunderstore's package icon too), or the PNG mod.json's new `"icon"` key names.
+  A mod without one, or with one that can't be loaded (not a PNG, over 4 MB or 2048 px, broken), shows the
+  UnderRailWorks logo (`UnderRailWorks\logo.png`), with one warning in the log. `ModInfo.Icon` follows mod.json
+  `"icon"` too. The SDK template's README and [Your first mod](docs/FirstMod.md) say to add one;
+  `tools/thunderstore/package.sh` uses it as the mod's package icon.
+  The mod list on the left shows them too: each row is two lines, the logo, then the number and name, with the version
+  right-aligned under the name (the "(off)" and "(not loaded)" notes on the second line, left).
+- **Named scripts** (`Scripts`, `ScriptCall`): `Scripts.Add(mod, name, call => ...)` puts a mod's script into the
+  game's own table of scripts by name, so the game's data (script jobs in dialogs, triggers and usable objects, item
+  uses, status effects' jobs, the console's `pexecjoblet`) runs the mod's code by name: a campaign's or a mod's data
+  calls into its code. Names are global and used as written: start yours with your mod's id. Two mods (or a mod and
+  the game) using one name: the later in the load order is used, logged. `Scripts.Exists`, `AddedBy`, `Names`, `Run`.
+  From klowd92's pull request (the UnderRail campaign editor).
+- `Character.GameObject`: low-level, the game's own object behind a `Character`, for mods that work below the API.
+  From klowd92's pull request.
+- **Quests named without the mod id in game data**: a campaign's own dialogs, triggers and usable objects (data overlay
+  files) that start, complete or fail a quest by a plain name (`find_crate`) act on the mod quest of that short id
+  (`mycampaign.find_crate`), in any case. The full name stays the recommended one. A plain name that is a game quest's
+  is the game's quest (a pack or code quest with such an id gets a warning on its mod's card); two mods with one short
+  id: the later in the load order is used, the clash logged.
+
+### Changed
+
+- **Works forgets a mod whose folder is gone:** at the next start, a mod that has no folder with its `mod.json` under
+  the Mods folder in use (also a mod manager's `--mods-path`) loses its place in `mods.ini`'s `@order` and its
+  `<id>=1/0` line, and the log says `mods: forgot <id> (its folder is gone)`. Put back, it is a new mod: it goes where
+  its `requires` / `sortAfter` / `sortBefore` put it, then after the mods the player ordered, with the default on/off.
+  A mod that is there but switched off (on the Mods screen or by a mod manager) keeps its place and setting. Profiles,
+  the mod's settings file and its data in saves are left alone.
+
+### How it behaves (for mod authors)
+
+- **Every mod has a `mod.json` with an `"id"`** (no fallback to the folder's name, which changes with how a mod was
+  installed): 1 to 64 ASCII letters, digits, `_` and `-`, starting with a letter or digit, no `.`, not a Windows
+  device name (`CON`, `NUL`, `COM1`...). Ids are compared ignoring case. The SDK's build stops without `"id"` or
+  `"works"`, and names the mod's folder and zip after the id.
+- **`"works"` is required in mod.json** and must be a version: it is the only format version of mods and content
+  packs (the content-pack format is experimental, versioned by it). A `"requires"` / `"optional"` / `"incompatible"`
+  entry whose id or version doesn't parse, or a `"sortAfter"` / `"sortBefore"` entry that isn't a mod id, keeps the
+  mod from loading, with why on its card.
+- **Events and hooks take one argument object** (a class that can gain fields later), never loose values or a
+  delegate type of their own; a hook that changes something has settable fields (`LayerTint.Color`,
+  `InterfacePlace.From`, `AnswerLabel.Text`). C# events are hooks too (`Add(this, handler)`, with Works' error
+  handling and cleanup): `ModFeat.Gained` / `Lost`, `ModConfig.Changed`, the `Ui*` controls' events.
+- **Public enums keep their numbers:** every member's number is written out and enums only ever grow at the end, so a
+  built mod's enum values keep their meaning in later releases.
+- **A veto sticks:** `Cancellable.Cancel()` vetoes for good and `Cancelled` tells whether any handler has; every
+  handler still runs after a veto and should check `Cancelled`.
+- **"-ing" events cover Works' own code paths too:** `Equipment.Equip` / `ToQuickSlot` ask `Equipment.Equipping`,
+  `Container.TakeAs` asks `Containers.ItemTaking`, `Crafting.CraftAs` asks `Crafting.Attempting` and raises
+  `Crafting.Crafted`. The comments of `Equipping`, `Items.Using` / `Used` and `Dialogs.Starting` say which paths they
+  cover. `Combat.Dying` is asked for every death, also a script's that kills without a blow; `Combat.Died` isn't raised
+  when a Dying handler refused the death. `Combat.Ended` runs after the game ended the fight.
+- **A failing handler** is switched off after 10 failures in a row (a run without an error starts the count again); the
+  player is told (the mod's card on the Mods screen, the main menu's problem count and notice, or once in the game's
+  log while playing). Only its first 3 failures are logged in full, then a count. The same goes for
+  `Lights.GameLighting` and `Outlines.Request` / `PickThrough` asks. Works' per-frame steps (the update tick, the
+  world-drawing points) fail one way: the game carries on, the mod whose code is on the stack is named, and the log
+  gets the first 3 failures in full, then a line a minute. UnderRailWorks.log is capped (past 64 MB only errors, past
+  128 MB nothing, each said once).
+- **Each mod's DLLs load in a load context of their own** (an `AssemblyLoadContext`): two mods can ship different
+  versions of the same library, or DLLs with the same name. References are found in .NET and what Works shares (Works,
+  FNA, Harmony, the game: a mod's own copy of those is never loaded), the mod's folder, then the mods it lists in
+  `requires` / `optional`. A mod that references another mod's DLL directly is loaded again whenever that mod is
+  reloaded or switched on or off. Mods loaded from memory (reloads, mods switched on in the session, `HotReload=1`) get
+  their `.pdb` too.
+- **Two mods using the same name follow one rule** (docs/ModdingGuide.md, "Two mods using the same name"): texture,
+  icon and item-icon replacements, `Text.Set`, songs, sounds and sound remaps and stock feats' requirements:
+  the mod later in the load order wins, the clash is logged, and the other's comes back when the winner is switched off
+  or reloaded. A pack's quest naming an id that is taken is refused (an error for that quest only).
+- **Names a mod writes into saves are its own** (docs/ContentPacks.md, "Names in saves"), with its id lower-cased and
+  `.` or `:` before its own name: quests (`Quests.Add` returns the quest's id, `<mod id>.<id>`), pack variables
+  (`<mod id>.<name>`), zones (`Zones.Add` returns the zone's id, `<mod id>.<id>`; its files keep the mod's own id),
+  items (`works.<mod id>.<id>`), recipes, statuses (`mod:<mod id>:<id>`), equipment slots, triggers' once records
+  (`works_once:<mod id>:<id>`) and feats (`mod_<mod id>__<id>`, escaped so two mods' keys never meet). Every `Add`
+  that takes an id (items, statuses, feats, quests, recipes, triggers, zones, slots, abilities) refuses one that is
+  empty or has `.`, `:`, `\`, `/` or spaces.
+- **Content packs' quest ids and variable names are the mod's own:** a pack's `"setFlag": "met_bob"` sets
+  `<mod id>.met_bob`, its quest `find_crate` is `<mod id>.find_crate`. A name with a `.` is another mod's
+  (`OtherMod.met_bob`, whose part before the `.` must be a well-formed mod id); `game:` names the game's own
+  (`game:DutyCalls`).
+- **Content packs are checked at load:** dialogs' links, every condition and effect, unknown keys and unknown trigger
+  filters (warnings), damage types (an unknown one is an error). A mistake that left an entry out shows on the mod's
+  card and in the main menu's problem count.
+- **After a game update Works can't patch yet**, the game starts without Works and mods: the player is told, with
+  the link to Works' latest release, once per game version and again each week while it lasts, and the first start
+  after a Works update that supports it is modded again. The update check's link for Works is its latest release
+  (`/releases/latest`).
+- **Every setting the player makes is in `UnderRailWorks\config\`**: Works' own `UnderRailWorks.ini` and each mod's
+  `<mod id>.ini`. It is the one folder an update (a mod manager's included) must keep; the rest of `UnderRailWorks\`
+  is Works' files, logs and the rebuilt cache.
+- **Works' test console commands** (`works.newgame`, `works.usables`, `works.tradebuy`...; marked in
+  docs/Console.md) exist only in a test run (`UNDERRAILWORKS_TEST=1`): players' `works` list doesn't show them, with
+  or without the Dev Tools mod.
+- **Content packs pick the game's lines and characters by its ids first** (docs/ContentPacks.md, "Picking lines and
+  characters"): dialog patches' `at` and `option` (and `Dialogs.Patch`'s `AddOption`, `"@name"`) match a node's name
+  or the GUID in it, and fall back to text only when no node has that name (logged once, with the node names);
+  `loot`'s and `characterDied`'s `character` take a blueprint path (`"creatures\\rathound"`), else an id, else the
+  shown name (logged once). `Character.Blueprint` gives the blueprint the game recorded before guessing by name.
+  `works.dialog`'s outline shows each node's name; `works.content` lists character templates and every dialog's node
+  names.
+- **A follower that travels with the player** (`Character.Follow` with `travels`) keeps its side
+  (`World.Spawn`'s `Side`) in the next zone instead of going back to its blueprint's faction.
+- **`SaveData` keeps Works' own keys apart:** Works keeps some of a mod's state in the mod's section (`newgame.<key>`
+  for new-game options, `works_...` for recipes known, abilities' cooldowns, map markers, custom stats).
+  `SaveData.Set` refuses keys starting with `works_` or `newgame.` (any case), `SaveData.Keys` leaves them out and
+  `SaveData.Clear` keeps them; `SaveData.IsWorksKey` tells such a key.
+- **Update checks:** one request per GitHub repository however many mods name it; a check that failed is tried again
+  after an hour; `updateKeys` that aren't `GitHub:owner/repo[@Prefix]` or `Nexus:<number>` are logged and skipped.
+
+## Before 0.0.1
+
+Before 0.0.1 nothing was released. UnderRailFixes 1.x, the display fixes Works grew from, is a separate project
+(github.com/Rhiyo/UnderRailFixes).

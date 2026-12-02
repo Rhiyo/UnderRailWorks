@@ -1,0 +1,3 @@
+{ "text": { "ui/works_clash": "A" },
+  "quests": [ { "id": "clash_quest", "group": "Tests", "text": "ClashA's quest." } ],
+  "triggers": [ { "id": "flag", "on": "gameLoaded", "do": [ { "setFlag": "clash_flag" } ] } ] }

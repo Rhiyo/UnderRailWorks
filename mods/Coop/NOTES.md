@@ -1,0 +1,109 @@
+# Co-op: notes for whoever works on it next (person or AI)
+
+What the code doesn't say: the rules the owner set (as the player), decisions and why, things measured, traps. The design
+history and test results are in `docs/internal/multiplayer-design.md`; read that for the long story. Keep this file short and current:
+add a rule when the player gives one, fix a line when it stops being true.
+
+## Rules from the player
+
+- **The host is the protagonist.** One world, the host's. Conversations, skill checks, the shared bag and the story go
+  through the host's character; joiners suggest (vote), the host decides. Leniency only where it can never block
+  content.
+- **Host and joiner UI line up where it makes sense.** The same window shape, sections in the same order, buttons in
+  the same places (your character's action under the players table, settings beside their heading, the leave/cancel
+  button bottom right). Both lobbies are built by one layout (`CoopLobbyView.cs`, `BuildLobbyWindow`): change it there,
+  not in one side only. Anything new shown on both sides should come from one builder too.
+- **One builder for anything both sides show; the game's own window where the game has one.** Lobby, in-game Co-op
+  window, players table: shared builders (`CoopLobbyView.cs`, `CoopPlayersUi.cs`). Looting, trading, conversations:
+  the joiner gets the game's real window fed from the host's state, not a recreation, so it's "like the real game".
+- **Each player has a colour, used everywhere they show** (`CoopColors.cs`): the host the game's own player colour
+  (gold, Tab), then pink, turquoise, violet (clear of the game's attitude colours and its orange UI). Tab outline,
+  minimap dot (Works' `Party.SetColor`), name in the lobby, in votes (`TalkAs.Colored`).
+- **Joiners see what the host sees.** A conversation looks the same for everyone (the game's own window on every
+  screen, built from the host's line: `CoopTalk.cs`), the camera in a conversation is the host's, and it opens on
+  whoever started the conversation (a joiner's click, or a member who set off its trigger).
+- **Nothing moves during a conversation.** The game pauses for one in single player; in co-op joiners' orders are
+  refused while it's open (a stray step could start a fight).
+- **Windows fit any resolution and interface size** (Works' UI rules, `docs/UI.md`); every window is checked by Works
+  ("ui: window ... fits" in the log). Keep a window's width; put buttons where they belong instead of widening it.
+- **Players' names:** a store name (Steam), else "Player"; the same name again gets "(2)", "(3)" (`UniqueName`).
+- **Co-op saves live in `Saves\Co-op Saves`** (inside Saves: Steam Cloud keeps them, Load Game skips the folder).
+- **Importing characters is off in co-op** (another game's or another mod set's items and stats might not exist here).
+- **GOG multiplayer is out for now** (Galaxy needs its app, which Linux GOG players lack; untested). GOG players join by
+  address.
+
+## Things measured (don't redo)
+
+- **Never save before a zone's first game update.** A save at any step of the arrival workflow, or one frame after,
+  stops what the zone starts on entry (a new game's intro never opened). Co-op sends the world on Works'
+  `GameEvents.ZoneSettled` (the first game update after arrival). Details: `docs/internal/multiplayer-design.md`, "The intro".
+- **A joiner's game is a copy** (`Simulation.IsMirror`): it runs no map triggers and starts no conversations of its
+  own (Works refuses both); Co-op's own view of the host's conversation goes through `Simulation.Apply`.
+- **Making a character the player rebuilds the HUD** (`Session.MakePlayer`): windows and the conversation window go
+  with the old one. Open them after; reopen what was open.
+- **Ask the game whether a conversation window is up** (`TalkAs.IsShown`); a flag of our own went wrong when a
+  window's close event came after the next one opened (the joiner's window closed and never came back).
+- **Conversation text goes as the dialog has it** (`TalkLine.RawText`, its `\r\n` kept): the game's narration layout
+  needs the `\r` (with `\n` alone a line repeated).
+- **Looting is the game's loot window on the joiner's copy of the container** (`CoopLoot.cs`): contents from the
+  host, every take/put done on the joiner's screen first, then for real on the host; anything the host refuses puts
+  both sides back. Opening an owned container in its owner's sight provokes them: that's the game's own rule (c7j's
+  protection mode), for the player too.
+- **Any hit wakes an incapacitated character** (the game clears incapacitation on damage): a downed player gets the
+  status again after each hit (`CoopDeath.cs`).
+- **An end-turn from TurnStarted is undone by the game** (it clears "turn ended" after starting the turn); Works makes it
+  once the start is over. And the death screen only comes once no action is under way, so `Session.EndGame` ends the
+  fight first.
+- **Dropping on the ground** (`CoopLoot.cs`, `Mirror.cs`): the game drops into a loot bag on the dropper's tile
+  (b3g.yb -> et5.a; one bag per tile, reused; a flotsam crate on water). A joiner's drop is cancelled there
+  (Works' Items.Dropping: the item goes back to the bag) and done by the host (DROP -> Containers.DropOnGround); every
+  loot bag on the host's ground goes to joiners as BAG with the same id and its items, again when they change. Before
+  this, a joiner's drop made a bag on their copy only and the item was gone for good. Empty bags stay as entities on
+  both sides (not drawn). The display name ("Stuff") isn't the template ("DroppedItem").
+- **Using an item from the inventory** goes to the host (ABILITY); the host's answer is the joiner's whole sheet, which
+  rebuilds their character and the HUD: the game windows that were open are opened again.
+- **The host makes a joiner's changes** (in progress): a joiner's game doesn't change their own character;
+  it sends what the player did and the host does it with the game's own code, acting as that character. Done: moves in
+  the inventory window (MOVE: Works' ItemMoves; the host builds the game's inventory window for the joined character
+  off screen, makes it the game state's player for the call and runs the game's drop, c69.a: its checks, AP in a fight).
+  Measured before: a joiner's copy isn't in the fight, so their equips there were free (the host paid 50 AP for a knife),
+  and their whole sheet sent back (MYSHEET) undid the host's own changes (rounds, wear). Since moved too: see below.
+- **After a joiner's move the host answers with ITEMS**, not their whole character: their copy sets the bag and slots in
+  place (Works' ItemMoves.SetPlaces: the bag keeps its order, a new item takes the cell of one that went, as the game
+  does with a swap), so their windows stay open and nothing is rebuilt. Everyone else still gets the SHEET.
+- **An off-screen game window disturbs the character's data:** making one subscribes its controls to the bag's and the
+  slots' events, which hold one handler/listener each (the bag's m_d), not a list. Measured: the player's open
+  inventory went deaf after an off-screen window was made for them; one left subscribed kept the character from being
+  saved or exported. Works notes every field of the sheet, bag, gear and slots before making the window and puts them
+  back before anything changes (once: a second time would undo the change).
+- **Also done the same way:** stack splits (SPLIT: Works' ItemMoves.SplitAs), level-ups (LEVELUP: the
+  character screen's rules, Works' PointRules), crafting (CRAFT: the joiner's crafting window picks; Works'
+  Crafting.CraftAs runs the recipe's own result, cwp.a, from their bag; CRAFTED empties their window's slots; no
+  MYSHEET while that window is open, its slots hold items out of the bag). Reloading by drag is a MOVE.
+- **Object state:** the host sends each object's state every 0.5 s (OBJ: switch on/off with the game's own
+  toggle, so lights follow; lock locked/open) and objects gone (OBJGONE), per zone (the zone id goes with them: a
+  host that moved on doesn't empty the zone a joiner is still in; that bug took the intro's elevator and triggers).
+- **Monitors:** the game shows a monitor's camera view only to the player (bx4.cr). A joined character's
+  use goes to its player (VIEW; Works' Monitors.ViewChanged, Monitors.Show/Close), like conversations go to all.
+- **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game
+  window open and no conversation: exporting the player closes the game's windows; it broke a deal in the shop test).
+- **Lockpicking:** lockpicks open mechanical locks only (the test save's zone has only electronic doors: hacking, Haxxor); in game
+  you right-click the lockpick, then click the door. Works' UseAbility(lockpick, container) works for the player and
+  for a joined character on the host. A guarded lock's owners turn hostile.
+- **Still open:** see TODO.md.
+- **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
+
+## Testing
+
+- Co-op tests start the host with `coophost <run>` (tools/smoketest/gamecopy.sh): Mira's export is cached in
+  `CACHE_PREP` (default `$HOME/.cache/underrail-test/prepared`; keyed by the save, `SAVE`, and WorksTest), and `stop.sh` kills a test game at once:
+  a co-op test went from ~200 s to ~80 s. Wait for log lines (`waitfor`), not fixed sleeps.
+
+- `tools/smoketest/coop-fightgear.sh`: weapon changes in a fight (refused off turn, the game's AP cost on it, full AP
+  and MP the next turn, attacks still spend AP).
+- `tools/smoketest/coop-items.sh`: equip by dragging, a hypo from the inventory (it stays open), a joiner's drop
+  and taking it back, the host's drop reaching the joiner.
+
+`tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
+copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over. `coop.ui <window>` opens any Co-op window (tests).

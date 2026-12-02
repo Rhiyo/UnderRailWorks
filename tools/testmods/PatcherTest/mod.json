@@ -1,0 +1,3 @@
+{ "id": "PatcherTest", "name": "Patcher test", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "patcher": "PatcherTest.Patcher",
+  "description": "Test only (patchers.sh): a preloader patcher that marks the main menu's version line and adds a type." }

@@ -1,0 +1,2 @@
+{ "id": "LibUserA", "name": "Library user A (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/contexts.sh): ships its own build of SameLib.dll." }

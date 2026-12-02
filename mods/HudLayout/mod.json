@@ -1,0 +1,4 @@
+{ "id": "HudLayout", "name": "HUD Layout", "version": "0.0.1", "author": "UnderRailWorks", "works": "0.0.1-dev", "multiplayer": "client",
+  "description": "Arrange the HUD: drag the game's parts and mods' panels (start with Arrange HUD in the Escape menu's Mods row, or a key bound in Options -> Controls); saved per HUD size.",
+  "updateKeys": ["GitHub:Rhiyo/UnderRailWorks@HudLayout"]
+}

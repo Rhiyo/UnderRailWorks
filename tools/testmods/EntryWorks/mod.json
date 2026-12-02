@@ -1,0 +1,3 @@
+{ "id": "EntryWorks", "name": "Entry test (WorksMod)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "entry": "EntryWorks.Start.Run",
+  "description": "Test only (patchers.sh): a mod with no WorksMod class whose mod.json entry takes the mod's WorksMod handle." }

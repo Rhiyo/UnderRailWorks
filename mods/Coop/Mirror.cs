@@ -1,0 +1,689 @@
+// Co-op, step 3: the joiner is in the host's world. When a joiner's character enters (and whenever the host changes
+// zone), the host saves the game ("coop-host" in its saves, deleted once read) and sends the save; the joiner's game loads it ("coop-join", deleted once loaded)
+// and freezes it (Works' Simulation.Frozen: nothing there moves or acts by itself). From then on the host sends where
+// every character is, which way it faces, its health and whether it's dead (10 times a second, only what changed), and
+// the joiner's game puts them there. The joiner's clicks don't move anything locally: a walk or an attack goes to the
+// host as GO / ATTACKID, and the joiner's camera follows their own character.
+// Characters are matched by the game's own id (kept in the save). Co-op characters are spawned by the mod, so they
+// aren't in the save: they go by "c:<name>" and the joiner's game spawns its own copy.
+// Messages, host to joiner: WORLD, FILE <path> <base64>..., WORLDEND, YOU <key>,
+// POS <key> <x> <y> <z> <facing> <health> <dead>, WALK <key> <x> <y> (walking there: the joiner's copy walks too),
+// DOOR <id> <0|1>, DEAD <key>, GONE <key>, SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
+// it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
+// Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using UnderRailWorks;
+
+public sealed partial class Coop
+{
+    const string HostSave = "coop-host", JoinSave = "coop-join";
+
+    // --- Host ---------------------------------------------------------------------------------------------------
+    string KeyOf(Character c)
+    {
+        if (c == null) return null;
+        if (seats.Values.Any(s => s.Character == c) || orphans.Any(o => o.Character == c) || c == partner) return "c:" + c.Name;
+        return c.EntityId;
+    }
+
+    Character Resolve(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        if (key.StartsWith("c:")) { var name = key.Substring(2); return seats.Values.Select(s => s.Character).Concat(orphans.Select(o => o.Character)).FirstOrDefault(c => c != null && c.Name == name); }
+        return World.ByEntityId(key);
+    }
+
+    // Saves now and sends the save; in combat (the game doesn't save then) as soon as it ends.
+    DateTime worldSendAt, settleBy;
+    bool triggersBack;     // Party.TriggersCountMembers goes back on with the world's sending
+    void SendWorld(Seat seat)
+    {
+        if (seat.Peer == null || seat.Peer.Closed) return;
+        seat.InWorld = false; seat.Sent.Clear();
+        // The game's own "may save now" says no in a fight (a rule for the player's saves); this save is only for sending,
+        // so in a fight it's written anyway (cnk.arg works then), and only if that fails does the joiner wait.
+        // In a conversation (a new game's intro too) it's written anyway: saving then leaves the conversation as it is.
+        if (!SaveGames.CanSave && !Combat.InCombat && !hostTalking) { if (!seat.WorldPending) seat.Peer.Send("SAID", "you'll see the world when the host can save"); seat.WorldPending = true; return; }
+        seat.WorldPending = false;
+        if (!SaveGames.SaveNow(HostSave))
+        {
+            if (Combat.InCombat) { if (!seat.WorldPending) seat.Peer.Send("SAID", "you'll see the world after this fight"); seat.WorldPending = true; return; }
+            seat.Peer.Send("SAID", "the host couldn't save the game to send it"); Log.Warn("couldn't save " + HostSave); return;
+        }
+        var folder = SaveGames.Folder(HostSave);
+        var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => new KeyValuePair<string, byte[]>(f.Substring(folder.Length).TrimStart('\\', '/').Replace('\\', '/'), File.ReadAllBytes(f))).ToList();
+        // Only for sending: gone from the host's saves (Load Game) once read.
+        if (!SaveGames.Delete(HostSave)) Log.Warn("couldn't delete " + HostSave + " after reading it");
+        Log.Info("sending the world to " + seat.Peer.Name + ": " + files.Count + " files, " + files.Sum(f => f.Value.Length) / 1024 + " KB");
+        var peer = seat.Peer;
+        // Sent from another thread (it can be megabytes); lines from the game's thread go in between, whole.
+        System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+        {
+            peer.Send("WORLD");
+            foreach (var f in files) peer.Send("FILE", f.Key, Convert.ToBase64String(f.Value));
+            peer.Send("WORLDEND");
+        });
+    }
+
+    double mirrorTimer, sheetTimer;
+
+    // Each joined character's sheet, sent again when it changed (XP, items, skills...), checked every 5 s out of combat.
+    // The host's own character too (HOSTSHEET): a joiner's copy has it as the save had it (its gear, its look).
+    string hostSign;
+    void HostSheets(double dt)
+    {
+        if ((sheetTimer -= dt) > 0 || Combat.InCombat) return;
+        sheetTimer = 5;
+        // Exporting the player's sheet closes the host's open game windows (the shop it's trading in...): only while
+        // none is open and no conversation is going.
+        var me = World.Player;
+        if (me != null && !hostTalking && !talkActive && !Windows.OpenWindows.Any())
+        {
+            var sign = SignOf(me);
+            if (hostSign == null) hostSign = sign;
+            else if (sign != hostSign)
+            {
+                var sheet = SheetOf(me); var key = KeyOf(me);
+                if (sheet != null && key != null)
+                {
+                    hostSign = sign;
+                    foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("HOSTSHEET", key, sheet);
+                }
+            }
+        }
+        foreach (var seat in seats.Values.Concat(orphans).Where(x => x.Character != null && x.Record != null && x.Record.Sheet != null).ToList())
+        {
+            // What a change worth a new sheet looks like (the sheet's bytes change all the time: its fog of war, clocks).
+            var c = seat.Character;
+            var sign = SignOf(c);
+            if (seat.LastSign == null) { seat.LastSign = sign; continue; }
+            if (sign == seat.LastSign) continue;
+            var sheet = SheetOf(c);
+            if (sheet == null) continue;     // not sent: still a change a joiner's sheet must not cross (Stale)
+            seat.LastSign = sign;
+            SendSheet(seat, sheet, null);
+        }
+    }
+    // Objects' state a player can change, as the host has it, twice a second: switches (a light switch and what it
+    // lights follow) and locks (OBJ <id> <switch 1/0/-> <locked 1/0/->), and objects gone (OBJGONE <id>: destroyed, set
+    // off). A joiner's copy has them as the save had them; each change goes once. Doors' open/closed: DOOR.
+    double objectTimer;
+    void HostObjects(double dt)
+    {
+        if ((objectTimer -= dt) > 0) return;
+        objectTimer = 0.5;
+        var watching = seats.Values.Where(s => s.InWorld && s.Peer != null && !s.Peer.Closed).ToList();
+        if (watching.Count == 0) return;
+        var states = new Dictionary<string, string>();
+        foreach (var o in World.Objects)
+        {
+            var l = o.Lock;
+            states[o.EntityId] = (o.HasSwitch ? (o.SwitchOn ? "1" : "0") : "-") + " " + (l == null ? "-" : l.IsLocked ? "1" : "0");
+        }
+        var ids = World.ObjectIds; var zone = World.ZoneId;
+        if (zone == null || ids.Count == 0) return;
+        foreach (var s in watching)
+        {
+            // Another zone (the host moved on, the joiner may still be in the last one): a new baseline; objects of the
+            // zone left aren't "gone".
+            if (s.ObjectsZone != zone) { s.ObjectsZone = zone; s.Objects.Clear(); s.ObjectIds = null; }
+            bool first = s.ObjectIds == null;
+            foreach (var kv in states)
+            {
+                string had;
+                if (s.Objects.TryGetValue(kv.Key, out had) && had == kv.Value) continue;
+                s.Objects[kv.Key] = kv.Value;
+                if (first) continue;     // what the joiner's copy loaded: the same
+                var p = kv.Value.Split(' ');
+                s.Peer.Send("OBJ", kv.Key, p[0], p[1], zone);
+            }
+            if (!first) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Peer.Send("OBJGONE", id, zone); }
+            s.ObjectIds = new HashSet<string>(ids);
+        }
+    }
+
+    readonly Dictionary<string, Character> known = new Dictionary<string, Character>();     // what each key was, to tell dead from gone
+    void HostMirror(double dt)
+    {
+        // Joiners waiting for the world: after a new zone's first moments (worldSendAt), or when the host can save again
+        // (a fight's save failed).
+        if (worldSendAt == DateTime.MaxValue && DateTime.UtcNow >= settleBy) { worldSendAt = DateTime.UtcNow; Log.Warn("the zone didn't settle in 10 s: sending the world anyway"); }
+        if (triggersBack && DateTime.UtcNow >= worldSendAt) { triggersBack = false; if (listener != null) Party.TriggersCountMembers = true; }
+        if (DateTime.UtcNow >= worldSendAt)
+            foreach (var s in seats.Values.Where(s => s.WorldPending && s.Character != null).ToList())
+                if (s.WorldWaiting || SaveGames.CanSave) { s.WorldWaiting = false; SendWorld(s); }
+        if ((mirrorTimer -= dt) > 0) return;
+        mirrorTimer = 0.1;
+        SendCamera();
+        var watching = seats.Values.Where(s => s.InWorld && s.Peer != null && !s.Peer.Closed).ToList();
+        if (watching.Count == 0) return;
+        var p = World.Player;
+        if (p == null) return;
+        var everyone = World.CharactersNear(p.Position, 400);
+        var lines = new List<KeyValuePair<string, object[]>>(); var who = new Dictionary<string, Character>();
+        foreach (var c in everyone)
+        {
+            var key = KeyOf(c);
+            if (key == null) continue;
+            var at = c.Position;
+            who[key] = c;
+            lines.Add(new KeyValuePair<string, object[]>(key, new object[] { "POS", key, F(at.X), F(at.Y), F(at.Z), c.Facing, (int)Math.Round(c.Health), c.IsDead ? 1 : 0, c.IsPlayer || key.StartsWith("c:") ? "" : c.IsHostile ? "h" : "n" }));
+        }
+        var walks = new Dictionary<string, string>();
+        foreach (var c in everyone) { var key = KeyOf(c); var t = c.WalkTarget; if (key != null) walks[key] = t == null ? "" : t.Value.X + " " + t.Value.Y; }
+        var doors = World.Doors.ToDictionary(d => d.EntityId, d => d.IsOpen ? "1" : "0");
+        // Bags of items on the ground (drops): a joiner's copy has those its save had; new ones go as BAG with their items
+        // (made there with the same id, where the host's is; an empty bag isn't drawn), again when the items change, gone
+        // ones as BAGGONE.
+        var bagList = World.Containers.Where(b => b.IsLootBag).ToList();
+        var bags = bagList.ToDictionary(b => b.EntityId, b => (int)b.Position.X + " " + (int)b.Position.Y + " " + string.Join(",", b.Items.Select(LootKey).ToArray()));
+        var statuses = new Dictionary<string, string>();
+        // Everyone's, the players' too (a joiner sees their own poison or stun, and the host's): a status alone doesn't
+        // make a new sheet.
+        foreach (var c in everyone) { var key = KeyOf(c); if (key == null) continue; statuses[key] = string.Join(",", c.StatusEffects.Select(e => e.Code).Distinct().OrderBy(x => x).ToArray()); }
+        foreach (var s in watching)
+        {
+            foreach (var kv in walks)
+            {
+                string old;
+                if (s.Walks.TryGetValue(kv.Key, out old) && old == kv.Value) continue;
+                s.Walks[kv.Key] = kv.Value;
+                if (kv.Value.Length > 0 && s.Sent.ContainsKey(kv.Key)) { var xy = kv.Value.Split(' '); s.Peer.Send("WALK", kv.Key, xy[0], xy[1]); }
+            }
+            foreach (var kv in statuses)
+            {
+                string old;
+                if (s.Statuses.TryGetValue(kv.Key, out old) ? old == kv.Value : kv.Value.Length == 0) continue;
+                s.Statuses[kv.Key] = kv.Value;
+                s.Peer.Send("FX", kv.Key, kv.Value);
+            }
+            foreach (var kv in doors)
+            {
+                string old;
+                if (s.Doors.TryGetValue(kv.Key, out old) && old == kv.Value) continue;
+                s.Doors[kv.Key] = kv.Value;
+                s.Peer.Send("DOOR", kv.Key, kv.Value);
+            }
+            foreach (var kv in bags)
+            {
+                string old;
+                if (s.Bags.TryGetValue(kv.Key, out old) && old == kv.Value) continue;
+                s.Bags[kv.Key] = kv.Value;
+                var xy = kv.Value.Split(' ');
+                var bag = bagList.First(b => b.EntityId == kv.Key);
+                s.Peer.Send("BAG", kv.Key, xy[0], xy[1], Convert.ToBase64String(Item.Pack(bag.Items)));
+            }
+            foreach (var id in s.Bags.Keys.Where(k => !bags.ContainsKey(k)).ToList()) { s.Bags.Remove(id); s.Peer.Send("BAGGONE", id); }
+        }
+        // Characters no longer listed: dead (World's lists skip the dead), or gone from the area.
+        foreach (var s in watching)
+            foreach (var key in s.Sent.Keys.Where(k => !who.ContainsKey(k)).ToList())
+            {
+                Character was; known.TryGetValue(key, out was);
+                s.Peer.Send(was != null && was.IsDead ? "DEAD" : "GONE", key);
+                s.Sent.Remove(key); s.Walks.Remove(key);
+            }
+        foreach (var kv in who) known[kv.Key] = kv.Value;
+        foreach (var s in watching)
+            foreach (var l in lines)
+            {
+                var text = string.Join(" ", l.Value.Skip(2).Select(o => Convert.ToString(o, CultureInfo.InvariantCulture)).ToArray());
+                string old;
+                if (s.Sent.TryGetValue(l.Key, out old) && old == text) continue;
+                if (old == null && l.Key.StartsWith("c:")) { var r = records.FirstOrDefault(x => x.Name == l.Key.Substring(2)); if (r != null && r.Sheet != null) { var owner = seats.Values.FirstOrDefault(x => x.Record == r); s.Peer.Send("SHEET", l.Key, r.Sheet, owner == null ? 0 : owner.SheetVersion); } }
+                if (old == null) { var c = who[l.Key]; s.Peer.Send("SPAWN", l.Key, l.Key.StartsWith("c:") ? BlueprintOf(c.Name) : c.Blueprint ?? "", c.IsHostile ? 1 : 0, c.Name, c.Merchant == null ? "" : c.Merchant.StoreName ?? ""); }
+                s.Sent[l.Key] = text;
+                s.Peer.Send(l.Value);
+            }
+    }
+
+    string BlueprintOf(string name) { var r = records.FirstOrDefault(x => x.Name == name); return r == null || r.Blueprint == null ? DefaultBlueprint : r.Blueprint; }
+    static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+
+    void HostMirrorMessage(Seat seat, string[] w)
+    {
+        if (w[0] == "LOADED")
+        {
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            // A conversation already going (a new game's intro starts before anyone is in): its current line.
+            if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
+        }
+    }
+
+    // --- Joiner -------------------------------------------------------------------------------------------------
+    bool receiving, loading, inWorld, creating, reopenOnMenu, inCreation, leftForCreation;
+    string myKey;
+    readonly Dictionary<string, Character> spawned = new Dictionary<string, Character>();
+    readonly Dictionary<string, string[]> spawnInfo = new Dictionary<string, string[]>();
+    readonly List<string[]> early = new List<string[]>();     // positions that came before the world was loaded
+
+    void MirrorMessage(string[] w)
+    {
+        switch (w[0])
+        {
+            case "WORLD":
+            {
+                receiving = true; inWorld = false; Simulation.Frozen = false;
+                var folder = SaveGames.Folder(JoinSave);
+                try { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); } catch (Exception ex) { Log.Error("can't clear " + folder + ": " + ex.Message); }
+                Tell("receiving the host's world...");
+                return;
+            }
+            case "FILE":
+            {
+                if (!receiving || w.Length < 3) return;
+                var rel = w[1].Replace('\\', '/');
+                if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(":")) { Log.Warn("refused file " + rel); return; }
+                var path = Path.Combine(SaveGames.Folder(JoinSave), rel.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, Convert.FromBase64String(w[2]));
+                return;
+            }
+            case "WORLDEND":
+                receiving = false;
+                spawned.Clear(); early.Clear();
+                Simulation.IsMirror = true;     // already while it loads: other mods' load handlers don't add to the copy
+                if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
+                else { Simulation.IsMirror = false; Tell("couldn't load the host's world (a different game version or DLC?)"); }
+                return;
+            case "WALK":
+            {
+                if (!inWorld || w.Length < 4) return;
+                Character c; int x, y;
+                if (!spawned.TryGetValue(w[1], out c)) c = w[1].StartsWith("c:") ? null : World.ByEntityId(w[1]);
+                if (c != null && int.TryParse(w[2], out x) && int.TryParse(w[3], out y)) c.WalkTo(x, y);
+                return;
+            }
+            case "FX":
+            {
+                // A character's status effects on the host (stunned, burning...): the same here, for what they show.
+                if (!inWorld || w.Length < 3) return;
+                var c = Local(w[1]);
+                if (c == null || c.IsDead) return;
+                var want = new HashSet<string>(w[2].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+                foreach (var e in c.StatusEffects.Where(e => !want.Contains(e.Code)).ToList()) e.Remove();
+                foreach (var code in want.Where(x => !c.HasStatusEffect(x))) StatusEffects.Apply(c, code, 0, true);
+                return;
+            }
+            case "DOOR":
+            {
+                if (!inWorld || w.Length < 3) return;
+                var d = World.Doors.FirstOrDefault(x => x.EntityId == w[1]);
+                if (d != null) d.IsOpen = w[2] == "1";
+                return;
+            }
+            case "DEAD":
+            case "GONE":
+            {
+                if (!inWorld || w.Length < 2) return;
+                Character c;
+                bool ours = spawned.TryGetValue(w[1], out c);
+                if (!ours && !w[1].StartsWith("c:")) c = World.ByEntityId(w[1]);
+                if (c == null) return;
+                if (w[0] == "DEAD") { if (!c.IsDead) c.Kill(); }
+                else if (ours) { World.Despawn(c); spawned.Remove(w[1]); }
+                return;
+            }
+            case "BAG":
+            {
+                // A bag of items on the host's ground: the same here (same id, same tile).
+                if (!inWorld || w.Length < 5) return;
+                int x, y;
+                if (!int.TryParse(w[2], out x) || !int.TryParse(w[3], out y)) return;
+                Simulation.Apply(() =>
+                {
+                    var bag = World.Containers.FirstOrDefault(b => b.EntityId == w[1]) ?? Containers.LootBagAt(x, y, w[1]);
+                    if (bag == null) { Log.Warn("mirror: no bag at " + x + "," + y); return; }
+                    try { bag.SetItems(Item.Unpack(Convert.FromBase64String(w[4]))); } catch (Exception ex) { Log.Error("bag: " + ex.Message); }
+                });
+                return;
+            }
+            case "OBJ":
+            {
+                if (!inWorld || w.Length < 5 || w[4] != World.ZoneId) return;     // the host's zone, not (yet) ours: nothing
+                Simulation.Apply(() =>
+                {
+                    var o = World.ObjectById(w[1]);
+                    if (o == null) return;
+                    if (w[2] != "-") o.SetSwitch(w[2] == "1");
+                    var l = o.Lock;
+                    if (w[3] != "-" && l != null && l.IsLocked != (w[3] == "1")) l.SetLocked(w[3] == "1");
+                });
+                return;
+            }
+            case "OBJGONE":
+            {
+                if (!inWorld || w.Length < 3 || w[2] != World.ZoneId) return;
+                Simulation.Apply(() => { var o = World.ObjectById(w[1]); if (o != null) { Log.Info("mirror: " + o.Name + " gone (as on the host)"); o.Remove(); } });
+                return;
+            }
+            case "BAGGONE":
+            {
+                if (!inWorld || w.Length < 2) return;
+                var bag = World.Containers.FirstOrDefault(b => b.EntityId == w[1]);
+                if (bag != null) Simulation.Apply(() => bag.SetItems(new Item[0]));
+                return;
+            }
+            case "YOU": myKey = w.Length > 1 ? w[1] : null; FollowMe(); return;
+            case "SPAWN": if (w.Length > 2) spawnInfo[w[1]] = w; return;
+            case "HOSTSHEET":
+            {
+                // The host's character as the host has it now: swapped in place on our copy of it (its gear, its look).
+                if (!inWorld || w.Length < 3) return;
+                var c = World.ByEntityId(w[1]);
+                if (c == null || c.IsPlayer) return;
+                bool ok = false;
+                Simulation.Apply(() => { try { ok = c.ReplaceSheet(WriteSheet("mirror-host", w[2])); } catch (Exception ex) { Log.Warn("host sheet: " + ex.Message); } });
+                Log.Info("mirror: " + c.Name + "'s sheet from the host" + (ok ? "" : ": not taken"));
+                return;
+            }
+            case "SHEET":
+            {
+                if (w.Length < 3) return;
+                sheets[w[1]] = w[2];
+                int v; if (w[1] == myKey && w.Length > 3 && int.TryParse(w[3], out v)) mySheetVersion = v;
+                // Our own, while our shop window is open: kept until it closes (a new body under an open barter window
+                // leaves the window holding the old one). The version counts now.
+                if (w[1] == myKey) { lootPending = 0; OwnSheetDuringShop(); }
+                Character old;
+                if (!inWorld || !spawned.TryGetValue(w[1], out old) || old.Area == null) return;
+                // A new sheet (XP, items...): swapped in place (the same body), else a new body where the old one stands.
+                bool inPlace = false;
+                // Another player's character: in place. Our own (this machine's player): a new body, the HUD built for it
+                // (swapping the player's sheet in place left the HUD's portrait and the bag view behind).
+                if (w[1] != myKey) try { inPlace = old.ReplaceSheet(WriteSheet("mirror-" + w[1].Substring(2), w[2])); } catch (Exception ex) { Log.Warn("sheet in place: " + ex.Message); }
+                if (inPlace) { if (w[1] == myKey) { lastSign = SignOf(old); RebuildIfOpen(); } return; }
+                var at = old.Position;
+                var c = SpawnSheet(w[1], (int)Math.Round(at.X), (int)Math.Round(at.Y));
+                if (c == null) return;
+                c.PlaceAt(at, old.Facing);
+                if (w[1] == myKey)
+                {
+                    // Making it the player builds the HUD again, closing the game's windows: the ones that were open
+                    // (inventory after using an item from it...) open again, as the player left them.
+                    var open = Windows.OpenWindows.Select(x => x.Kind).Where(k => k != Window.Container && k != Window.Barter && k != Window.GameMenu).Distinct().ToList();
+                    Session.MakePlayer(c); followed = c; lastSign = SignOf(c); RebuildIfOpen();
+                    foreach (var k in open) if (!Windows.OpenWindows.Any(x => x.Kind == k)) Windows.Open(k);
+                }
+                World.Despawn(old);
+                return;
+            }
+            case "POS":
+                if (!inWorld) { if (loading) early.Add(w); return; }
+                Place(w);
+                return;
+        }
+    }
+
+    // POS key x y z facing health dead
+    void Place(string[] w)
+    {
+        if (w.Length < 8) return;
+        var key = w[1];
+        Character c;
+        // Co-op characters, and anyone who appeared in the host's game after the save was sent: spawned here.
+        if (spawned.TryGetValue(key, out c) && c.Area == null) c = null;
+        if (c == null && !key.StartsWith("c:")) c = World.ByEntityId(key);
+        if (c == null) c = SpawnMirror(key, w);
+        if (c == null) return;
+        float x = P(w[2]), y = P(w[3]), z = P(w[4]);
+        int facing; int.TryParse(w[5], out facing);
+        var at = c.Position;
+        // Walking here (the host's WALK): its own walk carries it; set only when it's far off (a different path).
+        float off = Math.Abs(at.X - x) + Math.Abs(at.Y - y);
+        if (c.IsWalking ? off > 3f : (off > 0.001f || Math.Abs(at.Z - z) > 0.001f || c.Facing != facing)) c.PlaceAt(new Vector3(x, y, z), facing);
+        int hp; if (int.TryParse(w[6], out hp) && !c.IsDead && Math.Abs(c.Health - hp) >= 1) c.Health = hp;
+        if (w[7] == "1" && !c.IsDead) c.Kill();
+        // Hostile on the host (it turned on the players): the same here, so a click on it attacks rather than talks.
+        if (w.Length > 8 && w[8].Length > 0 && !c.IsDead && !c.IsPlayer && (w[8] == "h") != c.IsHostile) c.SetAttitudeToPlayer(w[8] == "h" ? Attitude.Hostile : Attitude.Neutral);
+        if (key == myKey) FollowMe();
+    }
+
+    Character SpawnMirror(string key, string[] pos)
+    {
+        string[] info;
+        spawnInfo.TryGetValue(key, out info);
+        bool coop = key.StartsWith("c:");
+        if (coop && sheets.ContainsKey(key)) return SpawnSheet(key, (int)Math.Round(P(pos[2])), (int)Math.Round(P(pos[3])));
+        var blueprint = info != null && info[2].Length > 0 ? info[2] : coop ? DefaultBlueprint : null;
+        if (blueprint == null) return null;     // not found by name: can't be shown
+        bool hostile = info != null && info.Length > 3 && info[3] == "1";
+        var c = World.Spawn(blueprint, (int)Math.Round(P(pos[2])), (int)Math.Round(P(pos[3])), coop ? Side.Ally : hostile ? Side.Hostile : Side.Neutral);
+        if (c == null) { spawnInfo.Remove(key); return null; }     // once: not every POS
+        if (info != null && info.Length > 4) c.Name = info[4]; else if (coop) c.Name = key.Substring(2);
+        if (coop) c.Faction = "player";
+        if (info != null && info.Length > 5 && info[5].Length > 0) c.MakeMerchant(info[5]);     // a mod's merchant: its stock comes with a trade
+        spawned[key] = c;
+        Log.Info("mirror: " + c.Name + " placed");
+        return c;
+    }
+
+    readonly Dictionary<string, string> sheets = new Dictionary<string, string>();
+    Character SpawnSheet(string key, int x, int y)
+    {
+        string sheet;
+        if (!sheets.TryGetValue(key, out sheet)) return null;
+        Character c = null;
+        try { c = World.SpawnFromCharacterFile(WriteSheet("mirror-" + key.Substring(2), sheet), x, y); }
+        catch (Exception ex) { Log.Error("can't build " + key + ": " + ex); }
+        if (c == null) return null;
+        spawned[key] = c;
+        Log.Info("mirror: " + c.Name + " placed (own sheet)");
+        return c;
+    }
+
+    static float P(string s) { float f; return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out f) ? f : 0; }
+
+    Character followed, centreOn;
+    void AfterPlayerChange()
+    {
+        var c = centreOn;
+        if (c == null || !Hud.Exists) return;
+        centreOn = null;
+        var before = Camera.Center;
+        Camera.Follow(c);
+        Camera.CenterOn(c);
+        Log.Info("mirror: view on " + c.Name + " at " + c.Position.X + "," + c.Position.Y + " (was " + (before.HasValue ? before.Value.X + "," + before.Value.Y : "none") + ", now " + (Camera.Center.HasValue ? Camera.Center.Value.X + "," + Camera.Center.Value.Y : "none") + ")");
+        // The host's conversation again: the window went with the old HUD.
+        if (talkActive) ShowConversation();     // closes what's left of it, opens it again once the window is free
+    }
+    void FollowMe()
+    {
+        Character c;
+        if (myKey == null || !spawned.TryGetValue(myKey, out c) || c == followed) return;
+        followed = c;
+        // A character with its own sheet becomes this machine's player (HUD, inventory, camera); else the camera follows.
+        if (c.HasPlayerSheet && Session.MakePlayer(c)) { lastSign = SignOf(c); RebuildIfOpen(); }
+        else Camera.Follow(c);
+        // The view on the character (the loaded save's camera was wherever the host's was, e.g. an intro's), a frame
+        // later when the HUD made for the new player is there; and the host's conversation again (windows go with the
+        // old HUD).
+        centreOn = c;
+    }
+
+    // The host's world is loaded here: frozen, then set from the host.
+    void Arrived()
+    {
+        if (!loading) return;
+        loading = false;
+        inWorld = true; followed = null;
+        Simulation.Frozen = true;
+        Simulation.IsMirror = true;     // other mods here don't change this copy (Works refuses; Co-op's changes go through Apply)
+        foreach (var w in early) Place(w);
+        early.Clear();
+        if (!SaveGames.Delete(JoinSave)) Log.Warn("couldn't delete " + JoinSave + " after loading it");     // loaded: not one of this player's saves
+        host.Send("LOADED");
+        Tell("you're in " + (hostName ?? "the host") + "'s world: click to walk, click an enemy to attack");
+        // No Co-op window over the game now (it's on the HUD's Co-op button); the host's conversation, if one is going,
+        // comes in its own window.
+    }
+
+    // Out of the host's game (left, or the connection gone). A copy of the host's world must never go on as a game
+    // of its own (its fight ran on: the host's character died on this screen): it stays frozen, still a copy, and the
+    // game goes back to the main menu, where it's let go.
+    bool quittingWorld;
+    string lastCombat;     // host: the combat view last sent
+    double combatResend;
+    // Joiner: the host's fight into this game's HUD.
+    void CombatArrived(string[] w)
+    {
+        if (!inWorld || w.Length < 4) return;
+        var v = new CombatView { Active = w[1] == "1", Current = int.Parse(w[2]), Round = int.Parse(w[3]) };
+        for (int i = 4; i + 2 < w.Length; i += 3)
+        {
+            var c = w[i] == myKey ? World.Player : Local(w[i]);
+            int ap, mp; int.TryParse(w[i + 1], out ap); int.TryParse(w[i + 2], out mp);
+            v.Fighters.Add(new CombatFighter { Character = c, ActionPoints = ap, MovementPoints = mp });
+        }
+        Simulation.ShowCombat(v);
+    }
+    void LeftWorld()
+    {
+        bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
+        receiving = loading = inWorld = false;
+        myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
+        if (hadWorld && World.Player != null)
+        {
+            Simulation.Frozen = true;
+            quittingWorld = true;
+            Session.QuitToMainMenu();
+            return;
+        }
+        Simulation.Frozen = false;
+        Simulation.IsMirror = false;
+    }
+    void BackOnMainMenu()
+    {
+        if (!quittingWorld) return;
+        quittingWorld = false;
+        Simulation.Frozen = false;
+        Simulation.IsMirror = false;
+    }
+
+    void LoadMirror()
+    {
+        MainMenu.Created.Add(this, e => BackOnMainMenu());
+        // The fight as the host's HUD shows it (turn order, AP, MP, whose turn): to the joiners whenever it changes, so
+        // their HUD shows the game's own turn panel, AP bar and End Turn button.
+        GameEvents.Update.Add(this, e =>
+        {
+            if (listener == null || !seats.Values.Any(x => x.InWorld && x.Peer != null)) { lastCombat = null; return; }
+            var v = Combat.View();
+            var words = new List<object> { "COMBAT", v.Active ? 1 : 0, v.Current, v.Round };
+            foreach (var f in v.Fighters) { words.Add(KeyOf(f.Character)); words.Add(f.ActionPoints); words.Add(f.MovementPoints); }
+            var sign = string.Join(" ", words.Select(x => x.ToString()).ToArray());
+            combatResend -= e.Seconds;
+            if (sign == lastCombat && combatResend > 0) return;     // again every 2 s: a joiner who just arrived gets it too
+            lastCombat = sign; combatResend = 2;
+            foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send(words.ToArray());
+        });
+        // The combat feed (the log at the bottom left) as the host's: its lines go to the joiners in the world, whose
+        // copy runs no fight of its own to make them.
+        Notify.FeedLineAdded.Add(this, e =>
+        {
+            var line = e.Line;
+            // Not the game's per-player item lines (acquired / lost: in Combat too): each player gets their own (GOT);
+            // relayed, the joiners saw the host's items as theirs.
+            if (listener == null || !line.In("Combat")) return;
+            var t = line.Text ?? "";
+            if (t.StartsWith("Item acquired") || t.StartsWith("Item lost")) return;
+            string text = null;
+            foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("FEED", text = text ?? line.Encode());
+        });
+        // The joiner's own weapon swap (X): done on the host (the game's swap needs no order: it's direct).
+        Combat.WeaponSwitching.Add(this, e =>
+        {
+            if (!inWorld || host == null || host.Closed || e.Character == null || !e.Character.IsPlayer) return;
+            e.Cancel();
+            host.Send("SWAP");
+        });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); } else if (centreOn != null) AfterPlayerChange(); });
+        // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
+        GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
+        // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the
+        // game goes back to the main menu (no game of its own starts); the Co-op window opens again there.
+        CharacterCreation.Accepting.Add(this, e =>
+        {
+            if (creatingHost)
+            {
+                // The host's own character for a new game's lobby: kept as a .char; the game starts with it (Start game).
+                creatingHost = false;
+                if (listener == null || lobby != "new") return;
+                e.Cancel();
+                var file = SheetPath("host");
+                try { if (e.ExportTo(file)) { hostSheet = file; hostCharacter = e.Name; } }
+                catch (Exception ex) { Log.Warn("can't keep the host's character " + e.Name + ": " + ex); }
+                if (hostCharacter == null) { Notify.Log("Co-op: couldn't keep your character", Say); return; }
+                Log.Info("the host will play " + hostCharacter);
+                reopenOnMenu = true;
+                LobbyChanged();
+                return;
+            }
+            if (!creating) return;
+            creating = false;
+            if (host == null || host.Closed) return;
+            e.Cancel();
+            var path = SheetPath("export");
+            string sheet = null;
+            try { if (e.ExportTo(path, new DateTime(2026, 1, 1))) sheet = Convert.ToBase64String(System.IO.File.ReadAllBytes(path)); }
+            catch (Exception ex) { Log.Warn("can't export " + e.Name + ": " + ex); }
+            if (sheet == null) { Tell("couldn't export your character"); return; }
+            host.Send("NEW", e.Name, sheet);
+            Tell("sending " + e.Name + " to " + (hostName ?? "the host") + "...");
+            reopenOnMenu = true;
+        });
+        // Character creation opened from the lobby (CreateCharacter / CreateHostCharacter): once it has gone and the main
+        // menu is back (Accept or Back), the lobby window again.
+        GameEvents.Update.Add(this, e =>
+        {
+            if (inCreation && !MainMenu.IsShowing) { inCreation = false; leftForCreation = true; }
+            if ((!reopenOnMenu && !leftForCreation) || !MainMenu.IsShowing) return;
+            if (leftForCreation && (creating || creatingHost)) Log.Info("back from character creation: nothing made" + (listener != null ? (hostCharacter != null ? ", still " + hostCharacter : "") : readyAs != null ? ", still " + readyAs : ""));
+            if (leftForCreation) { creating = false; creatingHost = false; }     // Back: nothing made, the character before stays
+            reopenOnMenu = false; leftForCreation = false;
+            if (window == null || !window.IsOpen) Build();
+        });
+        GameEvents.ZoneLoaded.Add(this, e => { if (loading && host != null) Simulation.Apply(Arrived); });
+        // The joiner's orders go to the host: walking and attacking for now.
+        Simulation.PlayerOrdering.Add(this, o =>
+        {
+            if (!inWorld || host == null || host.Closed) return;
+            o.Cancel();
+            // Doing anything else ends looting, as the game's own looting ends when the player moves on (its loot window
+            // closes with the opening's activity, which a joiner's game never runs).
+            if (o.Kind != PlayerOrderKind.EndTurn && lootId != null) { if (Container.Shown != null) Container.CloseWindow(); lootId = null; }
+            switch (o.Kind)
+            {
+                case PlayerOrderKind.Walk: host.Send("GO", o.X, o.Y); break;
+                case PlayerOrderKind.Attack:
+                {
+                    var key = o.Target == null ? null : spawned.Where(kv => kv.Value == o.Target).Select(kv => kv.Key).FirstOrDefault() ?? o.Target.EntityId;
+                    if (key != null) host.Send("ATTACKID", key);
+                    break;
+                }
+                case PlayerOrderKind.Use: if (o.TargetEntityId != null) host.Send("USE", o.TargetEntityId, o.X, o.Y); break;
+                case PlayerOrderKind.Travel: host.Send("EXIT", o.X, o.Y); break;
+                case PlayerOrderKind.EndTurn: host.Send("END"); break;
+                case PlayerOrderKind.Talk:
+                {
+                    var key = o.Target == null ? o.TargetEntityId : spawned.Where(kv => kv.Value == o.Target).Select(kv => kv.Key).FirstOrDefault() ?? o.Target.EntityId;
+                    if (key != null) host.Send("TALK", key);
+                    break;
+                }
+                case PlayerOrderKind.Ability:
+                {
+                    if (o.AbilityId == null) { Tell("that can't be done in co-op yet"); break; }
+                    string at = o.TargetsTile ? "tile:" + o.X + "," + o.Y : o.Target != null && !o.TargetsSelf ? KeyHere(o.Target) : o.TargetEntityId != null && !o.TargetsSelf ? o.TargetEntityId : "self";
+                    host.Send("ABILITY", o.AbilityId, o.ItemId ?? "", at);
+                    break;
+                }
+                default: Tell("that can't be done in co-op yet"); break;
+            }
+        }, HookOrder.First);
+    }
+}

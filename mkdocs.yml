@@ -1,0 +1,78 @@
+# The documentation site (GitHub Pages, .github/workflows/docs.yml). Build locally:
+#   pip install -r tools/site/requirements.txt && mkdocs build --strict   (output in site/, not committed)
+# tools/site/hooks.py splits docs/API.md into a page per type and adds UI.md at build time.
+site_name: UnderRailWorks
+site_description: Engine upgrade and mod framework for UnderRail - modding API and guides
+site_url: https://rhiyo.github.io/UnderRailWorks/
+repo_url: https://github.com/Rhiyo/UnderRailWorks
+repo_name: Rhiyo/UnderRailWorks
+edit_uri: ""
+docs_dir: docs
+# docs/internal is for maintainers (AGENTS.md links it): kept out of the published site.
+exclude_docs: |
+  internal/
+
+hooks:
+  - tools/site/hooks.py
+
+theme:
+  name: material
+  # Works' logo (copies of assets/logo/logo.svg and logo.ico: mkdocs reads them from inside docs/; build.sh checks
+  # they are the same).
+  logo: assets/logo.svg
+  favicon: assets/favicon.ico
+  features:
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Your first mod: FirstMod.md
+  - Modding guide: ModdingGuide.md
+  - Game fundamentals: GameFundamentals.md
+  - mod.json: ModJson.md
+  - Content packs: ContentPacks.md
+  - Coming from BepInEx or Harmony: FromBepInEx.md
+  - Cookbook: Cookbook.md
+  - Console commands: Console.md
+  - Drawing: Drawing.md
+  - Multiplayer: Multiplayer.md
+  - Versions & API stability: Versioning.md
+  - Interface rules: UI.md
+  - Testing on Windows: TestingWindows.md
+  - Troubleshooting: Troubleshooting.md
+  - API reference: api/index.md

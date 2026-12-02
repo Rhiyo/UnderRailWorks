@@ -1,0 +1,2 @@
+{ "id": "XnaMod", "name": "XNA-built mod (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/loader.sh): built against an assembly named Microsoft.Xna.Framework, as mods for the stock game are; Works answers that name with FNA." }

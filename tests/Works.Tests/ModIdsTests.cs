@@ -1,0 +1,151 @@
+// ModIds (src/Runtime/ModIds.cs): the rules for mod ids, shared by Works' loader and the launcher's patcher run.
+using UnderRailWorks.Internal;
+using Xunit;
+
+public class ModIdsTests
+{
+    [Theory]
+    [InlineData("WallVision")]
+    [InlineData("a")]
+    [InlineData("9lives")]
+    [InlineData("my_mod")]
+    [InlineData("my-mod")]
+    [InlineData("Ui")]
+    [InlineData("CONSOLE")]
+    [InlineData("COM10")]
+    [InlineData("LPT0")]
+    public void Valid(string id) { Assert.Null(ModIds.Problem(id)); Assert.Null(ModIds.Refused(id)); }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("my.mod")]
+    [InlineData("my mod")]
+    [InlineData("my:mod")]
+    [InlineData("my/mod")]
+    [InlineData("my\\mod")]
+    [InlineData("_mod")]
+    [InlineData("-mod")]
+    [InlineData("modé")]
+    [InlineData("CON")]
+    [InlineData("con")]
+    [InlineData("Nul")]
+    [InlineData("PRN")]
+    [InlineData("AUX")]
+    [InlineData("COM1")]
+    [InlineData("com9")]
+    [InlineData("LPT1")]
+    [InlineData("lpt9")]
+    public void Malformed(string id) { Assert.NotNull(ModIds.Problem(id)); Assert.NotNull(ModIds.Refused(id)); }
+
+    [Fact]
+    public void Length()
+    {
+        Assert.Null(ModIds.Problem(new string('a', 64)));
+        Assert.NotNull(ModIds.Problem(new string('a', 65)));
+    }
+
+    [Theory]
+    [InlineData("Works")]
+    [InlineData("works")]
+    [InlineData("profiles")]
+    [InlineData("TOKENS")]
+    [InlineData("UnderRailWorks")]
+    [InlineData("underrailworksExtra")]
+    public void Reserved(string id) { Assert.Null(ModIds.Problem(id)); Assert.True(ModIds.Reserved(id)); Assert.Contains("reserved", ModIds.Refused(id)); }
+
+    // --- Names written into saves ----------------------------------------------------------------------------------
+
+    [Fact]
+    public void PackNames()
+    {
+        Assert.Equal("mymod.met_bob", ModIds.PackName("met_bob", "MyMod"));
+        Assert.Equal("othermod.met_bob", ModIds.PackName("OtherMod.met_bob", "MyMod"));
+        Assert.Equal("talked.to.bob", ModIds.PackName("talked.to.bob", "MyMod"));     // mod "talked", its "to.bob"
+        Assert.Equal("global_xpbl_x", ModIds.PackName("game:global_xpbl_x", "MyMod"));
+        Assert.Equal("met_bob", ModIds.PackName("met_bob", null));
+        Assert.Null(ModIds.PackName(null, "MyMod"));
+    }
+
+    [Theory]
+    [InlineData(".x")]
+    [InlineData("x.")]
+    [InlineData("my mod.x")]
+    [InlineData("_x.y")]
+    [InlineData("CON.x")]
+    public void PackNamesRefused(string name) { Assert.Throws<System.FormatException>(() => ModIds.PackName(name, "MyMod")); }
+
+    [Fact]
+    public void ModIdLowerCased()
+    {
+        Assert.Equal(ModIds.Qualified("MyMod", "x"), ModIds.Qualified("mymod", "x"));
+        Assert.Equal("works.mymod.stim", ModIds.ItemCode("MyMod", "stim"));
+        Assert.Equal("works\\mymod\\stim", ModIds.ItemPath("MyMod", "stim"));
+        Assert.Equal("mod:mymod:focused", ModIds.StatusCode("MyMod", "focused"));
+        Assert.Equal("mymod:charm", ModIds.SlotKey("MyMod", "charm"));
+        Assert.Equal("works_once:mymod:welcome", ModIds.OnceRecord("MyMod", "welcome"));
+        Assert.Equal(ModIds.FeatKey("MyMod", "PackRat"), ModIds.FeatKey("mymod", "packrat"));
+    }
+
+    [Fact]
+    public void FeatKeys()
+    {
+        Assert.Equal("mod_wallvision__packrat", ModIds.FeatKey("WallVision", "packrat"));
+        Assert.Equal("mod_my_2dmod__pack_5frat", ModIds.FeatKey("my-mod", "pack_rat"));
+        // Pairs the old key ("mod_<mod>_<id>", non-alphanumerics as '_') made meet.
+        var keys = new[] { ModIds.FeatKey("a_b", "c"), ModIds.FeatKey("a", "b_c"), ModIds.FeatKey("a-b", "c"), ModIds.FeatKey("a", "b-c"),
+            ModIds.FeatKey("a_", "_b"), ModIds.FeatKey("a", "__b"), ModIds.FeatKey("a__", "b"), ModIds.FeatKey("ClashA_feat", "one"), ModIds.FeatKey("ClashA", "feat_one"),
+            ModIds.FeatKey("a", "b\u00e9"), ModIds.FeatKey("a", "b_e9") };
+        Assert.Equal(keys.Length, new System.Collections.Generic.HashSet<string>(keys).Count);
+        foreach (var k in keys) Assert.Matches("^mod_[a-z0-9_]+$", k);
+    }
+
+    [Theory]
+    [InlineData("stim")]
+    [InlineData("pack_rat")]
+    [InlineData("Lucky-Pick2")]
+    public void ContentIds(string id) { Assert.Null(ModIds.ContentIdProblem(id)); Assert.Equal(id, ModIds.CheckContentId("item", id)); }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("a.b")]
+    [InlineData("a:b")]
+    [InlineData("a\\b")]
+    [InlineData("a/b")]
+    [InlineData("a b")]
+    [InlineData("a\tb")]
+    public void ContentIdsRefused(string id) { Assert.NotNull(ModIds.ContentIdProblem(id)); Assert.Throws<System.ArgumentException>(() => ModIds.CheckContentId("item", id)); }
+
+    // --- mod.json values -------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("Other", "Other", null)]
+    [InlineData(" Other ", "Other", null)]
+    [InlineData("Other >= 1.2", "Other", "1.2.0.0")]
+    [InlineData("Other>=v1.2.3", "Other", "1.2.3.0")]
+    [InlineData("Other@1.2.0-beta", "Other", "1.2.0.0")]
+    public void Dependencies(string text, string id, string min)
+    {
+        string got; System.Version v;
+        Assert.Null(ModIds.ParseDependency(text, out got, out v));
+        Assert.Equal(id, got);
+        Assert.Equal(min, v == null ? null : v.ToString());
+    }
+
+    [Theory]
+    [InlineData("Other < 2.0")]
+    [InlineData("Other > 1.0")]
+    [InlineData("Other >= ")]
+    [InlineData("Other@latest")]
+    [InlineData("Other == 1.0")]
+    [InlineData("")]
+    [InlineData(">= 1.0")]
+    [InlineData("my.mod")]
+    public void DependenciesRefused(string text)
+    {
+        string id; System.Version v;
+        Assert.NotNull(ModIds.ParseDependency(text, out id, out v));
+        Assert.Null(id);
+    }
+}

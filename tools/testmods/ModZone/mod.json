@@ -1,0 +1,2 @@
+{ "id": "ModZone", "name": "Mod Zone (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/modzone.sh): adds a zone, so a save made inside it needs this mod." }
