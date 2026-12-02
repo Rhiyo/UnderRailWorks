@@ -49,7 +49,7 @@ run() {
 
 # 1. Works installed in the game folder, started with --vanilla.
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-NOPATCHER=1 gamecopy "$TEST_GAME" || exit 1
+gamecopy "$TEST_GAME" || exit 1
 run vanilla --vanilla
 check "1: said why"                    "$SL" "starting the stock game \(--vanilla\)"
 

@@ -16,7 +16,7 @@ so one that doesn't fit is refused by name instead of crashing the game. Mod man
 game folder (`--mods-path`, `--works-root`).
 
 **Safe to try.** Works never changes the game's own files: it is three start files beside `underrail.exe` and an
-`UnderRailWorks` folder, and deleting them (or the patcher's `--uninstall`) leaves the original game. Saves and
+`UnderRailWorks` folder, and deleting them leaves the original game. Saves and
 settings stay loadable by the unmodded game (checked before every release; a save made inside a zone a mod adds needs
 that mod). After a game update Works can't patch yet, the unmodded game starts, with a message saying so.
 

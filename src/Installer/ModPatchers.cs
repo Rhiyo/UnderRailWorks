@@ -8,8 +8,8 @@
 // "id" and "works": a mod Works refuses for those (no id or a malformed one, no "works", or one newer than this Works:
 // ModLoader.Read) never has its patcher run, since a patcher written for a later Works may rewrite the game in ways this
 // one doesn't expect. The rest of mod.json isn't checked first (a requirement missing or switched off, incompatible,
-// game or expansions that don't match): such a mod's patcher still runs, though Works then doesn't load the mod. The installer (UnderRailWorks-
-// Patcher) runs none: the cache it makes is rebuilt at the first start when a mod has a patcher.
+// game or expansions that don't match): such a mod's patcher still runs, though Works then doesn't load the mod. The build's tools
+// (src/Build/EnsureCache.cs) run none: the cache they make is rebuilt at the first start when a mod has a patcher.
 // Each patcher DLL's MD5, its mod and type are part of the cache's stamp: changing, adding or switching one rebuilds
 // the patched game at the next start (nothing changes while the game runs).
 // A patcher that throws: the game is patched again from the original without it (its changes discarded), it's named
@@ -119,7 +119,7 @@ static partial class Patcher
     }
 
     // The patchers' part of the cache's stamp: each one's mod, type and DLLs' MD5s, in order. Empty without any, so a
-    // game with no patcher mods keeps the stamp the installer wrote.
+    // game with no patcher mods keeps the stamp a build without the Mods folder wrote.
     static string PatchersStamp(List<ModPatcher> patchers)
     {
         if (patchers.Count == 0) return "";

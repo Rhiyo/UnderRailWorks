@@ -6,18 +6,17 @@
 #     UnderRailLauncher.*, dotnet/   the .NET 10 launcher (the start files run it) and the Windows .NET 10 runtime
 #     FNA.dll, x64/, NVorbis.dll, UnderrailSteamHost.exe, 0Harmony.dll   the 64-bit game's libraries and the Steam helper
 #     UnderRailWorks-names.tsv       the game name map (GameCode)
-#     UnderRailWorks-Patcher.exe     Windows patcher (.NET Framework 4) + Mono.Cecil.dll
-#     underrailworks-patcher, linux/ Linux patcher (single binary with the Mono runtime bundled)
+#     UnderRailWorks.Patching.dll    the Cecil patching (src/Installer), a library the launcher loads + Mono.Cecil.dll
 #   (no Mods: each released mod is built into dist/mods/<name>/ and released on its own, release-mod.sh)
-# ./build.sh install   also installs into the local Steam copy (with the patcher).
+# ./build.sh install   also copies the build into the local Steam copy (tools/install.sh, as a player installs).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 git -C "$HERE" ls-files --error-unmatch .env >/dev/null 2>&1 && { echo "build.sh: .env is tracked by git: it holds this machine's paths and must never be committed (git rm --cached .env)" >&2; exit 1; }
 . "$HERE/tools/env.sh"     # GAME, CECIL, DOTNET, NETFX_API: this machine's paths (tools/env.sh: the repo's .env, else the defaults)
 OUT="$HERE/dist/UnderRailWorks"     # the game folder's view: the start files, and W
 W="$OUT/UnderRailWorks"             # Works' folder (<game>\UnderRailWorks)
-# .NET Framework 4.8's reference assemblies: what runs on .NET Framework (the start file, the Windows patcher, the Steam
-# helper) is compiled against them, not Mono's class libraries (which have members .NET Framework lacks, e.g.
+# .NET Framework 4.8's reference assemblies: what runs on .NET Framework (the start file, the Steam helper) and the
+# patching library (also run on Mono by the build's tools) is compiled against them, not Mono's class libraries (which have members .NET Framework lacks, e.g.
 # String.Split(char, StringSplitOptions): "Method not found" on Windows). check-release.sh checks the result (RefCheck).
 API="$NETFX_API"
 NETFX=(-nostdlib -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll")
@@ -27,7 +26,7 @@ rm -rf "$HERE/dist" && mkdir -p "$W" "$HERE/build"
 # On that release's tag (v<number>), or for release.sh (WORKS_RELEASE=1, which has just set the number), the build is that
 # release. Anything else is a dev build of the next release: <next>-dev.<commits since the tag>+g<commit>; with no tag
 # yet (nothing released), the commits are counted from the first one. Written into build/gen/BuildVersion.cs:
-# FixVersion.Value (what Works shows, logs and the patcher checks), AssemblyVersion (numbers only: 0.0.2.0) and
+# FixVersion.Value (what Works shows, logs and the patched game checks), AssemblyVersion (numbers only: 0.0.2.0) and
 # AssemblyInformationalVersion (the full string).
 LAST="$(grep -oP 'const string Release = "\K[^"]+' "$HERE/src/Runtime/Version.cs")"
 if [ -n "${WORKS_RELEASE:-}" ] || [ "$(git -C "$HERE" tag --points-at HEAD 2>/dev/null | grep -cx "v$LAST")" = 1 ]; then
@@ -53,7 +52,7 @@ public static partial class FixVersion
     internal static readonly bool Dev = $WORKS_DEV;
 }
 CS
-# The same version on Works' other programs (the patcher, the Steam helper; the launcher gets it from dotnet publish
+# The same version on Works' other programs (the patching library, the Steam helper; the launcher gets it from dotnet publish
 # below): their file properties and AssemblyInformationalVersion name the Works they came with.
 cat > "$HERE/build/gen/BuildInfo.cs" <<CS
 // Written by build.sh: this build's version on Works' programs other than UnderRailWorks.dll (BuildVersion.cs).
@@ -69,9 +68,8 @@ if ! DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 "$DOTNET" test "$HERE/tests/W
 fi
 grep -E '^(Passed|Failed)!' "$HERE/build/unit-tests.txt" || true
 
-# Compile the runtime against the stock game exe (the backup when the local copy is already patched).
+# Compile the runtime against the stock game exe.
 REF="$GAME/underrail.exe"
-[ -f "$GAME/underrail.exe.backup" ] && REF="$GAME/underrail.exe.backup"
 # Our FNA (tools/fetch-fna.sh fills lib/fna once): the game runs on it, and Works and mods compile against it.
 [ -f "$HERE/lib/fna/FNA.dll" ] || "$HERE/tools/fetch-fna.sh"
 FNA="$HERE/lib/fna/FNA.dll"
@@ -88,7 +86,7 @@ fi
 echo "$NVORBIS_SHA  $NVORBIS" | sha256sum -c --quiet - || { echo "NVorbis.dll doesn't match the expected hash" >&2; rm -f "$NVORBIS"; exit 1; }
 # Mono.Cecil 0.11.1 (MIT): the official build from NuGet (lib/net40), never a distribution's: Mono's GAC build of the
 # same version uses members Microsoft's .NET Framework lacks (Array.Reverse<T>: MissingMethodException in the Windows
-# patcher, Dec 2026) and has another public key token, so everything that uses Cecil (the patchers, Works, mods'
+# patcher Works had then, Dec 2026) and has another public key token, so everything that uses Cecil (the patching, Works, mods'
 # preloader patchers, the build's tools) is compiled against this file and it is the one shipped. Same fetch as NVorbis;
 # the package and the DLL are both checked. CECIL (tools/env.sh) is lib/cecil/Mono.Cecil.dll unless .env says otherwise.
 CECIL_PKG_SHA=27cfa8380fda2488ade279a167736e809291ba91e9f52822bd1654bcc1cffa30
@@ -164,15 +162,16 @@ cp "$HERE/tools/testmods/HarmonyOnly/mod.json" "$HERE/build/Mods/HarmonyOnly/"; 
 # StableNames (GameCode example: a Harmony patch by stable name) into build/ only.
 mod StableNames "$HERE/build/Mods" "$HERE/examples/StableNames"
 
-# The Win32 resources of Works' .NET Framework programs (src/Release/program.rc: version information and an asInvoker
-# manifest, without which Windows takes a 32-bit program named "...Patcher..." for an installer and asks for
-# administrator rights). winres <program name> <description>: build/res/<name>.res, for mcs -win32res.
+# The Win32 resources of Works' .NET Framework files (src/Release/program.rc): version information, and for a program
+# Works' icon and an asInvoker manifest (without one Windows may guess from a 32-bit program's name that it is an
+# installer and ask for administrator rights). winres <name> <description> [dll]: build/res/<name>.res, for mcs -win32res.
 winres() {
-    local name="$1" d="$HERE/build/res"; mkdir -p "$d"; cp "$HERE/assets/logo/logo.ico" "$d/logo.ico"
+    local name="$1" d="$HERE/build/res" file="$1.exe" def=(); mkdir -p "$d"; cp "$HERE/assets/logo/logo.ico" "$d/logo.ico"
+    [ "${3:-}" = dll ] && { file="$1.dll"; def=(-DLIBRARY); }
     sed -e "s/@NAME@/UnderRailWorks.${name//[^A-Za-z0-9.]/}/" -e "s/@VERSION@/$WORKS_NUMBERS.0/" "$HERE/src/Release/program.manifest" > "$d/$name.manifest"
-    sed -e "s/@NUMS@/${WORKS_NUMBERS//./,},0/" -e "s/@FILEVER@/$WORKS_NUMBERS.0/" -e "s/@VERSION@/$WORKS_VERSION/" -e "s/@PROGRAM@/$name/" \
+    sed -e "s/@NUMS@/${WORKS_NUMBERS//./,},0/" -e "s/@FILEVER@/$WORKS_NUMBERS.0/" -e "s/@VERSION@/$WORKS_VERSION/" -e "s/@PROGRAM@/$name/" -e "s/@FILE@/$file/" \
         -e "s/@DESCRIPTION@/$2/" -e "s/@MANIFEST@/$name.manifest/" "$HERE/src/Release/program.rc" > "$d/$name.rc"
-    (cd "$d" && i686-w64-mingw32-windres -O res -o "$name.res" "$name.rc")
+    (cd "$d" && i686-w64-mingw32-windres "${def[@]}" -O res -o "$name.res" "$name.rc")
 }
 # The game's libraries: FNA.dll with its native libraries in x64/, the music decoder and the 32-bit Steam helper.
 OUT64="$W"
@@ -340,52 +339,16 @@ for f in UnderRailLauncher.exe UnderRailLauncher.dll UnderRailLauncher.runtimeco
     cp "$HERE/build/launcher/$f" "$W/"
 done
 
-# The Linux patcher bundles a Mono runtime: the Mono project's own Ubuntu 20.04 build of Mono 6.12 (baseline x86-64,
-# glibc 2.29, so it runs on Ubuntu 20.04+, Debian 11+, SteamOS...), never the build machine's: that may need a newer
-# glibc (Arch's: 2.38) or be built for newer CPUs (a distribution's x86-64-v4 mono has AVX-512, which crashed on Zen 3).
-# Fetched once into lib/mono-generic, each package checked against its known hash.
-MONO_URL=https://download.mono-project.com/repo/ubuntu/pool/main/m/mono
-MONO_VER=6.12.0.200-0xamarin2+ubuntu2004b1
-MONO_GENERIC="$HERE/lib/mono-generic"
-if [ ! -f "$MONO_GENERIC/mono-sgen" ] || [ ! -f "$MONO_GENERIC/libmono-native.so" ]; then
-    rm -rf "$HERE/build/mono-pkg"; mkdir -p "$HERE/build/mono-pkg/x" "$MONO_GENERIC"
-    for p in "mono-runtime-sgen 1604a2a7f241be38265931dbe8af0ab6638bc98cf7d2dccf25e4f1fe7b357ce0" \
-             "mono-runtime-common dc92fc399d9c75b97e4ce1e43de98837311504cd36dcdee538aae4875818c7f2"; do
-        set -- $p
-        deb="$HERE/build/mono-pkg/${1}_${MONO_VER}_amd64.deb"
-        curl -fsSL -o "$deb" "$MONO_URL/${1}_${MONO_VER/+/%2B}_amd64.deb"
-        echo "$2  $deb" | sha256sum -c --quiet - || { echo "$(basename "$deb") doesn't match the expected hash" >&2; exit 1; }
-        (cd "$HERE/build/mono-pkg/x" && bsdtar -xOf "$deb" 'data.tar.*' | bsdtar -xf -)
-    done
-    cp "$HERE/build/mono-pkg/x/usr/bin/mono-sgen" "$MONO_GENERIC/mono-sgen"
-    cp "$HERE/build/mono-pkg/x/usr/lib/libmono-native.so.0.0.0" "$MONO_GENERIC/libmono-native.so"
-fi
-
-# The patchers: Windows (.NET Framework 4) and Linux. The Linux one is the patcher, Cecil and the Mono runtime bundled
-# into one executable (no Mono install needed), plus libmono-native.so (System.Native: file and console I/O), which
-# mkbundle --simple can't load from inside the bundle. The launch script puts its own folder on the library path;
-# src/Bundle/mono.config maps System.Native to the file.
-patchers() {     # <dist folder> <Windows exe name> <Linux name> [mcs flags]
-    local dir="$1" exe="$2" name="$3"; shift 3
-    # Works' underrail.exe.config inside: written when the game folder's is another mod's (src/Installer/OtherConfig.cs).
-    winres "${exe%.exe}" "UnderRailWorks patcher (installs into a game folder, uninstalls)"
-    mcs -nologo -optimize+ "$@" "${NETFX[@]}" -win32res:"$HERE/build/res/${exe%.exe}.res" -out:"$dir/$exe" -r:"$CECIL" -resource:"$HERE/src/Start/underrail.exe.config",underrail.exe.config "$HERE"/src/Installer/*.cs "$HERE/src/Runtime/Json.cs" "$HERE/src/Runtime/ModIds.cs" "$HERE/src/Runtime/WorksVersion.cs" "$HERE/build/gen/BuildInfo.cs"
-    mkdir -p "$dir/linux"
-    mkbundle --simple --runtime "$MONO_GENERIC/mono-sgen" --i18n none --deps --machine-config /etc/mono/4.5/machine.config --config "$HERE/src/Bundle/mono.config" \
-        -L "$(dirname "$CECIL")" -L /usr/lib/mono/4.5 -L /usr/lib/mono/4.5/Facades -o "$dir/linux/$name.bin" "$dir/$exe" "$dir/Mono.Cecil.dll" >/dev/null
-    cp "$MONO_GENERIC/libmono-native.so" "$dir/linux/libmono-native.so"
-    cat > "$dir/$name" <<SH
-#!/bin/sh
-# Linux patcher for UnderRailWorks. Usage: ./$name [game folder] [--uninstall [--remove-mods]]
-here="\$(cd "\$(dirname "\$0")" && pwd)"
-# No folder given: the game folder this script's UnderRailWorks folder is in (extracted into the Underrail folder).
-case " \$* " in *" /"*|*" ."*|*" ~"*) ;; *) if [ -f "\$here/../underrail.exe" ]; then set -- "\$(cd "\$here/.." && pwd)" "\$@"; elif [ -f "\$here/underrail.exe" ]; then set -- "\$here" "\$@"; fi ;; esac
-# TERM=dumb: Mono 6.12 can't read the newer terminfo format (ncurses 6.1+, e.g. xterm-256color) and crashes at the
-# first console write (mono/mono#21862); with TERM=dumb it doesn't read terminfo at all. The patcher only prints lines.
-TERM=dumb UNDERRAILWORKS_PATCHER_DIR="\$here" LD_LIBRARY_PATH="\$here/linux\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" exec "\$here/linux/$name.bin" "\$@"
-SH
-    chmod +x "$dir/$name" "$dir/linux/$name.bin"
-    cp "$HERE/README.md" "$dir/"
+# The patching (src/Installer: Works' Cecil hooks, the stock tokens, mods' preloader patchers) as a library, no program:
+# the launcher loads it at every start to build the patched game (EnsureCache), and the build's checks run it on Mono
+# (src/Build/EnsureCache.cs). Against .NET Framework 4.8's reference assemblies (RefCheck in check-release.sh), so it
+# loads on both; .NET 10 runs it unchanged.
+patching() {     # <dist folder>
+    winres UnderRailWorks.Patching "UnderRailWorks: builds the patched game (loaded by UnderRailLauncher)" dll
+    mcs -nologo -optimize+ -target:library "${NETFX[@]}" -win32res:"$HERE/build/res/UnderRailWorks.Patching.res" -out:"$1/UnderRailWorks.Patching.dll" -r:"$CECIL" "$HERE"/src/Installer/*.cs "$HERE/src/Runtime/Json.cs" "$HERE/src/Runtime/ModIds.cs" "$HERE/src/Runtime/WorksVersion.cs" "$HERE/build/gen/BuildInfo.cs"
+    cp "$HERE/README.md" "$1/"
+    # The checks' way to build the patched game without starting it (not shipped).
+    mcs -nologo -out:"$HERE/build/EnsureCache.exe" "$HERE/src/Build/EnsureCache.cs"
 }
 # The cookbook's examples must build against the current API (not shipped), then docs/Cookbook.md from them.
 mod Cookbook "$HERE/build/Mods" "$HERE/tools/cookbook/Cookbook.cs"
@@ -413,7 +376,7 @@ if [ "$rules" -eq 3 ]; then echo "build.sh: the public API breaks a rule (above;
 # Every hook's name (the one the logs show) is its public Class.Member (tools/apidoc/hooknames.py).
 python3 "$HERE/tools/apidoc/hooknames.py" --selftest && python3 "$HERE/tools/apidoc/hooknames.py" "$HERE/src/Runtime" \
     || { echo "build.sh: a hook's name differs from its API name (above; tools/apidoc/hooknames.py)" >&2; exit 1; }
-patchers "$W" UnderRailWorks-Patcher.exe underrailworks-patcher
+patching "$W"
 # The mod SDK in the release (docs/FirstMod.md): the build rules (UnderRailWorks\sdk\UnderRailWorks.Mod.targets, which
 # every mod's project imports from the installed Works) and the template (UnderRailWorks\sdk\template), its mod.json
 # asking for the Works it came with: this release, or on a dev build any build on the way to the next release
@@ -436,8 +399,5 @@ works_manifest "$OUT"
 echo "Built $OUT (start files + UnderRailWorks/)"
 
 if [ "${1:-}" = install ]; then
-    if pgrep -ix 'underrail.exe' >/dev/null; then echo "Close Underrail first." >&2; exit 1; fi
-    "$W/underrailworks-patcher" "$GAME"
-    # The released mods too (mods' settings are in UnderRailWorks\config, never in a build).
-    mkdir -p "$GAME/Mods"; cp -r "$MODS_OUT"/. "$GAME/Mods/"; echo "Mods updated in $GAME/Mods: ${RELEASED[*]}"
+    "$HERE/tools/install.sh" "$GAME"
 fi

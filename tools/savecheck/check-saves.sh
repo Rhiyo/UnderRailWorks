@@ -33,7 +33,7 @@ for c in "$STOCK" "$NET10"; do
     ln -s "$GAME/data" "$c/data"
 done
 cp -r "$DIST"/. "$NET10/"; W="$NET10/UnderRailWorks"     # the start files and Works' folder
-"$W/underrailworks-patcher" "$NET10" >/dev/null
+buildcache "$NET10" || exit 1     # the patched game, as the launcher builds it at the first start
 cp "$W/UnderRailWorks.cache/UnderRail.Game.exe" "$W/"     # the patched game lives in the cache: where these tools look for it (beside Works)
 mkdir -p "$W/config"; printf '[UnderRailWorks]\nSettingsVersion=4\nUiInsetX=0\nUiInsetY=0\nLog=debug\n' > "$W/config/UnderRailWorks.ini"     # playsave.sh's click positions: no insets
 win() { echo "Z:$(echo "$1" | tr / '\\')"; }

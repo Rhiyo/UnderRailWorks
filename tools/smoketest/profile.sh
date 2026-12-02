@@ -45,12 +45,11 @@ cp -r "$TEST_GAME/Mods/WorksTest" "$PROF/mods/Rhiyo-WorksTest"
 printf 'wait 8\nwt.load %s\n' "$SAVE" > "$PROF/mods/Rhiyo-WorksTest/menurun.txt"
 # A mod switched off in the manager: r2modman and Gale rename every file of it to *.old.
 find "$OFF" -type f -exec mv {} {}.old \;
-[ -f "$TEST_GAME/underrail.exe.backup" ] && cp "$TEST_GAME/underrail.exe.backup" "$TEST_GAME/underrail.exe"
-for f in underrail.exe.backup UnderRailWorks.dll FNA.dll NVorbis.dll 0Harmony.dll UnderrailSteamHost.exe UnderRailLauncher.exe UnderRailLauncher.dll \
-         UnderRailLauncher.runtimeconfig.json UnderRailLauncher.deps.json UnderRailWorks-Patcher.exe Mono.Cecil.dll \
-         System.Runtime.Serialization.Formatters.dll UnderRailWorks-names.tsv underrailworks-patcher \
+for f in UnderRailWorks.dll FNA.dll NVorbis.dll 0Harmony.dll UnderrailSteamHost.exe UnderRailLauncher.exe UnderRailLauncher.dll \
+         UnderRailLauncher.runtimeconfig.json UnderRailLauncher.deps.json UnderRailWorks.Patching.dll Mono.Cecil.dll \
+         System.Runtime.Serialization.Formatters.dll UnderRailWorks-names.tsv \
          UnderRailWorks.log UnderRailLauncher.log; do rm -f "$TEST_GAME/$f"; done
-for d in dotnet x64 linux UnderRailWorks.cache UnderRailWorks Mods; do rm -rf "${TEST_GAME:?}/$d"; done
+for d in dotnet x64 UnderRailWorks.cache UnderRailWorks Mods; do rm -rf "${TEST_GAME:?}/$d"; done
 cp "$START/mscoree.dll" "$START/UnderRailWorks.Start.dll" "$START/underrail.exe.config" "$TEST_GAME/"
 STOCK=$(md5sum "$TEST_GAME/underrail.exe" | cut -c1-32)
 

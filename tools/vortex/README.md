@@ -6,8 +6,8 @@ Vortex's game-extension API (https://nexus-mods.github.io/vortex-api/2022/04/03/
 
 - Finds UnderRail (Steam app 250520; GOG not yet: its store id isn't known here).
 - An archive with `UnderRailWorks/UnderRailWorks.dll` (the Works release) goes to the game folder as laid out: the
-  three start files beside `underrail.exe` and the `UnderRailWorks` folder. Nothing to run afterwards (the
-  **UnderRailWorks patcher** tool only switches installs older than the start files).
+  three start files beside `underrail.exe` and the `UnderRailWorks` folder. Nothing to run afterwards: the launcher
+  builds the patched game at the first start.
 - An archive with a `mod.json` (a Works mod) goes to `<game>\Mods\<id>\`, the folder that holds `mod.json`, named by
   its id.
 - Game id `underrailexpedition`, UnderRail's Nexus section.
@@ -21,5 +21,4 @@ To publish:
 Test first in Vortex on Windows:
 - installing the Works release;
 - installing a mod zip (one from this repo's releases);
-- the patcher tool;
 - enabling, disabling and uninstalling a mod.

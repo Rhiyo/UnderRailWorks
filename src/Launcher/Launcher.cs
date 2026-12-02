@@ -1,7 +1,7 @@
 // UnderRailWorks' launcher, in Works' folder (<game>\UnderRailWorks, or a mod manager's profile folder given with
 // --works-root), started by the start files (src/Start) with the game folder in UNDERRAILWORKS_GAME_DIR. On .NET 10:
-// makes sure the patched game in UnderRailWorks.cache is up to date (the patcher's EnsureCache: rebuilt from the original
-// game when the game or Works changed, e.g. after a game update), loads it (the 64-bit FNA build) into the default load
+// makes sure the patched game in UnderRailWorks.cache is up to date (EnsureCache in UnderRailWorks.Patching.dll, src/Installer:
+// rebuilt from the game's underrail.exe when the game or Works changed, e.g. after a game update), loads it (the 64-bit FNA build) into the default load
 // context and runs its Main. The game's references resolve from the cache first (the patched sfmlnet-*.dll), then Works'
 // folder (FNA, NVorbis, 0Harmony...), then the game folder ("underrail" is the game itself; GalaxyCSharp...). Anything
 // that goes wrong before the game's own logging starts is written to UnderRailLauncher.log in Works' folder; a crash or
@@ -90,8 +90,8 @@ static class Launcher
     }
 
     // The patched game couldn't be built. Never the last patched game after a game update: that's the old game version,
-    // which mustn't run on the new game's data. Two cases, told apart:
-    // - a game version Works can't patch (after a game update, until Works is updated): the patcher's "this game version
+    // which mustn't run on the new game's data. Two cases, told apart (and a third: UnderRailFixes still installed, below):
+    // - a game version Works can't patch (after a game update, until Works is updated): the build's "this game version
     //   isn't supported (...)": a game build not in GameBuilds whose version isn't supported either, a game name compiled
     //   into UnderRailWorks.dll missing from the exe (GameRefs), an Expect count or another patch point. The player is
     //   told, with where to get the newest Works (ReleasesPage: the update check lives in the runtime, which doesn't
@@ -121,6 +121,16 @@ static class Launcher
         bool version = false;
         for (var e = inner; e != null; e = e.InnerException) if (e.Message.Contains("isn't supported")) version = true;
         string log = LogPath;
+        // UnderRailFixes still installed (it patched underrail.exe in place; Patcher.FixesMessage): told at every start
+        // (it is for the player to fix), then the game starts as it is installed, with UnderRailFixes.
+        string fixes = null;
+        try { fixes = PatcherType().GetField("FixesMessage", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) as string; } catch { }
+        if (fixes != null && inner.Message == fixes)
+        {
+            Note("not patching: UnderRailFixes is still installed (underrail.exe references UnderrailFix): starting the game as it is, without Works and mods");
+            Tell(fixes + ".\n\nStarting the game as it is installed, without UnderRailWorks and mods.", true);
+            return StockGame;
+        }
         if (version)
         {
             const string prefix = "this game version isn't supported (";
@@ -202,9 +212,9 @@ static class Launcher
         return AppContext.TryGetSwitch("System.Globalization.UseNls", out b) && b ? "NLS (switch)" : "ICU or NLS (switch not set)";
     }
 
-    // The patcher's code (UnderRailWorks-Patcher.exe in Works' folder), loaded once.
+    // The patching code (UnderRailWorks.Patching.dll in Works' folder, src/Installer), loaded once.
     static Type patcherType;
-    static Type PatcherType() { return patcherType ?? (patcherType = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(works, "UnderRailWorks-Patcher.exe")).GetType("Patcher")); }
+    static Type PatcherType() { return patcherType ?? (patcherType = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(works, "UnderRailWorks.Patching.dll")).GetType("Patcher")); }
 
     [STAThread]
     static int Main(string[] args)
@@ -245,16 +255,13 @@ static class Launcher
         var start = Environment.GetEnvironmentVariable("UNDERRAILWORKS_START");
         Note("UnderRailWorks " + (version ?? "(no version.txt)") + ", started by " + (string.IsNullOrEmpty(start) ? "no start file (UNDERRAILWORKS_START unset: the launcher was run directly)" : start));
         if (separate) Note("Works from " + works + ", the game in " + dir);
-        // Another mod's underrail.exe.config in the game folder, or one the patcher kept aside (src/Installer/OtherConfig.cs).
-        try { foreach (var line in (System.Collections.Generic.List<string>)PatcherType().GetMethod("ConfigNotes", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { dir })) Note(line); }
-        catch (Exception ex) { Note("couldn't check underrail.exe.config: " + (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).Message); }
         Note(".NET " + Environment.Version + " (" + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription + "), " + (Environment.Is64BitProcess ? "64" : "32") + "-bit, globalization " + Globalization());
         Environment.CurrentDirectory = dir;
         // Another thread's exception ends the process: told as a crash too.
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { Note("unhandled (another thread):"); Crashed(e.ExceptionObject); };
         try
         {
-            // The patched game, rebuilt when the game or Works changed (the patcher's code, so both patch the same way).
+            // The patched game, rebuilt when the game or Works changed.
             var t0 = DateTime.UtcNow;
             // With the Mods folder: the switched-on mods' preloader patchers run too (src/Installer/ModPatchers.cs).
             var type = PatcherType();

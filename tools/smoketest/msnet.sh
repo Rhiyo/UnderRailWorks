@@ -10,9 +10,8 @@
 #                        is used or touched.
 #   msnet.sh [phase...]  the checks (default: all phases, in this order), each game start in a fresh copy of the prefix:
 #     tools      the probe (Microsoft's CLR is the one running, XNA 4.0 is installed: every other check depends on it);
-#                RefCheck on Microsoft's CLR against its real framework files (the Windows patcher, Mono.Cecil.dll,
-#                UnderRailWorks.Start.dll, the Steam helper); the Windows patcher: install, re-run, --uninstall, the
-#                patched game byte for byte the Linux patcher's; the Steam helper answering piped commands (never
+#                RefCheck on Microsoft's CLR against its real framework files (UnderRailWorks.Start.dll and the Steam
+#                helper: what Windows runs on .NET Framework); the Steam helper answering piped commands (never
 #                InitSteam: no test connects to Steam)
 #     stock      the stock game reaches its main menu on Microsoft's CLR and XNA (the prefix itself works)
 #     works      Works through underrail.exe.config + UnderRailWorks.Start.dll, the stand-in mscoree.dll removed (as on
@@ -141,12 +140,12 @@ stop() { timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; }
 # patched game at the first start), the released mods and WorksTest, and no stand-in mscoree.dll: on Windows the game
 # folder's mscoree.dll is never loaded, and here Wine would take it and skip underrail.exe.config.
 stock_copy() { rm -rf "$1"; stockcopy "$1"; ln -s "$GAME/data" "$1/data"; }
-works_copy() { NOPATCHER=1 gamecopy "$1" || return 1; rm -f "$1/mscoree.dll"; }
-# The Linux patcher's patched game (what the Windows patcher's must equal; StockCheck compiles against it).
-linux_copy() {
-    [ -f "$WORK/linux/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" ] && [ "$WORK/linux/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" -nt "$DIST/UnderRailWorks/UnderRailWorks.dll" ] && return 0
-    stock_copy "$WORK/linux"; cp -r "$DIST"/. "$WORK/linux/"
-    "$WORK/linux/UnderRailWorks/underrailworks-patcher" "$WORK/linux" >/dev/null
+works_copy() { gamecopy "$1" || return 1; rm -f "$1/mscoree.dll"; }
+# A copy with the patched game built as the launcher builds it (StockCheck compiles against it).
+patched_copy() {
+    [ -f "$WORK/patched/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" ] && [ "$WORK/patched/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" -nt "$DIST/UnderRailWorks/UnderRailWorks.dll" ] && return 0
+    stock_copy "$WORK/patched"; cp -r "$DIST"/. "$WORK/patched/"
+    buildcache "$WORK/patched"
 }
 
 phase_tools() {
@@ -158,29 +157,10 @@ phase_tools() {
     echo "== tools: RefCheck on Microsoft's CLR, against its own framework files"
     rm -rf "$WORK/refcheck"; mkdir -p "$WORK/refcheck"; cp "$CECIL" "$WORK/refcheck/"
     mcs -nologo "${NETFX[@]}" -out:"$WORK/refcheck/RefCheck.exe" -r:"$CECIL" "$REPO/tools/refcheck/RefCheck.cs"
-    wine_in "$P" "$(win "$WORK/refcheck/RefCheck.exe")" 'C:\windows\Microsoft.NET\Framework\v4.0.30319' "$(win "$DIST/UnderRailWorks/UnderRailWorks-Patcher.exe")" \
-        "$(win "$DIST/UnderRailWorks/Mono.Cecil.dll")" "$(win "$DIST/UnderRailWorks.Start.dll")" "$(win "$DIST/UnderRailWorks/UnderrailSteamHost.exe")" > "$WORK/refcheck.txt"
+    wine_in "$P" "$(win "$WORK/refcheck/RefCheck.exe")" 'C:\windows\Microsoft.NET\Framework\v4.0.30319' \
+        "$(win "$DIST/UnderRailWorks.Start.dll")" "$(win "$DIST/UnderRailWorks/UnderrailSteamHost.exe")" > "$WORK/refcheck.txt"
     local code=$?; sed 's/^/   /' "$WORK/refcheck.txt"
-    is "RefCheck: exit code $code, or not all four files checked with 0 missing ($WORK/refcheck.txt)" '[ $code = 0 ] && [ "$(grep -c "framework references, 0 missing" "$WORK/refcheck.txt")" = 4 ]'
-
-    echo "== tools: the Windows patcher on Microsoft's CLR: install, re-run, --uninstall"
-    linux_copy; local want; want="$(md5 "$WORK/linux/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe")"
-    local Y="$WORK/patcher"; stock_copy "$Y"; cp -r "$DIST"/. "$Y/"; local stockmd5; stockmd5="$(md5 "$Y/underrail.exe")"
-    local out="$WORK/patcher.txt"; : > "$out"
-    patch() { (cd "$Y/UnderRailWorks" && wine_in "$P" UnderRailWorks-Patcher.exe "$@" </dev/null) >> "$out"; local c=$?; echo "exit $c" >> "$out"; return $c; }
-    echo "-- install" >> "$out"; patch; is "the Windows patcher's install failed ($out)" '[ $? = 0 ]'
-    is "the Windows patcher didn't say it installed ($out)" 'grep -q "^Installed UnderRailWorks " "$out"'
-    is "the Windows and Linux patchers produce different games (md5 $(md5 "$Y/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe") / $want)" '[ -n "$want" ] && [ "$(md5 "$Y/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe")" = "$want" ]'
-    echo "-- re-run" >> "$out"; patch; is "the Windows patcher's re-run failed ($out)" '[ $? = 0 ]'
-    is "the re-run changed the patched game" '[ "$(md5 "$Y/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe")" = "$want" ]'
-    is "the install changed underrail.exe" '[ "$(md5 "$Y/underrail.exe")" = "$stockmd5" ]'
-    echo "-- uninstall" >> "$out"; patch --uninstall; is "the Windows patcher's --uninstall failed ($out)" '[ $? = 0 ]'
-    # On Windows the running patcher can't delete itself or the Mono.Cecil.dll it has loaded: it says so, and they are
-    # all that may be left.
-    local left; left="$(cd "$Y" && find underrail.exe.config UnderRailWorks.Start.dll mscoree.dll UnderRailWorks -type f 2>/dev/null | grep -v -x "UnderRailWorks/UnderRailWorks-Patcher.exe\|UnderRailWorks/Mono.Cecil.dll" | head -5 | tr '\n' ' ')"
-    is "--uninstall left files: $left" '[ -z "$left" ]'
-    is "--uninstall: underrail.exe isn't the original" '[ "$(md5 "$Y/underrail.exe")" = "$stockmd5" ]'
-    grep -v "^$" "$out" | cut -c1-160 | sed 's/^/   /'
+    is "RefCheck: exit code $code, or not both files checked with 0 missing ($WORK/refcheck.txt)" '[ $code = 0 ] && [ "$(grep -c "framework references, 0 missing" "$WORK/refcheck.txt")" = 2 ]'
 
     echo "== tools: the Steam helper on Microsoft's CLR (piped commands; never InitSteam)"
     local S="$WORK/helper"; stock_copy "$S"; rm -f "$S/steam_appid.txt"
@@ -250,8 +230,8 @@ phase_stockload() {
     local P="$WORK/prefix"; wine_stop "$P"; rm -rf "$P"; cp -a "$MSNET_PFX" "$P"
     local S="$WORK/stock"; stock_copy "$S"
     # StockCheck, compiled against the patched game (assembly "underrail": beside the stock exe it binds to that).
-    linux_copy; rm -rf "$WORK/sc"; mkdir -p "$WORK/sc"
-    cp "$WORK/linux/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" "$WORK/linux/UnderRailWorks/FNA.dll" "$WORK/sc/"
+    patched_copy; rm -rf "$WORK/sc"; mkdir -p "$WORK/sc"
+    cp "$WORK/patched/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" "$WORK/patched/UnderRailWorks/FNA.dll" "$WORK/sc/"
     (cd "$WORK/sc" && mcs -nologo -platform:x86 -out:"$S/StockCheck.exe" -r:UnderRail.Game.exe "$REPO/tools/savecheck/StockCheck.cs") || { bad "StockCheck didn't compile"; return 1; }
     rm -f "$WORK/stockcheck.txt"
     (cd "$S" && wine_in "$P" StockCheck.exe "$(win "$WORK/stockcheck.txt")" "$(win "$OUT/msnet1")" "$(win "$OUT/msnet2")" "$(win "$OUT/config.dat")") > "$WORK/stockcheck-out.txt"

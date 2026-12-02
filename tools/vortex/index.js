@@ -3,8 +3,8 @@
 //  - finds UnderRail (Steam 250520);
 //  - a Works mod (an archive with a mod.json) goes to <game>\Mods\<id>\ (the folder that holds mod.json; an archive whose mod.json has no valid id is refused, as Works refuses it);
 //  - UnderRailWorks itself (an archive with UnderRailWorks/UnderRailWorks.dll) goes to the game folder as it is laid out:
-//    the three start files beside underrail.exe and the UnderRailWorks folder. Nothing to run afterwards (the
-//    "UnderRailWorks patcher" tool only switches installs older than the start files).
+//    the three start files beside underrail.exe and the UnderRailWorks folder. Nothing to run afterwards: the launcher
+//    builds the patched game at the first start.
 const path = require('path');
 const { fs, util } = require('vortex-api');
 
@@ -83,9 +83,6 @@ function main(context) {
     setup: prepare,
     environment: { SteamAPPId: STEAM_ID },
     details: { steamAppId: +STEAM_ID },
-    supportedTools: [
-      { id: 'underrailworks-patcher', name: 'UnderRailWorks patcher', executable: () => path.join('UnderRailWorks', 'UnderRailWorks-Patcher.exe'), requiredFiles: [path.join('UnderRailWorks', 'UnderRailWorks-Patcher.exe')], relative: true, exclusive: true },
-    ],
   });
   context.registerInstaller('underrailworks-framework', 20, testWorks, installWorks);
   context.registerInstaller('underrailworks-mod', 25, testWorksMod, installWorksMod);

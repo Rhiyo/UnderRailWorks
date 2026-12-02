@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# A fresh install as a player makes it: the start files and the UnderRailWorks folder copied into the game folder (no patcher run; the start files
-# start it, the launcher makes the patched game at the first start), and no mods at all (Works ships none). Works'
+# A fresh install as a player makes it: the start files and the UnderRailWorks folder copied into the game folder (installing is
+# copying: the start files start it, the launcher builds the patched game at the first start with UnderRailWorks.Patching.dll), and no mods at all (Works ships none). Works'
 # own interface and features still start (the main menu's Mods button and screen, the config defaults, save hooks),
 # and it makes the Mods folder. Once the mod loader returned before installing any of that when it found
 # no mods. Not a test run (UNDERRAILWORKS_TEST=0): Works' test console commands are off. Also the start files <-> launcher handshake (UNDERRAILWORKS_START, version.txt) and files.txt.
@@ -17,7 +17,7 @@ export TEST_GAME="$WORK/game" RUN=nomods
 . "$HERE/gamecopy.sh"
 . "$SKILL/common.sh" >/dev/null 2>&1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-NOPATCHER=1 gamecopy "$TEST_GAME" || exit 1
+gamecopy "$TEST_GAME" || exit 1
 rm -rf "$TEST_GAME/Mods"
 LOG="$TEST_GAME/UnderRailWorks/UnderRailWorks.log"
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
@@ -30,7 +30,7 @@ timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 pass=0; fail=0
 check() { if grep -qE "$2" "$LOG" 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $2)"; fi; }
 check "no mods, said"                       "mods: none installed"
-[ ! -e "$TEST_GAME/underrail.exe.backup" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: underrail.exe was replaced"; }
+cmp -s "$TEST_GAME/underrail.exe" "$GAME/underrail.exe" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: underrail.exe was changed"; }
 check "Works' interface hooks in place"     "ui: hooks in place"
 check "the config defaults ran"             "config: "
 check "Works' test commands off for a player" "console: Works' test commands off \(not a test run\)"
@@ -49,6 +49,7 @@ grep -qE "helper: started process .* \(start 2\)|no Steam/GOG helper" "$LOG" && 
 # The start files <-> launcher handshake: the stand-in mscoree.dll started the launcher (UNDERRAILWORKS_START), which
 # logs it with the version from version.txt; files.txt lists what the zip ships.
 LLOG="$TEST_GAME/UnderRailWorks/UnderRailLauncher.log"
+grep -qE "patched the game into UnderRailWorks.cache" "$LLOG" 2>/dev/null && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the launcher didn't build the patched game at the first start (expected: patched the game into UnderRailWorks.cache in $LLOG)"; }
 grep -qE "UnderRailWorks [0-9][^ ]*, started by mscoree.dll" "$LLOG" 2>/dev/null && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the launcher's log doesn't say mscoree.dll started it, with the version (expected: UnderRailWorks <version>, started by mscoree.dll in $LLOG)"; }
 grep -qx "UnderRailWorks/UnderRailWorks.dll" "$TEST_GAME/UnderRailWorks/files.txt" 2>/dev/null && grep -qx "mscoree.dll" "$TEST_GAME/UnderRailWorks/files.txt" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: UnderRailWorks/files.txt missing or without the runtime and the start files"; }
 echo "no-mods test: $pass passed, $fail failed (log: $LOG, screenshot: $WORK/menu.png)"

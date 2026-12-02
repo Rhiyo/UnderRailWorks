@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The install layout and the Steam helper:
-#   1. An install by copying (no patcher run), with files of other programs beside the game (a 0Harmony.dll, a
+#   1. An install by copying (the only way to install), with files of other programs beside the game (a 0Harmony.dll, a
 #      LICENSE.txt) and a file a mod keeps in its own folder (Mods/<mod>/settings.ini): at the first start the launcher
 #      builds the patched game into UnderRailWorks.cache and moves, renames or deletes nothing (there is no migration of
 #      layouts from before 0.0.1); the mod's settings are its config/<id>.ini (the player's values there are what it
@@ -23,7 +23,7 @@ export TEST_GAME="$WORK/game" RUN=layout
 EXTRA_MODS="Noisemaker"; . "$HERE/gamecopy.sh"
 . "$SKILL/common.sh" >/dev/null 2>&1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-NOPATCHER=1 gamecopy "$TEST_GAME" || exit 1
+gamecopy "$TEST_GAME" || exit 1
 W="$TEST_GAME/UnderRailWorks"; LOG="$W/UnderRailWorks.log"; LLOG="$W/UnderRailLauncher.log"
 pass=0; fail=0
 ok()    { pass=$((pass+1)); }

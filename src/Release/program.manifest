@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- The Win32 manifest of Works' .NET Framework programs (the Windows patcher, the Steam helper); build.sh fills in
-     the name and version and embeds it (src/Release/program.rc). asInvoker: without a manifest Windows guesses from
-     the file name that a 32-bit program called "...Patcher..." is an installer and asks for administrator rights
-     (installer detection), which a standard user can't give; neither program needs them. -->
+<!-- The Win32 manifest of Works' .NET Framework program (the Steam helper); build.sh fills in the name and version
+     and embeds it (src/Release/program.rc). asInvoker: without a manifest Windows may guess from a 32-bit program's
+     file name that it is an installer and ask for administrator rights (installer detection), which a standard user
+     can't give and the helper doesn't need. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="@NAME@" version="@VERSION@"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

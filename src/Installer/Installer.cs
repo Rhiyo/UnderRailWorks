@@ -1,35 +1,25 @@
-// UnderRailWorks patcher. Works starts from the start files next to the game's own, untouched underrail.exe
-// (underrail.exe.config + UnderRailWorks.Start.dll on Windows, mscoree.dll under Wine/Proton: src/Start), which run the
-// launcher in the UnderRailWorks folder; so installing is copying the start files and that folder into the game folder
-// (no launch options); the launcher builds the patched game into UnderRailWorks\UnderRailWorks.cache at the first start
-// (EnsureCache, again when the game or Works changed). This program is the same install done for you, plus the switch
-// from UnderRailFixes 1.x:
-//   UnderRailWorks-Patcher [game folder]               copy the start files and the UnderRailWorks folder in, put the
-//                                                      original underrail.exe back if an older install (UnderRailFixes
-//                                                      1.x, which patched it) replaced it, build the patched game
-//   UnderRailWorks-Patcher [game folder] --uninstall   the start files and the UnderRailWorks folder out (with the logs
-//                                                      and config\, Works' and the mods' settings), the original back;
-//                                                      the Mods folder is kept (--remove-mods: removed too)
-// The game folder defaults to the folder above the patcher's UnderRailWorks folder, then the patcher's own, then the
-// current folder.
+// UnderRailWorks.Patching.dll: the Cecil patching of the game, a library the launcher loads (src/Launcher; no
+// program of its own: installing is copying files, docs/internal/install-method.md). Works starts from the start files
+// next to the game's own, untouched underrail.exe (underrail.exe.config + UnderRailWorks.Start.dll on Windows,
+// mscoree.dll under Wine/Proton: src/Start), which run the launcher in the UnderRailWorks folder; the launcher builds the
+// patched game into UnderRailWorks\UnderRailWorks.cache at the first start and whenever the game or Works changed
+// (EnsureCache). The game folder itself is never written.
 //
-// The game folder after installing (the release zip has the same layout, to extract into the game folder):
+// The game folder of an install (the release zip has the same layout, to extract into the game folder):
 //   underrail.exe            the original game, as Steam keeps it
 //   underrail.exe.config, UnderRailWorks.Start.dll, mscoree.dll   the start files: start UnderRailWorks\UnderRailLauncher.exe,
-//                            which runs UnderRail.Game.exe on .NET 10 from UnderRailWorks\dotnet\ (no launcher there:
-//                            the game runs as it is). They must be beside underrail.exe: .NET Framework reads the
-//                            exe's .config there and loads the app-domain manager from the exe's folder; Wine loads
-//                            the game folder's mscoree.dll.
+//                            which runs UnderRail.Game.exe on .NET 10 from UnderRailWorks\dotnet\. They must be beside
+//                            underrail.exe: .NET Framework reads the exe's .config there and loads the app-domain
+//                            manager from the exe's folder; Wine loads the game folder's mscoree.dll.
 //   Mods\                    the mods (mods.ini: which are switched on), the player's to fill
-//   UnderRailWorks\          everything else of Works': UnderRailWorks.dll, the launcher and dotnet\, FNA.dll, x64\,
-//                            NVorbis.dll, 0Harmony.dll, UnderrailSteamHost.exe (the 32-bit Steam/GOG helper: here, away
-//                            from the stand-in mscoree.dll, which Wine would give it too), the patchers, the name map,
-//                            README/licences; and what Works writes: the logs, config\ (UnderRailWorks.ini and mods'
-//                            settings), UnderRailWorks.cache\ (the patched game, the game's sfmlnet-*.dll with the
-//                            32-bit flag cleared, Works' own 0Harmony.dll and Mono.Cecil.dll (KeepLibraries), stamp.txt)
+//   UnderRailWorks\          everything else of Works': UnderRailWorks.dll, the launcher and dotnet\, this library and
+//                            Mono.Cecil.dll, FNA.dll, x64\, NVorbis.dll, 0Harmony.dll, UnderrailSteamHost.exe (the 32-bit
+//                            Steam/GOG helper: here, away from the stand-in mscoree.dll, which Wine would give it too),
+//                            the name map, README/licences; and what Works writes: the logs, config\ (UnderRailWorks.ini
+//                            and mods' settings), UnderRailWorks.cache\ (the patched game, the game's sfmlnet-*.dll with
+//                            the 32-bit flag cleared, Works' own 0Harmony.dll and Mono.Cecil.dll (KeepLibraries), stamp.txt)
 // A mod manager keeps the UnderRailWorks folder in its profile instead (--works-root) and copies the start files in.
-// UnderRailFixes 1.x (underrail.exe patched in place to call UnderrailFix.dll / UnderrailFix64.dll) is recognised and
-// replaced; its settings file UnderrailFix.ini (game folder) is read by UnderRailWorks on its first start.
+// Uninstalling is deleting the three start files and the UnderRailWorks folder.
 //
 // Patches:
 //   the Game subclass's constructor (enu, created first in Main) -> FrameRate.Apply, WindowIcon.Apply
@@ -39,8 +29,7 @@
 // points, the Options tab, save screenshots; each switched by UnderRailWorks.ini at run time) is a Harmony patch made
 // at the start (src/Runtime/EngineFixHooks.cs, which has why these few stay here and the measurement that small
 // methods are safe to patch there).
-// Then the mods' preloader patchers (ModPatchers.cs; launcher builds only), and the write keeps every stock metadata
-// token (Tokens.cs).
+// Then the mods' preloader patchers (ModPatchers.cs), and the write keeps every stock metadata token (Tokens.cs).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,187 +39,52 @@ using Mono.Cecil.Cil;
 
 static partial class Patcher
 {
-    const string Exe = "underrail.exe", Backup = "underrail.exe.backup", Game = "UnderRail.Game.exe", Runtime = "UnderRailWorks.dll";
-    const string LauncherExe = "UnderRailLauncher.exe", WorksFolder = "UnderRailWorks";
-    static readonly string[] OldRuntimes = { "UnderrailFix", "UnderrailFix64", "UnderRailWorks" };
-
-    static int Main(string[] args)
-    {
-        bool uninstall = args.Any(a => a == "--uninstall" || a == "-u"), removeMods = args.Any(a => a == "--remove-mods");
-        string dir = args.FirstOrDefault(a => !a.StartsWith("-")) ?? FindGame();
-        int code;
-        try
-        {
-            if (dir == null || !File.Exists(Path.Combine(dir, Exe)))
-                throw new Exception("Couldn't find " + Exe + ". Extract UnderRailWorks into the UnderRail folder (so the patcher is in UnderRail\\UnderRailWorks), or pass the game folder as an argument.");
-            if (args.Any(a => a == "--32bit" || a == "--32")) throw new Exception("UnderRailWorks only has the 64-bit mode; for a 32-bit install use UnderRailFixes 1.x.");
-            code = uninstall ? Uninstall(dir, removeMods) : Install(dir);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("Error: " + (Environment.GetEnvironmentVariable("UNDERRAILWORKS_DEBUG") == "1" ? ex.ToString() : ex.Message));
-            code = 1;
-        }
-        if (args.Length == 0 && !Console.IsInputRedirected)
-        {
-            Console.WriteLine("Press Enter to close.");
-            Console.ReadLine();
-        }
-        return code;
-    }
-
-    // The patcher's own folder. The bundled Linux patcher's BaseDirectory is the current directory, not the binary's:
-    // run from elsewhere it found the game's installed copies as "its" files and reinstalled them over themselves.
-    static string Here()
-    {
-        var dir = Environment.GetEnvironmentVariable("UNDERRAILWORKS_PATCHER_DIR");     // set by the Linux launch script
-        return string.IsNullOrEmpty(dir) ? AppDomain.CurrentDomain.BaseDirectory : Path.Combine(dir, "linux");
-    }
-
-    // The folder with Works' files this patcher came with: its own (Windows), or the one above linux\ (the Linux
-    // patcher's binary). An older layout had them loose in the game folder.
-    static string Bundle()
-    {
-        string here = Here();
-        foreach (string d in new[] { here, Path.Combine(here, "..") })
-            if (File.Exists(Path.Combine(d, Runtime))) return Path.GetFullPath(d);
-        return Path.GetFullPath(here);
-    }
-
-    // The game folder: above the patcher's UnderRailWorks folder (extracted into the game folder), else the patcher's
-    // own or the current folder (the older loose layout).
-    static string FindGame()
-    {
-        foreach (string d in new[] { Path.Combine(Bundle(), ".."), Bundle(), Here(), Environment.CurrentDirectory })
-            if (File.Exists(Path.Combine(d, Exe))) return Path.GetFullPath(d);
-        return null;
-    }
+    const string Exe = "underrail.exe", Game = "UnderRail.Game.exe", Runtime = "UnderRailWorks.dll", Library = "UnderRailWorks.Patching.dll";
+    // The runtimes of UnderRailFixes (which patched underrail.exe in place): such an exe can't be patched (FixesInstalled).
+    static readonly string[] FixesRuntimes = { "UnderrailFix", "UnderrailFix64" };
 
     static string Version(ModuleDefinition fix)
     {
         return (string)fix.GetType("FixVersion").Fields.Single(f => f.Name == "Value").Constant;
     }
 
-    enum Kind { Stock, Patched, Launcher }
-
-    // What a file named underrail.exe is: the original game, a game patched by 1.x or Works, or our launcher (a native
-    // program, no .NET metadata).
-    static Kind KindOf(string path)
+    // UnderRailFixes (the display fixes Works grew from, a separate mod) patched underrail.exe in place to call its
+    // UnderrailFix.dll. Patching that exe again would stack Works' hooks on its own and reference its DLL, so the build
+    // refuses with a message the launcher shows as it is (Launcher.cs, CantPatch): the player uninstalls UnderRailFixes
+    // with its own patcher, or has Steam/GOG verify the game files. Read only when the cache is built (the exe changed).
+    internal const string FixesMessage = "UnderRailFixes is still installed (it changed underrail.exe): uninstall it first with its own patcher (--uninstall), or verify the game files in Steam (Properties -> Installed Files -> Verify integrity of game files) or GOG Galaxy (Manage installation -> Verify / Repair)";
+    static bool FixesInstalled(string exe)
     {
         try
         {
-            using (var m = ModuleDefinition.ReadModule(path))
-                return m.AssemblyReferences.Any(r => OldRuntimes.Contains(r.Name)) ? Kind.Patched : Kind.Stock;
+            using (var m = ModuleDefinition.ReadModule(exe, new ReaderParameters { ReadingMode = ReadingMode.Deferred }))
+                return m.AssemblyReferences.Any(r => FixesRuntimes.Contains(r.Name));
         }
-        catch (BadImageFormatException) { return Kind.Launcher; }
+        catch (BadImageFormatException) { return false; }
     }
 
     // The 64-bit mode: a 64-bit process on our FNA.dll instead of XNA (Microsoft XNA is 32-bit only), on Windows and under
     // Proton. The game is pointed at FNA (ToFna) and at UnderRailWorks.dll (made by the build, src/Build/Retarget.cs --fna);
     // SFML music and the Steam calls go to managed replacements (Music.cs, SteamBridge.cs); the 32-bit flags are cleared on
-    // the game and its sfmlnet-*.dll (those get .backup copies). FNA's native libraries go to x64\.
+    // copies of the game's sfmlnet-*.dll in the cache. FNA's native libraries are in UnderRailWorks\x64\.
     static readonly string[] SfmlNet = { "sfmlnet-audio-2.dll", "sfmlnet-window-2.dll" };
-    static readonly string[] Files = { Runtime, "NVorbis.dll", "UnderrailSteamHost.exe", "FNA.dll", "0Harmony.dll",
-        Path.Combine("x64", "FNA3D.dll"), Path.Combine("x64", "FAudio.dll"), Path.Combine("x64", "SDL3.dll"),
-        LauncherExe, "UnderRailLauncher.dll", "UnderRailLauncher.runtimeconfig.json", "UnderRailLauncher.deps.json",
-        "System.Runtime.Serialization.Formatters.dll", "UnderRailWorks-Patcher.exe", "Mono.Cecil.dll", "UnderRailWorks-names.tsv",
-        "UnderRailWorks.xml", "README.md", "logo.png" };     // UnderRailWorks.xml: the API's descriptions for a modder's IDE (IntelliSense); logo.png: the Mods screen's logo for mods without one
-    // Copied when the download has them (a release zip has the licences; the Linux patcher only in the Linux layout).
-    static readonly string[] OptionalFiles = { "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "underrailworks-patcher" };
-    // The start files (src/Start): what starts Works with the original underrail.exe.
-    static readonly string[] StartFiles = { "underrail.exe.config", "UnderRailWorks.Start.dll", "mscoree.dll" };
-    // Into the UnderRailWorks folder, copied whole: linux (the Linux patcher) and sdk (the mod template) when there.
-    static readonly string[] Folders = { "dotnet", "linux", "sdk" };
-
-    static int Install(string dir)
-    {
-        string exe = Path.Combine(dir, Exe), backup = Path.Combine(dir, Backup), game = Path.Combine(dir, Game);
-        string works = Path.Combine(dir, WorksFolder);
-        // Works' files as downloaded (the UnderRailWorks folder of the extracted zip: often this very folder already),
-        // the start files in the folder above it.
-        string from = Bundle(), fromRoot = Path.GetFullPath(Path.Combine(from, ".."));
-        Func<string, string, string> bundled = (folder, name) => File.Exists(Path.Combine(folder, name)) || Directory.Exists(Path.Combine(folder, name)) ? Path.Combine(folder, name) : null;
-
-        // underrail.exe stays the original game. An older install replaced it (with Works' launcher, or patched it, as
-        // UnderRailFixes 1.x did): the original comes back from its backup.
-        var kind = KindOf(exe);
-        if (kind != Kind.Stock)
-        {
-            if (!File.Exists(backup) || KindOf(backup) != Kind.Stock) throw new Exception(Exe + " isn't the original game and there is no original " + Backup + " to put back. Use Steam's \"Verify integrity of game files\", then run the patcher again.");
-            File.Copy(backup, exe, true);
-            File.Delete(backup);
-            Console.WriteLine(kind == Kind.Patched ? "Put back the original " + Exe + " (UnderRailFixes 1.x had patched it)." : "Put back the original " + Exe + " (an earlier Works install had replaced it; Works now starts from the start files).");
-        }
-
-        // The UnderRailWorks folder and the start files (the patcher normally is in that folder in the game folder already).
-        Directory.CreateDirectory(works);
-        foreach (string name in Files.Concat(OptionalFiles))
-        {
-            string source = bundled(from, name);
-            if (source == null) { if (Files.Contains(name)) throw new Exception(name + " is missing: extract all of UnderRailWorks into the game folder (its UnderRailWorks folder and three start files)."); continue; }
-            string to = Path.Combine(works, name);
-            Directory.CreateDirectory(Path.GetDirectoryName(to));
-            if (!Same(source, to)) File.Copy(source, to, true);
-        }
-        foreach (string folder in Folders)
-        {
-            string source = bundled(from, folder);
-            if (source == null) { if (folder == "dotnet") throw new Exception("dotnet\\ is missing: extract all of UnderRailWorks into the game folder."); continue; }
-            if (!Same(source, Path.Combine(works, folder))) CopyTree(source, Path.Combine(works, folder));
-        }
-        // Another program's underrail.exe.config (a mod for the stock game) is kept beside it, not overwritten silently.
-        foreach (string line in KeepOtherConfig(dir)) Console.WriteLine(line);
-        foreach (string name in StartFiles)
-        {
-            string source = bundled(fromRoot, name) ?? bundled(from, name);
-            if (source == null) throw new Exception(name + " is missing: extract all of UnderRailWorks into the game folder (its UnderRailWorks folder and three start files).");
-            if (!Same(source, Path.Combine(dir, name))) File.Copy(source, Path.Combine(dir, name), true);
-        }
-        // The download's config was the game folder's own (the zip extracted there, then another mod's copied over it):
-        // Works' from inside the patcher.
-        if (OtherConfigManager(Path.Combine(dir, Config)) != null) WriteWorksConfig(dir);
-
-        // The patched game into UnderRailWorks\UnderRailWorks.cache now (the launcher keeps it up to date from then on,
-        // and would make it at the first start anyway). The game's own files stay as they are: the patched
-        // sfmlnet-*.dll live in the cache, and an older install's in-place copies (and UnderRail.Game.exe) are put back
-        // / removed.
-        EnsureCache(dir, works);
-        foreach (string lib in SfmlNet)
-        {
-            string path = Path.Combine(dir, lib), libBackup = path + ".backup";
-            if (File.Exists(libBackup)) { File.Copy(libBackup, path, true); File.Delete(libBackup); }
-        }
-        if (File.Exists(game)) File.Delete(game);
-        foreach (string old in new[] { "UnderrailFix.dll", "UnderrailFix64.dll" })     // 1.x's runtime, unused now
-            if (File.Exists(Path.Combine(dir, old))) { File.Delete(Path.Combine(dir, old)); Console.WriteLine("Removed 1.x's " + old + "."); }
-
-        string version;
-        using (var m = ModuleDefinition.ReadModule(Path.Combine(works, Runtime))) version = Version(m);
-        Console.WriteLine("Installed UnderRailWorks " + version + " into " + works + ": the game runs 64-bit on .NET 10 and FNA.");
-        Console.WriteLine("Settings: UnderRailWorks\\config\\UnderRailWorks.ini (created on the next launch); mods: the Mods folder, the main menu's Mods button, and Options -> Works in game.");
-        Console.WriteLine("To undo: run the patcher with --uninstall, or delete the UnderRailWorks folder and underrail.exe.config, UnderRailWorks.Start.dll and mscoree.dll.");
-        return 0;
-    }
 
     // Launch-time patching (the launcher calls this by reflection, src/Launcher): the patched game and the game's
-    // sfmlnet-*.dll with the 32-bit flag cleared, written into outDir, from the original game (underrail.exe while it's
-    // the stock one, else underrail.exe.backup). The game folder isn't touched. Returns what was patched from.
+    // sfmlnet-*.dll with the 32-bit flag cleared, written into the cache, from the game's own underrail.exe. The game
+    // folder isn't touched.
     const string Cache = "UnderRailWorks.cache", StampFile = "stamp.txt";
-    // What the patched game is made from: the game (underrail.exe and its backup), Works' runtime and this patcher.
-    // The launcher rebuilds the cache when it differs (a game update, a Works update).
-    static string Stamp(string dir) { return Stamp(dir, dir); }
+    // What the patched game is made from: the game's underrail.exe (first: the launcher compares it, SameGame), Works'
+    // runtime and this library. The launcher rebuilds the cache when it differs (a game update, a Works update).
     static string Stamp(string dir, string works)
     {
         Func<string, string> md5 = p => { if (!File.Exists(p)) return "-"; using (var h = System.Security.Cryptography.MD5.Create()) using (var f = File.OpenRead(p)) return BitConverter.ToString(h.ComputeHash(f)).Replace("-", ""); };
-        // The patcher by its copy next to the game (the bundled Linux patcher has no file of its own to read).
-        return string.Join(" ", new[] { md5(Path.Combine(dir, Exe)), md5(Path.Combine(dir, Backup)), md5(Path.Combine(works, Runtime)), md5(Path.Combine(works, "UnderRailWorks-Patcher.exe")) });
+        return string.Join(" ", new[] { md5(Path.Combine(dir, Exe)), md5(Path.Combine(works, Runtime)), md5(Path.Combine(works, Library)) });
     }
-    // Up to date: true; else rebuilt (BuildInto into <dir>\UnderRailWorks.cache, then the stamp).
-    static bool EnsureCache(string dir) { return EnsureCache(dir, dir, null); }
-    // works: where Works' files are (a mod manager's profile, --works-root); the cache goes there.
+    // Up to date: true; else rebuilt (BuildInto into <works>\UnderRailWorks.cache, then the stamp).
+    // works: where Works' files are (<game>\UnderRailWorks, or a mod manager's profile, --works-root); the cache goes there.
     static bool EnsureCache(string dir, string works) { return EnsureCache(dir, works, null); }
-    // mods: the Mods folder whose switched-on mods' patchers run (ModPatchers.cs; the launcher passes it, the installer
-    // doesn't). Their DLLs are part of the stamp. LastBuildNotes says what happened, for the launcher's log.
+    // mods: the Mods folder whose switched-on mods' patchers run (ModPatchers.cs; the launcher passes it, the build's
+    // tools don't). Their DLLs are part of the stamp. LastBuildNotes says what happened, for the launcher's log.
     static bool EnsureCache(string dir, string works, string mods)
     {
         LastBuildNotes = new List<string>();
@@ -246,26 +100,22 @@ static partial class Patcher
         return false;
     }
 
-    static string BuildInto(string dir, string outDir) { return BuildInto(dir, dir, outDir, new List<ModPatcher>()); }
-    static string BuildInto(string dir, string works, string outDir) { return BuildInto(dir, works, outDir, new List<ModPatcher>()); }
-    static string BuildInto(string dir, string works, string outDir, List<ModPatcher> patchers)
+    static void BuildInto(string dir, string works, string outDir, List<ModPatcher> patchers)
     {
-        string exe = Path.Combine(dir, Exe), backup = Path.Combine(dir, Backup);
-        string source = KindOf(exe) == Kind.Stock ? exe : backup;
-        if (!File.Exists(source) || KindOf(source) != Kind.Stock) throw new Exception("no original " + Exe + " to patch from (Steam's \"Verify integrity of game files\" puts it back)");
+        string source = Path.Combine(dir, Exe);
+        if (!File.Exists(source)) throw new Exception("no " + Exe + " in " + dir + " (Steam's \"Verify integrity of game files\" puts it back)");
+        if (FixesInstalled(source)) throw new Exception(FixesMessage);
         CheckGame(source, Path.Combine(works, Runtime), works);
         Directory.CreateDirectory(outDir);
         WriteSafely(Path.Combine(outDir, Game), Patch(source, Path.Combine(works, Runtime), patchers));
         WritePatchersReport(outDir, patchers);
         foreach (string lib in SfmlNet)
         {
-            string orig = File.Exists(Path.Combine(dir, lib) + ".backup") ? Path.Combine(dir, lib) + ".backup" : Path.Combine(dir, lib);
-            byte[] b = File.ReadAllBytes(orig);
+            byte[] b = File.ReadAllBytes(Path.Combine(dir, lib));
             ClearClr32Bit(b);
             File.WriteAllBytes(Path.Combine(outDir, lib), b);
         }
         KeepLibraries(works, outDir);
-        return Path.GetFileName(source);
     }
 
     // Before anything is built: the game build is one Works supports (GameBuilds: a known exe, or an exe of a supported
@@ -301,8 +151,11 @@ static partial class Patcher
             if (!string.IsNullOrEmpty(fake)) missing.Add(fake + " (test)");
             if (missing.Count > 0)
             {
-                Console.WriteLine("game names UnderRailWorks.dll uses that " + Path.GetFileName(source) + " doesn't have (" + missing.Count + " of " + refs + "):");
-                foreach (var m in missing) Console.WriteLine("  " + m);
+                if (LastBuildNotes != null)
+                {
+                    LastBuildNotes.Add("game names UnderRailWorks.dll uses that " + Path.GetFileName(source) + " doesn't have (" + missing.Count + " of " + refs + "):");
+                    foreach (var m in missing) LastBuildNotes.Add("  " + m);
+                }
                 throw new Exception("this game version isn't supported (" + missing.Count + " of the game's names Works uses are missing: "
                     + string.Join(", ", missing.Take(12).ToArray()) + (missing.Count > 12 ? ", and " + (missing.Count - 12) + " more" : "") + ")");
             }
@@ -328,70 +181,19 @@ static partial class Patcher
                 if (wanted == null || !File.Exists(from)) continue;
                 Version have;
                 try { have = System.Reflection.AssemblyName.GetAssemblyName(from).Version; } catch { continue; }
-                if (have < wanted.Version) { Console.WriteLine(name + ".dll in " + works + " is " + have + " (another mod's?); Works needs " + wanted.Version + ": reinstall Works to put its own back."); continue; }
-                // The launcher runs this patcher on the cache's copy (loaded, so locked on Windows and under Wine): the
+                if (have < wanted.Version) { LastBuildNotes?.Add(name + ".dll in " + works + " is " + have + " (another mod's?); Works needs " + wanted.Version + ": reinstall Works to put its own back."); continue; }
+                // The launcher runs this library on the cache's copy (loaded, so locked on Windows and under Wine): the
                 // same file isn't copied again (measured: every rebuild with a cache already there failed on it).
                 string to = Path.Combine(outDir, name + ".dll");
                 if (File.Exists(to) && File.ReadAllBytes(to).SequenceEqual(File.ReadAllBytes(from))) continue;
                 try { File.Copy(from, to, true); }
-                catch (IOException ex) when (File.Exists(to)) { Console.WriteLine(name + ".dll in the cache is in use (" + ex.Message + "): kept until the next start"); }
+                catch (IOException ex) when (File.Exists(to)) { LastBuildNotes?.Add(name + ".dll in the cache is in use (" + ex.Message + "): kept until the next start"); }
             }
         }
         finally { runtime.Dispose(); }
     }
 
-    static int Uninstall(string dir, bool removeMods)
-    {
-        string exe = Path.Combine(dir, Exe), backup = Path.Combine(dir, Backup), works = Path.Combine(dir, WorksFolder);
-        if (KindOf(exe) == Kind.Stock)
-        {
-            // Steam (an update or "Verify files") already put the original back.
-            if (File.Exists(backup)) File.Delete(backup);
-            Console.WriteLine(Exe + " is already the original.");
-        }
-        else
-        {
-            if (!File.Exists(backup) || KindOf(backup) != Kind.Stock) throw new Exception("No original " + Backup + " to restore. Use Steam's \"Verify integrity of game files\" (or reinstall) instead.");
-            File.Copy(backup, exe, true);
-            File.Delete(backup);
-            Console.WriteLine("Restored the original " + Exe + ".");
-        }
-        foreach (string lib in SfmlNet)
-        {
-            string libBackup = Path.Combine(dir, lib + ".backup");
-            if (File.Exists(libBackup)) { File.Copy(libBackup, Path.Combine(dir, lib), true); File.Delete(libBackup); }
-        }
-        // The start files first: without them the game starts as it is, whatever else is left.
-        // underrail.exe.config only when it is Works' (another mod's stays; one Works kept comes back: OtherConfig.cs).
-        foreach (string line in RemoveConfig(dir)) Console.WriteLine(line);
-        foreach (string f in StartFiles.Where(f => f != Config).Concat(new[] { Game, LauncherExe })) if (File.Exists(Path.Combine(dir, f))) File.Delete(Path.Combine(dir, f));
-        // The UnderRailWorks folder.
-        foreach (string folder in new[] { "dotnet", Cache }) if (Directory.Exists(Path.Combine(dir, folder))) Directory.Delete(Path.Combine(dir, folder), true);
-        var left = new List<string>();
-        if (Directory.Exists(works)) RemoveTree(works, left);
-        if (removeMods && Directory.Exists(Path.Combine(dir, "Mods"))) RemoveTree(Path.Combine(dir, "Mods"), left);
-        Console.WriteLine("Removed UnderRailWorks: the start files and the UnderRailWorks folder, with its settings (UnderRailWorks\\config: Works' and the mods').");
-        if (left.Count > 0) Console.WriteLine("Still there (in use, e.g. this patcher): " + string.Join(", ", left.Take(5)) + (left.Count > 5 ? "..." : "") + ". Delete the UnderRailWorks folder once this window is closed.");
-        Console.WriteLine(removeMods ? "The Mods folder was removed too." : "The Mods folder and saves are kept (--remove-mods also removes Mods).");
-        return 0;
-    }
-
-    // Deletes a folder, leaving what can't be deleted (a running patcher's own files on Windows) in left.
-    static void RemoveTree(string folder, List<string> left)
-    {
-        foreach (string f in Directory.GetFiles(folder)) try { File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } catch { left.Add(f); }
-        foreach (string d in Directory.GetDirectories(folder)) RemoveTree(d, left);
-        try { Directory.Delete(folder); } catch { }
-    }
-
     static bool Same(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('/', '\\'), Path.GetFullPath(b).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase); }
-
-    static void CopyTree(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
-        foreach (string d in Directory.GetDirectories(from)) CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
-    }
 
     // Via a temporary file, so a failed write never leaves half a file.
     static void WriteSafely(string path, byte[] data)

@@ -84,7 +84,7 @@ git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null && die "tag 
 gh auth status >/dev/null 2>&1 || die "gh is not logged in"
 if pgrep -ix 'underrail.exe' >/dev/null; then die "close UnderRail first"; fi
 
-# 3. Version stamp, releases only (the patcher writes the version into the exe; DLL/exe mismatches are caught at
+# 3. Version stamp, releases only (the patched game carries the version; DLL/exe mismatches are caught at
 # launch). It is committed only once everything has passed; on any failure before that the file is put back.
 WORK="$(mktemp -d)"
 committed=0
@@ -97,7 +97,7 @@ if [ "$DEV" = 0 ]; then
 fi
 
 # 4. The cheap checks first (seconds, before a build and a gate of games): the game version this release is made for.
-ORIG="$GAME/underrail.exe"; [ -f "$GAME/underrail.exe.backup" ] && ORIG="$GAME/underrail.exe.backup"
+ORIG="$GAME/underrail.exe"
 mcs -nologo -out:"$WORK/GameVersion.exe" -r:"$CECIL_DIR/Mono.Cecil.dll" -r:System.Core.dll src/Build/GameVersion.cs src/Installer/GameRefs.cs
 GAME_VERSION="$(MONO_PATH="$CECIL_DIR" mono "$WORK/GameVersion.exe" "$ORIG")" || die "couldn't read the game version"
 # Works says which game version it was made for (players are told when theirs differs): it must be this one. Changing
@@ -161,8 +161,7 @@ notice() {     # <title> <url> <licence file>
     echo "=== $1 ==="; echo "$2"; echo; cat "$3"; echo
 }
 notices() {
-    notice "Mono.Cecil (Mono.Cecil.dll, and inside the Linux patcher and 0Harmony.dll)" https://github.com/jbevain/cecil src/Release/cecil.txt
-    notice "Mono runtime and class libraries (inside the Linux patcher: linux/*.bin, linux/libmono-native.so)" https://github.com/mono/mono src/Release/mono.txt
+    notice "Mono.Cecil (Mono.Cecil.dll, and inside 0Harmony.dll)" https://github.com/jbevain/cecil src/Release/cecil.txt
     notice "NVorbis 0.8.6 (NVorbis.dll)" https://github.com/NVorbis/NVorbis src/Release/nvorbis.txt
     notice "Harmony 2.4.3 (0Harmony.dll)" https://github.com/pardeike/Harmony src/Release/harmony.txt
     notice "MonoMod (MonoMod.Core, MonoMod.Utils, MonoMod.ILHelpers, MonoMod.Backports: inside 0Harmony.dll)" https://github.com/MonoMod/MonoMod src/Release/monomod.txt
@@ -222,7 +221,7 @@ $API_CHANGES
 2. Start the game from Steam as usual (Windows, Linux and Steam Deck alike; no launch options). Settings: **Options -> Works** and \`UnderRailWorks\\config\\UnderRailWorks.ini\`.
 3. Mods: Works comes without any. Each mod is its own download on the Releases page once it's released (the README's Mods section lists them): extract its zip into the game's \`Mods\` folder. The main menu's **Mods** button lists them and switches them on or off.
 
-The game then runs 64-bit on .NET 10 (included, in \`UnderRailWorks\\dotnet\`) and FNA. No game file is changed. Coming from UnderRailFixes 1.x: run \`UnderRailWorks\\UnderRailWorks-Patcher\` once to put the original \`underrail.exe\` back (Works takes over its settings). Updating from an earlier Works: extract over it; files an older version left loose in the game folder are moved into \`UnderRailWorks\` at the next start. Saves stay compatible with the unmodded game (except one made inside a new zone a mod adds, which needs that mod; the save stays intact). After a game update there's nothing to do. To play without Works, move \`underrail.exe.config\`, \`UnderRailWorks.Start.dll\` and \`mscoree.dll\` out of the game folder; to uninstall, delete those three and the \`UnderRailWorks\` folder. Details in the [README](https://github.com/$REPO#readme).
+The game then runs 64-bit on .NET 10 (included, in \`UnderRailWorks\\dotnet\`) and FNA. No game file is changed. Updating from an earlier Works: extract over it. Saves stay compatible with the unmodded game (except one made inside a new zone a mod adds, which needs that mod; the save stays intact). After a game update there's nothing to do. To play without Works, move \`underrail.exe.config\`, \`UnderRailWorks.Start.dll\` and \`mscoree.dll\` out of the game folder; to uninstall, delete those three and the \`UnderRailWorks\` folder. Details in the [README](https://github.com/$REPO#readme).
 
 SHA-256 \`$NAME.zip\`: \`$SHA\`
 EOF

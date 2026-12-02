@@ -1,5 +1,5 @@
 # Scans each Works release with VirusTotal when it is published: the release zip and the programs inside it that
-# antivirus software looks at most (the start files, the launcher, the patcher, the Steam helper). Appends the report
+# antivirus software looks at most (the start files, the launcher, the patching library, the Steam helper). Appends the report
 # links to the release's notes and updates the README's badges (two JSON files on the `badges` branch, read by
 # shields.io: one for the latest release, one for the latest dev build). Mod releases (tags like WallVision-v1.0.0)
 # are skipped. Also runs by hand (Actions -> VirusTotal -> Run workflow, or tools/actions.sh run virustotal.yml) for a
@@ -94,7 +94,7 @@ jobs:
             zip=$(ls dl/*.zip | head -1)
             mkdir dl/x && unzip -q "$zip" -d dl/x
             files=("$zip")
-            for n in mscoree.dll UnderRailWorks.Start.dll UnderRailLauncher.exe UnderRailWorks-Patcher.exe UnderrailSteamHost.exe; do
+            for n in mscoree.dll UnderRailWorks.Start.dll UnderRailLauncher.exe UnderRailWorks.Patching.dll UnderrailSteamHost.exe; do
               f=$(find dl/x -name "$n" -type f | head -1); [ -n "$f" ] && files+=("$f")
             done
             worst=0; engines=0; lines=""

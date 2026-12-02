@@ -31,7 +31,7 @@ export TEST_GAME="$WORK/game" RUN=unpatch
 . "$HERE/gamecopy.sh"
 . "$SKILL/common.sh" >/dev/null 2>&1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
-NOPATCHER=1 gamecopy "$TEST_GAME" || exit 1
+gamecopy "$TEST_GAME" || exit 1
 LL="$TEST_GAME/UnderRailWorks/UnderRailLauncher.log"; SL="$TEST_GAME/UnderRailWorks/UnderRailWorks.start.log"
 TOLD="$TEST_GAME/UnderRailWorks/UnderRailWorks.unsupported.txt"
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }

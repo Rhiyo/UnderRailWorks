@@ -27,7 +27,7 @@ LICENSE                                | none | licence text
 assets/logo/README.md                  | none | documentation
 assets/logo/*                          | none | the logo: the icon of Works' programs (build.sh embeds it; a broken one fails the build), README, Thunderstore
 docs/assets/*                          | none | the docs site's copies of the logo (build.sh compares them)
-src/Release/program.*                  | msnet.sh check:tools/check-release.sh | the patcher's and the Steam helper's Win32 resources (version, asInvoker manifest)
+src/Release/program.*                  | msnet.sh check:tools/check-release.sh | the Steam helper's and the patching library's Win32 resources (version, asInvoker manifest)
 src/Release/*                          | none | licence texts in the zip
 .github/*                              | none | GitHub templates and the docs workflow
 .claude/skills/run-underrail/scripts/* | smoke.sh nomods.sh | how every script starts the game (Linux only)
@@ -57,13 +57,12 @@ tools/savecheck/*                      | check:tools/savecheck/check-saves.sh | 
 tools/trim-runtime.py                  | nomods.sh check:tools/check-release.sh | the trimmed .NET runtime in dist
 src/Build/ListHooks.cs                 | check:tools/check-release.sh | the hooks list check-release compares
 src/Build/*                            | check:tools/check-release.sh | build helpers
-src/Bundle/*                           | check:tools/check-release.sh | the Linux patcher's mono.config
 
 # --- The smoke scripts and their helpers --------------------------------------------------------------------------
 tools/smoketest/affected.*             | none | this selector
 tools/smoketest/README.md              | none | documentation
 tools/smoketest/msnet/*                | msnet.sh | msnet.sh's probe
-tools/smoketest/gamecopy.sh            | smoke.sh nomods.sh examples.sh | the test game copy every script makes (smoke: MODSET=all; nomods: NOPATCHER=1; examples: MODSET=examples)
+tools/smoketest/gamecopy.sh            | smoke.sh nomods.sh examples.sh | the test game copy every script makes (smoke: MODSET=all; nomods: copied, no mods; examples: MODSET=examples)
 tools/smoketest/coopsave.py            | coop.sh coop-shop.sh | makes the co-op save
 tools/smoketest/passthrough-patches.txt | passthrough.sh | the reviewed patch list
 tools/smoketest/*.sh                   | @self | the script itself
@@ -76,11 +75,12 @@ src/Installer/Tokens.cs                | patchers.sh check:tools/check-release.s
 src/Installer/GameBuilds.cs            | unpatchable.sh check:tools/check-release.sh | the known-builds gate
 src/Installer/GameRefs.cs              | unpatchable.sh check:tools/check-release.sh | the game name check
 src/Installer/Installer.cs             | smoke.sh check:tools/check-release.sh | the Cecil hooks (the loader hook, the game object, the 64-bit layer)
-src/Installer/*                        | nomods.sh msnet.sh check:tools/check-release.sh | the patching
+src/Installer/*                        | nomods.sh check:tools/check-release.sh | the patching (UnderRailWorks.Patching.dll, loaded by the launcher)
 src/SteamHost/OnlineHost.cs            | coop-online.sh | the store lobby (Online), only Co-op uses it
 src/SteamHost/*                        | layout.sh steam.sh msnet.sh | the Steam/GOG helper (steam.sh needs Steam running)
 src/Runtime/SteamBridge.cs             | layout.sh steam.sh | the Steam helper's pipe (steam.sh needs Steam running)
 src/Runtime/GalaxyBridge.cs            | layout.sh | the GOG Galaxy calls through the helper (no GOG test)
+tools/install.sh                       | none | the developer's install into their game (not shipped, no test)
 build.sh                               | smoke.sh nomods.sh check:tools/check-release.sh | the build and dist's layout
 sdk/*                                  | sdk.sh | the mod SDK template
 
@@ -116,7 +116,7 @@ src/Runtime/CoreCompat.cs              | newstate.sh passthrough.sh msnet.sh che
 src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
 src/Runtime/Startup.cs                 | nomods.sh unpatchable.sh | the game's Main
 src/Runtime/EngineFixHooks.cs          | drawing.sh menus.sh nomods.sh | the engine fixes' Harmony hooks: resolution, dropdowns (menus.sh), interface scale, insets, zoom, the world drawing points (drawing.sh), Options tab, save screenshots (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
-src/Runtime/Settings.cs                | log.sh nomods.sh sdk.sh | UnderRailWorks.ini (migration, rewrite)
+src/Runtime/Settings.cs                | log.sh nomods.sh sdk.sh | UnderRailWorks.ini (moved into config\, rewrite)
 src/Runtime/WorksLog.cs                | log.sh | UnderRailWorks.log
 src/Runtime/ModSettings.cs             | layout.sh sdk.sh | mods' settings files
 src/Runtime/DisplayModes.cs            | drawing.sh | resolutions (drawing.sh at SIZE="3840 2160" UISCALE=200 too)

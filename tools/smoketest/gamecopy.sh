@@ -6,35 +6,36 @@
 #   EXTRA_MODS="Grudges FairTrade"   a few more from build/Mods (a test about those mods)
 #   MODSET=all                       every example mod and the loader's test mods too (smoke.sh, drawing.sh)
 #   MODSET=examples                  every folder in examples/ (all of them, as built into build/Mods; examples.sh)
-# stockcopy <folder>: the stock game's own files from $GAME into <folder> (made if missing): the original underrail.exe
-# (the .backup when the Steam copy's exe isn't it) and the game's DLLs as it ships them (sfmlnet-*.dll from their
-# .backup), not data\. Left out: everything of Works' that may sit in the Steam folder (the start files: with the
-# stand-in mscoree.dll every .NET program in the copy fails under Wine, "mscorlib.dll was not found"; files of an older
-# loose install or of UnderRailFixes 1.x) and the player's graphics injectors (ReShade's dxgi.dll, ...): the copy is the
-# game as it ships. Used by gamecopy, tools/check-release.sh and tools/savecheck/check-saves.sh.
+# stockcopy <folder>: the stock game's own files from $GAME into <folder> (made if missing): underrail.exe and the
+# game's DLLs, not data\. Left out: everything of Works' that may sit in the Steam folder (the start files: with the
+# stand-in mscoree.dll every .NET program in the copy fails under Wine, "mscorlib.dll was not found") and the player's
+# graphics injectors (ReShade's dxgi.dll, ...): the copy is the game as it ships. Used by gamecopy,
+# tools/check-release.sh and tools/savecheck/check-saves.sh.
+# buildcache <folder>: the patched game built into <folder>/UnderRailWorks/UnderRailWorks.cache now, as the launcher
+# builds it at a start (build/EnsureCache.exe, src/Build/EnsureCache.cs; no mods' patchers), for checks that need it
+# without a game start (check-release.sh, check-saves.sh, msnet.sh).
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/env.sh"     # GAME, REAL_PFX (tools/env.sh: the repo's .env, else the defaults)
 stockcopy() {
     local dir="$1" f
-    local orig="$GAME/underrail.exe"; [ -f "$GAME/underrail.exe.backup" ] && orig="$GAME/underrail.exe.backup"
-    mkdir -p "$dir"; cp "$orig" "$dir/underrail.exe"
+    mkdir -p "$dir"; cp "$GAME/underrail.exe" "$dir/underrail.exe"
     for f in "$GAME"/*.dll; do
         case "$(basename "$f")" in
-            mscoree.dll|UnderRailWorks*.dll|UnderRailLauncher.dll|UnderrailFix*.dll|0Harmony.dll|Mono.Cecil.dll|FNA.dll|NVorbis.dll|System.Runtime.Serialization.Formatters.dll) ;;
+            mscoree.dll|UnderRailWorks*.dll|UnderRailLauncher.dll|0Harmony.dll|Mono.Cecil.dll|FNA.dll|NVorbis.dll|System.Runtime.Serialization.Formatters.dll) ;;
             dxgi.dll|d3d9.dll|d3d11.dll|opengl32.dll|dinput8.dll|d3dcompiler_47.dll) ;;
             *) cp "$f" "$dir/";;
         esac
     done
-    for f in "$GAME"/sfmlnet-*.dll.backup; do [ -f "$f" ] && cp "$f" "$dir/$(basename "$f" .backup)"; done
     return 0
+}
+buildcache() {
+    local out; out="$(MONO_PATH="$(dirname "$CECIL")" mono "$WORKS_REPO/build/EnsureCache.exe" "$1" 2>&1)" || { echo "buildcache $1: $out" >&2; return 1; }
 }
 gamecopy() {
     local dir="$1"
     rm -rf "$dir"; stockcopy "$dir"
     ln -s "$GAME/data" "$dir/data"
+    # Installed as a player does, by copying the files: the launcher builds the patched game at the first start (~1 s).
     cp -r "$DIST"/. "$dir/"
-    # NOPATCHER=1: installed as a player does, by copying the files only (the launcher makes the patched game at the
-    # first start); otherwise the patcher makes it now (the same result, faster test starts).
-    [ "${NOPATCHER:-0}" = 1 ] || "$dir/UnderRailWorks/underrailworks-patcher" "$dir" >/dev/null || { echo "patcher failed in $dir" >&2; return 1; }
     mkdir -p "$dir/Mods"; cp -r "$DIST/../mods"/. "$dir/Mods/"
     local extra="WorksTest ${EXTRA_MODS:-}"
     [ "${MODSET:-}" = all ] && extra="$extra $(cat "$MODS/../example-mods.txt") HalfBroken NeedsNewer OldButFine GoneOverride NeedsGoneCode HarmonyOnly HelloWorks GameText GameTextUser"

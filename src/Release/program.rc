@@ -1,16 +1,20 @@
-// The Win32 resources of Works' .NET Framework programs (UnderRailWorks-Patcher.exe, UnderrailSteamHost.exe): the icon
-// (Works' logo), the version information (mcs writes none of its own once it is given a resource file, so the same fields are here) and
-// the manifest (src/Release/program.manifest). mcs has no /win32manifest: build.sh compiles this with windres into a
-// .res and passes it with -win32res, after filling in the @...@ places: NUMS (0,0,1,0), FILEVER (0.0.1.0), VERSION (0.0.1
-// or a dev build's full version), PROGRAM (UnderRailWorks-Patcher), DESCRIPTION and MANIFEST (the filled-in manifest's
-// file name).
+// The Win32 resources of Works' .NET Framework files (UnderrailSteamHost.exe, and UnderRailWorks.Patching.dll with
+// LIBRARY defined): the version information (mcs writes none of its own once it is given a resource file, so the same
+// fields are here), and for a program the icon (Works' logo) and the manifest (src/Release/program.manifest). mcs has
+// no /win32manifest: build.sh compiles this with windres into a .res and passes it with -win32res, after filling in the
+// @...@ places: NUMS (0,0,1,0), FILEVER (0.0.1.0), VERSION (0.0.1 or a dev build's full version), PROGRAM
+// (UnderrailSteamHost), FILE (its file name), DESCRIPTION and MANIFEST (the filled-in manifest's file name).
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @NUMS@
 PRODUCTVERSION @NUMS@
 FILEOS VOS__WINDOWS32
+#ifdef LIBRARY
+FILETYPE VFT_DLL
+#else
 FILETYPE VFT_APP
+#endif
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -20,7 +24,7 @@ BEGIN
             VALUE "FileDescription", "@DESCRIPTION@"
             VALUE "FileVersion", "@FILEVER@"
             VALUE "InternalName", "@PROGRAM@"
-            VALUE "OriginalFilename", "@PROGRAM@.exe"
+            VALUE "OriginalFilename", "@FILE@"
             VALUE "ProductName", "UnderRailWorks"
             VALUE "ProductVersion", "@VERSION@"
             VALUE "LegalCopyright", "MIT License, see LICENSE.txt"
@@ -32,7 +36,9 @@ BEGIN
     END
 END
 
+#ifndef LIBRARY
 // Works' logo (assets/logo/logo.ico, copied beside this file by build.sh): the first icon is the one Explorer shows.
 1 ICON "logo.ico"
 
 1 24 "@MANIFEST@"
+#endif

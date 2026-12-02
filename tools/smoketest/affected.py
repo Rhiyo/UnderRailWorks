@@ -18,14 +18,14 @@ HELPERS = {"gamecopy.sh", "affected.sh"}
 # The release gate's fixed core (docs in .claude/skills/works-test/SKILL.md, "The release gate"):
 CORE = {
     "smoke.sh": "release core: the API areas mods use most, every example and test mod loading, save data through a save and load",
-    "nomods.sh": "release core: the release zip as a new player installs it (copied, no patcher, no mods): the first start builds the cache",
+    "nomods.sh": "release core: the release zip as a new player installs it (copied, no mods): the first start builds the cache",
     "passthrough.sh": "release core: with no mods the game computes what the stock game does (API-RULES.md, before a release)",
     "examples.sh": "release core: every example and released mod loads against this Works and its main feature works (mod authors try dev builds against the examples; dev builds run it too)",
     "drawing.sh": "release core: Wall Vision's own test (a released mod: its drawing API and its effects)",
-    "msnet.sh": "release core: what Windows runs on .NET Framework (start file, patcher, Mono.Cecil, Steam helper) and the saves Works writes, on Microsoft's .NET + XNA in Wine: Proton's Wine Mono is more lenient and doesn't read underrail.exe.config (needs the prefix: msnet.sh --setup)",
+    "msnet.sh": "release core: what Windows runs on .NET Framework (start file, Steam helper) and the saves Works writes, on Microsoft's .NET + XNA in Wine: Proton's Wine Mono is more lenient and doesn't read underrail.exe.config (needs the prefix: msnet.sh --setup)",
 }
 CORE_CHECKS = {
-    "tools/check-release.sh": "release core: install, game update, uninstall byte for byte (no game)",
+    "tools/check-release.sh": "release core: copy install, first cache build, game update, uninstall by deleting, byte for byte (no game)",
     "tools/savecheck/check-saves.sh": "release core: every save the build writes loads in the stock game (hard rule 2)",
 }
 STEAM = {"steam.sh"}
