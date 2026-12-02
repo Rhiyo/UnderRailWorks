@@ -109,5 +109,5 @@ patcher and Steam helper inside it), appends the report links to the release not
 badges (latest release, latest dev build; JSON on the `badges` branch). It needs GitHub Actions switched on when the
 release is published and the repository secret `VIRUS_TOTAL_API_KEY`. Actions stay off otherwise: run the release
 through `tools/actions.sh with ./release.sh ...`, which switches them on, waits for the runs the release started
-(VirusTotal, docs) and switches them off again; `tools/actions.sh run docs.yml` does the same for one workflow. It re-checks weekly; run it by hand from the
-Actions tab for a given tag.
+(VirusTotal, docs) and switches them off again; `tools/actions.sh run docs.yml` does the same for one workflow. It runs only at release time; to re-check later
+(e.g. after an antivirus report), `tools/actions.sh run virustotal.yml -f tag=<tag>`.

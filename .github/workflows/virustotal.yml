@@ -2,8 +2,8 @@
 # antivirus software looks at most (the start files, the launcher, the patcher, the Steam helper). Appends the report
 # links to the release's notes and updates the README's badges (two JSON files on the `badges` branch, read by
 # shields.io: one for the latest release, one for the latest dev build). Mod releases (tags like WallVision-v1.0.0)
-# are skipped. Also runs by hand (Actions -> VirusTotal -> Run workflow) for a given tag, and weekly re-checks the
-# latest release and dev build, since engines change their verdicts over time.
+# are skipped. Also runs by hand (Actions -> VirusTotal -> Run workflow, or tools/actions.sh run virustotal.yml) for a
+# given tag, or with no tag for the latest release and dev build.
 #
 # Needs: the repository secret VIRUS_TOTAL_API_KEY (a free VirusTotal account's API key: 4 requests a minute).
 name: VirusTotal
@@ -16,8 +16,6 @@ on:
       tag:
         description: "Release tag to scan (e.g. v0.0.1 or v0.0.1-dev.1); empty: the latest release and dev build"
         required: false
-  schedule:
-    - cron: "17 3 * * 1"      # Mondays: re-check the latest release and dev build
 
 permissions:
   contents: write             # edit release notes, push the badges branch
