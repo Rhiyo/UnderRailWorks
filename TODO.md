@@ -67,6 +67,10 @@ Each needs a decision or a test in game.
 
 ## Works
 
+- [ ] **Intermittent: a Beastmaster companion targeted the player after arriving in a zone** (examples.sh, about 1 run in
+  several: "ai: Rathound targets <player>"; passed on the re-run). Either test timing or a rare case where a follower's
+  Side isn't restored on arrival (UnpackFollowers). Measure with the AI log around "follow: Rathound arrived".
+
 - [~] UI toolkit, next (done: key bindings, tooltips, text input, lists, sliders, choices, images, windows, draggable
   panels (`Ui.Draggable`)): more attachment points (the inventory and character sheet already have one,
   `Windows.Opened` with the window's element; dialog and the character creation screen don't), readable wrappers for
