@@ -20,21 +20,7 @@ public sealed class WallVisionMod : WorksMod
     {
         log = base.Log;
         Self = this;
-        bool fresh = !System.IO.File.Exists(Settings.Path);     // no settings file yet
         CoveredSettings.Config = GetConfig<WallVisionConfig>();
-        // First start: the player's settings from UnderRailFixes 1.x's UnderrailFix.ini, if there is one.
-        if (fresh)
-        {
-            bool any = false;
-            // 1.x applied ShowCovered only while its group switch GameplayFixes was on.
-            bool group = WorksSettings.Get("GameplayFixes") != "0";
-            foreach (string key in new[] { "ShowCovered", "ShowCoveredPlayer", "ShowCoveredHostile", "ShowCoveredOther", "ShowCoveredTransparency", "KeyholeTransparency", "KeyholeSize" })
-            {
-                string v = key == "ShowCovered" && !group ? "0" : WorksSettings.Get(key);
-                if (v != null) { Settings.Set(key, v); any = true; }
-            }
-            if (any) { CoveredSettings.Config.Reload(); log.Info("settings taken from UnderrailFix.ini"); }
-        }
         // Outlines for every creature Tab would outline, while the effect is on (Works hides the extra ones; we draw them
         // on the covered part only).
         Outlines.Request(this, () => ShowCovered.On || CoveredSettings.Config.SelectBehindScenery);

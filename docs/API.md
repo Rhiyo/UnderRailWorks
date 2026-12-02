@@ -3611,7 +3611,7 @@ A mod's main class: derive from it once per mod DLL; Works creates it and gives 
 
 Works' own settings (UnderRailWorks.ini), read by key.
 
-- `static string Get(string key)` — A value from UnderRailWorks.ini (or, for keys that moved, the old UnderrailFix.ini); null if unset.
+- `static string Get(string key)` — A value from UnderRailWorks.ini (config\UnderRailWorks.ini in Works' folder) by key; null if unset.
 
 ## World  _(class, Catalogue.cs)_
 

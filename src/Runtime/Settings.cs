@@ -2,9 +2,7 @@
 // fixes' settings, beside the mods' (config\<mod id>.ini, ModSettings): config\ is the one folder of Works' that holds
 // only the player's files, so an update that replaces the rest (a mod manager, "delete and extract fresh") keeps it.
 // An UnderRailWorks.ini at the folder's root (where it was before Dec 2 2026) is moved into config\ once. Read
-// once at launch; Width/Height are written back when the in-game menu changes them. First start after UnderRailFixes 1.x:
-// the values are taken from its UnderrailFix.ini in the game folder (which is left as it is; Raw also reads its other keys, e.g. for the
-// Wall Vision mod's settings).
+// once at launch; Width/Height are written back when the in-game menu changes them.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +14,7 @@ namespace UnderRailWorks.Internal
 
 public static class FixSettings
 {
-    public const string FileName = "UnderRailWorks.ini", LegacyFileName = "UnderrailFix.ini";
+    public const string FileName = "UnderRailWorks.ini";
     public const int DefaultZoomMin = 75, DefaultZoom = 150, DefaultZoomMax = 200;
 
     // Bump when a setting's meaning changes, and list it in Reset: older files get those keys reset to the new
@@ -130,24 +128,6 @@ HotReload=0
         Log.Write("settings: moved " + FileName + " into config\\");
     }
 
-    // UnderRailFixes 1.x's UnderrailFix.ini, if there is one (read only).
-    static Dictionary<string, string> legacy;
-    static Dictionary<string, string> Legacy
-    {
-        get
-        {
-            if (legacy != null) return legacy;
-            legacy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                string old = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LegacyFileName);
-                if (File.Exists(old)) legacy = Parse(File.ReadAllLines(old));
-            }
-            catch { }
-            return legacy;
-        }
-    }
-
     static Dictionary<string, string> Values
     {
         get
@@ -158,7 +138,6 @@ HotReload=0
             try
             {
                 if (File.Exists(Path)) values = Parse(File.ReadAllLines(Path));
-                else if (Legacy.Count > 0) { values = new Dictionary<string, string>(Legacy, StringComparer.OrdinalIgnoreCase); Log.Write("settings: taken from " + LegacyFileName); }
                 var defaults = Parse(Default.Split('\n'));
                 int version;
                 if (!values.ContainsKey("SettingsVersion") || !int.TryParse(values["SettingsVersion"], out version)) version = 1;
@@ -265,7 +244,7 @@ HotReload=0
     }
 
     // The value as written in the file (null if missing), e.g. to put it back after a revert.
-    public static string Raw(string key) { string v; return Get(key) ?? (Legacy.TryGetValue(key, out v) ? v : null); }
+    public static string Raw(string key) { return Get(key); }
 
     // From the in-game options: changes the value now (settings read every frame, like the zoom limits, follow at once)
     // and in the file.

@@ -22,7 +22,7 @@ namespace UnderRailWorks
     // Works' own settings (UnderRailWorks.ini), read by key.
     public static class WorksSettings
     {
-        // A value from UnderRailWorks.ini (or, for keys that moved, the old UnderrailFix.ini); null if unset.
+        // A value from UnderRailWorks.ini (config\UnderRailWorks.ini in Works' folder) by key; null if unset.
         public static string Get(string key) { return FixSettings.Raw(key); }
     }
 }
