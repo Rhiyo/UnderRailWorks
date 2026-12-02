@@ -107,5 +107,7 @@ exact `gh release create ...` to run again. The notes stay in `dist/release/Unde
 `.github/workflows/virustotal.yml` scans every published Works release (the zip and the start files, launcher,
 patcher and Steam helper inside it), appends the report links to the release notes and updates the README's two
 badges (latest release, latest dev build; JSON on the `badges` branch). It needs GitHub Actions switched on when the
-release is published and the repository secret `VIRUS_TOTAL_API_KEY`. It re-checks weekly; run it by hand from the
+release is published and the repository secret `VIRUS_TOTAL_API_KEY`. Actions stay off otherwise: run the release
+through `tools/actions.sh with ./release.sh ...`, which switches them on, waits for the runs the release started
+(VirusTotal, docs) and switches them off again; `tools/actions.sh run docs.yml` does the same for one workflow. It re-checks weekly; run it by hand from the
 Actions tab for a given tag.
