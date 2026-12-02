@@ -1,0 +1,135 @@
+# Scans each Works release with VirusTotal when it is published: the release zip and the programs inside it that
+# antivirus software looks at most (the start files, the launcher, the patcher, the Steam helper). Appends the report
+# links to the release's notes and updates the README's badges (two JSON files on the `badges` branch, read by
+# shields.io: one for the latest release, one for the latest dev build). Mod releases (tags like WallVision-v1.0.0)
+# are skipped. Also runs by hand (Actions -> VirusTotal -> Run workflow) for a given tag, and weekly re-checks the
+# latest release and dev build, since engines change their verdicts over time.
+#
+# Needs: the repository secret VIRUS_TOTAL_API_KEY (a free VirusTotal account's API key: 4 requests a minute).
+name: VirusTotal
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to scan (e.g. v0.0.1 or v0.0.1-dev.1); empty: the latest release and dev build"
+        required: false
+  schedule:
+    - cron: "17 3 * * 1"      # Mondays: re-check the latest release and dev build
+
+permissions:
+  contents: write             # edit release notes, push the badges branch
+
+concurrency:
+  group: virustotal
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VT_API_KEY: ${{ secrets.VIRUS_TOTAL_API_KEY }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Pick the releases to scan
+        id: pick
+        run: |
+          set -euo pipefail
+          tags=""
+          if [ "${{ github.event_name }}" = release ]; then
+            tags="${{ github.event.release.tag_name }}"
+          elif [ -n "${{ github.event.inputs.tag }}" ]; then
+            tags="${{ github.event.inputs.tag }}"
+          else
+            # the latest Works release and the latest Works dev build (pre-release), by publish date
+            gh api "repos/$REPO/releases?per_page=100" > releases.json
+            rel=$(jq -r '[.[] | select(.tag_name|test("^v[0-9]")) | select(.prerelease|not)][0].tag_name // empty' releases.json)
+            dev=$(jq -r '[.[] | select(.tag_name|test("^v[0-9]")) | select(.prerelease)][0].tag_name // empty' releases.json)
+            tags="$rel $dev"
+          fi
+          works=""
+          for t in $tags; do [[ "$t" =~ ^v[0-9] ]] && works="$works $t"; done
+          echo "tags=${works# }" >> "$GITHUB_OUTPUT"
+          echo "Scanning: ${works:-nothing (not a Works release)}"
+
+      - name: Scan with VirusTotal
+        if: steps.pick.outputs.tags != ''
+        run: |
+          set -euo pipefail
+          [ -n "$VT_API_KEY" ] || { echo "::error::the secret VIRUS_TOTAL_API_KEY is not set"; exit 1; }
+          mkdir -p out
+          # One VirusTotal API call; the free tier allows 4 a minute, so every call waits its turn.
+          vt() { sleep 16; curl -sS --fail-with-body -H "x-apikey: $VT_API_KEY" "$@"; }
+          scan_file() {   # file -> prints "malicious engines sha256"
+            local f="$1" sha; sha=$(sha256sum "$f" | cut -d' ' -f1)
+            # Already known to VirusTotal (same bytes)? Re-analyse it; else upload it.
+            if vt -o known.json "https://www.virustotal.com/api/v3/files/$sha" 2>/dev/null; then
+              vt -X POST -o an.json "https://www.virustotal.com/api/v3/files/$sha/analyse" || true
+            else
+              if [ "$(stat -c %s "$f")" -gt 33554432 ]; then
+                url=$(vt "https://www.virustotal.com/api/v3/files/upload_url" | jq -r .data)
+                vt -o an.json -F "file=@$f" "$url"
+              else
+                vt -o an.json -F "file=@$f" "https://www.virustotal.com/api/v3/files"
+              fi
+            fi
+            local id; id=$(jq -r '.data.id // empty' an.json 2>/dev/null || true)
+            # Wait for the analysis (up to ~15 minutes), then read the file's latest verdicts.
+            for i in $(seq 1 50); do
+              [ -z "$id" ] && break
+              st=$(vt "https://www.virustotal.com/api/v3/analyses/$id" | jq -r .data.attributes.status)
+              [ "$st" = completed ] && break
+            done
+            vt -o rep.json "https://www.virustotal.com/api/v3/files/$sha"
+            local mal eng
+            mal=$(jq '.data.attributes.last_analysis_stats | (.malicious + .suspicious)' rep.json)
+            eng=$(jq '.data.attributes.last_analysis_stats | (.malicious + .suspicious + .undetected + .harmless)' rep.json)
+            echo "$mal $eng $sha"
+          }
+          for tag in ${{ steps.pick.outputs.tags }}; do
+            pre=$(gh release view "$tag" -R "$REPO" --json isPrerelease -q .isPrerelease)
+            rm -rf dl && mkdir dl
+            gh release download "$tag" -R "$REPO" -p 'UnderRailWorks-*.zip' -D dl
+            zip=$(ls dl/*.zip | head -1)
+            mkdir dl/x && unzip -q "$zip" -d dl/x
+            files=("$zip")
+            for n in mscoree.dll UnderRailWorks.Start.dll UnderRailLauncher.exe UnderRailWorks-Patcher.exe UnderrailSteamHost.exe; do
+              f=$(find dl/x -name "$n" -type f | head -1); [ -n "$f" ] && files+=("$f")
+            done
+            worst=0; engines=0; lines=""
+            for f in "${files[@]}"; do
+              read -r mal eng sha < <(scan_file "$f")
+              [ "$mal" -gt "$worst" ] && worst=$mal
+              [ "$eng" -gt "$engines" ] && engines=$eng
+              lines="$lines- [\`$(basename "$f")\`](https://www.virustotal.com/gui/file/$sha): $mal / $eng engines flag it"$'\n'
+            done
+            color=brightgreen; [ "$worst" -gt 0 ] && color=orange; [ "$worst" -gt 3 ] && color=red
+            kind=release; label="VirusTotal (release)"
+            [ "$pre" = true ] && { kind=dev; label="VirusTotal (dev build)"; }
+            msg="$tag: $worst/$engines"
+            jq -n --arg l "$label" --arg m "$msg" --arg c "$color" \
+              '{schemaVersion:1,label:$l,message:$m,color:$c,namedLogo:"virustotal"}' > "out/virustotal-$kind.json"
+            # The report links in the release notes (replacing an earlier scan's section).
+            gh release view "$tag" -R "$REPO" --json body -q .body | sed '/^### VirusTotal/,$d' > notes.md
+            printf '%s\n\n### VirusTotal\n\nScanned %s UTC (the files flagged by the most engines decide the badge):\n\n%s' \
+              "$(cat notes.md)" "$(date -u '+%Y-%m-%d %H:%M')" "$lines" > notes.md
+            gh release edit "$tag" -R "$REPO" --notes-file notes.md
+            echo "$tag ($kind): worst $worst of $engines engines"
+          done
+
+      - name: Update the badges branch
+        if: steps.pick.outputs.tags != ''
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone -q --depth 1 --branch badges "https://x-access-token:${GH_TOKEN}@github.com/$REPO.git" badges \
+            || { git init -q badges && git -C badges checkout -q --orphan badges \
+                 && git -C badges remote add origin "https://x-access-token:${GH_TOKEN}@github.com/$REPO.git"; }
+          cp out/*.json badges/
+          cd badges
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "VirusTotal badges"; git push -q origin badges; }

@@ -101,3 +101,11 @@ exact `gh release create ...` to run again. The notes stay in `dist/release/Unde
 - Install the released build into the Steam game (the `works-install` skill) and check the main menu shows the version.
 - Tell the owner the release URL, what the gate ran (pass counts), and which manual checks are still open.
 - Thunderstore upload (tools/thunderstore/package.sh) and announcements are the owner's steps.
+
+## VirusTotal
+
+`.github/workflows/virustotal.yml` scans every published Works release (the zip and the start files, launcher,
+patcher and Steam helper inside it), appends the report links to the release notes and updates the README's two
+badges (latest release, latest dev build; JSON on the `badges` branch). It needs GitHub Actions switched on when the
+release is published and the repository secret `VIRUS_TOTAL_API_KEY`. It re-checks weekly; run it by hand from the
+Actions tab for a given tag.

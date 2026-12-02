@@ -1,5 +1,10 @@
 <p align="center"><img src="assets/logo/social-preview.png" alt="UnderRailWorks: mod framework and engine fixes for UnderRail"></p>
 
+<p align="center">
+<a href="https://github.com/Rhiyo/UnderRailWorks/releases/latest"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRhiyo%2FUnderRailWorks%2Fbadges%2Fvirustotal-release.json" alt="VirusTotal scan of the latest release"></a>
+<a href="https://github.com/Rhiyo/UnderRailWorks/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRhiyo%2FUnderRailWorks%2Fbadges%2Fvirustotal-dev.json" alt="VirusTotal scan of the latest dev build"></a>
+</p>
+
 UnderRailWorks is a mod loader and engine upgrade for [UnderRail](https://store.steampowered.com/app/250520/UnderRail/).
 It runs the game as a modern 64-bit program, fixes how it looks on today's screens, and lets you install, switch and
 configure mods from the main menu.
