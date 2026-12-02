@@ -20,7 +20,7 @@ Linux (Windows builds aren't set up). You need:
 
 - **UnderRail itself** (Steam; GOG untested for building): Works compiles against your copy of the game's
   `underrail.exe` (`GAME`, by default `~/.local/share/Steam/steamapps/common/Underrail`; set it in `.env`, below).
-- **Mono** (`mono`, `mcs`, `mkbundle`; Arch: `mono`). (Mono.Cecil is fetched by the build: the official NuGet build,
+- **Mono** (`mono`, `mcs`; Arch: `mono`). (Mono.Cecil is fetched by the build: the official NuGet build,
   not your distribution's, which fails on Windows.)
 - **The .NET 10 SDK** (`DOTNET=...` if it isn't at `~/.dotnet10/dotnet`).
 - **MinGW** (`i686-w64-mingw32-gcc`, `x86_64-w64-mingw32-gcc`) and **Python 3**.
@@ -38,8 +38,8 @@ Then `./build.sh`. It fetches FNA, Harmony and NVorbis once (hash-checked), buil
 (what goes into the game folder), the shipped mods into `dist/mods`, and the examples and test mods into `build/Mods`.
 It also runs the unit tests and the API checks, and regenerates the API reference. It must finish with no new
 warnings. To try your build, copy `dist/UnderRailWorks/.` into a copy of the game folder (not your only one), or run
-`./build.sh install`, which installs it into `GAME` with the patcher (the game must be closed) and copies the shipped
-mods into its `Mods` folder.
+`./build.sh install`, which copies it into `GAME` as a player installs it (`tools/install.sh`; the game must be closed)
+and the shipped mods into its `Mods` folder.
 
 One mod on its own (Linux): `tools/build-mod.sh <mod folder> [--zip] [--out <dir>]` builds an `examples/` or `mods/` folder (or any
 folder with a `mod.json`) against the built Works into `<dir>/<id>/`, and with `--zip` into a zip to extract into the Mods folder
@@ -89,7 +89,7 @@ and your pull request says which you ran.
   (it reads the diff and needs no game; a changed Harmony patch brings in `passthrough.sh`), not the whole suite.
 - A change to the public API: also `tools/smoketest/examples.sh --since <branch point>`, which loads every example and
   shipped mod against your build and plays the features of those that use what you changed.
-- A change to what runs on .NET Framework (the start files, the Windows patcher, the Steam helper):
+- A change to what runs on .NET Framework (the start files, the Steam helper):
   `tools/smoketest/msnet.sh` checks it on Microsoft's own .NET Framework 4.8 and XNA 4.0 in a Wine prefix
   (`msnet.sh --setup` builds that prefix once, about 2 GB).
 - Something new or a bug fixed: add a test (a `wt.*` command in `tools/testmods/WorksTest` and a check in a smoke

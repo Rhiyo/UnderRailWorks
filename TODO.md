@@ -46,12 +46,11 @@ Each needs a decision or a test in game.
 - [ ] **Real Windows**: .NET 10 on Windows itself writing saves, the stock game on Windows loading them. Measured
   so far in a Wine prefix with Microsoft's .NET Framework 4.8 and XNA 4.0, not on Windows
   (tools/smoketest/msnet.sh, in the release gate): the start through underrail.exe.config +
-  UnderRailWorks.Start.dll, the Windows patcher (install, re-run, uninstall; the same patched game as the Linux
-  patcher's), the Steam helper answering, saves and config.dat Works wrote loading in the stock loader and the stock
+  UnderRailWorks.Start.dll, the Steam helper answering, saves and config.dat Works wrote loading in the stock loader and the stock
   game (a changed key binding kept), the unsupported-version fallback. Still only real Windows can show: whether
   Windows ignores the game folder's mscoree.dll, SmartScreen/Defender on the downloaded zip, Steam's Stop and
   overlay, real GPU drivers and display scaling (`DpiAware=0` with the launcher's manifest: the game's thread made
-  unaware, never run on Windows), the bundled .NET 10 on Windows, Program Files permissions, the patcher's and
+  unaware, never run on Windows), the bundled .NET 10 on Windows, Program Files permissions, the launcher's and
   helper's manifests against UAC.
 - [ ] **Sprite Target Mask stays off in existing players' config.dat** (Works only turns it on in a new config): the
   readback path on native D3D11 is unmeasured (needs real Windows).
@@ -63,8 +62,8 @@ Each needs a decision or a test in game.
   the tester's real Steam profile), GOG Galaxy, clipboard, the dev console. Long sessions: a 20-minute soak (19 zone
   loads) plateaued, no errors.
 - [ ] Performance: frame times on .NET 10 against Wine Mono in the same scenes.
-- [ ] Testing gaps from 1.x: real Windows, GOG, the expansions, portrait screens, older Linux distros (the Linux
-  patcher's glibc), `DpiAware` on Windows, the Frame rate cap in game.
+- [ ] Testing gaps: real Windows, GOG, the expansions, portrait screens, `DpiAware` on Windows, the Frame rate cap in
+  game.
 
 ## Works
 

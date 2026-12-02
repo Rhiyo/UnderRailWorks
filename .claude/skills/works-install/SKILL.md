@@ -34,28 +34,28 @@ cache in it, so copying it over an install keeps all of the developer's state.
    process whose prefix is the game's, `$REAL_PFX`, i.e. `steamapps/compatdata/250520`, or one in another copy of
    theirs), don't install: say so and do it later. Test runs (prefixes under `$CACHE/runs/`, default
    `~/.cache/underrail-test/runs/`) are not the developer's game, but never install into a copy a run is using.
-   `./build.sh install` refuses while any `underrail.exe` runs, test runs included: use the patcher directly (step 3)
-   then, or wait.
+   `./build.sh install` and `tools/install.sh` refuse while any UnderRail process runs, test runs included: wait.
 2. **Build** (if not already, with the tests that cover the change passed): `nice -n 19 ./build.sh`.
 3. **Works into Steam**: `./build.sh install` does build + install in one go (into `GAME` from `.env`, default
    `~/.local/share/Steam/steamapps/common/Underrail`); with a fresh build already there:
    ```bash
-   . tools/env.sh                                                          # GAME from .env, or the default
-   dist/UnderRailWorks/UnderRailWorks/underrailworks-patcher "$GAME"       # Windows: UnderRailWorks-Patcher.exe
+   tools/install.sh                  # into GAME; tools/install.sh <game folder> for another copy
    ```
-   The patcher copies the start files and the `UnderRailWorks` folder in (over what's there, nothing of the developer's
-   removed) and builds the patched game now (the launcher would at the next start).
+   It copies the start files and the `UnderRailWorks` folder in as a player does (over what's there, nothing of the
+   developer's removed; files earlier dev builds shipped and this one doesn't, the patcher program and `linux/`, are
+   removed) and the shipped mods into `Mods`. The launcher builds the patched game at the next start. There is no
+   installer program: Works is installed by copying files.
 4. **The mods**, copied **over** their installed folders, never deleting or replacing a folder:
    ```bash
-   mkdir -p "$GAME/Mods"; cp -r dist/mods/. "$GAME/Mods/"                 # the shipped mods (as build.sh install)
+   mkdir -p "$GAME/Mods"; cp -r dist/mods/. "$GAME/Mods/"                 # the shipped mods (tools/install.sh does this)
    cp -r build/Mods/<Example>/. "$GAME/Mods/<Example>/"                   # an example the work was about
    ```
    Examples only when the work was about them or the developer has them installed (check `ls "$GAME/Mods"`; e.g.
    Noisemaker); never test mods (tools/testmods: WorksTest, probes).
-5. **Another game copy** the developer keeps, if any: the same with `GAME=<that copy's folder>`. It has its own
+5. **Another game copy** the developer keeps, if any: `tools/install.sh <that copy's folder>`. It has its own
    `config\` (Works' `UnderRailWorks.ini` and the mods') and `Mods\mods.ini`: keep them as they are.
 6. **Check**: `md5sum dist/UnderRailWorks/UnderRailWorks/UnderRailWorks.dll "$GAME/UnderRailWorks/UnderRailWorks.dll"`
-   match; the patcher's last line says installed; the three start files are beside `underrail.exe`.
+   match (install.sh checks it too and says what it installed); the three start files are beside `underrail.exe`.
 
 ## Never
 
@@ -66,10 +66,10 @@ cache in it, so copying it over an install keeps all of the developer's state.
   `underrail.exe` (Steam's file check and the stock game must see the original).
 - Never install an experiment (a worktree's build, a debugging build) into the Steam game: make a test copy for that
   (`tools/smoketest/gamecopy.sh`, the run-underrail skill).
-- Never run the patcher's `--uninstall` on the developer's game unless asked.
+- Never uninstall Works from the developer's game unless asked.
 
 ## Undo
 
 The previous build is whatever the last commit's build was: check it out (a worktree), build, install the same way.
-The patcher's `--uninstall` removes the start files and the `UnderRailWorks` folder (with Works' and the mods'
-settings): only on the developer's request.
+Uninstalling is deleting the three start files and the `UnderRailWorks` folder (with Works' and the mods' settings in
+`config\`): only on the developer's request.

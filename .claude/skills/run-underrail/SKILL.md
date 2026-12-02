@@ -304,21 +304,18 @@ The default test copy is whatever the Steam folder holds at `setup.sh` time. Che
 Works is installed by the **Mod Installation Method** (docs/internal/install-method.md): `underrail.exe` stays stock, the three start files
 (`underrail.exe.config`, `UnderRailWorks.Start.dll`, `mscoree.dll`) sit next to it and start the launcher, which
 builds the patched game into `UnderRailWorks/UnderRailWorks.cache`; everything else of Works' (and its ini, logs and the
-mods' settings in `config/`) is in the `UnderRailWorks` folder. An `underrail.exe.backup` means an older install
-(UnderRailFixes 1.x, or an early Works that patched `underrail.exe` in place) that the patcher hasn't switched yet.
-The player or Steam may have changed it since. For
+mods' settings in `config/`) is in the `UnderRailWorks` folder. The player or Steam may have changed it since. For
 anything else, make your own folder and pass `TEST_GAME=<folder>` to **every** script call (the game is found by
 its run's prefix, so any folder name works):
 
 - **Stock game** (e.g. "is this a mod bug or the game's?"): `stockcopy <folder>` from `tools/smoketest/gamecopy.sh`
   (sourced) does the steps below, then symlink `data`. By hand: copy the Steam folder's files except `data`, which
   you symlink. **Leave out the start files and the `UnderRailWorks` folder** (`mscoree.dll` alone would start Works,
-  or show "isn't installed" without the launcher) and Works' own files. If there are `.backup` files, put them back
-  over `underrail.exe` and the `sfmlnet-*.dll`s. Check the exe's MD5 against the stock one in
+  or show "isn't installed" without the launcher) and Works' own files. Check the exe's MD5 against the stock one in
   docs/internal/game-internals.md. Stock under Proton runs on Wine Mono's own 32-bit FNA/FNA3D, not Works'.
 - **Your own build** (e.g. from a worktree): `tools/smoketest/gamecopy.sh` makes one (source it as smoke.sh does,
-  with `GAME`/`DIST`/`MODS` set; `gamecopy <folder>`: a stock copy, `dist/` copied in, the patcher run to build the
-  cache now; `NOPATCHER=1` copies only, as a player installs). Never `./build.sh install` for an experiment:
+  with `GAME`/`DIST`/`MODS` set; `gamecopy <folder>`: a stock copy and `dist/` copied in, as a player installs; the
+  launcher builds the patched game at the first start). Never `./build.sh install` for an experiment:
   that installs into the player's Steam copy.
 - **Swapping a native** (e.g. a patched or tracing `FNA3D.dll` in a 64-bit copy's `x64/`): back up the original
   first and put it back when done.

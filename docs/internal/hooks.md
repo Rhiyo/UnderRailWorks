@@ -31,7 +31,7 @@ JIT", below), and moved.
 The engine fixes' Harmony hooks (`EngineFixHooks`, made in `FixStartup.Run` before the mods, in this order: resolution,
 dropdowns, interface scale and zoom, world drawing, Options tab, save screenshots; each group all or nothing: a failed
 patch takes its group's others off and that fix is off, the player told on the main menu). Each transpiler checks the
-count the patcher's `Expect` checked; `tools/smoketest/passthrough-patches.txt` lists them. Equivalence with the Cecil
+count the patching's `Expect` checked; `tools/smoketest/passthrough-patches.txt` lists them. Equivalence with the Cecil
 hooks they replaced was proven by comparing the transpiled IL of every method with the Cecil-patched
 game's, instruction by instruction (identical for all 19 of the first move and all 19 of the second).
 

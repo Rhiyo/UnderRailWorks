@@ -38,10 +38,6 @@ configure mods from the main menu.
    the three files `underrail.exe.config`, `UnderRailWorks.Start.dll` and `mscoree.dll`.
 4. Start the game as usual. The main menu now has a **Mods** button.
 
-Coming from UnderRailFixes 1.x? After copying the files in, run
-`UnderRailWorks\UnderRailWorks-Patcher.exe` (Linux: `UnderRailWorks/underrailworks-patcher`) once to restore the
-original `underrail.exe`.
-
 ## Mods
 
 ### Installing a mod

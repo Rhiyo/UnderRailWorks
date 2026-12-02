@@ -84,11 +84,12 @@ src/Runtime/                  UnderRailWorks.dll: engine fixes, mod loader, the 
                               Works' plumbing (UnderRailWorks.Internal) and the game-facing hooks
 src/Start/                    the start files: underrail.exe.config + UnderRailWorks.Start.dll (Windows), mscoree.c (Wine)
 src/Launcher/                 UnderRailLauncher (.NET 10): builds the patched game into UnderRailWorks.cache, runs it
-src/Installer/                the Cecil patching (Installer.cs: hooks, Expect counts), stock tokens, mods' patchers;
-                              also the patcher program (cleanup of older installs, --uninstall)
+src/Installer/                UnderRailWorks.Patching.dll, the Cecil patching the launcher loads (Installer.cs: hooks,
+                              Expect counts), stock tokens, mods' patchers (a library: no installer program)
 src/SteamHost/                UnderrailSteamHost.exe, the 32-bit helper for Steam and GOG Galaxy calls
-src/Build/                    build helpers: Retarget (build/ref/underrail.exe on our FNA), GameVersion, ListHooks, CheckTokens
-src/Bundle/, src/Release/     the Linux patcher's mono.config; licence texts shipped in the release
+src/Build/                    build helpers: Retarget (build/ref/underrail.exe on our FNA), GameVersion, ListHooks, CheckTokens,
+                              EnsureCache (the patched game without a game start, for the checks)
+src/Release/                  licence texts shipped in the release, Win32 resources
 mods/                         released mods (each: mod.json, code, NOTES.md); Coop is in development
 examples/                     example mods (code to learn from; built into build/Mods for tests, not released)
 sdk/                          UnderRailWorks.Mod.targets (shipped in Works' sdk\, imported by every mod's project) +
@@ -100,6 +101,7 @@ tests/Works.Tests/            unit tests (xunit) of Works' pure logic; build.sh 
 tools/smoketest/              in-game tests (one script per area; README.md has the table)
 tools/testmods/               test mods: WorksTest (the wt.* console commands the scripts drive), loader probes
 tools/check-release.sh        install/patch checks on a copy of the game folder (no game started)
+tools/install.sh              the developer's install into their game (copies a build in, as a player does; not shipped)
 tools/savecheck/              saves written by the build loaded by the stock game (check-saves.sh)
 tools/apidoc/, tools/apicheck/  the API rules check + docs/API.md; the stable-API check and test coverage
 tools/cookbook/, tools/site/  the cookbook (compiled every build); the site's hooks and areas.txt (the API's map)
@@ -113,7 +115,7 @@ lib/, build/, dist/           fetched libraries and build output (not committed)
 ## Building
 
 Linux. Needs the game (a Steam copy of UnderRail: the build compiles against its `underrail.exe`), Mono (`mono`,
-`mcs`, `mkbundle`), the .NET 10 SDK (`DOTNET`, default `~/.dotnet10/dotnet`), MinGW
+`mcs`), the .NET 10 SDK (`DOTNET`, default `~/.dotnet10/dotnet`), MinGW
 (`i686-w64-mingw32-gcc` for the start file, `x86_64-w64-mingw32-gcc` for a test mod), Python 3 and the .NET Framework
 4.8 reference assemblies (Mono's `4.8-api`, `NETFX_API`). Machine paths
 come from a gitignored `.env` (`.env.example` lists them and their defaults), read by `tools/env.sh`, which every
@@ -124,8 +126,8 @@ fetched once into `lib/` (hash-checked).
   release zip's layout), the released mods into `dist/mods/<name>`, examples and test mods into `build/Mods`; runs the
   unit tests, the API checks (rules, stable API, coverage in `build/api-coverage.txt`) and the SDK test; regenerates
   `docs/API.md`, `Console.md`, `Cookbook.md`. It must pass with no new warnings.
-- `./build.sh install`: the same, then into the game at `GAME` with the patcher, and the shipped mods into its `Mods`
-  (the `works-install` skill).
+- `./build.sh install`: the same, then copied into the game at `GAME` with the shipped mods into its `Mods`
+  (`tools/install.sh`; the `works-install` skill).
 - Docs site: `mkdocs build --strict` with `tools/site/requirements.txt` (mkdocs.yml has the command).
 
 ## Tests

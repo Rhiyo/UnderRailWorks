@@ -39,7 +39,7 @@ closed. Anything failing stops them before anything is pushed. Mod-Thunderstore 
 6. **Manual checks** (no script can do these; the owner or a tester, recorded in the notes or TODO.md):
    - **one launch from Steam itself** (inside Steam's Linux runtime container: test runs don't use it, and it has
      broken Works before: docs/internal/traps.md), to the main menu and into a game;
-   - **a real Windows install** (the gate's msnet.sh runs the Windows start route, the patcher and the saves on
+   - **a real Windows install** (the gate's msnet.sh runs the Windows start route, the Steam helper and the saves on
      Microsoft's .NET Framework inside Wine; what only a Windows PC shows: docs/internal/portability.md, "Testing");
    - **one mod-manager install** (r2modman or Gale with the `underrailworks` loader; tools/thunderstore/README.md).
 7. Steam running when the gate will run steam.sh, the one test that connects to Steam (`affected.sh --release`
@@ -105,7 +105,7 @@ exact `gh release create ...` to run again. The notes stay in `dist/release/Unde
 ## VirusTotal
 
 `.github/workflows/virustotal.yml` scans every published Works release (the zip and the start files, launcher,
-patcher and Steam helper inside it), appends the report links to the release notes and updates the README's two
+patching library and Steam helper inside it), appends the report links to the release notes and updates the README's two
 badges (latest release, latest dev build; JSON on the `badges` branch). It needs GitHub Actions switched on when the
 release is published and the repository secret `VIRUS_TOTAL_API_KEY`. Actions stay off otherwise: run the release
 through `tools/actions.sh with ./release.sh ...`, which switches them on, waits for the runs the release started

@@ -81,8 +81,7 @@ capture worked. What has to change:
 
 - **The entry point, and no `underrail.exe.config`.** Works runs the game on .NET 10, which doesn't read that file, and
   Works uses `underrail.exe.config` itself: it's one of its start files on Windows. A mod's zip that brings its own
-  replaces Works' (Works then doesn't start on Windows; Works' patcher, run again, keeps the mod's copy aside and puts
-  Works' back). So the mod needs a `mod.json` in `Mods/YourMod/` naming your existing
+  replaces Works' (Works then doesn't start on Windows: copy Works' `underrail.exe.config` back from its download). So the mod needs a `mod.json` in `Mods/YourMod/` naming your existing
   bootstrap as its `"entry": "Namespace.Type.Method"` (a public static method taking nothing, a `Harmony`, a string,
   or a `WorksMod`: the mod's handle, for Works' API that takes a mod, such as `EscapeMenu.AddModAction(mod, ...)`,
   settings and keybinds; [mod.json](ModJson.md)), or a public class with `public static void OnLoad(HarmonyLib.Harmony

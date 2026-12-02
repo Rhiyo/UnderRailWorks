@@ -8,7 +8,7 @@ Licensed with the repository (MIT, LICENSE).
 | `make-logo.py` | draws `logo.svg` and `logo-small.svg`: a gear ring with a railway track bent into a W (Python 3, no packages) | run it after changing the shape |
 | `logo.svg` | the logo, the source of everything else | the docs site (a copy: `docs/assets/logo.svg`) |
 | `logo-small.svg` | the same without the sleepers and with thicker rails, for 32 px and smaller | the 16 and 32 px pictures in `logo.ico` |
-| `logo.ico` | 16, 32, 48, 64, 128, 256 px | the icon of Works' own programs (the launcher: `src/Launcher/UnderRailLauncher.csproj`; the patcher and the Steam helper: `src/Release/program.rc`); the docs site's favicon (a copy: `docs/assets/favicon.ico`) |
+| `logo.ico` | 16, 32, 48, 64, 128, 256 px | the icon of Works' own programs (the launcher: `src/Launcher/UnderRailLauncher.csproj`; the Steam helper: `src/Release/program.rc`); the docs site's favicon (a copy: `docs/assets/favicon.ico`) |
 | `logo-256.png` | 256 x 256 | the UnderRailWorks package's icon on Thunderstore (`tools/thunderstore/package.sh`); shipped as `UnderRailWorks\logo.png` (build.sh), the logo the Mods screen shows for a mod without one of its own |
 | `logo-512.png` | 512 x 512 | wherever a site asks for a larger picture |
 | `social-preview.png` | 1280 x 640 | the top of README.md; GitHub's social preview (set by the maintainer in the repository's settings) |

@@ -80,14 +80,14 @@ Only inside `release.sh` (the `works-release` skill). Scoped, not the whole suit
 
 | Part | Why it always runs |
 |---|---|
-| `tools/check-release.sh` (no game) | install, game update, older installs, uninstall byte for byte: the release zip itself |
+| `tools/check-release.sh` (no game) | copy install, first cache build, game update, uninstall by deleting, byte for byte: the release zip itself |
 | `tools/savecheck/check-saves.sh --play` | every save the build writes loads in the stock game (hard rule 2): any code can change what a save holds |
 | `smoke.sh` | the API areas mods use most, every example and test mod loading, save data through a save and load; the fallback for anything unmapped |
 | `examples.sh` | every example and released mod against this build: loaded with no error or refusal and what its main feature hangs on registered; the feature itself played (a log line or console result each) only for the mods that use an API member changed since the last release tag (`--since <ref>`; `build/example-use.txt` has each mod's members), whose own files changed, or all when the test changed; it prints which and why. Mod authors try dev builds against the examples, so dev builds run it too |
 | `drawing.sh` | Wall Vision's own test: a released mod (also at 3840x2160, UI 200%) |
-| `nomods.sh` | the release zip as a new player installs it: copied, no patcher, no mods; the first start builds the cache |
+| `nomods.sh` | the release zip as a new player installs it: copied, no mods; the first start builds the cache |
 | `passthrough.sh` | with no mods the game computes what the stock game does (API-RULES.md "Before a release"); Harmony patches live in many files |
-| `msnet.sh` | what Windows runs on .NET Framework (the start file, the patcher with Mono.Cecil, the Steam helper) and the saves Works writes, on Microsoft's own .NET Framework and XNA in a Wine prefix: every other test runs them on Wine Mono, which is more lenient and never reads `underrail.exe.config` (docs/internal/portability.md). Needs its prefix (`msnet.sh --setup`, once): without it a release stops (exit 3, with how to make it) |
+| `msnet.sh` | what Windows runs on .NET Framework (the start file, the Steam helper) and the saves Works writes, on Microsoft's own .NET Framework and XNA in a Wine prefix: every other test runs them on Wine Mono, which is more lenient and never reads `underrail.exe.config` (docs/internal/portability.md). Needs its prefix (`msnet.sh --setup`, once): without it a release stops (exit 3, with how to make it) |
 | + `affected.sh --release` | the scripts what was committed since the last release tag needs |
 
 Not in the core, because `affected.sh` names them when their area changed: `vanilla.sh`/`profile.sh` (src/Start,
@@ -164,8 +164,8 @@ A script per area (`tools/smoketest/<area>.sh`); copy the shape of `hooks.sh` or
 - `WORK="${WORK:-$HOME/.cache/underrail-test/<area>}"` (the scripts' convention) and `export TEST_GAME="$WORK/game" RUN=<area>`: **the run name,
   the work folder and any port must be unique** across all scripts (`grep -h "RUN=\|PORT=" tools/smoketest/*.sh`).
 - `. "$HERE/gamecopy.sh"`, then `timeout 60 "$SKILL/stop.sh"` (your own leftover run) and `gamecopy "$TEST_GAME"`: a
-  copy of the stock game with `data` linked, this build installed (the patcher builds the cache; `NOPATCHER=1` installs
-  by copying only, as a player does), the released mods plus WorksTest, `Log=debug`. Only those mods: `EXTRA_MODS="A B"`
+  copy of the stock game with `data` linked, this build installed by copying, as a player does (the launcher builds the
+  cache at the first start), the released mods plus WorksTest, `Log=debug`. Only those mods: `EXTRA_MODS="A B"`
   adds a few from build/Mods when the test is about them, `MODSET=all` every example (smoke.sh, drawing.sh only): an
   unrelated mod in a run changes what the game does.
 - Drive it with **WorksTest** (tools/testmods/WorksTest, never shipped): it runs console lines from
@@ -213,9 +213,9 @@ Why some checks exist at all (Wine Mono is more lenient than Windows; the build 
 the players'): docs/internal/portability.md. A new shipped file or dependency gets its check there and in
 check-release.sh.
 
-- `tools/check-release.sh`: install, re-run, a game update, older installs, uninstall byte for byte on a temporary
-  copy; the hooks list (`EXPECTED`, update it when a Cecil hook is added or removed: docs/internal/hooks.md), stock
-  tokens, no AVX in the bundled Mono, the Windows patcher's result.
+- `tools/check-release.sh`: a copy install, the cache built as the launcher builds it, built again, a game update,
+  uninstall by deleting (byte for byte) on a temporary copy; the hooks list (`EXPECTED`, update it when a Cecil hook is
+  added or removed: docs/internal/hooks.md), stock tokens, RefCheck, manifests, no build paths.
 - `tools/savecheck/check-saves.sh [--play] [--only NAME]` (Linux only, runs under Proton; `--play` starts games):
   saves the build writes, loaded by the stock game's loader. No Windows equivalent yet: load a save made with the
   build in the unmodded game by hand.

@@ -30,24 +30,17 @@ Add to it when something costs time.
 
 ## Patching and building
 
-- Cecil drops IMAGE_FILE_LARGE_ADDRESS_AWARE; the patcher copies the original COFF characteristics.
+- Cecil drops IMAGE_FILE_LARGE_ADDRESS_AWARE; the patching copies the original COFF characteristics.
 - An exe-loading launcher must not touch game types before loading the patched copy (the stock exe would load).
-- **The Linux patcher must bundle a baseline x86-64 Mono runtime, not the build machine's**: the build machine's mono
-  was a distribution's x86-64-v4 build, and bundling it shipped AVX-512 in UnderRailFixes v1.0.0-1.0.6 (crashed on Zen 3 and most
-  CPUs). build.sh bundles `lib/mono-generic`: `mono-sgen` + `libmono-native.so` from the Mono project's Ubuntu 20.04
-  packages (6.12.0.200, hash-pinned; baseline x86-64 and glibc 2.29, where Arch's packages need 2.38), with the class
-  libraries from the local Mono (`mkbundle --simple --runtime ... --i18n none -L /usr/lib/mono/4.5 -L .../Facades`).
-  check-release.sh fails on any ymm/zmm instruction. Shipped natives otherwise: FNA3D/FAudio have no AVX, SDL3 has
-  AVX2 paths behind its own CPU detection; all .NET code is JIT-compiled on the player's CPU.
-- `mkbundle --simple` can't load embedded native libraries: `libmono-native.so` ships next to the binary, with a
-  wrapper script setting `LD_LIBRARY_PATH` and `src/Bundle/mono.config` mapping `System.Native`. The wrapper also sets
-  `TERM=dumb` (Mono 6.12 crashes on newer terminfo files, mono/mono#21862).
+- **Never ship a runtime built for the build machine's CPU**: UnderRailFixes' Linux patcher bundled the build machine's
+  Mono, a distribution's x86-64-v4 build, and shipped AVX-512 in v1.0.0-1.0.6 (crashed on Zen 3 and most CPUs).
+  Works ships no native runtime of its own build (its Linux patcher bundle is gone: DECISIONS.md). Shipped natives:
+  FNA3D/FAudio have no AVX, SDL3 has AVX2 paths behind its own CPU detection; all .NET code is JIT-compiled on the
+  player's CPU.
 - **Arch's Mono `mcs` puts some types in mscorlib that .NET Framework keeps elsewhere** (`Queue<T>` is in System.dll).
   FNA built with plain `mcs` failed on Wine Mono (TypeLoadException); `fetch-fna.sh` builds it against
   `/usr/lib/mono/4.8-api`, and so does build.sh for the Steam helper (built against Mono's, it died loading GalaxyRunner
   under Wine Mono). Check new .NET Framework code with a reference-mscorlib diff if in doubt.
-- Cecil can't rewrite an assembly inside the bundled Linux patcher when that needs resolving mscorlib (e.g. enum
-  constants): it has no mscorlib on disk. Do such rewrites at build time (as src/Build/Retarget.cs does).
 
 ## Running and testing
 

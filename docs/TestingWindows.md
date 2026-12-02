@@ -68,12 +68,9 @@ and `UnderRailWorks.start.log` in the game folder itself if the start files had 
 
 12. Start the game, then press **Stop** in Steam (or end it from GOG Galaxy).
     *Pass:* the game window closes and no `UnderRailLauncher.exe` is left in Task Manager.
-13. **The patcher:** double-click `UnderRailWorks\UnderRailWorks-Patcher.exe`.
-    *Pass:* a console window that says it installed, without asking for administrator rights. (A "Windows protected
-    your PC" prompt is expected for a new unsigned program: send a screenshot either way.)
-    Then open a Command Prompt in that folder and run `UnderRailWorks-Patcher.exe --uninstall`.
-    *Pass:* the start files and the `UnderRailWorks` folder are gone (it may say two files are still in use: they go
-    when the window closes), and the game starts unmodded.
+13. **Uninstall:** with the game closed, delete `underrail.exe.config`, `UnderRailWorks.Start.dll`, `mscoree.dll` and
+    the `UnderRailWorks` folder.
+    *Pass:* everything deletes without a "file in use" message, and the game starts unmodded from Steam / GOG.
 
 ## If you can
 

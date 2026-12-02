@@ -11,7 +11,7 @@ and an update is caught in each:
 
 | Where | What breaks | How it shows |
 |---|---|---|
-| The Cecil hooks (src/Installer/Installer.cs) | a patch point moved or changed | the launcher (or the patcher) stops before writing: `this game version isn't supported (<what>: found N, expected M)`; the player is told (once per game version and Works build, again weekly while it lasts, with a link to the latest release) and the stock game starts without Works (unpatchable.sh) |
+| The Cecil hooks (src/Installer/Installer.cs) | a patch point moved or changed | the launcher (or check-release.sh's cache build) stops before writing: `this game version isn't supported (<what>: found N, expected M)`; the player is told (once per game version and Works build, again weekly while it lasts, with a link to the latest release) and the stock game starts without Works (unpatchable.sh) |
 | src/Runtime compiled against the game | a scrambled type or member is gone | `./build.sh` fails to compile (it compiles against `$GAME/underrail.exe`, through `build/ref/underrail.exe`) |
 | Lookups by name at run time (reflection, Harmony targets) | a name now means something else or nothing | `GameNames.Check` at startup: `UnderRailWorks: game members not found in this game version: ...` in the log; a Harmony patch whose target is gone: `UnderRailWorks: patch ... failed` |
 | The name map (`tools/names/maps/names-<version>.tsv`) | no map for the new exe's MD5 | build.sh warns "no game name map for this game build"; `GameCode` (stable names for mods) returns nothing |
@@ -57,7 +57,7 @@ outside the repo; `GAME` in `.env` points the build at it.)
 2. **Build against the new exe**: `nice -n 19 ./build.sh` until it compiles with no new warnings. The build also
    resolves every game name compiled into UnderRailWorks.dll against the exe (CheckGameRefs, src/Installer/GameRefs.cs)
    and fails with the ones missing.
-3. **The Cecil hooks**: run the patcher on a copy (`tools/check-release.sh`, ~1 min, or gamecopy). Each `Expect`
+3. **The Cecil hooks**: build the patched game on a copy (`tools/check-release.sh`, ~1 min, or a gamecopy run). Each `Expect`
    failure names its patch point; fix the matching code in Installer.cs (the counts are in the `Expect` calls;
    docs/internal/hooks.md has what each hook is for), and the `EXPECTED` lists in check-release.sh if a hook changed.
    The engine fixes' Harmony hooks (src/Runtime/EngineFixHooks.cs: resolution, dropdowns, interface scale, zoom, the

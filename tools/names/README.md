@@ -66,7 +66,7 @@ patches on stable names survive updates.
   no game code). `build.sh` ships the one whose MD5 matches the game it builds against as
   `UnderRailWorks-names.tsv`; none: a warning, and GameCode returns nothing.
 - **Keep each build's exe** (for example `<your exes folder>/<version>/underrail.exe`, outside the
-  repo): carrying needs the old build, and re-running the patcher after an update replaces `underrail.exe.backup`.
+  repo): carrying needs the old build, and a game update replaces `underrail.exe`.
 - **After a game update:** `mono Remap.exe --map <new underrail.exe> <new version> maps/names-<new version>.tsv
   --from <old underrail.exe> maps/names-<old version>.tsv`, then `works.gamecode check` in a game run: every name
   must resolve.

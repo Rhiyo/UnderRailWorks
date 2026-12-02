@@ -20,7 +20,7 @@ if [ "$want_game" = 1 ]; then
     mkdir -p "$TEST_GAME"
     for f in "$STEAM_GAME"/*; do
         n=$(basename "$f")
-        case "$n" in data|UnderrailFix.ini|UnderrailFix.log) continue;; esac
+        case "$n" in data) continue;; esac
         rm -rf "$TEST_GAME/$n"; cp -r "$f" "$TEST_GAME/"
         # The player's own state in the Works folder (settings, logs, cache, the unsupported-version note) stays out:
         # a test copy starts clean, as a fresh install does (a release holds only the program files).

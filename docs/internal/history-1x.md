@@ -10,7 +10,7 @@ installed or released today (AGENTS.md, install-method.md). Moved from AGENTS.md
 Display and quality-of-life fixes for UnderRail (Styg, Steam app 250520), distributed as a **patcher**: it backed up the
 player's own `underrail.exe` to `underrail.exe.backup` and patched it in place (Mono.Cecil) to call `UnderrailFix.dll`,
 which held all the fix logic. No launch options, no other game files touched, `--uninstall` restored the backup. Every
-fix was switched at runtime from `UnderrailFix.ini` (Works reads it once, on its first start), so toggling never needed
+fix was switched at runtime from `UnderrailFix.ini` (Works doesn't read it), so toggling never needed
 a re-patch.
 
 | Fix | ini | What |
@@ -32,7 +32,7 @@ dialog). In Works this is Options -> Works, and each mod's settings have their o
 
 1.x patched either the 32-bit game (Microsoft XNA on Windows, Wine Mono's FNA under Proton) or, from v1.0.3, a 64-bit
 mode on its own FNA (an experimental download in v1.0.3-v1.0.7, the patcher's default from v1.0.8; `--32bit` for the
-other). Works kept only the 64-bit mode (DECISIONS.md: FNA / 64-bit only); its patcher's `--32bit` says so and stops.
+other). Works kept only the 64-bit mode (DECISIONS.md: FNA / 64-bit only).
 
 What only mattered for the 32-bit Microsoft XNA path:
 - **Windows / Microsoft XNA uses the Reach profile and enforces it** (the game sets `GraphicsProfile` 0 = Reach in
@@ -76,5 +76,19 @@ What only mattered for the 32-bit Microsoft XNA path:
 
 - Sharper scaled text: re-render the bitmap fonts from their original TTFs at the scaled size; UI art would need
   upscaling (it's painted, not vector).
-- Naming: the files and assembly were to be renamed UnderRailFixes; Works renamed its own (`UnderRailWorks.dll`) and
-  still recognises a 1.x install by its reference to the `UnderrailFix` assembly.
+- Naming: the files and assembly were to be renamed UnderRailFixes; Works renamed its own (`UnderRailWorks.dll`). Works
+  migrates nothing of a 1.x install (players uninstall 1.x with its own patcher first); it only refuses to patch an
+  `underrail.exe` that still references the `UnderrailFix` assembly (docs/internal/install-method.md).
+
+## Install routes that were tried in 1.x and failed
+
+Goal was "drop in, no launch options, delete to remove". These no-patch routes failed under Proton in 1.x, which is why
+1.x patched `underrail.exe` in place; Works found one that works (the stand-in `mscoree.dll`, docs/internal/install-method.md):
+- Proxy DLLs (version/dinput8/winmm): need `WINEDLLOVERRIDES`. The exe only imports mscoree. **Not true for
+  `mscoree.dll` itself**: Wine loads the game folder's copy with no override (measured).
+- `underrail.exe.config` `appDomainManager*` and `APPDOMAIN_MANAGER_*` env vars: ignored by Mono and by Wine Mono
+  (tested). (On Windows, .NET Framework honours the config: that's the Windows start file.)
+- Image File Execution Options `Debugger`: ignored by Wine (tested).
+- `dllmap` on the game's native `SteamHelper.dll`: Steam-only, and first called after the loading screen is up.
+- A launcher exe that patches in memory worked (an earlier version) but needs a Steam launch option.
+- Shipping a patched exe = redistributing the game. Don't.

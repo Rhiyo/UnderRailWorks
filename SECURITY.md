@@ -9,7 +9,7 @@ version; a proof of concept helps. You'll get an answer there, and the fix is re
 public.
 
 What counts: anything that lets someone who isn't the player run code, read or change files, or take over a game
-through Works itself: the start files and the launcher, the patcher, update checks, the Steam / GOG helper, mod
+through Works itself: the start files and the launcher, the patching library, update checks, the Steam / GOG helper, mod
 loading, the mods screen and profiles.
 
 ## What to know
