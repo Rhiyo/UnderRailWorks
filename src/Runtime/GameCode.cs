@@ -47,7 +47,7 @@ namespace UnderRailWorks
             var t = Type(type);
             Entry e; if (t == null || !members.TryGetValue(FirstName(type) + "\n" + field, out e) || e.Kind != 'f') { if (t != null) Missing(type + "." + field, null); return null; }
             var all = t.GetFields(Every).Where(f => f.Name == e.Scrambled).ToList();
-            var f1 = all.FirstOrDefault(f => Key(f.FieldType) == e.Extra) ?? (all.Count == 1 ? all[0] : null);     // the patcher may retype a field
+            var f1 = all.FirstOrDefault(f => Key(f.FieldType) == e.Extra) ?? (all.Count == 1 ? all[0] : null);     // Works' patching may retype a field
             if (f1 == null) Missing(type + "." + field, null);
             return f1;
         }

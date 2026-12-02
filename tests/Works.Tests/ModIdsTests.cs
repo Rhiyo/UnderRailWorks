@@ -1,4 +1,4 @@
-// ModIds (src/Runtime/ModIds.cs): the rules for mod ids, shared by Works' loader and the launcher's patcher run.
+// ModIds (src/Runtime/ModIds.cs): the rules for mod ids, shared by Works' loader and the launcher's run of mods' patchers.
 using UnderRailWorks.Internal;
 using Xunit;
 

@@ -1,5 +1,5 @@
 // Build step: a reference copy of the game's exe for compiling Works and mods against. underrail.exe references
-// Microsoft XNA 4.0; the game runs on our FNA (the patcher points it there), so this copy's XNA references are pointed
+// Microsoft XNA 4.0; the game runs on our FNA (the patching points it there), so this copy's XNA references are pointed
 // at FNA.dll too. Works and mods then compile against it and FNA.dll directly and need no rewriting afterwards.
 // Usage: mono Retarget.exe <underrail.exe> <FNA.dll> <out.exe>
 using System;

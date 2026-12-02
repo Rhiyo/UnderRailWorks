@@ -2,8 +2,9 @@
 // reference assemblies. Mono's own class libraries have members .NET Framework lacks (String.Split(char,
 // StringSplitOptions)), so code built or tested only against Mono can fail on Windows with "Method not found".
 // Usage: mono RefCheck.exe <reference folder, e.g. /usr/lib/mono/4.8-api> <dll or exe>...   Exit code 1 on any miss.
-// Run by tools/check-release.sh on the Windows patcher, Mono.Cecil.dll, UnderRailWorks.Start.dll and the Steam helper
-// (and by tools/smoketest/msnet.sh on Microsoft's own .NET Framework, where the reference folder is the real one).
+// Run by tools/check-release.sh on UnderRailWorks.Patching.dll, Mono.Cecil.dll, UnderRailWorks.Start.dll and the Steam
+// helper (and by tools/smoketest/msnet.sh on the start file and the helper on Microsoft's own .NET Framework, where the
+// reference folder is the real one).
 using System; using System.IO; using System.Linq; using Mono.Cecil; using System.Collections.Generic;
 
 class ApiResolver : BaseAssemblyResolver

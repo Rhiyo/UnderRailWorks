@@ -781,7 +781,7 @@ public static class Input
     public static bool Pressed(Keys key) { return now.IsKeyDown(key) && !before.IsKeyDown(key); }
 }
 
-// Where the events come from: Harmony patches Works makes on the game (new hooks are Harmony, not the patcher).
+// Where the events come from: Harmony patches Works makes on the game (new hooks are Harmony, not Cecil patches).
 static class UiHooks
 {
     static void Group(string what, Action install)

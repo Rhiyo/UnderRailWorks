@@ -4,7 +4,7 @@
 // none. WM_SETICON is the standard way, so it changes nothing visible on Windows. With UnderRailWorks the running exe is
 // the launcher (its icon is Works' own logo: we don't ship the game's art, and the game's window keeps the game's
 // icon, the game being Styg's), so the icon is read from the player's own game file,
-// UnderRail.Game.exe (or underrail.exe.backup), loaded as data.
+// UnderRail.Game.exe in Works' cache (or underrail.exe), loaded as data.
 using System;
 using System.Runtime.InteropServices;
 using UnderRailWorks;
@@ -25,10 +25,10 @@ public static class WindowIcon
         {
             IntPtr hwnd = FnaWindow.Hwnd(((Microsoft.Xna.Framework.Game)game).Window.Handle);
             IntPtr exe = IntPtr.Zero;
-            // The game's own icon: the patched game (Works' cache), or the original exe (when Works is started without replacing it).
+            // The game's own icon: the patched game (Works' cache), or the original exe.
             var gameDir = AppDomain.CurrentDomain.BaseDirectory;
             foreach (string path in new[] { System.IO.Path.Combine(System.IO.Path.Combine(UnderRailWorks.Internal.WorksHome.Folder, "UnderRailWorks.cache"), "UnderRail.Game.exe"),
-                System.IO.Path.Combine(gameDir, "underrail.exe.backup"), System.IO.Path.Combine(gameDir, "underrail.exe") })
+                System.IO.Path.Combine(gameDir, "underrail.exe") })
             {
                 if (System.IO.File.Exists(path)) exe = LoadLibraryEx(path, IntPtr.Zero, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
                 if (exe != IntPtr.Zero) break;

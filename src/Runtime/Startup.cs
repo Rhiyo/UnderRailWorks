@@ -7,7 +7,7 @@ using UnderRailWorks.Internal;
 
 public static class FixStartup
 {
-    // patched = the FixVersion the patcher installed with this exe.
+    // patched = the FixVersion of the UnderRailWorks.dll the patched game was built with (src/Installer).
     public static void Run(string patched)
     {
         Log.Start();     // the header: Works, the game, the system, .NET

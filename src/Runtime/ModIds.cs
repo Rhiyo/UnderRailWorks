@@ -1,6 +1,6 @@
-// The rules for mod ids, shared by Works (ModLoader), the launcher's patcher run (src/Installer/ModPatchers.cs) and
-// the unit tests (tests/Works.Tests): no game or FNA here, and only what Mono's mcs compiles (the installer is built
-// with it).
+// The rules for mod ids, shared by Works (ModLoader), the launcher's run of mods' patchers (src/Installer/ModPatchers.cs)
+// and the unit tests (tests/Works.Tests): no game or FNA here, and only what Mono's mcs compiles (the patching library
+// is built with it).
 // A mod id (mod.json "id", required) is 1 to 64 ASCII letters, digits, '_' and '-', starting with a letter or digit,
 // and not a Windows device name (CON, PRN, AUX, NUL, COM1-COM9, LPT1-LPT9: `config\CON.ini` can't be a file). No
 // '.': names written into saves use it as the separator between a mod's id and its own name ("mymod.met_bob"), so an

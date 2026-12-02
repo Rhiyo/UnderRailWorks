@@ -95,7 +95,7 @@ static class EngineFixHooks
     static HarmonyMethod Hook(string name) { return new HarmonyMethod(typeof(EngineFixHooks).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)); }
     static MethodInfo Fix(Type type, string name) { var m = type.GetMethod(name, BindingFlags.Static | BindingFlags.Public); if (m == null) throw new MissingMethodException(type.Name + "." + name); return m; }
 
-    // Each patch point must find what the stock game has (as the patcher's Expect did), or the group fails.
+    // Each patch point must find what the stock game has (as the Cecil patching's Expect does), or the group fails.
     static void Expect(string what, int found, int expected)
     {
         if (found != expected) throw new InvalidOperationException(what + ": found " + found + ", expected " + expected);

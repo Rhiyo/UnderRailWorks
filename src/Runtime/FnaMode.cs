@@ -1,5 +1,5 @@
-// 64-bit FNA mode (--experimental-64bit): the patcher points underrail.exe and a copy of this DLL (UnderrailFix64.dll)
-// from XNA 4.0 to our FNA.dll, which has 64-bit builds; its native libraries are in the game folder's x64\.
+// 64-bit FNA mode: the patched game (UnderRailWorks.Patching.dll, src/Installer) and this DLL point from XNA 4.0 to our
+// FNA.dll, which has 64-bit builds; its native libraries are in Works' x64\.
 // Works on Windows (.NET Framework; Microsoft XNA itself is 32-bit only) and under Proton (Wine Mono).
 // - Natives: FNA has no search path of its own on .NET Framework, so x64\ is added with SetDllDirectory.
 // - Graphics: FNA3D's D3D11 backend (native on Windows, DXVK under Proton). Its default SDL_GPU backend has the

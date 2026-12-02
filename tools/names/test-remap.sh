@@ -4,9 +4,8 @@
 set -e
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$HERE/tools/env.sh"     # CECIL, GAME (tools/env.sh: the repo's .env, else the defaults)
-# The stock exe: underrail.exe (Works never changes it); an older install (UnderRailFixes 1.x, Works before it left the exe alone)
-# kept the original as underrail.exe.backup.
-G=$GAME; EXE=$G/underrail.exe; [ -f "$EXE.backup" ] && EXE=$EXE.backup
+# The stock exe: underrail.exe (Works never changes it).
+G=$GAME; EXE=$G/underrail.exe
 EXE=${GAME_EXE:-$EXE}
 WORKS=${WORKS:-$HERE/dist/UnderRailWorks/UnderRailWorks/UnderRailWorks.dll}     # this build (./build.sh first)
 [ -f "$WORKS" ] || { echo "run ./build.sh first ($WORKS)" >&2; exit 1; }
