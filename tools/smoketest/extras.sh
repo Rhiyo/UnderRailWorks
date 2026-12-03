@@ -86,6 +86,6 @@ check "decals drawn"                           "d1: decals on [1-9][0-9]* tiles:
 check "keyhole split while decals drawn"       "drawstats: .*splits [1-9][0-9]* \(WallVision"
 check "decals in the keyhole's picture"        "drawstats: .*tile marks drawn [1-9][0-9]* \(into a mod's picture [1-9]"
 check "glow: the character's light changed"    "d1: glow on .*: its light was .*, seen [1-9][0-9]* times in 60 frames; objects lit per frame [1-9]"
-never "no handler failed"                      "its (TileExtrasDrawn|Lights.Modify) handler failed|tile marks: .*off until restart"
+never "no handler failed"                      "its (WorldDraw.TileExtrasDrawn|TileExtrasDrawn|Lights.Modify) handler failed|tile marks: .*off until restart"
 echo "extras test: $pass passed, $fail failed (log: $LOG, shots: $SHOTS)"
 [ $fail = 0 ]

@@ -107,9 +107,9 @@ tr "trace: a mod's own line (WorldDraw.Trace)" "^  WorksTest: drawdebug: a line 
 tr "trace: Wall Vision's keyhole decisions"    "^  WallVision: keyhole \(target's last layer [0-9]+\): layer [0-9]+ (CUT|kept)"
 check "debug helpers: SavePicture read back, BeginLikeWorld, Trace" "drawdebug: picture WorksTest-drawdebug.png \(16x8, pixel 10/20/30/255\), like-world batch begun and ended True, traced True"
 never "Lantern and Hologram never failed"     "mods: (Lantern|Hologram): its .* handler failed|post-processing: .*off until restart|tile marks: .*off until restart"
-check "a look that switches the render target: stopped" "WorksTest: its DrawLayer handler failed: .*changed the render target"
+check "a look that switches the render target: stopped" "WorksTest: its WorldDraw.DrawLayer handler failed: .*changed the render target"
 ok "... and WorksTest's drawing off again (two stops)" "$([ "$(grep -c 'WorksTest: an error while drawing' "$LOG")" -ge 2 ] && echo 1)"
-check "a failing drawing handler: reported"   "WorksTest: its DrawLayer handler failed"
+check "a failing drawing handler: reported"   "WorksTest: its WorldDraw.DrawLayer handler failed"
 check "... and its drawing stopped"           "WorksTest: an error while drawing; its drawing is off until the game restarts"
 last=$(grep -n "drawprobe: frames" "$LOG" | tail -1 | cut -d: -f1); thrown=$(grep -n "drawthrow: throwing now" "$LOG" | head -1 | cut -d: -f1)
 ok "... its other drawing handlers removed too (no probe finishes after the throw)" "$([ -n "$thrown" ] && [ "${last:-0}" -lt "$thrown" ] && echo 1)"
