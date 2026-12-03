@@ -43,7 +43,7 @@ public sealed class WallVisionConfig : ModConfig
 {
     [Header("Occluded Characters")]
     [Label("Show occluded characters"), Tooltip("Occluded characters: characters hidden behind scenery are shown where they're hidden. 1 = on.\nFollows the game's Character Outlines option: none with \"Never\".")]
-    public bool ShowCovered = false;
+    public bool ShowCovered = true;
     [EnabledIf("ShowCovered"), Label("Player"), Tooltip("Effect per kind of character: off, keyhole (a see-through hole in what stands in front), lines,\ndither, fill (the covered part in the colour Tab gives them), outline.")]
     public CoveredEffect ShowCoveredPlayer = CoveredEffect.Keyhole;
     [EnabledIf("ShowCovered"), Label("Hostile")] public CoveredEffect ShowCoveredHostile = CoveredEffect.Lines;
