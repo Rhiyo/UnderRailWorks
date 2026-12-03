@@ -7,6 +7,9 @@
 //   wt.fxon <status code> <name...>: a status on the character of that name (names with spaces), then its statuses.
 //   wt.queststart <quest id>: Quests.Start (announced), then its state.
 //   wt.kill <name...>: 1000 damage to the living character of exactly that name (wt.hurt takes the first word only).
+//   wt.outlines [frames]: over the next frames (default 30) the creature outlines the game draws (Outlines.All, not
+//     hidden) and the frames Highlight.IsOn was true, then "outlines: frames F, shown S, hidden H, highlight on N"
+//     (HighlightToggle: drawn with no key held while its toggle is on).
 using System;
 using System.Collections;
 using System.Linq;
@@ -94,6 +97,23 @@ public sealed partial class WorksTest
             var r = "kill " + name + ": dealt " + Combat.Damage(c, 1000) + ", dead " + c.IsDead;
             Log.Info(r);
             return r;
+        });
+        Commands.Add(this, "wt.outlines", "wt.outlines [frames]: (tests) creature outlines drawn and Highlight.IsOn over the next frames (ExamplesTest.cs)", a =>
+        {
+            int frames = a.Length > 0 ? int.Parse(a[0]) : 30, seen = 0, shown = 0, hidden = 0, on = 0;
+            Action<WorldStep> count = null;
+            count = e =>
+            {
+                if (seen >= frames) return;
+                seen++;
+                foreach (var kv in Outlines.All(e.View)) { if (kv.Value) hidden++; else shown++; }
+                if (Highlight.IsOn) on++;
+                if (seen < frames) return;
+                Log.Info("outlines: frames " + seen + ", shown " + shown + ", hidden " + hidden + ", highlight on " + on);
+                WorldDraw.ShaderPassStarting.Remove(count);
+            };
+            WorldDraw.ShaderPassStarting.Add(this, count);
+            return "outlines: counting " + frames + " frames";
         });
     }
 }

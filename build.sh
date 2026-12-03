@@ -209,7 +209,7 @@ MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/CheckGameRefs.exe" "$REF" "$WO
     || { echo "build.sh: UnderRailWorks.dll uses game names the game hasn't, or a released mod uses the game's code (above)" >&2; exit 1; }
 # Example mods (examples/: full mods kept as examples, not released): into build/Mods for testing and the test games
 # (tools/smoketest/gamecopy.sh installs the ones listed in build/example-mods.txt).
-EXAMPLE_MODS=(Minimap QuestTracker WordGetsAround DifficultyDial AfterActionReport ContractBoard VendorDirectory FairTrade NeuralReallocation MerchantLedger StatusBoard Loadouts Pacing WatchfulEyes ThePit Scanner FieldMedic BountyHunter Beastmaster Hunger Ambushes Scavenger CharacterBuilder HousePets PackMule WorkbenchPlanner ShotBreakdown StealthLens SurveyPins Gauntlet Grudges CollectorsChecklist Noisemaker)
+EXAMPLE_MODS=(Minimap QuestTracker WordGetsAround DifficultyDial AfterActionReport ContractBoard VendorDirectory FairTrade NeuralReallocation MerchantLedger StatusBoard Loadouts Pacing WatchfulEyes ThePit Scanner FieldMedic BountyHunter Beastmaster Hunger Ambushes Scavenger CharacterBuilder HousePets PackMule WorkbenchPlanner ShotBreakdown StealthLens SurveyPins Gauntlet Grudges CollectorsChecklist Noisemaker HighlightToggle)
 for m in "${EXAMPLE_MODS[@]}"; do mod "$m" "$HERE/build/Mods" "$HERE/examples/$m"; done
 # Content packs (JSON only, no code).
 for m in CampfireCooking; do rm -rf "$HERE/build/Mods/$m"; mod "$m" "$HERE/build/Mods" "$HERE/examples/$m"; EXAMPLE_MODS+=("$m"); done

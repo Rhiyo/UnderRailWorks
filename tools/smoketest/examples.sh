@@ -11,7 +11,7 @@
 #     Scavenger, Hologram and Lantern (works.drawstats, works.drawtrace), MerchantLedger and FairTrade
 #     (Merchant.Markup), DifficultyDial, Pacing, Minimap, HelloWorks, HelloUI, the GameText API pair, StableNames,
 #     CharacterBuilder's rules;
-#   - with the real mouse and keys (inp.sh): Beastmaster (J), Movable Windows (the inventory dragged by its title bar,
+#   - with the real mouse and keys (inp.sh): Beastmaster (J), HighlightToggle (Tab twice: wt.outlines), Movable Windows (the inventory dragged by its title bar,
 #     StaysOpen when the map opens on its side), HUD Layout (arrange key, a part dragged, its place in
 #     config\HudLayout.ini and after a zone change rebuilt the HUD), windows opened by a key (WorkbenchPlanner D,
 #     CollectorsChecklist Home, VendorDirectory F6);
@@ -199,6 +199,9 @@ if on HudLayout; then
         run 'wt.hudparts'
     fi
 fi
+# HighlightToggle: Tab (the game's Highlight key, a tap) toggles highlighting: creature outlines drawn with no key
+# held after the first press, none after the second (wt.outlines counts 30 frames each time).
+on HighlightToggle && { run 'wt.outlines 30'; sleep 3; key 0x09; sleep 1; run 'wt.outlines 30'; sleep 3; key 0x09; sleep 1; run 'wt.outlines 30'; sleep 3; }
 # Windows opened by a key (opened and closed again): WorkbenchPlanner (D), CollectorsChecklist (Home), VendorDirectory (F6).
 on WorkbenchPlanner && { key 0x44; sleep 1; key 0x44; }
 on CollectorsChecklist && { key 0x24; sleep 1; key 0x24; }
@@ -241,7 +244,7 @@ declare -A REG=(
     [AfterActionReport]="Combat.Ended" [Ambushes]="GameEvents.ZoneLoaded" [Beastmaster]="ModAbility.Used \\(call\\)"
     [BountyHunter]="leaves feats,status effects; hooks .*ModAbility.Used \\(mark\\)" [CampfireCooking]="-" [CharacterBuilder]="ModConfig.Changed"
     [CollectorsChecklist]="GameEvents.Update" [ContractBoard]="leaves quests" [DifficultyDial]="Combat.ModifyIncomingDamage" [FairTrade]="Prices.ModifyBuying"
-    [FieldMedic]="Combat.Ended" [GameText]="-" [GameTextUser]="GameText.Shown" [Gauntlet]="NewGameOptions.Applied" [Grudges]="Combat.Ended"
+    [FieldMedic]="Combat.Ended" [GameText]="-" [GameTextUser]="GameText.Shown" [HighlightToggle]="Highlight.Request" [Gauntlet]="NewGameOptions.Applied" [Grudges]="Combat.Ended"
     [HelloQuest]="leaves quests" [HelloUI]="Hud.Created" [HelloWorks]="GameEvents.ZoneLoaded" [Hologram]="WorldDraw.DrawLayer" [HousePets]="GameEvents.ZoneLoaded"
     [Hunger]="leaves status effects; hooks .*GameEvents.GameTimeAdvanced" [Lantern]="Lights.GameLighting" [Loadouts]="GameEvents.Update"
     [MerchantLedger]="Trade.Opened" [Minimap]="Hud.Created" [NeuralReallocation]="-" [Noisemaker]="leaves items; hooks .*Items.Landing"
@@ -316,6 +319,12 @@ for mp in TheStranger:stranger_npc TheProspector:prospector_npc ContractBoard:co
 done
 ck Gauntlet "Gauntlet: its new-game choice and HUD note" "modreg Gauntlet: .*hooks .*NewGameOptions.Applied"
 ck CharacterBuilder "CharacterBuilder: its rules"                "CharacterBuilder: rules: "
+ck HighlightToggle "HighlightToggle: the Highlight key switches it on"  "HighlightToggle: highlighting on \\(Tab\\)"
+ck HighlightToggle "HighlightToggle: and off again"                    "HighlightToggle: highlighting off \\(Tab\\)"
+on HighlightToggle && { O=$(grep -oE "outlines: frames [0-9]+, shown [0-9]+, hidden [0-9]+, highlight on [0-9]+" "$LOG")
+S1=$(echo "$O" | sed -n 1p | grep -oE "shown [0-9]+" | grep -oE "[0-9]+"); S2=$(echo "$O" | sed -n 2p | grep -oE "shown [0-9]+" | grep -oE "[0-9]+"); S3=$(echo "$O" | sed -n 3p | grep -oE "shown [0-9]+" | grep -oE "[0-9]+")
+N2=$(echo "$O" | sed -n 2p | grep -oE "on [0-9]+$" | grep -oE "[0-9]+"); N3=$(echo "$O" | sed -n 3p | grep -oE "on [0-9]+$" | grep -oE "[0-9]+")
+if [ -n "$S3" ] && [ "$S2" -gt "$S1" ] && [ "$S3" -lt "$S2" ] && [ "$N2" -eq 30 ] && [ "$N3" -eq 0 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: HighlightToggle: outlines with no key held only while on (shown ${S1:-?} -> ${S2:-?} -> ${S3:-?}, highlight on ${N2:-?}, ${N3:-?})"; fi; }
 # Movable Windows: moved by the title bar, StaysOpen, still open after the map opened on its side.
 if on MovableWindows; then
 W=$(grep -E "console: wt.windows -> .*Inventory at" "$LOG" | sed -n 2p)

@@ -1,0 +1,2 @@
+{ "id": "HighlightToggle", "name": "Highlight Toggle", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev.16", "multiplayer": "client",
+  "description": "Press the Highlight key (Tab unless you rebound it) once to keep highlighting on, again to turn it off: no more holding the key to see outlines and usable objects. While it's off, holding the key works as always." }

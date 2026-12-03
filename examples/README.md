@@ -35,6 +35,7 @@ Simplest first.
 | [WorkbenchPlanner](WorkbenchPlanner) | Every known recipe and what it still needs | `Crafting.Plans`, `Ui.List` |
 | [AfterActionReport](AfterActionReport) | A summary window after each fight | `Combat.AttackResolved`, `Combat.Ended`, `Ui.Window` |
 | [SurveyPins](SurveyPins) | Notes pinned to the map, shown on the Minimap | `Markers`, `World.HoveredTile`, `Ui.Ask` |
+| [HighlightToggle](HighlightToggle) | The Highlight key (Tab) as a toggle instead of held | `Highlight.Request`, `Keybinds.GameKey`, `Input.Pressed` |
 
 ## Items and trade
 
