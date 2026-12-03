@@ -106,14 +106,19 @@ capture worked. What has to change:
   field and method at its stock metadata token, so a version check on `MethodBase.MetadataToken` sees the stock values
   (every one is checked on each build. Tried with VaultVox, through a Works `entry` calling its bootstrap: its exe
   hash and token checks pass and its dialogue patches work; its speech needs a 64-bit build of its native speech DLL,
-  and its Ctrl+hover looks XNA's `Game` up by assembly name, see below. A mod's preloader patcher that adds members to
+  and its Ctrl+hover, which looks XNA's `Game` up by assembly name, works unchanged (see below). A mod's preloader patcher that adds members to
   the game's types can still move them, with a warning in the log.) Better still, check that the members you patch
   exist (as `GameCode` does).
-- **XNA lives in `FNA`.** XNA types such as `Microsoft.Xna.Framework.Game` and `GameTime` are in the assembly `FNA`, not
-  `Microsoft.Xna.Framework.Game` / `Microsoft.Xna.Framework`. Find them with `typeof` (compile against FNA) or by
-  searching every loaded assembly for the type's full name, never by assembly name. A DLL already compiled against
-  XNA 4.0 still loads: Works answers `Microsoft.Xna.Framework*` with FNA, which has the same types in the same
-  namespaces.
+- **XNA lives in `FNA`, and XNA's names still work.** XNA types such as `Microsoft.Xna.Framework.Game` and `GameTime`
+  are FNA's (the assembly `FNA`): same names, same namespaces. A base-game mod finds them both ways it did in the stock
+  game. **By reference:** a DLL compiled against XNA 4.0 loads as it is, its references answered with FNA's types.
+  **By name at run time:** XNA 4.0's assemblies (`Microsoft.Xna.Framework`, `.Game`, `.Graphics`, `.Input.Touch`,
+  `.Storage`, `.Video`, `.Xact`) are loaded with XNA's own identity, so searching `AppDomain.GetAssemblies()` for
+  `Microsoft.Xna.Framework.Game` and calling `GetType("Microsoft.Xna.Framework.Game")` on it, or
+  `Type.GetType("Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework, Version=4.0.0.0, Culture=neutral, PublicKeyToken=842cf8be1de50553")`,
+  finds the type. Those assemblies are facades: they hold no code and forward every type to FNA, so each lookup gives
+  the one type the game runs on (`typeof(Vector2)` in your code and in the game are the same). XNA's GamerServices,
+  Net and Avatar assemblies aren't there (FNA has none of their types). New code: compile against FNA and use `typeof`.
 - **The Escape menu's free row** (between Options and Quit) is shared: a button you put there stays where you put it,
   and Works' own mod rows go below it. With Works, use `EscapeMenu.AddModAction` (Works places it), or
   `EscapeMenu.AddButton` to put a row right after one of the game's buttons.

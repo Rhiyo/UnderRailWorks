@@ -9,8 +9,12 @@
 #   NativeProbe  startsOff; ships a native 64-bit DLL (npnative.dll) and a library whose types can't all load
 #                (ProbeLib.dll) beside its own: switched on in the session (code from memory), the native DLL isn't loaded
 #                as code, its DllImport finds it, the library isn't searched for entry points.
-#   XnaMod       built against an assembly named Microsoft.Xna.Framework (a stand-in, not shipped), as mods for the
-#                stock game are: answered with FNA, a method with an XNA type in its signature runs.
+#   XnaMod       built against an assembly named Microsoft.Xna.Framework (a stand-in with XNA 4.0's identity, not shipped),
+#                as mods for the stock game are: answered by Works' XNA facade (UnderRailWorks\xna\, forwards to FNA), a
+#                method with an XNA type in its signature runs on FNA's Vector2.
+#   XnaLookup    looks XNA up by name at run time, as VaultVox does (XnaFacades): the assembly named
+#                Microsoft.Xna.Framework.Game in GetAssemblies() and its type Game, Vector2 and a nested type by their full
+#                XNA 4.0 names: each found, and each FNA's own type.
 #   (made here)  a mod with the id "Ui" (Works' own patches are "UnderRailWorks.Ui": switching it off must not remove
 #                them), ids Works keeps for itself ("Works", "UnderRailWorksExtra"), an id with a '.', a Windows device
 #                name ("con") and a mod.json without "id" (ModIds): not loaded, with why.
@@ -43,7 +47,7 @@ DIST="$REPO/dist/UnderRailWorks"; MODS="$REPO/build/Mods"
 WORK="${WORK:-$CACHE/loader}"; need_save
 export TEST_GAME="$WORK/game" RUN=loader
 [ -d "$DIST" ] && [ -d "$MODS/GuardProbe" ] || { echo "run ./build.sh first" >&2; exit 1; }
-EXTRA_MODS="GuardProbe Unpatcher NativeProbe XnaMod"
+EXTRA_MODS="GuardProbe Unpatcher NativeProbe XnaMod XnaLookup"
 . "$HERE/gamecopy.sh"
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 gamecopy "$TEST_GAME" || exit 1
@@ -167,9 +171,15 @@ check "a broken icon.png: the Works logo"           "mods screen: icon WtBadIcon
 n=$(grep -cE "\[Warn.*mods screen: WtBadIcon: icon .*icon\.png: not a PNG picture; the Works logo is shown" "$LOG"); [ "$n" = 1 ] && ok || bad "a broken icon.png: one warning, though its card was shown twice (found $n)"
 n=$(grep -cE "mods screen: icon WtIcon: logo\.png 64x64, shown at" "$LOG"); [ "$n" = 2 ] && ok || bad "a logo is decoded once per open and scaled to the card's and the list's sizes (the screen stays open across the six cards: 1 open x 2 sizes = 2 lines; found $n)"
 never "the Works logo itself loaded"               "mods screen: the Works logo: icon"
-# 5: a mod built against XNA.
-check "XNA's name answered with FNA"                "mods: Microsoft.Xna.Framework \\(XNA 4.0, asked for by a mod\\) is answered with FNA"
+# 5: a mod built against XNA, and one looking XNA up by name: XNA 4.0's facades.
+XNAS="Microsoft\\.Xna\\.Framework, Microsoft\\.Xna\\.Framework\\.Game, Microsoft\\.Xna\\.Framework\\.Graphics, Microsoft\\.Xna\\.Framework\\.Input\\.Touch, Microsoft\\.Xna\\.Framework\\.Storage, Microsoft\\.Xna\\.Framework\\.Video, Microsoft\\.Xna\\.Framework\\.Xact"
+check "XNA 4.0's facades loaded"                    "mods: XNA 4.0's assemblies answered by facades forwarding to FNA: $XNAS \\([0-9]+ types\\)"
+never "XNA's names go through the facades"          "is answered with FNA|XNA 4.0 facade .* not loaded|no XNA 4.0 facades"
 check "the XNA-built mod ran"                       "mods: XnaMod: XNA probe: vector 3,6 from FNA"
+check "XNA's Game found by assembly name (VaultVox)" "mods: XnaLookup: XNA lookup: assembly Microsoft\\.Xna\\.Framework\\.Game, Version=4\\.0\\.0\\.0, Culture=neutral, PublicKeyToken=842cf8be1de50553; Game from FNA, FNA's own: True"
+check "Vector2 by its full XNA name"                "mods: XnaLookup: XNA lookup: Vector2 by its XNA name from FNA, FNA's own: True"
+check "a nested type by its XNA name"               "mods: XnaLookup: XNA lookup: nested ModelBoneCollection\\+Enumerator from FNA"
+check "every facade listed in GetAssemblies"        "mods: XnaLookup: XNA lookup: XNA assemblies listed: $XNAS[[:space:]]*$"     # (the log has CRLF line ends)
 # mod.json "works": the lowest Works version a mod needs.
 ESC_VER="$(printf '%s' "$VER" | sed 's/[.+]/\\&/g')"
 check "a mod needing a newer Works refused, by name" "mods: WtNewer not loaded: needs UnderRailWorks 9\\.9\\.9 or newer \\(this is ${ESC_VER%%\\+*}"

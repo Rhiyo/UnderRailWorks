@@ -59,10 +59,10 @@ layout() {     # <folder> <what>: an installed folder looks right
     for f in $START_FILES; do [ "$(md5 "$1/$f")" = "$(md5 "$DIST/$f")" ] || fail "$2: start file $f missing or not the build's"; done
     local w="$1/UnderRailWorks"
     [ -f "$w/UnderRailWorks.cache/UnderRail.Game.exe" ] && [ ! -e "$1/UnderRail.Game.exe" ] && [ -f "$w/dotnet/dotnet.exe" ] && [ -d "$w/dotnet/shared/Microsoft.WindowsDesktop.App" ] || fail "$2: game or runtime missing"
-    for f in UnderRailWorks.dll UnderRailWorks.Patching.dll Mono.Cecil.dll UnderRailWorks.xml UnderRailWorks-names.tsv UnderrailSteamHost.exe UnderRailLauncher.exe FNA.dll x64/FNA3D.dll README.md logo.png; do [ -f "$w/$f" ] || fail "$2: UnderRailWorks/$f missing"; done
+    for f in UnderRailWorks.dll UnderRailWorks.Patching.dll Mono.Cecil.dll UnderRailWorks.xml UnderRailWorks-names.tsv UnderrailSteamHost.exe UnderRailLauncher.exe FNA.dll x64/FNA3D.dll xna/Microsoft.Xna.Framework.dll xna/Microsoft.Xna.Framework.Game.dll README.md logo.png; do [ -f "$w/$f" ] || fail "$2: UnderRailWorks/$f missing"; done
     for f in UnderRailWorks-Patcher.exe underrailworks-patcher linux; do [ ! -e "$w/$f" ] || fail "$2: UnderRailWorks/$f (no patcher program or Linux bundle ships)"; done
     [ ! -e "$w/mscoree.dll" ] || fail "$2: a stand-in mscoree.dll beside the Steam helper"
-    for f in UnderRailWorks.dll UnderRailWorks.Patching.dll UnderRailLauncher.exe UnderrailSteamHost.exe FNA.dll NVorbis.dll 0Harmony.dll Mono.Cecil.dll UnderRailWorks-names.tsv README.md logo.png UnderRailWorks.cache dotnet x64; do
+    for f in UnderRailWorks.dll UnderRailWorks.Patching.dll UnderRailLauncher.exe UnderrailSteamHost.exe FNA.dll NVorbis.dll 0Harmony.dll Mono.Cecil.dll UnderRailWorks-names.tsv README.md logo.png UnderRailWorks.cache dotnet x64 xna Microsoft.Xna.Framework.dll; do
         [ ! -e "$1/$f" ] || fail "$2: $f in the game folder (belongs in UnderRailWorks/)"
     done
     [ ! -e "$1/Mods/WallVision" ] || fail "$2: Works installed a mod (mods are released on their own)"

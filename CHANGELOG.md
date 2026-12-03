@@ -84,6 +84,12 @@ or removed in a later release, and each such change is listed here. Nothing is m
   interactive objects highlighted) is decided by Works. `Highlight.Request(mod, wanted)` / `RemoveRequest` turn it on
   without the key while `wanted` says yes (the key still works as stock); `Highlight.IsOn` says whether it is on.
   The example HighlightToggle makes the Highlight key a toggle with it.
+- **XNA 4.0's assemblies by name**, for mods made for the stock game: `Microsoft.Xna.Framework`, `.Game`, `.Graphics`,
+  `.Input.Touch`, `.Storage`, `.Video` and `.Xact` are loaded (`UnderRailWorks\xna\`), with XNA 4.0's identity
+  (4.0.0.0, token 842cf8be1de50553), so a mod that finds XNA by assembly name (searching
+  `AppDomain.GetAssemblies()` for `Microsoft.Xna.Framework.Game`, or `Type.GetType` with XNA's full assembly name)
+  finds it. They hold no code: each forwards its types to FNA, so every lookup ends at the types the game runs on.
+  VaultVox's Ctrl+hover works unchanged.
 
 ### Changed
 

@@ -56,6 +56,8 @@ tools/savecheck/StockCheck.cs          | msnet.sh check:tools/savecheck/check-sa
 tools/savecheck/*                      | check:tools/savecheck/check-saves.sh | itself
 tools/trim-runtime.py                  | nomods.sh check:tools/check-release.sh | the trimmed .NET runtime in dist
 src/Build/ListHooks.cs                 | check:tools/check-release.sh | the hooks list check-release compares
+src/Build/XnaFacades.cs                | loader.sh check:tools/check-release.sh | XNA 4.0's facades (XnaLookup, XnaMod)
+src/Build/xna-types.txt                | loader.sh | the types XNA 4.0's facades forward
 src/Build/*                            | check:tools/check-release.sh | build helpers
 
 # --- The smoke scripts and their helpers --------------------------------------------------------------------------
@@ -89,7 +91,8 @@ src/Runtime/ModLoader.cs               | loader.sh contexts.sh kfixes.sh smoke.s
 src/Runtime/ModManager.cs              | loader.sh plumbing.sh | the Mods screen, profiles
 src/Runtime/ModCheck.cs                | loader.sh smoke.sh | a mod built for a newer Works refused
 src/Runtime/ModProblems.cs             | loader.sh hooks.sh | the Mods button's problem count, the notice
-src/Runtime/ModReload.cs               | contexts.sh sdk.sh | works.reload, hot reload
+src/Runtime/ModReload.cs               | contexts.sh sdk.sh loader.sh | works.reload, hot reload, XNA's names for mods
+src/Runtime/XnaFacades.cs              | loader.sh | XNA 4.0's facades loaded (XnaLookup, XnaMod)
 src/Runtime/LoadWarning.cs             | modzone.sh | the Load Game window's warnings (modzone.sh: a save made in a mod's zone)
 src/Runtime/PatchGuard.cs              | hooks.sh unpatchable.sh | guarded patches, the mod named
 src/Runtime/PatchInventory.cs          | passthrough.sh loader.sh | the patch list, Unpatcher's patches put back

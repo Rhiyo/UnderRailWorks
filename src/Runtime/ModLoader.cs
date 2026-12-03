@@ -345,6 +345,7 @@ public static class ModLoader
         try { UiHooks.Install(); } catch (Exception ex) { WorksHealth.Fail("interface"); Log.Error("UnderRailWorks: UI hooks failed: " + ex); }
         WorksPatches.Take();     // from here on, checked after each mod's code ran
 
+        XnaFacades.Load();     // XNA 4.0's names for mods that look XNA up by name, before any mod's code
         // Each mod's DLLs go into a load context of its own, which finds its libraries, its requirements' code and what
         // Works shares (ModCode). This handler is for code outside every mod's context asking by name: the game or
         // Works (Type.GetType with an assembly name), a mod's assembly then is the last loaded of that name.

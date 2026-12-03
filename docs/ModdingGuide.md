@@ -155,6 +155,12 @@ FNA, Harmony, the game: a copy of `0Harmony.dll`, `UnderRailWorks.dll` or `FNA.d
 your folder; the mods you list in `requires` / `optional` (their DLLs, one copy each); then any other running mod's,
 with a warning that it should be listed. Native libraries your code calls go in your folder (or `x64\` / `native\`).
 
+**A DLL made for the stock game, against XNA 4.0,** needs no rebuild: FNA has XNA's types under the same names, and
+Works answers XNA's assemblies with them, by reference (your DLL's references to `Microsoft.Xna.Framework*`) and by
+name at run time (XNA 4.0's assemblies are loaded as facades that forward every type to FNA, so a search of
+`AppDomain.GetAssemblies()` for `Microsoft.Xna.Framework.Game`, or `Type.GetType` with XNA's full assembly name, finds
+the type the game runs on). [From BepInEx](FromBepInEx.md) has the details.
+
 Load order and multiplayer, in `mod.json` (every key: [mod.json](ModJson.md)): `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
 minimum version); `sortAfter` / `sortBefore` only order; `incompatible` (`"Rival >= 2.0"`) keeps your mod from loading
 while that one is on. Otherwise the order is the player's: the main menu's Mods screen lists loaded mods in load order

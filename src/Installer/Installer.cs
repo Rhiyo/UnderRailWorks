@@ -13,7 +13,7 @@
 //                            manager from the exe's folder; Wine loads the game folder's mscoree.dll.
 //   Mods\                    the mods (mods.ini: which are switched on), the player's to fill
 //   UnderRailWorks\          everything else of Works': UnderRailWorks.dll, the launcher and dotnet\, this library and
-//                            Mono.Cecil.dll, FNA.dll, x64\, NVorbis.dll, 0Harmony.dll, UnderrailSteamHost.exe (the 32-bit
+//                            Mono.Cecil.dll, FNA.dll, x64\, xna\ (XNA 4.0 facades), NVorbis.dll, 0Harmony.dll, UnderrailSteamHost.exe (the 32-bit
 //                            Steam/GOG helper: here, away from the stand-in mscoree.dll, which Wine would give it too),
 //                            the name map, README/licences; and what Works writes: the logs, config\ (UnderRailWorks.ini
 //                            and mods' settings), UnderRailWorks.cache\ (the patched game, the game's sfmlnet-*.dll with

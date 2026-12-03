@@ -122,9 +122,15 @@ namespace UnderRailWorks.Internal
             // before: mod.json "works", ModCheck).
             if (name.Equals("UnderRailWorks", StringComparison.OrdinalIgnoreCase)) return typeof(ModCode).Assembly;
             // A mod built against XNA 4.0 (as mods for the stock game are) gets FNA: the same types in the same
-            // namespaces (measured Nov 28 2026 on a probe DLL; FNA is found by typeof, never by name).
+            // namespaces (measured Nov 28 2026 on a probe DLL; FNA is found by typeof, never by name). Through XNA's
+            // facade where there is one (XnaFacades: its forwards end at the same FNA types), else FNA itself.
             if (name.Equals("FNA", StringComparison.OrdinalIgnoreCase)) return typeof(Microsoft.Xna.Framework.Vector2).Assembly;
-            if (name.StartsWith("Microsoft.Xna.Framework", StringComparison.OrdinalIgnoreCase)) { ModLoader.NoteXna(name); return typeof(Microsoft.Xna.Framework.Vector2).Assembly; }
+            if (name.StartsWith("Microsoft.Xna.Framework", StringComparison.OrdinalIgnoreCase))
+            {
+                var facade = XnaFacades.Find(name);
+                if (facade != null) return facade;
+                ModLoader.NoteXna(name); return typeof(Microsoft.Xna.Framework.Vector2).Assembly;
+            }
             if (name.Equals("underrail", StringComparison.OrdinalIgnoreCase) || name.Equals("UnderRail.Game", StringComparison.OrdinalIgnoreCase)) return typeof(tb).Assembly;
             return null;
         }
@@ -209,7 +215,7 @@ namespace UnderRailWorks.Internal
                 string id;
                 lock (contextMod) if (!contextMod.TryGetValue(context, out id)) return null;
                 // A context may only answer with an assembly of the asked name (else .NET refuses it: "an operation is not
-                // legal in the current state"); XNA's names, answered with FNA, are left to the AppDomain's
+                // legal in the current state"); XNA's names without a facade, answered with FNA, are left to the AppDomain's
                 // AssemblyResolve (ModLoader), which .NET asks next and which has no such rule.
                 var shared = SharedAssembly(name.Name);
                 if (shared != null) return shared.GetName().Name.Equals(name.Name, StringComparison.OrdinalIgnoreCase) ? shared : null;

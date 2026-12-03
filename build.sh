@@ -5,6 +5,7 @@
 #     UnderRailWorks.dll             the runtime (engine fixes, mod loader, API), loaded by the patched game
 #     UnderRailLauncher.*, dotnet/   the .NET 10 launcher (the start files run it) and the Windows .NET 10 runtime
 #     FNA.dll, x64/, NVorbis.dll, UnderrailSteamHost.exe, 0Harmony.dll   the 64-bit game's libraries and the Steam helper
+#     xna/                           XNA 4.0's assembly names as facades forwarding to FNA (for mods)
 #     UnderRailWorks-names.tsv       the game name map (GameCode)
 #     UnderRailWorks.Patching.dll    the Cecil patching (src/Installer), a library the launcher loads + Mono.Cecil.dll
 #   (no Mods: each released mod is built into dist/mods/<name>/ and released on its own, release-mod.sh)
@@ -186,6 +187,11 @@ winres UnderrailSteamHost "UnderRailWorks: the 32-bit helper for Steam and GOG G
 mcs -nologo -optimize+ -platform:x86 "${NETFX[@]}" -win32res:"$HERE/build/res/UnderrailSteamHost.res" -out:"$OUT64/UnderrailSteamHost.exe" -r:"$GAME/GalaxyCSharp.dll" "$HERE/src/SteamHost/SteamHost.cs" "$HERE/src/SteamHost/OnlineHost.cs" "$HERE/build/gen/BuildInfo.cs"
 cp "$FNA" "$OUT64/"
 cp "$HERE"/lib/fna/x64/*.dll "$OUT64/x64/"
+# XNA 4.0's assemblies as facades (src/Build/XnaFacades.cs): XNA's names and identity, a type forward to FNA per type
+# XNA had there (src/Build/xna-types.txt), no code; for mods that look XNA up by name (src/Runtime/XnaFacades.cs).
+mcs -nologo -out:"$HERE/build/XnaFacades.exe" -r:"$CECIL" -r:System.Core.dll "$HERE/src/Build/XnaFacades.cs"
+mkdir -p "$HERE/build/xnastub"
+MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/XnaFacades.exe" "$HERE/src/Build/xna-types.txt" "$FNA" "$OUT64/xna" "$HERE/build/xnastub/xna.pub" >/dev/null
 
 # Works ships without mods (players add the ones they want). The released mods (mods/*: each its own GitHub release,
 # release-mod.sh) into dist/mods/<name>/, the folder a player drops into the game's Mods folder.
@@ -251,11 +257,16 @@ mcs -nologo -target:library -out:"$HERE/build/Mods/NativeProbe/NativeProbe.dll" 
 cp "$NP/mod.json" "$HERE/build/Mods/NativeProbe/"
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then x86_64-w64-mingw32-gcc -O2 -shared -s -o "$HERE/build/Mods/NativeProbe/npnative.dll" "$NP/npnative.c"
 else echo "warning: x86_64-w64-mingw32-gcc missing: NativeProbe has no native DLL (tools/smoketest/loader.sh fails)" >&2; fi
-# XnaMod: built against a stand-in assembly named Microsoft.Xna.Framework (not shipped), as stock-game mods are.
+# XnaMod: built against a stand-in assembly named Microsoft.Xna.Framework (not shipped), as stock-game mods are: XNA
+# 4.0's identity (delay-signed with XNA's public key, which XnaFacades.exe wrote: token 842cf8be1de50553), no signature.
 mkdir -p "$HERE/build/xnastub" "$HERE/build/Mods/XnaMod"
-mcs -nologo -target:library -out:"$HERE/build/xnastub/Microsoft.Xna.Framework.dll" "$HERE/tools/testmods/XnaMod/XnaStub.cs"
+mcs -nologo -target:library -delaysign+ -keyfile:"$HERE/build/xnastub/xna.pub" -out:"$HERE/build/xnastub/Microsoft.Xna.Framework.dll" "$HERE/tools/testmods/XnaMod/XnaStub.cs"
 mcs -nologo -target:library -out:"$HERE/build/Mods/XnaMod/XnaMod.dll" -r:"$HERE/build/xnastub/Microsoft.Xna.Framework.dll" -r:"$HARMONY" "$HERE/tools/testmods/XnaMod/XnaMod.cs"
 cp "$HERE/tools/testmods/XnaMod/mod.json" "$HERE/build/Mods/XnaMod/"
+# XnaLookup: finds XNA by name at run time (no XNA reference), through the facades.
+mkdir -p "$HERE/build/Mods/XnaLookup"
+mcs -nologo -target:library -out:"$HERE/build/Mods/XnaLookup/XnaLookup.dll" -r:"$HARMONY" -r:System.Core.dll "$HERE/tools/testmods/XnaLookup/XnaLookup.cs"
+cp "$HERE/tools/testmods/XnaLookup/mod.json" "$HERE/build/Mods/XnaLookup/"
 # Unpatcher (Harmony's UnpatchAll() with no id in its Unload: Works' patches put back).
 mkdir -p "$HERE/build/Mods/Unpatcher"
 mcs -nologo -target:library -out:"$HERE/build/Mods/Unpatcher/Unpatcher.dll" -r:"$HARMONY" -r:"$FNA" -r:"$WORKS" "$HERE/tools/testmods/Unpatcher/Unpatcher.cs"

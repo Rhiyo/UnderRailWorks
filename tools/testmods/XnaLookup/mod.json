@@ -1,0 +1,2 @@
+{ "id": "XnaLookup", "name": "XNA lookup by name (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
+  "description": "Test only (tools/smoketest/loader.sh): finds XNA's Game, Vector2 and a nested type by their XNA 4.0 names at run time, as stock-game mods do; Works' facades forward them to FNA." }
