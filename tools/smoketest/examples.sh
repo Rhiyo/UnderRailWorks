@@ -289,7 +289,7 @@ ck BountyHunter "BountyHunter: the bounty"                   "BountyHunter: boun
 ck Grudges "Grudges: holds the gunner (Mods.Call)"      "console: wt.grudge Ironhead Gunner -> grudge: True"
 ck Grudges "Grudges: it returns in another zone"        "Grudges: Ironhead Gunner returned in lu-southgatestation[[:space:]]*$"
 ck Beastmaster "Beastmaster: its companion came along"      "follow: Rathound arrived with the player"
-nv Beastmaster "Beastmaster: its companion stays on the player's side" "ai: Rathound targets asd"
+nv Beastmaster "Beastmaster: its companion stays on the player's side" "ai: Rathound \\(not hostile\\) targets .* \\(player\\)"
 ck AfterActionReport "AfterActionReport: the fight summed up"     "AfterActionReport: fight over: "
 ck Lantern "Lantern: the world coloured by light"      "drawstats: layers coloured [1-9]"
 ck FieldMedic "FieldMedic: treated after the fight"        "FieldMedic: treated with Field Bandage"
