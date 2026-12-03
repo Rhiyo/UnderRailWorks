@@ -28,6 +28,19 @@ up per program has to name that file:
 - **Per-program graphics settings** (Windows' Graphics settings, NVIDIA or AMD control panels): add
   `UnderRailLauncher.exe`; a profile for `underrail.exe` doesn't apply.
 
+## Thin lines or flickering tiles across the world
+
+Works draws the game with FNA's Direct3D 11 driver: FNA's other drivers (SDL_GPU / Vulkan, OpenGL) draw some of the
+game's lighting wrong, as thin lines or tiles flickering black (FNA3D issue #274).
+
+- **Check which driver ran:** `UnderRailWorks.log` has a line `graphics: FNA3D driver D3D11; requested D3D11 ...`
+  (and FNA's own `fna: FNA3D Driver: D3D11` above it). A `[Warn ]` on that line names another driver.
+- **Another driver ran:** set it for every program: Windows: Start -> "Edit environment variables for your account"
+  -> New: name `FNA3D_FORCE_DRIVER`, value `D3D11`; then quit Steam completely (Steam -> Exit) and start it again, so
+  the game gets the variable. Linux / Steam Deck: launch options `FNA3D_FORCE_DRIVER=D3D11 %command%`.
+- **D3D11 ran and the lines are still there:** report it (below) with the log and a screenshot, and your graphics card
+  and driver version.
+
 ## A mod didn't load
 
 The main menu's **Mods** button says when something's wrong ("Mods (2 problems)"). The Mods screen shows each mod's

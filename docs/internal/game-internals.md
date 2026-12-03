@@ -216,8 +216,24 @@ The fixes are in groups, each switched in `UnderRailWorks.ini` (Settings.cs) and
 
 Microsoft XNA is 32-bit only, so the launcher points underrail.exe (Cecil `ToFna`) at our `FNA.dll` (FNA 26.08, the
 version Wine Mono 11.3 ships, built by `tools/fetch-fna.sh`). The same files run on Windows and under Proton (Wine
-Mono's own XNA remapping is never used). `FnaMode.Startup` adds `x64\` to the DLL search path and sets
-`FNA3D_FORCE_DRIVER=D3D11` unless set (the SDL_GPU flicker, FNA3D#274). The hooks are in [hooks.md](hooks.md).
+Mono's own XNA remapping is never used). `FnaMode.Startup` adds `x64\` to the DLL search path and asks for FNA3D's
+D3D11 driver unless the player set `FNA3D_FORCE_DRIVER` (the SDL_GPU flicker, FNA3D#274). The hooks are in [hooks.md](hooks.md).
+
+- **How FNA3D picks its driver** (FNA 26.08's FNA3D, `FNA3D_PrepareWindowAttributes`, run when FNA makes the window):
+  `SDL_GetHint("FNA3D_FORCE_DRIVER")`, else the first driver that works in the order SDLGPU, D3D11, OpenGL. SDL3
+  (`SDL_GetHint`) answers from **its own copy of the environment**, made once at SDL's first environment use
+  (`SDL_InitMainThread` in `SDL_Init`, or any earlier `SDL_GetHint`/`SDL_SetHint`/`SDL_getenv`; on Windows from
+  `GetEnvironmentStringsW`, under Wine too since `SDL3.dll` is the Windows build); a variable set in the process after
+  that copy is invisible to SDL. A hint set through SDL counts when the copy has no such variable (an `OVERRIDE` hint
+  always). FNA's `-gldevice:<driver>` launch option sets an override hint. So `FnaMode.ForceDriver` sets the
+  variable **and** `SDL_SetHintWithPriority(..., NORMAL)` (a player's variable still wins), before anything in the
+  process has called SDL (Main's first line), and logs what SDL then reports.
+- **FNA's log** (`FNALoggerEXT.LogInfo/LogWarn/LogError`, default Console.WriteLine, which goes nowhere) is set to
+  Works' log with the prefix `fna: ` in `FnaMode.Startup`, before FNA's platform starts and hooks FNA3D's log. FNA3D's
+  D3D11 and OpenGL drivers log `FNA3D Driver: <name>` (and D3D11 `D3D11 Adapter: <GPU>`) when the device is made;
+  **its SDL_GPU driver logs no driver line**. On the first frame (Ui's update hook) `FnaMode.Ready` logs
+  `graphics: FNA3D driver ...; requested ...` with the SDL hint and the loaded `SDL3.dll`/`FNA3D.dll` files, a
+  warning when the driver isn't the one requested. `tools/smoketest/nomods.sh` checks both lines.
 
 - **32-bit flags:** the patched game has 32BITREQUIRED cleared (Cecil); the game's `sfmlnet-audio-2.dll` /
   `sfmlnet-window-2.dll` get the CLI header flag bytes flipped in place (`ClearClr32Bit`; strong names aren't checked)
@@ -253,7 +269,7 @@ Mono's own XNA remapping is never used). `FnaMode.Startup` adds `x64\` to the DL
 ## Linux / Proton notes (not part of Works)
 
 - Advanced shader tiles flicker black on FNA3D's SDLGPU (Vulkan) and OpenGL backends; `FNA3D_FORCE_DRIVER=D3D11`
-  fixes it (Works sets it). Reported upstream: https://github.com/FNA-XNA/FNA3D/issues/274
+  fixes it (Works asks for D3D11: "How FNA3D picks its driver" above). Reported upstream: https://github.com/FNA-XNA/FNA3D/issues/274
 - On GE-Proton the stock 32-bit game can hang on exit in `winepulse.so: pulse_stop` (GE's proton-ds5-haptic patches
   change winepulse); official Proton and Proton-CachyOS exit fine. Workaround on GE (confirmed):
   `WINEDLLOVERRIDES="winepulse.drv=d"`. Not seen with Works' 64-bit game.

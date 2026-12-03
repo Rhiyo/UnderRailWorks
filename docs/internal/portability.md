@@ -81,6 +81,10 @@ Where Works already branches (read these before adding another):
   `Z:` drive in `mscoree.c` (`works_root`) and `src/Launcher/Launcher.cs`.
 - **Windows-only APIs:** the job
   object in the start files, `SetDllDirectory` and `FNA3D_FORCE_DRIVER` in `src/Runtime/FnaMode.cs`.
+- **Settings for native libraries.** SDL3 (and through it FNA3D) reads its own copy of the environment, taken once at
+  SDL's first use of it; `Environment.SetEnvironmentVariable` after that never reaches it. Set an SDL/FNA3D setting
+  as an SDL hint too (`FnaMode.ForceDriver`), early, and log what the library reports it used, not what was set
+  (`FnaMode.Ready`'s `graphics:` line): a log line of the value set once hid which driver a Windows PC really ran.
 
 Rules for new code:
 

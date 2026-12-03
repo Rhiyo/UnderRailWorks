@@ -4,7 +4,7 @@
 # own interface and features still start (the main menu's Mods button and screen, the config defaults, save hooks),
 # and it makes the Mods folder. Once the mod loader returned before installing any of that when it found
 # no mods. Not a test run (UNDERRAILWORKS_TEST=0): Works' test console commands are off. Also the start files <-> launcher handshake (UNDERRAILWORKS_START, version.txt) and files.txt.
-# The Mods button itself: see menu.png.
+# The Mods button itself: see menu.png. Also the graphics driver FNA3D used (FnaMode.ForceDriver, FnaMode.Ready: D3D11, from FNA's own "FNA3D Driver" line).
 # Usage: tools/smoketest/nomods.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -42,6 +42,12 @@ for f in UnderRailWorks.dll UnderRailLauncher.exe UnderrailSteamHost.exe FNA.dll
     [ -e "$TEST_GAME/$f" ] && { fail=$((fail+1)); echo "FAIL: $f in the game folder (belongs in UnderRailWorks/)"; } || pass=$((pass+1))
 done
 [ -f "$TEST_GAME/UnderRailWorks/UnderRailWorks.cache/UnderRail.Game.exe" ] && [ -f "$TEST_GAME/UnderRailWorks/config/UnderRailWorks.ini" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: no patched game in UnderRailWorks/ or ini in UnderRailWorks/config/"; }
+# The graphics driver (FnaMode.ForceDriver / Ready): FNA's own log reaches Works' log ("fna: "), FNA3D says which driver
+# it made the device with, and it is the one asked for: D3D11 unless FNA3D_FORCE_DRIVER was set for this run.
+WANT="${FNA3D_FORCE_DRIVER:-D3D11}"
+check "FNA's log in Works' log, FNA3D's driver line" "\] fna: FNA3D Driver: ${WANT}[[:space:]]*$"
+check "Works' driver line after the device"   "graphics: FNA3D driver $WANT; requested $WANT "
+grep -qE "graphics: FNA3D driver .*not the driver requested" "$LOG" && { fail=$((fail+1)); echo "FAIL: FNA3D used another driver than requested"; } || pass=$((pass+1))
 # The Steam/GOG helper answers (without Steam, IsRunningOnWine is "error EntryPointNotFoundException"). Beside the
 # stand-in mscoree.dll it died before answering, every call, and was started again for every call.
 check "the Steam helper answered"           "helper: IsRunningOnWine -> .+"

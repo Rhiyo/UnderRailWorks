@@ -113,6 +113,14 @@ or removed in a later release, and each such change is listed here. Nothing is m
   (`underrailworks-patcher` and `linux\`, about 18 MB): delete them from an earlier dev build's folder.
 - Keeping another mod's `underrail.exe.config` aside as `underrail.exe.config.<mod>.backup` (only the patcher did).
 
+### Fixed
+
+- **The Direct3D 11 driver is asked for through SDL too**, not only through the `FNA3D_FORCE_DRIVER` environment
+  variable, which SDL ignores when it copied the environment before Works set it; a variable the player set still wins. FNA's own
+  log lines are now in `UnderRailWorks.log` (`fna: `), among them `fna: FNA3D Driver: D3D11`, and the first frame logs
+  the driver used (`graphics: FNA3D driver ...`, a warning when it isn't the one asked for): thin lines or flickering
+  tiles in the world come from FNA's other drivers (docs/Troubleshooting.md).
+
 ### How it behaves (for mod authors)
 
 - **Every mod has a `mod.json` with an `"id"`** (no fallback to the folder's name, which changes with how a mod was

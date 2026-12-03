@@ -922,6 +922,7 @@ static class UiHooks
     static void Updated(GameTime __0)
     {
         try { WorksHealth.Tick(); } catch (Exception ex) { Guard.Failed("health", ex); }
+        try { FnaMode.Ready(); } catch (Exception ex) { Guard.Failed("graphics", ex); }
         try { ModProblems.Tick(); } catch (Exception ex) { Guard.Failed("mods", ex); }
         try { Observers.Deliver(); } catch (Exception ex) { Guard.Failed("log", ex); }
         try { Input.Tick(); } catch (Exception ex) { Guard.Failed("input", ex); }

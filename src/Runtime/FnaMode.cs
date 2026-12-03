@@ -3,7 +3,9 @@
 // Works on Windows (.NET Framework; Microsoft XNA itself is 32-bit only) and under Proton (Wine Mono).
 // - Natives: FNA has no search path of its own on .NET Framework, so x64\ is added with SetDllDirectory.
 // - Graphics: FNA3D's D3D11 backend (native on Windows, DXVK under Proton). Its default SDL_GPU backend has the
-//   Advanced-shader flicker bug (FNA-XNA/FNA3D#274). Not overridden if FNA3D_FORCE_DRIVER is already set.
+//   Advanced-shader flicker bug (FNA-XNA/FNA3D#274). Not overridden if FNA3D_FORCE_DRIVER is already set
+//   (ForceDriver). FNA's own log (FNALoggerEXT, with FNA3D's "FNA3D Driver: ..." line) goes into Works' log, and the
+//   first frame logs the driver that was used (Ready).
 // - Saves: the game's type resolver (e6e.av3) maps " FNA" / " WineMono.FNA" names of Point, Vector2, Vector3, Color
 //   and Matrix itself, so saves move between the stock game and FNA mode both ways. Names written by the stock game on
 //   Windows (Microsoft.Xna.Framework) or Proton (WineMono.FNA) are rewritten to our FNA first.
@@ -100,9 +102,87 @@ public static class FnaMode
     {
         if (!Active) return;
         SetDllDirectory(System.IO.Path.Combine(UnderRailWorks.Internal.WorksHome.Folder, "x64"));
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER"))) Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", "D3D11");
-        Log.Write("64-bit FNA mode: " + Fna + ", FNA3D driver " + Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER"));
+        Log.Write("64-bit FNA mode: " + Fna);
+        RouteFnaLog();
+        ForceDriver();
         DiagnosticsSettings();
+    }
+
+    // FNA's log: FNA and FNA3D (hooked by FNA at its start) report through these delegates, which FNA sets to
+    // Console.WriteLine only when nobody has (FNALoggerEXT.Initialize), and the game sets none. Set here, before FNA's
+    // platform starts (the game's first FNA call comes after Main's first line), so every line lands in Works' log,
+    // FNA3D's "FNA3D Driver: D3D11" at the graphics device's creation among them. FNA throws after LogError itself.
+    static string fnaDriver;
+    static void RouteFnaLog()
+    {
+        FNALoggerEXT.LogInfo = m =>
+        {
+            if (m != null && m.StartsWith("FNA3D Driver: ", StringComparison.Ordinal)) fnaDriver = m.Substring(14).Trim();
+            Log.Write("fna: " + m);
+        };
+        FNALoggerEXT.LogWarn = m => Log.Warn("fna: " + m);
+        FNALoggerEXT.LogError = m => Log.Error("fna: " + m);
+    }
+
+    // FNA3D picks its driver when FNA makes the game's window (FNA3D_PrepareWindowAttributes) from
+    // SDL_GetHint("FNA3D_FORCE_DRIVER"): an SDL hint, which SDL answers from its own copy of the environment (SDL3
+    // copies the whole environment once, at its first use of it; on Windows with GetEnvironmentStringsW) unless the hint
+    // was set through SDL. A variable set in the process after SDL's copy is never seen by SDL. So the variable is
+    // set (for anything reading the environment later, and the log) and the hint too, at normal priority: a variable
+    // the player set before the game started wins over it in SDL as well, and FNA's own -gldevice:<driver> launch
+    // option (an override hint) wins over both. A variable the player set is kept as it is.
+    static string requested;
+    static string requestedBy;
+    static void ForceDriver()
+    {
+        string user = Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER");
+        if (!string.IsNullOrEmpty(user)) { requested = user; requestedBy = "set before the game started"; }
+        else
+        {
+            requested = "D3D11"; requestedBy = "set by Works";
+            Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", requested);
+            try { SDL_SetHintWithPriority("FNA3D_FORCE_DRIVER", requested, 1); }     // SDL_HINT_NORMAL; false (no error) when SDL's environment has it
+            catch (Exception ex) { Log.Warn("FNA3D driver: the SDL hint can't be set (" + ex.GetType().Name + ": " + ex.Message + "); only the environment variable"); }
+        }
+        string sdl = SdlHint("FNA3D_FORCE_DRIVER");
+        Log.Write("FNA3D_FORCE_DRIVER " + requested + " (" + requestedBy + "); SDL's FNA3D_FORCE_DRIVER hint: " + (sdl ?? "none"));
+    }
+
+    static string SdlHint(string name)
+    {
+        try { var p = SDL_GetHint(name); return p == IntPtr.Zero ? null : Marshal.PtrToStringAnsi(p); }
+        catch (Exception ex) { return "unreadable (" + ex.GetType().Name + ")"; }
+    }
+
+    // First frame (Ui's update hook): the graphics device exists. Which driver FNA3D used: its D3D11 and OpenGL drivers
+    // log "FNA3D Driver: <name>" when the device is made; its SDL_GPU driver logs no such line. The native libraries'
+    // files too, in case another copy of one was loaded (the DLL search order differs between systems).
+    static bool ready;
+    internal static void Ready()
+    {
+        if (ready || !Active) return;
+        ready = true;
+        string driver = fnaDriver ?? "SDLGPU (no \"FNA3D Driver\" line from FNA3D, which its SDL_GPU driver doesn't write)";
+        string hint = SdlHint("FNA3D_FORCE_DRIVER");
+        string line = "graphics: FNA3D driver " + driver + "; requested " + requested + " (" + requestedBy + "), SDL hint " + (hint ?? "none") + "; " + Natives();
+        if (fnaDriver != null && string.Equals(fnaDriver, hint ?? requested, StringComparison.OrdinalIgnoreCase)) Log.Write(line);
+        else Log.Warn(line + ": not the driver requested (lines or flickering tiles in the world: docs Troubleshooting)");
+    }
+
+    static string Natives()
+    {
+        try
+        {
+            var found = new System.Collections.Generic.List<string>();
+            foreach (System.Diagnostics.ProcessModule m in System.Diagnostics.Process.GetCurrentProcess().Modules)
+            {
+                string n = System.IO.Path.GetFileName(m.FileName);
+                if (n.Equals("FNA3D.dll", StringComparison.OrdinalIgnoreCase) || n.Equals("SDL3.dll", StringComparison.OrdinalIgnoreCase))
+                    found.Add(m.FileName + (string.IsNullOrEmpty(m.FileVersionInfo.FileVersion) ? "" : " " + m.FileVersionInfo.FileVersion));
+            }
+            return found.Count == 0 ? "FNA3D.dll/SDL3.dll not found among the loaded modules" : string.Join(", ", found);
+        }
+        catch (Exception ex) { return "loaded modules unreadable (" + ex.GetType().Name + ")"; }
     }
 
     // The game logs through Trace.WriteLine, whose first call loads the diagnostics settings from the app's config
@@ -124,6 +204,8 @@ public static class FnaMode
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string path);
+    [DllImport("SDL3", CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)] static extern bool SDL_SetHintWithPriority(string name, string value, int priority);
+    [DllImport("SDL3", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr SDL_GetHint(string name);
 }
 
 // tb's (Form)Control.FromHandle(Window.Handle): the constructor (centred, borderless), k8 (display mode: border style,
