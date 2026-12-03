@@ -200,28 +200,14 @@ SHA="$(sha256sum "$ZIP" | cut -d' ' -f1)"
 
 # 6. Release notes, kept next to the zip (dist/release/<name>.md): a failed publish can be retried with them.
 NOTES="dist/release/$NAME.md"
-DEVNOTE=""; [ "$DEV" = 1 ] && DEVNOTE="**A dev build** on the way to UnderRailWorks $NEXT: not a release. Mod authors can try what's coming; players on it are offered newer dev builds and the next release, and players on a release are never offered a dev build. Its API is as experimental as any (CHANGELOG.md's Unreleased section says what changed). Saves stay loadable by the unmodded game, as with every release (except one made inside a new zone a mod adds, which needs that mod; the save stays intact).
-"
+DEVNOTE=""; [ "$DEV" = 1 ] && DEVNOTE="**Dev build** for testers (on the way to $NEXT)."
 cat > "$NOTES" <<EOF
-$DEVNOTE$DESCRIPTION
+$DEVNOTE
+$DESCRIPTION
 
-<details><summary>Stable API since the last release (for mod authors; the rest of the API is experimental, and CHANGELOG.md lists its changes)</summary>
-
-\`\`\`
-$API_CHANGES
-\`\`\`
-</details>
-
----
-
-**Built against UnderRail $GAME_VERSION** (Steam build $STEAM_BUILD). On another game version Works checks every place it changes first; if the game's code moved, it says so once and starts the game without Works and mods until a Works update (saves are fine).
-
-### Install
-1. Close the game, extract \`$NAME.zip\` and copy the contents of \`$NAME\` into the UnderRail folder: the \`UnderRailWorks\` folder and three start files (\`underrail.exe.config\`, \`UnderRailWorks.Start.dll\`, \`mscoree.dll\`), which must sit beside \`underrail.exe\`.
-2. Start the game from Steam as usual (Windows, Linux and Steam Deck alike; no launch options). Settings: **Options -> Works** and \`UnderRailWorks\\config\\UnderRailWorks.ini\`.
-3. Mods: Works comes without any. Each mod is its own download on the Releases page once it's released (the README's Mods section lists them): extract its zip into the game's \`Mods\` folder. The main menu's **Mods** button lists them and switches them on or off.
-
-The game then runs 64-bit on .NET 10 (included, in \`UnderRailWorks\\dotnet\`) and FNA. No game file is changed. Updating from an earlier Works: extract over it. Saves stay compatible with the unmodded game (except one made inside a new zone a mod adds, which needs that mod; the save stays intact). After a game update there's nothing to do. To play without Works, move \`underrail.exe.config\`, \`UnderRailWorks.Start.dll\` and \`mscoree.dll\` out of the game folder; to uninstall, delete those three and the \`UnderRailWorks\` folder. Details in the [README](https://github.com/$REPO#readme).
+- **Install:** copy the \`UnderRailWorks\` folder and the three start files next to \`underrail.exe\`, then start the game ([details](https://github.com/$REPO#install)).
+- **Needs:** UnderRail $GAME_VERSION (Steam or GOG).
+$( [ "$DEV" = 0 ] && printf '\n<details><summary>Stable API changes</summary>\n\n```\n%s\n```\n</details>\n' "$API_CHANGES" )
 
 SHA-256 \`$NAME.zip\`: \`$SHA\`
 EOF

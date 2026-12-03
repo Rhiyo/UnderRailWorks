@@ -102,7 +102,7 @@ jobs:
               read -r mal eng sha < <(scan_file "$f")
               [ "$mal" -gt "$worst" ] && worst=$mal
               [ "$eng" -gt "$engines" ] && engines=$eng
-              lines="$lines- [\`$(basename "$f")\`](https://www.virustotal.com/gui/file/$sha): $mal / $eng engines flag it"$'\n'
+              lines="$lines[\`$(basename "$f")\`](https://www.virustotal.com/gui/file/$sha) $mal/$eng · "
             done
             color=brightgreen; [ "$worst" -gt 0 ] && color=orange; [ "$worst" -gt 3 ] && color=red
             kind=release; label="VirusTotal (release)"
@@ -111,9 +111,9 @@ jobs:
             jq -n --arg l "$label" --arg m "$msg" --arg c "$color" \
               '{schemaVersion:1,label:$l,message:$m,color:$c,namedLogo:"virustotal"}' > "out/virustotal-$kind.json"
             # The report links in the release notes (replacing an earlier scan's section).
-            gh release view "$tag" -R "$REPO" --json body -q .body | sed '/^### VirusTotal/,$d' > notes.md
-            printf '%s\n\n### VirusTotal\n\nScanned %s UTC (the files flagged by the most engines decide the badge):\n\n%s' \
-              "$(cat notes.md)" "$(date -u '+%Y-%m-%d %H:%M')" "$lines" > notes.md
+            gh release view "$tag" -R "$REPO" --json body -q .body | sed '/^\*\*VirusTotal\*\*/,$d; /^### VirusTotal/,$d' > notes.md
+            printf '%s\n\n**VirusTotal** (%s UTC): %s\n' \
+              "$(cat notes.md)" "$(date -u '+%Y-%m-%d %H:%M')" "${lines% · }" > notes.md
             gh release edit "$tag" -R "$REPO" --notes-file notes.md
             echo "$tag ($kind): worst $worst of $engines engines"
           done

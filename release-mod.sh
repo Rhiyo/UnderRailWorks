@@ -112,14 +112,8 @@ NOTES="dist/release/$NAME.md"
 cat > "$NOTES" <<EOF
 $DESCRIPTION
 
----
-
-**Needs UnderRailWorks ${WORKS:-?}** or newer ([Works releases](https://github.com/$REPO/releases?q=UnderRailWorks)).
-
-### Install
-1. Install [UnderRailWorks](https://github.com/$REPO#install) first.
-2. Close the game and extract \`$NAME.zip\` into the game's \`Mods\` folder (you get \`Mods/$MOD/\`). Replacing an older version (or deleting the folder) keeps your settings: they are in \`UnderRailWorks\\config\\$MOD.ini\`.
-3. In game: the main menu's **Mods** button lists it and switches it on or off; its settings are under **Options -> Works**.
+- **Needs:** [UnderRailWorks](https://github.com/$REPO/releases) ${WORKS:-?} or newer.
+- **Install:** extract into the game's \`Mods\` folder, then switch it on from the main menu's **Mods** button.
 
 SHA-256 \`$NAME.zip\`: \`$SHA\`
 EOF
@@ -151,4 +145,10 @@ if ! "${GH[@]}"; then
     exit 1
 fi
 echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG"
+# One release per mod on the Releases page: this mod's older releases (tags $MOD-v...) are deleted with their tags.
+for old in $(gh release list --repo "$REPO" --limit 200 --json tagName --jq '.[].tagName' | grep -E "^${MOD}-v[0-9]" || true); do
+    [ "$old" = "$TAG" ] && continue
+    gh release delete "$old" --repo "$REPO" --cleanup-tag --yes && echo "Deleted $MOD's older release $old" \
+        || echo "release-mod: couldn't delete $MOD's older release $old (do it on GitHub)" >&2
+done
 echo "Notes kept in $NOTES."
