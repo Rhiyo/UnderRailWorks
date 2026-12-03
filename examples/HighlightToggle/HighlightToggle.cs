@@ -28,7 +28,7 @@ public sealed class HighlightToggle : WorksMod
     {
         config = GetConfig<HighlightToggleConfig>();
         Highlight.Request(this, () => on);
-        GameEvents.GameStarted.Add(this, e => { on = config.StartOn; if (on) Log.Info("HighlightToggle: highlighting on (start of game)"); });
+        GameEvents.GameStarted.Add(this, e => { on = config.StartOn; if (on) Log.Info("highlighting on (start of game)"); });
         GameEvents.Update.Add(this, e => Tick());
     }
 
@@ -38,7 +38,7 @@ public sealed class HighlightToggle : WorksMod
         var key = Keybinds.GameKey("Highlight");
         if (key == Microsoft.Xna.Framework.Input.Keys.None || !Input.Pressed(key)) return;
         on = !on;
-        Log.Info("HighlightToggle: highlighting " + (on ? "on" : "off") + " (" + key + ")");
+        Log.Info("highlighting " + (on ? "on" : "off") + " (" + key + ")");
         if (config.Notice) Notify.OverPlayer(on ? "Highlighting on" : "Highlighting off");
     }
 }

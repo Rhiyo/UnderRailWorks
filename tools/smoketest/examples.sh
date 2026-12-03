@@ -11,7 +11,7 @@
 #     Scavenger, Hologram and Lantern (works.drawstats, works.drawtrace), MerchantLedger and FairTrade
 #     (Merchant.Markup), DifficultyDial, Pacing, Minimap, HelloWorks, HelloUI, the GameText API pair, StableNames,
 #     CharacterBuilder's rules;
-#   - with the real mouse and keys (inp.sh): Beastmaster (J), HighlightToggle (Tab twice: wt.outlines), Movable Windows (the inventory dragged by its title bar,
+#   - with the real mouse and keys (inp.sh): Beastmaster (J), HighlightToggle (Tab twice after a reload with the window active: wt.outlines), Movable Windows (the inventory dragged by its title bar,
 #     StaysOpen when the map opens on its side), HUD Layout (arrange key, a part dragged, its place in
 #     config\HudLayout.ini and after a zone change rebuilt the HUD), windows opened by a key (WorkbenchPlanner D,
 #     CollectorsChecklist Home, VendorDirectory F6);
@@ -199,9 +199,6 @@ if on HudLayout; then
         run 'wt.hudparts'
     fi
 fi
-# HighlightToggle: Tab (the game's Highlight key, a tap) toggles highlighting: creature outlines drawn with no key
-# held after the first press, none after the second (wt.outlines counts 30 frames each time).
-on HighlightToggle && { run 'wt.outlines 30'; sleep 3; key 0x09; sleep 1; run 'wt.outlines 30'; sleep 3; key 0x09; sleep 1; run 'wt.outlines 30'; sleep 3; }
 # Windows opened by a key (opened and closed again): WorkbenchPlanner (D), CollectorsChecklist (Home), VendorDirectory (F6).
 on WorkbenchPlanner && { key 0x44; sleep 1; key 0x44; }
 on CollectorsChecklist && { key 0x24; sleep 1; key 0x24; }
@@ -222,6 +219,18 @@ if on $PLACED $FIGHT Beastmaster Ambushes HudLayout; then
 fi
 # 4. South Gate Station: Grudges' gunner back.
 on Grudges && { run 'works.config Grudges Chance 100' 'wt.travelto lu-southgatestation elevatorEntrance'; waitfor "$LOG" "zone loaded: lu-southgatestation( |$)" 90; sleep 6; }
+
+# 5. HighlightToggle: Tab (the game's Highlight key, a tap) toggles highlighting: creature outlines drawn with no key
+# held after the first press, none after the second (wt.outlines counts 30 frames each time). The world is only drawn
+# once it has faded in, which needs the window active: focused, the save loaded again from in game (as drawing.sh
+# does), and neutral characters around the player to outline.
+if on HighlightToggle; then
+    Z=$(grep -c "zone loaded" "$LOG"); inp focus click 640 216; sleep 3; printf '%s\n' "wt.load $SAVE" > "$AUTO"
+    n=0; until [ "$(grep -c "zone loaded" "$LOG")" -gt "$Z" ] || [ $n -ge 90 ]; do sleep 1; n=$((n+1)); done; inp focus; sleep 15
+    run 'wt.crowd 6 creatures\rathoundalpha 6' 'wait 3' 'wt.outlines 30'; sleep 3
+    key 0x09; sleep 1; run 'wt.outlines 30'; sleep 2; "$SKILL/shot.sh" "$WORK/highlight-on.png" 50 >/dev/null 2>&1
+    key 0x09; sleep 1; run 'wt.outlines 30'; sleep 3
+fi
 
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
