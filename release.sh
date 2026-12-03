@@ -257,4 +257,12 @@ if ! "${GH[@]}"; then
     exit 1
 fi
 echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG"
+# One dev build at a time: every other Works dev pre-release (tags v<numbers>-dev.<n>) is deleted with its tag, after
+# a dev build (the new one is the active one) and after a release (it supersedes them). Mod releases, mod
+# pre-releases and test-builds are never touched. Works' update check only needs the newest.
+for old in $(gh release list --repo "$REPO" --limit 200 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$' || true); do
+    [ "$old" = "$TAG" ] && continue
+    gh release delete "$old" --repo "$REPO" --cleanup-tag --yes && echo "Deleted the older dev build $old" \
+        || echo "release: couldn't delete the older dev build $old (do it on GitHub)" >&2
+done
 echo "Notes kept in $NOTES. The docs site deploys only from a push that touches docs/: gh workflow run docs.yml"
