@@ -1052,6 +1052,14 @@ ModConfig: a setting kept in the settings file only, with no row in Options -> W
 
 - `HiddenAttribute()`
 
+## Highlight  _(class, Highlight.cs)_
+
+The game's highlighting: what holding the Highlight key (Tab by default; Options -> Controls) shows: outlines on the creatures in view and the interactive objects (containers, doors...) highlighted. Mods can turn it on without the key (Request) and ask whether it is on (IsOn). The low-level side of creature outlines is Outlines (hidden outlines for a mod's own drawing); Highlight is the game's own, visible one.
+
+- `static bool IsOn { get; }` — True while the game highlights: the player holds the Highlight or Reverse Highlight key (as bound in Options -> Controls), or a mod's Highlight.Request says yes. For mods drawing markers of their own along with it. (The game's Character Outlines option Never still keeps creature outlines off; objects are highlighted anyway.)
+- `static void RemoveRequest(WorksMod mod, Func<bool> wanted)` — Takes back a question given to Highlight.Request (the same delegate). Nothing happens if it isn't there.
+- `static void Request(WorksMod mod, Func<bool> wanted)` — Turns the game's highlighting on while wanted returns true (asked whenever the game checks the Highlight key: for each creature and usable object in view, every frame, while the key isn't held: keep it cheap), as if the player held the key; the key still works as stock when no request says yes. A wanted that throws counts as false and is reported; one that fails 10 times in a row is switched off (the hooks' rule). Taken back with Highlight.RemoveRequest; gone when the mod is reloaded or switched off. The Reverse Highlight key's other effect (the mouse picks what is behind first) isn't turned on.
+
 ## HitChance  _(class, Combat.cs)_
 
 Arguments of Combat.ModifyHitChance: the attacker, the target, the kind of attack and the chance to change.

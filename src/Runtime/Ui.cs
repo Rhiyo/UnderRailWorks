@@ -812,6 +812,7 @@ static class UiHooks
         Group("HUD", () => HudHooks.Install(harmony));
         Group("combat", () => CombatHooks.Install(harmony));
         Group("keybinds", () => Keybinds.Install(harmony));
+        Group("highlighting", () => Highlight.Install(harmony));
         Group("status effects and levels", () => ProgressHooks.Install(harmony));
         Group("equipment", () => EquipmentHooks.Install(harmony));
         Group("mod slots", () => ModSlots.Install(harmony));

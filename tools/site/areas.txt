@@ -56,7 +56,7 @@ Windows, Window, OpenWindow, OptionsScreen, LoadGameScreen, SaveGameScreen, Cred
 
 [World drawing] How the world is drawn, layer by layer, and how drawing mods add to it (docs/Drawing.md).
 WorldDraw, WorldPicture, WorldView, LayerView, Layer, LayerKind, LayerSet, LayerShader, LayerRoute, PassPicture
-MapObject, MapTile, DrawContext, GameBatch, Outlines, TileMarks, TileMarkStyle, TileExtras, Lights, LightSource, ObjectLight, VisualEffects
+MapObject, MapTile, DrawContext, GameBatch, Outlines, Highlight, TileMarks, TileMarkStyle, TileExtras, Lights, LightSource, ObjectLight, VisualEffects
 LayerTint, InterfacePlace, LayerStart, LayerDraw, WorldStep
 
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.

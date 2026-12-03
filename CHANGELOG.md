@@ -80,6 +80,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   (`mycampaign.find_crate`), in any case. The full name stays the recommended one. A plain name that is a game quest's
   is the game's quest (a pack or code quest with such an id gets a warning on its mod's card); two mods with one short
   id: the later in the load order is used, the clash logged.
+- `Highlight`: the game's highlighting (what holding Highlight, Tab by default, shows: creature outlines and
+  interactive objects highlighted) is decided by Works. `Highlight.Request(mod, wanted)` / `RemoveRequest` turn it on
+  without the key while `wanted` says yes (the key still works as stock); `Highlight.IsOn` says whether it is on.
+  The example HighlightToggle makes the Highlight key a toggle with it.
 
 ### Changed
 

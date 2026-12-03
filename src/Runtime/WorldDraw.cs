@@ -275,7 +275,7 @@ public static class Outlines
     // Each mod's "I want outlines" / "pick through" questions, kept as a hook's handlers: a mod's go when it is
     // reloaded or switched off, and one that throws counts as no, is reported to its mod, and after 10 failures in a
     // row is switched off (the hooks' rule).
-    sealed class Asks
+    internal sealed class Asks
     {
         readonly Hook<Func<bool>> hook;
         internal Asks(string what) { hook = new Hook<Func<bool>>(what); }

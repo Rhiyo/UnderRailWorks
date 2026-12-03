@@ -433,6 +433,8 @@ transpiler a7m.b(ak1,e6d,cp9) <- EngineFixHooks.TileStep | pass-through (moved f
 transpiler a7m.b(cp9) <- EngineFixHooks.ShaderPass | pass-through (moved from the launcher's Cecil hook, the same IL): Outlines hide nothing while no mod requests outlines; the pass events with no handler
 transpiler a7m.vo(e6d,cp9) <- EngineFixHooks.WorldPass | pass-through (moved from the launcher's Cecil hook, the same IL): WorldStarting / WorldDone with no handler (no post-processing, no split picture)
 transpiler eg0.a(a7m,c5x,amc,e6d) <- EngineFixHooks.CreatureOutline | pass-through (moved from the launcher's Cecil hook, the same IL): Outlines.Interactive / Reverse return the game's value while no mod requests outlines; Add adds the layer as the game does (no player colours without Co-op)
+transpiler eg0.a(a7m,c5x,amc,e6d) <- Highlight.Reads | pass-through: HighlightHooks.Held returns the game's key read while no mod requests highlighting (Highlight.Request)
+transpiler eg0.a(e5q,e6d,a7m) <- Highlight.Reads | pass-through: HighlightHooks.Held returns the game's key read while no mod requests highlighting (Highlight.Request)
 postfix t1.h() <- EngineFixHooks.OptionsBuilt | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): the Options -> Works tab
 postfix t1.d() <- EngineFixHooks.OptionsAccepted | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): Accept writes the Works tab's values to UnderRailWorks.ini
 postfix d6f.a(ls) <- EngineFixHooks.OptionsApplied | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): lays the interface out again only after the Works tab changed scale, insets or zoom
