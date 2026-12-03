@@ -91,6 +91,12 @@ DpiAware=1
 ; otherwise has none and the task bar shows a generic icon; on Windows it already has it, so nothing changes there.
 WindowIcon=1
 
+; 1 = draw the world on whole pixels, lined up with the interface. The game's world drawing moves everything half a
+;     pixel up and left, which only Direct3D 9 (the game's original graphics library) needed; with the drivers Works
+;     uses (D3D11, OpenGL, Vulkan) it can show thin lines along the edges of floor tiles, railings and props,
+;     depending on the graphics card and driver. 0 = the game's own offset.
+HalfPixelFix=1
+
 ; 1 = no 60 FPS cap; 0 = the game's fixed 60 updates and frames per second.
 ; Off by default: this hasn't been tested thoroughly yet. The game plays at normal speed at 240 FPS, but not every
 ; part of the game has been tried at other frame rates.
@@ -213,6 +219,8 @@ HotReload=0
     public static bool DpiAware => Flag("DpiAware");
     static int Percent(string key, int fallback, int min, int max) { int n; return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback; }
     public static bool WindowIcon => Flag("WindowIcon");
+    // Part of the interface scale and zoom hooks (the world batch's projection): off when they failed.
+    public static bool HalfPixelFix => !DisplayHooksFailed && Flag("HalfPixelFix");
     public static bool FrameRateFix { get { string v = Get("FrameRateFix"); return v == "1" || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); } }     // off unless set (not tested thoroughly)
     public static int MaxFps => Number("MaxFps") ?? 0;
     public static bool BackgroundFit => UiScaleFix && Get("BackgroundFit") == "1";     // off unless set; part of the Interface group

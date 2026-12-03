@@ -120,6 +120,14 @@ or removed in a later release, and each such change is listed here. Nothing is m
   log lines are now in `UnderRailWorks.log` (`fna: `), among them `fna: FNA3D Driver: D3D11`, and the first frame logs
   the driver used (`graphics: FNA3D driver ...`, a warning when it isn't the one asked for): thin lines or flickering
   tiles in the world come from FNA's other drivers (docs/Troubleshooting.md).
+- **Thin lines along floor tiles, railings and props** (on some graphics cards and drivers, OpenGL among them): the
+  game's world drawing kept Direct3D 9's half-pixel offset, which put every sprite's top and left edge on a pixel
+  centre under FNA's drivers, so the neighbouring sprite in the texture atlas could show through. Works now takes the
+  offset out (`HalfPixelFix` in UnderRailWorks.ini, Options -> Works -> Misc, on by default, applies at once; 0 = the
+  game's own offset). The world is now drawn on whole pixels, lined up with the interface. Found and analysed by
+  lenom3242 (HalfPixelFixUnderRailWorks), whose mod is no longer needed.
+- The `graphics:` log line names FNA's `-gldevice:<driver>` launch option when the player used it ("requested OpenGL
+  (launch option -gldevice)"), instead of the D3D11 Works asks for otherwise.
 
 ### How it behaves (for mod authors)
 

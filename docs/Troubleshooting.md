@@ -38,6 +38,11 @@ game's lighting wrong, as thin lines or tiles flickering black (FNA3D issue #274
 - **Another driver ran:** set it for every program: Windows: Start -> "Edit environment variables for your account"
   -> New: name `FNA3D_FORCE_DRIVER`, value `D3D11`; then quit Steam completely (Steam -> Exit) and start it again, so
   the game gets the variable. Linux / Steam Deck: launch options `FNA3D_FORCE_DRIVER=D3D11 %command%`.
+- **Thin lines along the edges of floor tiles, railings or props** (on any driver; seen with OpenGL, and with D3D11
+  on some NVIDIA cards): check that `HalfPixelFix` is on (Options -> Works -> Misc, "Half-pixel fix", or
+  `HalfPixelFix=1` in `UnderRailWorks\config\UnderRailWorks.ini`; on by default). It draws the world on whole pixels:
+  the game's own drawing is half a pixel off, which only Direct3D 9 expected. It applies at once, so you can tick it
+  off and on to compare.
 - **D3D11 ran and the lines are still there:** report it (below) with the log and a screenshot, and your graphics card
   and driver version.
 

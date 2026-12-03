@@ -315,4 +315,31 @@ public static class UiScaleFix
         return x >= 0 && y >= 0 && x < (screenW > 0 ? screenW : int.MaxValue) && y < (screenH > 0 ? screenH : int.MaxValue);
     }
 }
+
+// HalfPixelFix: the world batch's projection without Direct3D 9's half-pixel offset. The game's own world batcher
+// (UrGenericSpriteBatchBase, drl's base) builds its pixel-to-clip projection with the offset Direct3D 9 needed
+// (pixel centres on whole coordinates there): translation -1 - 1/W, 1 + 1/H, half a pixel up and left. FNA's drivers
+// (D3D11, OpenGL, Vulkan) put pixel centres at x + 0.5 like Direct3D 10 and later, and MojoShader adds no correction
+// to the game's own shaders, so with the offset every sprite's top and left edge lands exactly on a pixel centre: the
+// world is drawn a pixel up and left of the interface, and point sampling there can take the neighbouring sprite's
+// texel in the atlas, which shows as thin lines along floor tiles, railings and props on some GPUs and drivers
+// (found by lenom3242, Dec 2026; FNA's own SpriteBatch has no such offset). Hook: EngineFixHooks.Projection, which
+// checked that the game's code is the stock one (translation -1 and 1, then each reduced by the offset), so with the
+// setting on the translation is exactly -1 and 1 again. Read per batch (the setting applies at once in game); off:
+// the game's matrix unchanged.
+public static class HalfPixelFix
+{
+    static int seen = -1;
+    static bool on, logged;
+
+    public static Matrix Projection(Matrix stock)
+    {
+        if (seen != FixSettings.Changes) { seen = FixSettings.Changes; on = FixSettings.HalfPixelFix; logged = false; }
+        if (!on) return stock;
+        if (!logged) { logged = true; Log.Write("world drawing: the half-pixel offset taken out of the world batch's projection (HalfPixelFix=1; was " + stock.M41 + ", " + stock.M42 + ")"); }
+        stock.M41 = -1f;
+        stock.M42 = 1f;
+        return stock;
+    }
+}
 }

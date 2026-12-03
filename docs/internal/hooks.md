@@ -43,7 +43,7 @@ game's, instruction by instruction (identical for all 19 of the first move and a
 | `aw9.a()` / `aw9.b()` (dropdown open/close) | `UnderrailDropdownScroll.Opened/Closed` | fit list in tab page, game's `dg8` scrollbar |
 | `tb.k0/k4` | `UiScaleFix.Virtual` | layout size = interface area / scale |
 | `SpriteBatch.Begin` (cp9, bc2) | `UiScaleFix.Begin5/Begin6` | UI-to-pixel transform |
-| world batch `MatrixTransform` (`UrGenericSpriteBatchBase<b04, dyj>`, drl's base) | `UiScaleFix.Transform` | same for the world renderer |
+| world batch `MatrixTransform` (`UrGenericSpriteBatchBase<b04, dyj>`, drl's base) | `HalfPixelFix.Projection`, then `UiScaleFix.Transform` | Direct3D 9's half-pixel offset out (`HalfPixelFix`); the UI-to-pixel transform for the world renderer |
 | `daj.iz` | `UiScaleFix.InScreen` | world clickable in inset margins |
 | `dka.b` `ud(1f)/uf(2f)/uf(3f)` | `UnderrailDisplayModes.MinZoom/MaxZoom` | zoom limits |
 | `b5r` `aq8()` | `UnderrailDisplayModes.ShownZoom` | indicator in 1080p-equivalent % |

@@ -130,13 +130,18 @@ public static class FnaMode
     // was set through SDL. A variable set in the process after SDL's copy is never seen by SDL. So the variable is
     // set (for anything reading the environment later, and the log) and the hint too, at normal priority: a variable
     // the player set before the game started wins over it in SDL as well, and FNA's own -gldevice:<driver> launch
-    // option (an override hint) wins over both. A variable the player set is kept as it is.
+    // option (an override hint) wins over both. A variable the player set is kept as it is. With -gldevice: Works sets
+    // nothing (FNA sets the hint when its platform starts, after this) and the log names the launch option: FNA reads
+    // it with its LaunchParameters (the command line's "-name:value" arguments), the same class used here.
     static string requested;
     static string requestedBy;
     static void ForceDriver()
     {
-        string user = Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER");
-        if (!string.IsNullOrEmpty(user)) { requested = user; requestedBy = "set before the game started"; }
+        string user = Environment.GetEnvironmentVariable("FNA3D_FORCE_DRIVER"), option = null;
+        try { new LaunchParameters().TryGetValue("gldevice", out option); }
+        catch (Exception ex) { Log.Warn("FNA3D driver: the launch options can't be read (" + ex.GetType().Name + ": " + ex.Message + ")"); }
+        if (!string.IsNullOrEmpty(option)) { requested = option; requestedBy = "launch option -gldevice"; }
+        else if (!string.IsNullOrEmpty(user)) { requested = user; requestedBy = "set before the game started"; }
         else
         {
             requested = "D3D11"; requestedBy = "set by Works";

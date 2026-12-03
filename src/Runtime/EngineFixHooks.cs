@@ -393,7 +393,8 @@ static class EngineFixHooks
         h.Patch(Method(typeof(cp9), "a", typeof(RasterizerState)), transpiler: Hook("BeginFive"));
         h.Patch(Method(typeof(bc2), "w3", typeof(SpriteSortMode), typeof(BlendState), typeof(SamplerState), typeof(DepthStencilState), typeof(RasterizerState), typeof(Effect)), transpiler: Hook("BeginSix"));
         // The world batch's projection (MatrixTransform in UrGenericSpriteBatchBase<b04, dyj>, drl's base: the
-        // game's only instantiation, of value types, so its code is its own) through Transform.
+        // game's only instantiation, of value types, so its code is its own) through HalfPixelFix.Projection (the
+        // Direct3D 9 half-pixel offset taken out) and Transform.
         h.Patch(ProjectionMethod(), transpiler: Hook("Projection"));
         // daj.iz (the in-game surface's mouse bounds): the whole screen, inset margins included (InScreen).
         h.Patch(Method(typeof(daj), "iz", typeof(MouseState)), transpiler: Hook("SurfaceBounds"));
@@ -460,8 +461,13 @@ static class EngineFixHooks
     static IEnumerable<CodeInstruction> BeginSix(IEnumerable<CodeInstruction> code) { var list = code.ToList(); Expect("SpriteBatch.Begin calls in bc2.w3", Begins(list, 6, "Begin6"), 1); return list; }
 
     // The world batch's projection: ldfld <Matrix field>; callvirt EffectParameter.SetValue(Matrix)  ->  ldfld; call
-    // Transform; callvirt SetValue (the dither matrix is a local, not a field). Found by that pattern in the methods of
-    // drl's base type (the generic UrGenericSpriteBatchBase<b04, dyj>): exactly one.
+    // HalfPixelFix.Projection; call Transform; callvirt SetValue (the dither matrix is a local, not a field). Found by
+    // that pattern in the methods of drl's base type (the generic UrGenericSpriteBatchBase<b04, dyj>): exactly one.
+    // The matrix field is the game's cached pixel-to-clip projection, made when the viewport's size changes:
+    // M11 = 2/W, M22 = -2/H, M41 = -1, M42 = 1, then M41 -= 1/W, M42 -= -1/H, Direct3D 9's half-pixel offset (half a
+    // pixel up and left). HalfPixelFix.Projection puts M41/M42 back to -1/1 when HalfPixelFix is on, so that code
+    // must be exactly the stock code: both translations set to -1 and 1 and each reduced by a local (HalfPixelOffsets).
+    // The cached field is left as the game made it, so switching the setting applies at the next batch.
     static MethodInfo ProjectionMethod()
     {
         var found = typeof(drl).BaseType.GetMethods(Any | BindingFlags.DeclaredOnly).Where(m => m.GetMethodBody() != null && Projections(PatchProcessor.GetOriginalInstructions(m).ToList()).Count > 0).ToList();
@@ -483,8 +489,28 @@ static class EngineFixHooks
         var list = code.ToList();
         var at = Projections(list);
         Expect("world batch projections", at.Count, 1);
-        list.Insert(at[0], new CodeInstruction(OpCodes.Call, Fix(typeof(UiScaleFix), "Transform")));
+        Expect("world batch half-pixel offsets", HalfPixelOffsets(list), 2);
+        list.InsertRange(at[0], new[] { new CodeInstruction(OpCodes.Call, Fix(typeof(HalfPixelFix), "Projection")), new CodeInstruction(OpCodes.Call, Fix(typeof(UiScaleFix), "Transform")) });
         return list;
+    }
+
+    // The stock projection's translation: ldc.r4 -1; stfld Matrix.M41 (1 for M42), and later ldflda Matrix.M41; dup;
+    // ldind.r4; ldloc <1/W>; sub; stind.r4 (M42 likewise, its local -1/H). Counts the translations that have both.
+    static int HalfPixelOffsets(List<CodeInstruction> list)
+    {
+        int n = 0;
+        foreach (var pair in new[] { new { Field = "M41", Start = -1f }, new { Field = "M42", Start = 1f } })
+        {
+            var field = typeof(Matrix).GetField(pair.Field);
+            bool set = false, offset = false;
+            for (int k = 1; k < list.Count; k++)
+                if (list[k].opcode == OpCodes.Stfld && Equals(list[k].operand, field) && list[k - 1].opcode == OpCodes.Ldc_R4 && (float)list[k - 1].operand == pair.Start) set = true;
+            for (int k = 0; k + 5 < list.Count; k++)
+                if (list[k].opcode == OpCodes.Ldflda && Equals(list[k].operand, field) && list[k + 1].opcode == OpCodes.Dup && list[k + 2].opcode == OpCodes.Ldind_R4
+                    && list[k + 3].IsLdloc() && list[k + 4].opcode == OpCodes.Sub && list[k + 5].opcode == OpCodes.Stind_R4) offset = true;
+            if (set && offset) n++;
+        }
+        return n;
     }
 
     // daj.iz(MouseState): the whole body  ->  return UiScaleFix.InScreen(mouse).

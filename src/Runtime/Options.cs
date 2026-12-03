@@ -90,7 +90,7 @@ public static class UnderrailOptions
     // (a group per fix that is switched on), then one per mod (ModOptions). Nothing to show: no tab.
     public static void AddTab(t1 options)
     {
-        bool fixes = FixSettings.ResolutionFix || FixSettings.UiScaleFix || FixSettings.ZoomFix || FixSettings.FrameRateFix;
+        bool fixes = FixSettings.ResolutionFix || FixSettings.UiScaleFix || FixSettings.ZoomFix || FixSettings.FrameRateFix || !FixSettings.DisplayHooksFailed;
         if (!fixes && ModLoader.Mods.Count == 0) { UiHooks.Options(options); return; }
         BuildTab(options, TabName, page =>
         {
@@ -143,15 +143,23 @@ public static class UnderrailOptions
             p.Choice("MaxFps", "Frame rate cap", caps.Select(c => c.Text).ToArray(), caps.Select(c => c.Value).ToArray(), cap.Value);
         }
         catch (Exception ex) { Failed("Frame rate", ex); }
-        // The rest, last: the save screenshot option belongs to the Resolution group (its switch), which has no other
-        // rows in game.
-        if (FixSettings.ResolutionFix)
+        // The rest, last: HalfPixelFix (its own switch, shown in game so it can be tried both ways: it applies at once)
+        // and the save screenshot option, which belongs to the Resolution group (its switch), which has no other rows
+        // in game. What each is for, in grey under it: the labels alone don't say.
+        if (!FixSettings.DisplayHooksFailed || FixSettings.ResolutionFix)
         try
         {
             group("Misc");
-            p.Toggle("SaveScreenshots", "1080p save screenshots", true);
-            // What it's for, in grey under it: the label alone doesn't say.
-            p.Note("The picture in the save list. On screens wider or taller than 2048 pixels the game keeps only their top-left corner; this shows what a 1920x1080 screen would.");
+            if (!FixSettings.DisplayHooksFailed)
+            {
+                p.Toggle("HalfPixelFix", "Half-pixel fix", true);
+                p.Note("Draws the world on whole pixels, lined up with the interface. Without it the game draws the world half a pixel off (a leftover from Direct3D 9), which shows as thin lines along floor tiles, railings and props on some graphics cards.");
+            }
+            if (FixSettings.ResolutionFix)
+            {
+                p.Toggle("SaveScreenshots", "1080p save screenshots", true);
+                p.Note("The picture in the save list. On screens wider or taller than 2048 pixels the game keeps only their top-left corner; this shows what a 1920x1080 screen would.");
+            }
         }
         catch (Exception ex) { Failed("Misc", ex); }
     }
@@ -173,6 +181,7 @@ public static class UnderrailOptions
                 case "UiInsetY": return InsetPercent(FixSettings.UiInsetY, false).ToString(CultureInfo.InvariantCulture);
                 case "BackgroundFit": return FixSettings.BackgroundFit ? "1" : "0";
                 case "SaveScreenshots": return FixSettings.SaveScreenshots ? "1" : "0";
+                case "HalfPixelFix": return FixSettings.HalfPixelFix ? "1" : "0";
                 case "ZoomDefault": return FixSettings.ZoomDefault.ToString(CultureInfo.InvariantCulture);
                 case "ZoomMin": return FixSettings.ZoomMin.ToString(CultureInfo.InvariantCulture);
                 case "ZoomMax": return FixSettings.ZoomMax.ToString(CultureInfo.InvariantCulture);
@@ -198,7 +207,7 @@ public static class UnderrailOptions
             if (before != null) { confirm = before; relayout = true; before = null; }
             if (changed.Contains("BackgroundFit") || changed.Contains("ZoomDefault")) relayout = true;     // backgrounds rebuilt / the zoom set again; no confirmation needed
             if (changed.Contains("MaxFps")) FrameRate.Reapply();     // applies at once
-            changed.Clear();     // SaveScreenshots is used at the next save; the zoom limits are read every frame
+            changed.Clear();     // SaveScreenshots is used at the next save; the zoom limits and HalfPixelFix are read every frame
         }
     }
 

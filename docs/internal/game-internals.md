@@ -101,6 +101,19 @@ The fixes are in groups, each switched in `UnderRailWorks.ini` (Settings.cs) and
 - One draw context `cp9` (SpriteBatch `Begin(..., PointClamp, ...)`), drawing calls through `ob` (`bc2` wraps
   SpriteBatch, `drl` = the world's `UrGenericSpriteBatchBase`, which builds its own pixel-to-clip `MatrixTransform`
   from the viewport and passes `TargetSize`).
+- **The world batch's half-pixel offset** (found by lenom3242, Dec 2026, HalfPixelFixUnderRailWorks; checked in the
+  IL): `UrGenericSpriteBatchBase<,>.b()` caches the projection in its field `f` whenever the viewport's size changes:
+  `M11 = 2/W, M22 = -2/H, M41 = -1, M42 = 1`, then `M41 -= 1/W; M42 -= -1/H` (`ldflda Matrix.M41; dup; ldind.r4;
+  ldloc; sub; stind.r4`), i.e. everything moved half a pixel up and left: Direct3D 9's pixel-centre convention. FNA's
+  drivers (D3D11, OpenGL, SDL_GPU) put pixel centres at x + 0.5, FNA's own SpriteBatch has no offset (the interface),
+  and MojoShader adds no correction to the game's shaders, which use `MatrixTransform` directly. So under Works the
+  world was a pixel up and left of the interface, each sprite's top and left edge exactly on a pixel centre, and
+  PointClamp sampling there could take the neighbouring atlas texel: thin lines along tiles, railings and props,
+  depending on GPU and driver (the owner's AMD under Proton: lines on OpenGL only; an NVIDIA tester on Windows: on
+  D3D11 too). `HalfPixelFix` (UiScale.cs) sets M41/M42 back to -1/1 at the `SetValue` (EngineFixHooks.Projection,
+  which checks the stock code first). Everything Works and Wall Vision draw in the world goes through the same batch
+  (`WorldView.BeginLikeWorld`), so it follows the setting; the 128 edge pixels a plain SpriteBatch mask differed by
+  (WallVision, Dec 2 2026) were most likely this offset.
 - **The world view is a UI control**: `mv : a7m : dnn : euz`, a child of the in-game surface `ci3` (`daj`), sized by
   `a2x.c(m_t)`. Screen shake moves it in `ci3.iv` (and resets it when `Location != Point.Zero`, every frame).
 - UI screen size comes from `bef.k0()` (back buffer) / `bef.k4()` (requested), implemented by `tb`.
@@ -225,7 +238,7 @@ D3D11 driver unless the player set `FNA3D_FORCE_DRIVER` (the SDL_GPU flicker, FN
   (`SDL_InitMainThread` in `SDL_Init`, or any earlier `SDL_GetHint`/`SDL_SetHint`/`SDL_getenv`; on Windows from
   `GetEnvironmentStringsW`, under Wine too since `SDL3.dll` is the Windows build); a variable set in the process after
   that copy is invisible to SDL. A hint set through SDL counts when the copy has no such variable (an `OVERRIDE` hint
-  always). FNA's `-gldevice:<driver>` launch option sets an override hint. So `FnaMode.ForceDriver` sets the
+  always). FNA's `-gldevice:<driver>` launch option sets an override hint (FNAPlatform's static constructor, from `LaunchParameters`; Works then sets nothing and logs `requested <driver> (launch option -gldevice)`). So `FnaMode.ForceDriver` sets the
   variable **and** `SDL_SetHintWithPriority(..., NORMAL)` (a player's variable still wins), before anything in the
   process has called SDL (Main's first line), and logs what SDL then reports.
 - **FNA's log** (`FNALoggerEXT.LogInfo/LogWarn/LogError`, default Console.WriteLine, which goes nowhere) is set to
