@@ -102,6 +102,8 @@ namespace UnderRailWorks.Internal
             var scope = top.Scope as AssemblyNameReference;
             if (scope == null || !Framework(scope.Name)) return false;
             if (Unresolved(owner)) return true;
+            // A multi-dimensional array's Get, Set, Address and constructor are made by the runtime: no assembly defines them.
+            if (owner is ArrayType) return false;
             var mr = m as MethodReference;
             if (mr != null && (Unresolved(mr.ReturnType) || mr.Parameters.Any(p => Unresolved(p.ParameterType)))) return true;
             try { var def = mr != null ? (IMemberDefinition)mr.Resolve() : m is FieldReference ? ((FieldReference)m).Resolve() : null; return def == null; }
