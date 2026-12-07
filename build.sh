@@ -6,6 +6,7 @@
 #     UnderRailLauncher.*, dotnet/   the .NET 10 launcher (the start files run it) and the Windows .NET 10 runtime
 #     FNA.dll, x64/, NVorbis.dll, UnderrailSteamHost.exe, 0Harmony.dll   the 64-bit game's libraries and the Steam helper
 #     xna/                           XNA 4.0's assembly names as facades forwarding to FNA (for mods)
+#     bepinex/                       Works' stand-in for BepInEx 6, for BepInEx plugins made for the stock game
 #     UnderRailWorks-names.tsv       the game name map (GameCode)
 #     UnderRailWorks.Patching.dll    the Cecil patching (src/Installer), a library the launcher loads + Mono.Cecil.dll
 #   (no Mods: each released mod is built into dist/mods/<name>/ and released on its own, release-mod.sh)
@@ -192,6 +193,11 @@ cp "$HERE"/lib/fna/x64/*.dll "$OUT64/x64/"
 mcs -nologo -out:"$HERE/build/XnaFacades.exe" -r:"$CECIL" -r:System.Core.dll "$HERE/src/Build/XnaFacades.cs"
 mkdir -p "$HERE/build/xnastub"
 MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/XnaFacades.exe" "$HERE/src/Build/xna-types.txt" "$FNA" "$OUT64/xna" "$HERE/build/xnastub/xna.pub" >/dev/null
+# Works' stand-in for BepInEx 6 (src/BepInEx): BepInEx.Core and BepInEx.NET.Common, for BepInEx plugins made for the
+# stock game (src/Runtime/ForeignMods.cs).
+mkdir -p "$OUT64/bepinex"
+mcs -nologo -optimize+ -target:library -out:"$OUT64/bepinex/BepInEx.Core.dll" -r:"$WORKS" -r:System.Core.dll "$HERE"/src/BepInEx/Core/*.cs
+mcs -nologo -optimize+ -target:library -out:"$OUT64/bepinex/BepInEx.NET.Common.dll" -r:"$WORKS" -r:"$OUT64/bepinex/BepInEx.Core.dll" "$HERE"/src/BepInEx/NetCommon/*.cs
 
 # Works ships without mods (players add the ones they want). The released mods (mods/*: each its own GitHub release,
 # release-mod.sh) into dist/mods/<name>/, the folder a player drops into the game's Mods folder.

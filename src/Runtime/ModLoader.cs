@@ -143,7 +143,10 @@ public sealed class ModInfo
     // True when the mod's code starts only when the game starts (an Entry or a Patcher): switching it on or off
     // (ModLoader.SwitchOn / SwitchOff, the Mods screen) takes effect at the next start, and it can't be reloaded while
     // the game runs when it has an Entry.
-    public bool NeedsRestart { get { return Entry != null || Patcher != null; } }
+    public bool NeedsRestart { get { return Entry != null || Patcher != null || Foreign != null; } }
+    // A mod made for the stock game, loaded without a mod.json (a BepInEx plugin or a launcher: ForeignMods); null: a
+    // Works mod.
+    internal ForeignMod Foreign;
     // Switched on or off since the game started, waiting for a restart (NeedsRestart, or a requirement that is): Enabled
     // is what the next start does.
     internal bool RestartPending;
@@ -298,7 +301,7 @@ public static class ModLoader
         }
         HashSet<string> listed;
         var off = Disabled(out listed);
-        var all = ModFolders().Select(Read).ToList();
+        var all = ModFolders().SelectMany(ReadAll).Concat(ForeignMods.Find()).ToList();
         ForgetAbsent(all);
         foreach (var m in all) m.Enabled = !off.Contains(m.Id) && !m.ManagedOff;
         // Two folders with one id (an old copy left beside a new one): only the first loads.
@@ -359,6 +362,8 @@ public static class ModLoader
             return null;
         };
         NativeDlls.Watch(null);
+        // Works' stand-in for BepInEx, before any plugin asks for BepInEx by name (the game folder may hold BepInEx's own).
+        if (order.Any(m => m.Foreign != null && m.Foreign.Kind == ForeignMods.Plugin)) { ModCode.SharedAssembly("BepInEx.Core"); ModCode.SharedAssembly("BepInEx.NET.Common"); }
         foreach (var mod in order)
         {
             // A required mod that failed while loading takes its dependents with it.
@@ -369,10 +374,10 @@ public static class ModLoader
         }
         try { UpdateCheck.Start(); } catch (Exception ex) { Log.Warn("updates: " + ex.Message); }
         // Their data folders over the game's (loaded mods, load order), before the game reads any of its data.
-        try { DataOverlayFiles.Use(order.Where(m => m.Loaded)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
+        try { DataOverlayFiles.Use(order.Where(m => m.Loaded && m.Foreign == null)); } catch (Exception ex) { Log.Warn("data: " + ex.Message); }
         Log.Write("mods: checked " + ModCheck.Count + " DLLs against this Works in " + (int)ModCheck.Time + " ms");
         // Content packs (content/*.json), after every mod's code: packs may use conditions and effects a DLL registered.
-        foreach (var mod in order.Where(m => m.Loaded))
+        foreach (var mod in order.Where(m => m.Loaded && m.Foreign == null))
         {
             ModScope.Current = mod.Id;     // what the pack registers is the mod's (forgotten when it's reloaded)
             try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Warn("content: " + mod.Id + ": " + ex.Message); }
@@ -422,7 +427,7 @@ public static class ModLoader
         var mods = new List<string>();
         Strays.Clear();
         Func<string, string, bool> has = (dir, pattern) => { try { return Directory.GetFiles(dir, pattern).Length > 0; } catch { return false; } };
-        Func<string, bool> isMod = dir => has(dir, "mod.json") || has(dir, "mod.json.old") || has(dir, "*.dll") || has(dir, "*.dll.old");
+        Func<string, bool> isMod = dir => has(dir, "mod.json") || has(dir, "mod.json.old") || has(dir, "*.dll") || has(dir, "*.dll.old") || has(dir, "*.exe");
         Action<string, string> stray = (path, why) => { var n = Path.GetFileName(path); Strays.Add(new ModInfo { Id = n, Name = n, Folder = path, Error = why, Stray = true }); Log.Write("mods: " + n + " in " + ModsFolder + " isn't a mod: " + why); };
         foreach (var dir in Directory.GetDirectories(ModsFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
         {
@@ -446,6 +451,17 @@ public static class ModLoader
     }
 
     static readonly string[] ManifestKeys = { "id", "name", "version", "author", "description", "works", "requires", "optional", "sortAfter", "sortBefore", "incompatible", "homepage", "issues", "license", "game", "expansions", "updateKeys", "startsOff", "multiplayer", "entry", "patcher", "icon" };
+
+    // A folder's mod: its mod.json's, or without one the BepInEx plugins and launchers in it (ForeignMods.InFolder).
+    static IEnumerable<ModInfo> ReadAll(string folder)
+    {
+        if (!File.Exists(Path.Combine(folder, "mod.json")))
+        {
+            var foreign = ForeignMods.InFolder(folder);
+            if (foreign.Count > 0) return foreign;
+        }
+        return new[] { Read(folder) };
+    }
 
     static ModInfo Read(string folder)
     {
@@ -677,15 +693,17 @@ public static class ModLoader
         foreach (var dir in ModFolders())
         {
             if (known.Contains(Path.GetFullPath(dir))) continue;
-            var m = Read(dir);
-            m.Enabled = !off.Contains(m.Id);
-            if (m.Error == null && !m.NoId && Find(m.Id) != null) m.Error = "the same id as the mod in " + Path.GetFileName(Find(m.Id).Folder) + " (remove one of the two folders)";
-            if (m.Error == null) m.Error = ModIds.Refused(m.Id);
-            m.ReadError = m.Error;
-            if (m.StartsOff && !listed.Contains(m.Id)) { m.Enabled = false; SetEnabled(m.Id, false); }
-            All.Add(m);
-            added.Add(m);
-            Log.Write("mods: found " + m.Id + (m.Error != null ? " (" + m.Error + ")" : ""));
+            foreach (var m in ReadAll(dir))
+            {
+                m.Enabled = !off.Contains(m.Id);
+                if (m.Error == null && !m.NoId && Find(m.Id) != null) m.Error = "the same id as the mod in " + Path.GetFileName(Find(m.Id).Folder) + " (remove one of the two folders)";
+                if (m.Error == null) m.Error = ModIds.Refused(m.Id);
+                m.ReadError = m.Error;
+                if (m.StartsOff && !listed.Contains(m.Id)) { m.Enabled = false; SetEnabled(m.Id, false); }
+                All.Add(m);
+                added.Add(m);
+                Log.Write("mods: found " + m.Id + (m.Error != null ? " (" + m.Error + ")" : ""));
+            }
         }
         foreach (var m in All.Where(m => !Directory.Exists(m.Folder)).ToList())
         {
@@ -992,6 +1010,14 @@ public static class ModLoader
     // A mod's DLLs (collectible: from memory into a context that can be unloaded, for reloading: ModReload.cs).
     internal static void LoadCode(ModInfo mod, bool collectible)
     {
+        if (mod.Foreign != null)
+        {
+            ModCode.Stamps[mod.Id] = DateTime.MinValue;
+            var was0 = ModScope.Current; ModScope.Current = mod.Id;
+            try { ForeignMods.Load(mod); } finally { ModScope.Current = was0; }
+            if (!mod.Loaded) Unregister(mod);
+            return;
+        }
         var harmonyType = typeof(HarmonyLib.Harmony);
         var files = Directory.GetFiles(mod.Folder, "*.dll").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
         // Native libraries the mod ships (for its DllImports, NativeDlls finds them) aren't its code.

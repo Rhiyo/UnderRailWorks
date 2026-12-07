@@ -66,6 +66,7 @@ nav:
   - Game fundamentals: GameFundamentals.md
   - mod.json: ModJson.md
   - Content packs: ContentPacks.md
+  - BepInEx plugins in Works: BepInEx.md
   - Coming from BepInEx or Harmony: FromBepInEx.md
   - Cookbook: Cookbook.md
   - Console commands: Console.md

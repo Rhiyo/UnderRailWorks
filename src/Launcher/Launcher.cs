@@ -238,7 +238,9 @@ static class Launcher
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
             if (name.Name == "underrail") return game;
-            foreach (string folder in separate ? new[] { cache, works, dir } : new[] { cache, dir })
+            // Works' stand-in for BepInEx (bepinex\) before the game folder, where a BepInEx plugin's zip may have put BepInEx's own.
+            string shims = Path.Combine(works, "bepinex");
+            foreach (string folder in separate ? new[] { cache, works, shims, dir } : new[] { cache, shims, dir })
                 foreach (string ext in new[] { ".dll", ".exe" })
                 {
                     string path = Path.Combine(folder, name.Name + ext);

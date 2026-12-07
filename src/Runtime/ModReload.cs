@@ -110,7 +110,8 @@ namespace UnderRailWorks.Internal
         // Names every mod gets from Works, whatever it ships: one Works, one FNA, one Harmony, one game.
         internal static bool Shared(string name)
         {
-            return name.Equals("0Harmony", StringComparison.OrdinalIgnoreCase) || name.Equals("UnderRailWorks", StringComparison.OrdinalIgnoreCase)
+            return name.Equals("BepInEx.Core", StringComparison.OrdinalIgnoreCase) || name.Equals("BepInEx.NET.Common", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("0Harmony", StringComparison.OrdinalIgnoreCase) || name.Equals("UnderRailWorks", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("FNA", StringComparison.OrdinalIgnoreCase) || name.Equals("underrail", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("UnderRail.Game", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Microsoft.Xna.Framework", StringComparison.OrdinalIgnoreCase);
         }
@@ -118,6 +119,8 @@ namespace UnderRailWorks.Internal
         internal static Assembly SharedAssembly(string name)
         {
             if (name.Equals("0Harmony", StringComparison.OrdinalIgnoreCase)) return typeof(HarmonyLib.Harmony).Assembly;
+            // BepInEx plugins get Works' stand-in for BepInEx (src/BepInEx; ForeignMods), whatever BepInEx they shipped.
+            if (name.Equals("BepInEx.Core", StringComparison.OrdinalIgnoreCase) || name.Equals("BepInEx.NET.Common", StringComparison.OrdinalIgnoreCase)) return BepInExShim(name);
             // Works itself, whatever version the mod was compiled against (whether the mod fits this Works was checked
             // before: mod.json "works", ModCheck).
             if (name.Equals("UnderRailWorks", StringComparison.OrdinalIgnoreCase)) return typeof(ModCode).Assembly;
@@ -133,6 +136,20 @@ namespace UnderRailWorks.Internal
             }
             if (name.Equals("underrail", StringComparison.OrdinalIgnoreCase) || name.Equals("UnderRail.Game", StringComparison.OrdinalIgnoreCase)) return typeof(tb).Assembly;
             return null;
+        }
+
+        static readonly Dictionary<string, Assembly> shims = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        static Assembly BepInExShim(string name)
+        {
+            lock (shims)
+            {
+                Assembly a;
+                if (shims.TryGetValue(name, out a)) return a;
+                var path = Path.Combine(WorksHome.Folder, "bepinex", (name.Equals("BepInEx.Core", StringComparison.OrdinalIgnoreCase) ? "BepInEx.Core" : "BepInEx.NET.Common") + ".dll");
+                a = File.Exists(path) ? Assembly.LoadFrom(path) : null;
+                if (a == null) Log.Warn("mods: " + path + " is missing: BepInEx plugins can't load (extract Works again)");
+                return shims[name] = a;
+            }
         }
 
         internal static DateTime Stamp(ModInfo mod)
@@ -169,7 +186,13 @@ namespace UnderRailWorks.Internal
             {
                 var ctx = Context(mod, collectible);
                 bool fromMemory = (bool)IsCollectible.GetValue(ctx, null);
-                if (fromMemory)
+                // Made for the stock game (HarmonyX's calls, .NET Framework-only code): adapted in memory (ModCompat).
+                byte[] adapted = null;
+                try { adapted = ModCompat.Rewrite(mod, dll); }
+                catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": " + Path.GetFileName(dll) + " couldn't be checked for HarmonyX or .NET Framework calls (" + ex.Message + "): loaded as it is"); }
+                if (adapted != null)
+                    using (var s = new MemoryStream(adapted)) a = (Assembly)FromStream.Invoke(ctx, new object[] { s, null });
+                else if (fromMemory)
                 {
                     var pdb = Path.ChangeExtension(dll, ".pdb");
                     using (var s = new MemoryStream(File.ReadAllBytes(dll)))
@@ -382,13 +405,14 @@ namespace UnderRailWorks.Internal
         // Loaded, or its code failed (Load, PostLoad, a DLL that wouldn't load) at start or at the last reload: a fixed
         // build is tried. Not a mod kept out by its requirements, its Works version or the player.
         static bool FailedInCode(ModInfo m) { return !m.Loaded && m.Enabled && m.Instance == null && m.Error != null && ModCode.Stamps.ContainsKey(m.Id) && (m.Error.StartsWith("failed") || m.Error.StartsWith("PostLoad failed") || m.Error.StartsWith("no WorksMod")); }
-        static bool Reloadable(ModInfo m) { return (m.Loaded || FailedInCode(m)) && m.Entry == null; }
+        static bool Reloadable(ModInfo m) { return (m.Loaded || FailedInCode(m)) && m.Entry == null && m.Foreign == null; }
 
         internal static string Reload(string id)
         {
             var mod = ModLoader.Find(id);
             if (mod == null) return "no mod " + id;
             if (mod.Entry != null) return mod.Id + " starts from its mod.json entry and has no Unload: restart the game to load it again";
+            if (mod.Foreign != null) return mod.Id + " is a " + mod.Foreign.Kind + " and can't be unloaded: restart the game to load it again";
             if (!Reloadable(mod)) return mod.Id + " isn't loaded" + (mod.Error != null ? " (" + mod.Error + ")" : "");
             if (!ModCode.CanReload) return "this runtime can't load code again";
             if (!Directory.GetFiles(mod.Folder, "*.dll").Any()) return mod.Id + " has no code";
@@ -477,7 +501,7 @@ namespace UnderRailWorks.Internal
             {
                 // Its entry has no Unload, its patcher is in the game's code: it stops at the next start.
                 mod.RestartPending = true;
-                Log.Always("mods: switched off " + mod.Id + " for the next start (it starts and stops only with the game: " + (mod.Entry != null ? "entry" : "patcher") + ")");
+                Log.Always("mods: switched off " + mod.Id + " for the next start (it starts and stops only with the game: " + (mod.Foreign != null ? mod.Foreign.Kind : mod.Entry != null ? "entry" : "patcher") + ")");
                 return null;
             }
             if (!mod.Loaded) { if (mod.ReadError == null) mod.Error = null; mod.RestartPending = false; return null; }
@@ -576,7 +600,7 @@ namespace UnderRailWorks.Internal
                 ModLoader.SetEnabled(mod.Id, true);
                 mod.Enabled = true; mod.Error = null;
                 mod.RestartPending = !mod.Loaded;     // switched off and on again before a restart: it's still running
-                Log.Always("mods: switched on " + mod.Id + (mod.Loaded ? " (still running)" : " for the next start (it starts only with the game: " + (mod.Entry != null ? "entry" : "patcher") + ")"));
+                Log.Always("mods: switched on " + mod.Id + (mod.Loaded ? " (still running)" : " for the next start (it starts only with the game: " + (mod.Foreign != null ? mod.Foreign.Kind : mod.Entry != null ? "entry" : "patcher") + ")"));
                 return null;
             }
             ModLoader.SetEnabled(mod.Id, true);

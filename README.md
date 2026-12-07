@@ -83,8 +83,9 @@ with `UnderRailWorks\UnderRailWorks.log` attached.
 day. Nothing about you or your game is sent. Turn it off with `UpdateChecks=0` in
 `UnderRailWorks\config\UnderRailWorks.ini`.
 
-**Does it use BepInEx?** No, Works is its own loader, like SMAPI for Stardew Valley. Harmony is included, so
-BepInEx-style patches port easily.
+**Do BepInEx mods work?** Yes: Works is its own loader, but it runs BepInEx 6 plugins and launcher mods made for
+the normal game unchanged. Install them as their page says and start the game as usual
+([details](docs/BepInEx.md)).
 
 **Will a Works update break my mods?** The API is still experimental, so a mod may occasionally need an update. Works
 then names that mod on the Mods screen instead of crashing, and your saves are safe.
