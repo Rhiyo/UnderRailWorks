@@ -173,6 +173,7 @@ namespace UnderRailWorks.Internal
                         }
                         p.Emit(OpCodes.Ret);
                     }
+                lock (mod.LeftOut) foreach (var n in stubbed) if (!mod.LeftOut.Contains(n)) mod.LeftOut.Add(n);
                 if (calls == 0 && stubbed.Count == 0 && !x86) return null;
                 using (var ms = new MemoryStream())
                 {

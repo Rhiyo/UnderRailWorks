@@ -180,6 +180,8 @@ public sealed class ModInfo
     // Its content that loaded but is likely a mistake (a content pack's unknown key): ModProblems.ContentWarning; on
     // its card only; emptied when it is reloaded.
     internal readonly List<string> ContentWarnings = new List<string>();
+    // Methods ModCompat left out (they use .NET Framework parts .NET 10 doesn't have), shown on the Mods screen.
+    internal readonly List<string> LeftOut = new List<string>();
 
     // A .NET assembly, not a native library (a mod may ship one for its own DllImports; checked by its metadata).
     internal static bool IsManaged(string dll)

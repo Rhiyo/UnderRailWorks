@@ -226,6 +226,9 @@ static class ModManager
             if (m.Loaded)
             {
                 if (m.Warning != null) add("Note: " + m.Warning, Quiet);
+                List<string> leftOut; lock (m.LeftOut) leftOut = m.LeftOut.ToList();
+                if (leftOut.Count > 0) add("Partly supported: left out " + string.Join(", ", leftOut.Take(4).ToArray()) + (leftOut.Count > 4 ? " and " + (leftOut.Count - 4) + " more" : "")
+                    + " (.NET Framework only, not in .NET 10). If something in the mod doesn't work, this may be why.", Bad);
                 if (m.Failures > 0) add("Errors this session: " + m.Failures + " (last: " + m.LastFailure + "); see UnderRailWorks.log", Bad);
                 List<string> off; lock (m.SwitchedOff) off = m.SwitchedOff.ToList();
                 foreach (var s in off) add("Switched off: " + s + ". The rest of the mod still runs; restart the game to try again.", Bad);
