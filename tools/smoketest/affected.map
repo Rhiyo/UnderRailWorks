@@ -119,8 +119,8 @@ src/Runtime/ModWorldMap.cs             | plumbing.sh | mods' world map zones
 src/Runtime/DataOverlay.cs             | plumbing.sh contexts.sh | mods' data folders
 src/Runtime/FnaMode.cs                 | smoke.sh nomods.sh msnet.sh check:tools/savecheck/check-saves.sh | FNA mode, saved type names
 src/Runtime/CoreCompat.cs              | newstate.sh passthrough.sh msnet.sh check:tools/savecheck/check-saves.sh | BinaryFormatter on .NET 10
-src/Runtime/Framework.cs               | savebackup.sh modzone.sh | the save's mod data file and its copy inside the save
-src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh savebackup.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
+src/Runtime/Framework.cs               | savebackup.sh resave.sh modzone.sh | the save's mod data file and its copy inside the save
+src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh savebackup.sh resave.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
 src/Runtime/Startup.cs                 | nomods.sh unpatchable.sh | the game's Main
 src/Runtime/EngineFixHooks.cs          | drawing.sh menus.sh nomods.sh | the engine fixes' Harmony hooks: resolution, dropdowns (menus.sh), interface scale, insets, zoom, the world drawing points (drawing.sh), Options tab, save screenshots (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
 src/Runtime/Settings.cs                | log.sh nomods.sh sdk.sh | UnderRailWorks.ini (moved into config\, rewrite)
