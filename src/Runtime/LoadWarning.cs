@@ -77,7 +77,7 @@ static class LoadWarning
         return r.Missing.Count + r.Added.Count + r.Updated.Count == 0 && r.Zone == null ? null : r;
     }
     // "1.0" and "1.0.0" are one version.
-    internal static bool SameVersion(string a, string b) { var x = ModInfo.ParseVersion(a); var y = ModInfo.ParseVersion(b); return x != null && y != null ? x == y : a == b; }
+    internal static bool SameVersion(string a, string b) { var x = ModInfo.ParseVersion(a); var y = ModInfo.ParseVersion(b); return x != null && y != null ? ModIds.Compare(x, ModIds.PreOf(a), y, ModIds.PreOf(b)) == 0 : a == b; }
     static string[] Split(string s) { int at = s.LastIndexOf('@'); return at < 0 ? new[] { s, "" } : new[] { s.Substring(0, at), s.Substring(at + 1) }; }
 
     internal static string Summary(Report r)

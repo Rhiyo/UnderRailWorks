@@ -55,8 +55,9 @@ namespace UnderRailWorks.Internal
 
         // --- mod.json values --------------------------------------------------------------------------------------------
 
-        // "1.2", "1.2.0", "v1.2", "1.2.0-beta" (the suffix is ignored): always major.minor.build.revision, missing parts 0,
-        // so "1.2" and "1.2.0" are equal (System.Version alone says 1.2 < 1.2.0). Null when it isn't a version.
+        // "1.2", "1.2.0", "v1.2", "1.2.0-beta": the numbers, always major.minor.build.revision, missing parts 0, so "1.2"
+        // and "1.2.0" are equal (System.Version alone says 1.2 < 1.2.0). Null when it isn't a version. The suffix is
+        // PreOf; compare whole versions with Compare.
         internal static Version ParseVersion(string s)
         {
             Version v;
@@ -68,7 +69,7 @@ namespace UnderRailWorks.Internal
             return Version.TryParse(s, out v) ? Norm(v) : null;
         }
         // Exactly one version as mod.json writes it: an optional 'v', one to four numbers with dots, an optional
-        // "-suffix" of letters, digits, '.' and '-' (ignored when compared: ParseVersion). Nothing else around it.
+        // "-suffix" of letters, digits, '.' and '-' (PreOf; a version with one is lower than without: Compare). Nothing else around it.
         internal static bool VersionText(string s)
         {
             if (string.IsNullOrEmpty(s)) return false;
@@ -88,6 +89,24 @@ namespace UnderRailWorks.Internal
                 if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '.' || s[i] == '-')) return false;
             return true;
         }
+        // The "-" suffix of a version text without its "-" ("1.2.0-beta.2+abc" -> "beta.2"); null: none (a release).
+        internal static string PreOf(string s)
+        {
+            s = (s ?? "").Trim();
+            int end = s.IndexOfAny(new[] { '+', ' ' }); if (end >= 0) s = s.Substring(0, end);
+            int dash = s.IndexOf('-');
+            return dash < 0 || dash == s.Length - 1 ? null : s.Substring(dash + 1);
+        }
+        // Two mods' versions: the numbers first; then, as SemVer and Works' own versions do, a version with a suffix is
+        // lower than the same numbers without one (1.2.0-beta < 1.2.0), two suffixes compared part by part
+        // (beta.2 < beta.10 < rc.1). A null version is lower than any.
+        internal static int Compare(Version a, string aPre, Version b, string bPre)
+        {
+            a = Norm(a); b = Norm(b);
+            if (a == null || b == null) return a == null ? (b == null ? 0 : -1) : 1;
+            int c = a.CompareTo(b);
+            return c != 0 ? Math.Sign(c) : WorksVersion.ComparePre(aPre, bPre);
+        }
         internal static Version Norm(Version v) { return v == null ? null : new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)); }
 
         // A "requires" / "optional" / "incompatible" entry: "Other", "Other >= 1.2" or "Other@1.2", both meaning at least
@@ -96,9 +115,11 @@ namespace UnderRailWorks.Internal
         // version that isn't one). A wrong entry is an error, never taken as another id. After ">=" or "@" comes exactly
         // one version (VersionText): "Other >= 1.2 < 2" or "Other >= 1.2, < 2.0" is refused, never read with the upper
         // bound dropped (a later Works may add ranges: this one must not half-read them).
-        internal static string ParseDependency(string text, out string id, out Version min)
+        internal static string ParseDependency(string text, out string id, out Version min) { string pre; return ParseDependency(text, out id, out min, out pre); }
+        // The same, with the minimum's "-" suffix (PreOf: "Other >= 1.2.0-beta" accepts 1.2.0-beta, 1.2.0-rc.1, 1.2.0).
+        internal static string ParseDependency(string text, out string id, out Version min, out string minPre)
         {
-            id = null; min = null;
+            id = null; min = null; minPre = null;
             var t = (text ?? "").Trim();
             int ge = t.IndexOf(">=", StringComparison.Ordinal), at = t.IndexOf('@');
             int cut = ge >= 0 ? ge : at, skip = ge >= 0 ? 2 : 1;
@@ -108,6 +129,7 @@ namespace UnderRailWorks.Internal
             {
                 var after = t.Substring(cut + skip).Trim();
                 min = VersionText(after) ? ParseVersion(after) : null;
+                minPre = min == null ? null : PreOf(after);
                 if (min == null) return "\"" + text + "\": \"" + after + "\" isn't a version (like 1.2.0; one lowest version only, no ranges)";
             }
             id = name;

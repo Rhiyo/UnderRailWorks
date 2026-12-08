@@ -81,8 +81,16 @@ namespace UnderRailWorks.Internal
         }
         static bool Flag(Dictionary<string, object> r, string key) { object v; return r.TryGetValue(key, out v) && v is bool && (bool)v; }
 
-        // The highest version among texts ("1.2.0", "1.10", "2"), suffixes ignored; null: none parses.
-        internal static string Highest(IEnumerable<string> versions) { return versions.Where(t => Number(t) != null).OrderByDescending(Number).FirstOrDefault(); }
+        // The highest version among texts ("1.2.0", "1.10", "2", "1.3.0-beta" below "1.3.0": ModIds.Compare); null: none parses.
+        internal static string Highest(IEnumerable<string> versions)
+        {
+            string best = null;
+            foreach (var t in versions.Where(t => Number(t) != null))
+                if (best == null || Newer(t, best)) best = t;
+            return best;
+        }
+        // True when version text a is higher than b (ModIds.Compare: suffixes count).
+        internal static bool Newer(string a, string b) { return ModIds.Compare(Number(a), ModIds.PreOf(a), Number(b), ModIds.PreOf(b)) > 0; }
         internal static Version Number(string s)
         {
             if (s == null) return null;

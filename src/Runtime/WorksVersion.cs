@@ -66,7 +66,7 @@ namespace UnderRailWorks.Internal
         }
 
         // A dev build: its suffix is "dev" or starts with "dev.".
-        internal bool IsDev { get { return Pre != null && (Pre == "dev" || Pre.StartsWith("dev.", StringComparison.Ordinal)); } }
+        internal bool IsDev { get { return Pre != null && (Pre.Equals("dev", StringComparison.OrdinalIgnoreCase) || Pre.StartsWith("dev.", StringComparison.OrdinalIgnoreCase)); } }
         // A release: no suffix.
         internal bool IsRelease { get { return Pre == null; } }
         // The release after this one's numbers (0.0.1 -> 0.0.2; the middle number has no meaning yet).
@@ -98,8 +98,16 @@ namespace UnderRailWorks.Internal
             int c = Major.CompareTo(other.Major); if (c != 0) return c;
             c = Minor.CompareTo(other.Minor); if (c != 0) return c;
             c = Patch.CompareTo(other.Patch); if (c != 0) return c;
-            if (Pre == null || other.Pre == null) return Pre == null ? (other.Pre == null ? 0 : 1) : -1;
-            string[] a = Pre.Split('.'), b = other.Pre.Split('.');
+            return ComparePre(Pre, other.Pre);
+        }
+
+        // Two "-" suffixes (without the "-"; null: none) as SemVer orders them: none is higher than any; else part by
+        // part, numbers as numbers and below words, fewer parts lower. Also used for mods' versions (ModIds.Compare).
+        internal static int ComparePre(string pa, string pb)
+        {
+            int c;
+            if (pa == null || pb == null) return pa == null ? (pb == null ? 0 : 1) : -1;
+            string[] a = pa.Split('.'), b = pb.Split('.');
             for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
             {
                 int x, y; bool xn = Number(a[i], out x), yn = Number(b[i], out y);

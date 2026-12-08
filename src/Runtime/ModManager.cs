@@ -332,13 +332,13 @@ static class ModManager
     static string Problem(ModDependency d)
     {
         var m = ModLoader.Find(d.Id);
-        return m == null ? "not installed" : d.Min != null && (m.Version == null || m.Version < d.Min) ? "version " + (m.Version == null ? "?" : m.VersionText) + " installed"
+        return m == null ? "not installed" : !m.AtLeast(d) ? "version " + (m.Version == null ? "?" : m.VersionText) + " installed"
             : !Wants(m) ? "off" : null;
     }
     static string Describe(ModDependency d)
     {
         var m = ModLoader.Find(d.Id); var p = Problem(d);
-        return (m != null ? m.Name : d.Id) + (d.Min != null ? " " + d.Min + "+" : "") + (p == null ? "" : " (" + p + ")");
+        return (m != null ? m.Name : d.Id) + (d.Min != null ? " " + d.MinText + "+" : "") + (p == null ? "" : " (" + p + ")");
     }
     static List<ModInfo> Dependents(ModInfo mod) { return ModLoader.Mods.Where(m => m != mod && m.Requires.Any(d => d.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase))).ToList(); }
 

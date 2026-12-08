@@ -141,8 +141,10 @@ For Works' own developers (the steps are in `API-RULES.md` and the `works-api-ch
 
 ## A mod's own versions and its save data
 
-(Mods' own version numbers are still to be decided; for now:) a mod's `"version"` in `mod.json` is the player-facing
-one; other mods depend on it with `"requires": ["Other >= 1.2"]`. A mod's save data outlives it: a save made with
+A mod's `"version"` in `mod.json` is the player-facing one; other mods depend on it with
+`"requires": ["Other >= 1.2"]`. It compares as Works' own versions do: the numbers first, then a version with a `-`
+suffix is lower than the same numbers without one (`1.2.0-beta` < `1.2.0`), so `"Other >= 1.2.0"` doesn't accept a
+beta and the update check offers the release to someone on its beta. A mod's save data outlives it: a save made with
 version 1 of a mod is loaded by version 2. The save records which version of each mod wrote its data
 (`SaveData.WrittenBy`; null for data from before Works recorded it), so a mod can migrate an older layout when a save
 loads. Data of a mod that isn't installed is kept in the save untouched, with the version that wrote it. Works'

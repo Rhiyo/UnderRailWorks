@@ -41,15 +41,19 @@ public sealed class ModDependency
     // The other mod's id, as written before ">=" or "@".
     public string Id { get; internal set; }
     public Version Min { get; set; }     // null: any version
-    public override string ToString() { return Min == null ? Id : Id + " " + ModInfo.Text(Min) + "+"; }
+    // The minimum's "-" suffix ("beta" for ">= 1.2.0-beta"; null: none): a version with one is lower than without.
+    internal string MinPre;
+    // The minimum as written: "1.2.0", "1.2.0-beta"; "" for none.
+    internal string MinText { get { return Min == null ? "" : ModInfo.Text(Min) + (MinPre != null ? "-" + MinPre : ""); } }
+    public override string ToString() { return Min == null ? Id : Id + " " + MinText + "+"; }
     // "OtherMod", "OtherMod >= 1.2" (as Factorio's and npm's manifests write a minimum) or "OtherMod@1.2" (the same).
     // Throws FormatException for an entry whose id or version doesn't parse (ModIds.ParseDependency): a load error.
     internal static ModDependency Parse(string text)
     {
-        string id; Version min;
-        var problem = ModIds.ParseDependency(text, out id, out min);
+        string id, pre; Version min;
+        var problem = ModIds.ParseDependency(text, out id, out min, out pre);
         if (problem != null) throw new FormatException(problem);
-        return new ModDependency { Id = id, Min = min };
+        return new ModDependency { Id = id, Min = min, MinPre = pre };
     }
 }
 
@@ -77,6 +81,11 @@ public sealed class ModInfo
     public string Warning { get; internal set; }
     // mod.json "version" (always major.minor.build.revision), or the version of its main DLL; null: neither.
     public Version Version { get; internal set; }
+    // mod.json "version"'s "-" suffix ("beta.2" for "1.2.0-beta.2"; null: none): a version with one is lower than the
+    // same numbers without (ModIds.Compare), for "requires", "incompatible" and the update check.
+    internal string VersionPre;
+    // True when this mod's version meets d's minimum (none: always; a mod without a version never meets one).
+    internal bool AtLeast(ModDependency d) { return d.Min == null || ModIds.Compare(Version, VersionPre, d.Min, d.MinPre) >= 0; }
     // mod.json "works" as written: the lowest UnderRailWorks version the mod needs, e.g. "0.0.1" (null: not given, any
     // Works). On an older Works the mod isn't loaded (Error: "needs UnderRailWorks 0.0.3 or newer..."); a dev build
     // counts as older than the release it leads to.
@@ -193,12 +202,12 @@ public sealed class ModInfo
         catch (BadImageFormatException) { return false; }
         catch { return true; }     // unreadable for another reason: loading it says why
     }
-    // "1.2", "1.2.0", "v1.2", "1.2.0-beta" (the suffix is ignored): always major.minor.build.revision, missing parts 0, so
-    // "1.2" and "1.2.0" are equal (System.Version alone says 1.2 < 1.2.0).
+    // "1.2", "1.2.0", "v1.2", "1.2.0-beta": the numbers, always major.minor.build.revision, missing parts 0, so "1.2" and
+    // "1.2.0" are equal (System.Version alone says 1.2 < 1.2.0). The suffix is kept apart (VersionPre).
     internal static Version ParseVersion(string s) { return ModIds.ParseVersion(s); }
     internal static Version Norm(Version v) { return ModIds.Norm(v); }
-    // Version as text ("1.2.0"; the revision only when it isn't 0); "" when there is no version.
-    public string VersionText { get { return Text(Version); } }
+    // Version as text ("1.2.0", "1.2.0-beta"; the revision only when it isn't 0); "" when there is no version.
+    public string VersionText { get { return Version == null ? "" : Text(Version) + (VersionPre != null ? "-" + VersionPre : ""); } }
     // 1.2.0 (major.minor.build, the revision only when it isn't 0).
     internal static string Text(Version v) { v = Norm(v); return v == null ? "" : v.Revision > 0 ? v.ToString() : v.ToString(3); }
     // The DLL that holds the mod's code: of its .NET DLLs (not native libraries it ships), the one named after the id or
@@ -500,7 +509,7 @@ public static class ModLoader
                     object v;
                     if (o != null && o.TryGetValue("id", out v) && v is string) m.Id = (string)v;
                     if (o != null && o.TryGetValue("name", out v) && v is string) m.Name = (string)v; else m.Name = m.Id;
-                    if (o != null && o.TryGetValue("version", out v) && v is string) m.Version = ModInfo.ParseVersion((string)v);
+                    if (o != null && o.TryGetValue("version", out v) && v is string) { m.Version = ModInfo.ParseVersion((string)v); m.VersionPre = ModIds.PreOf((string)v); }
                 }
                 catch { }
                 m.ManagedOff = true;
@@ -559,7 +568,7 @@ public static class ModLoader
                 m.Name = o.TryGetValue("name", out v) && v is string ? (string)v : m.Id;
                 if (o.TryGetValue("author", out v) && v is string) m.Author = (string)v;
                 if (o.TryGetValue("description", out v) && v is string) m.Description = (string)v;
-                if (o.TryGetValue("version", out v) && v is string) m.Version = ModInfo.ParseVersion((string)v);
+                if (o.TryGetValue("version", out v) && v is string) { m.Version = ModInfo.ParseVersion((string)v); m.VersionPre = ModIds.PreOf((string)v); }
             }
             else
             {
@@ -570,7 +579,7 @@ public static class ModLoader
                 m.Name = str("name") ?? m.Id;
                 m.Author = str("author");
                 m.Description = str("description");
-                m.Version = ModInfo.ParseVersion(str("version"));
+                m.Version = ModInfo.ParseVersion(str("version")); m.VersionPre = m.Version == null ? null : ModIds.PreOf(str("version"));
                 // Every entry naming another mod must parse: one that doesn't is an error, never a mod id of its own.
                 Func<string, List<ModDependency>> deps = k => list(k).Select(x => { try { return ModDependency.Parse(x); } catch (FormatException e) { throw new FormatException(k + ": " + e.Message); } }).ToList();
                 Func<string, List<string>> ids = k => { var l = list(k); var bad = l.FirstOrDefault(x => !ModIds.Valid(x.Trim())); if (bad != null) throw new FormatException(k + ": \"" + bad + "\" isn't a mod id"); return l.Select(x => x.Trim()).ToList(); };
@@ -655,7 +664,7 @@ public static class ModLoader
             foreach (var m in all.Where(m => m.Enabled && m.Error == null))
                 foreach (var d in m.Incompatible)
                 {
-                    var other = all.FirstOrDefault(x => x.Enabled && x.Error == null && x != m && x.Id.Equals(d.Id, StringComparison.OrdinalIgnoreCase) && (d.Min == null || (x.Version != null && x.Version >= d.Min)));
+                    var other = all.FirstOrDefault(x => x.Enabled && x.Error == null && x != m && x.Id.Equals(d.Id, StringComparison.OrdinalIgnoreCase) && x.AtLeast(d));
                     if (other == null) continue;
                     m.Error = "incompatible with " + other.Name + " (switch one off)";
                     changed = true;
@@ -667,7 +676,7 @@ public static class ModLoader
                     var dep = all.FirstOrDefault(x => x.Id.Equals(d.Id, StringComparison.OrdinalIgnoreCase));
                     string why = dep == null ? "not installed"
                         : !dep.Enabled ? "switched off"
-                        : d.Min != null && (dep.Version == null || dep.Version < d.Min) ? "version " + (dep.Version == null ? "?" : dep.VersionText) + " installed"
+                        : !dep.AtLeast(d) ? "version " + (dep.Version == null ? "?" : dep.VersionText) + " installed"
                         : dep.Error != null ? "it can't load" : null;
                     if (why == null) continue;
                     m.Error = "needs " + d + " (" + why + ")";

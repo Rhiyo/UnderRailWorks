@@ -605,15 +605,15 @@ namespace UnderRailWorks.Internal
             if (mod.ReadError != null) return mod.ReadError;
             foreach (var m in ModLoader.Mods.Where(m => m.Loaded))
             {
-                if (mod.Incompatible.Any(d => d.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase) && (d.Min == null || (m.Version != null && m.Version >= d.Min)))
-                    || m.Incompatible.Any(d => d.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase) && (d.Min == null || (mod.Version != null && mod.Version >= d.Min))))
+                if (mod.Incompatible.Any(d => d.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase) && m.AtLeast(d))
+                    || m.Incompatible.Any(d => d.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase) && mod.AtLeast(d)))
                     return "incompatible with " + m.Name + " (switch one off)";
             }
             foreach (var d in mod.Requires)
             {
                 var dep = ModLoader.Find(d.Id);
                 if (dep == null) return "needs " + d.Id + " (not installed)";
-                if (d.Min != null && (dep.Version == null || dep.Version < d.Min)) return "needs " + dep.Name + " " + d.Min + "+ (" + (dep.Version == null ? "?" : dep.VersionText) + " installed)";
+                if (!dep.AtLeast(d)) return "needs " + dep.Name + " " + d.MinText + "+ (" + (dep.Version == null ? "?" : dep.VersionText) + " installed)";
                 if (dep.Loaded && dep.Enabled) continue;     // (loaded but not Enabled: switched off for the next start, so it's switched on again)
                 var r = SwitchOn(dep, alsoOn);
                 if (r != null) return "needs " + dep.Name + ": " + r;

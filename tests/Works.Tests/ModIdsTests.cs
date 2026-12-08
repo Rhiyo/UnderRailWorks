@@ -172,4 +172,38 @@ public class ModIdsTests
         Assert.NotNull(ModIds.ParseDependency(text, out id, out v));
         Assert.Null(id);
     }
+
+    // Mods' versions compare as SemVer and Works' own: a suffix is lower than the same numbers without one.
+    [Theory]
+    [InlineData("1.2.0-beta", "1.2.0", -1)]
+    [InlineData("1.2.0", "1.2.0-beta", 1)]
+    [InlineData("1.2", "1.2.0", 0)]
+    [InlineData("1.2.0-beta.2", "1.2.0-beta.10", -1)]
+    [InlineData("1.2.0-beta.10", "1.2.0-rc.1", -1)]
+    [InlineData("1.2.0-rc.1", "1.1.9", 1)]
+    [InlineData("0.0.1-dev.1", "0.0.1", -1)]
+    [InlineData("1.2.0-beta+abc", "1.2.0-beta", 0)]
+    public void VersionsCompared(string a, string b, int expected)
+    {
+        Assert.Equal(expected, ModIds.Compare(ModIds.ParseVersion(a), ModIds.PreOf(a), ModIds.ParseVersion(b), ModIds.PreOf(b)));
+    }
+
+    [Fact]
+    public void DependencyKeepsSuffix()
+    {
+        string id, pre; System.Version v;
+        Assert.Null(ModIds.ParseDependency("Other >= 1.2.0-beta", out id, out v, out pre));
+        Assert.Equal("beta", pre);
+        Assert.True(ModIds.Compare(ModIds.ParseVersion("1.2.0-rc.1"), "rc.1", v, pre) >= 0);
+        Assert.True(ModIds.Compare(ModIds.ParseVersion("1.2.0-alpha"), "alpha", v, pre) < 0);
+        Assert.Null(ModIds.ParseDependency("Other >= 1.2.0", out id, out v, out pre));
+        Assert.Null(pre);
+    }
+
+    [Fact]
+    public void HighestUpdateRanksReleaseAboveBeta()
+    {
+        Assert.Equal("1.3.0", UpdateKey.Highest(new[] { "1.3.0-beta", "1.3.0", "1.2.9" }));
+        Assert.Equal("1.3.0-rc.1", UpdateKey.Highest(new[] { "1.3.0-beta", "1.3.0-rc.1", "1.2.9" }));
+    }
 }

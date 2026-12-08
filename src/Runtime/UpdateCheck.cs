@@ -111,8 +111,8 @@ namespace UnderRailWorks.Internal
                     else
                     {
                         var have = w.Value.Version; var theirs = UpdateKey.Number(v);
-                        if (have == null || theirs == null || theirs <= ModInfo.Norm(have)) continue;
-                        id = w.Value.Id; mine = have.ToString();
+                        if (have == null || theirs == null || ModIds.Compare(theirs, ModIds.PreOf(v), have, w.Value.VersionPre) <= 0) continue;
+                        id = w.Value.Id; mine = w.Value.VersionText;
                     }
                     lock (Updates.found) Updates.found[id] = new KeyValuePair<string, string>(v, key.Page);
                     Log.Write("updates: " + id + " " + v + " is out (this is " + mine + "): " + key.Page);

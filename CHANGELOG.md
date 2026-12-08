@@ -26,7 +26,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
   need), dependencies, load order, expansions, update keys), a .NET DLL and/or JSON content. There is a Mods screen on
   the main menu, mods switch on and off live, profiles are supported, and mod managers can use `--mods-path` and
   `--works-root`. Each mod is checked against what it uses before it loads (its DLLs and those in its `lib/`; one
-  that can't be checked keeps the mod from loading). A preloader patcher whose mod needs a newer Works doesn't run.
+  that can't be checked keeps the mod from loading). A preloader patcher whose mod needs a newer Works doesn't run. Mods'
+  versions compare as SemVer: `1.2.0-beta` is lower than `1.2.0` (in `requires`, `incompatible` and the update check).
 - **Mods made for the stock game run unchanged**: BepInEx 6 plugins (from `BepInEx\plugins` or a folder in `Mods`)
   on a built-in BepInEx stand-in (adapted from BepInEx, LGPL-2.1), and launcher mods built like the Cheat Menu's
   (docs/BepInEx.md).

@@ -1995,7 +1995,7 @@ A mod as Works found it: its mod.json (id, name, author, version...), whether it
 - `bool StartsOff { get; }` — mod.json "startsOff": true: switched off until the player switches it on (gameplay rules, difficulty changes).
 - `IReadOnlyList<string> UpdateKeys { get; }` — mod.json "updateKeys": where it's published, for update checks ("GitHub:owner/repo", "GitHub:owner/repo@Prefix", "Nexus:123"; UpdateCheck.cs).
 - `Version Version { get; }` — mod.json "version" (always major.minor.build.revision), or the version of its main DLL; null: neither.
-- `string VersionText { get; }` — Version as text ("1.2.0"; the revision only when it isn't 0); "" when there is no version.
+- `string VersionText { get; }` — Version as text ("1.2.0", "1.2.0-beta"; the revision only when it isn't 0); "" when there is no version.
 - `string Warning { get; }` — Loaded, but something to know (it uses Works' internals or the game's own code: it may break with an update).
 - `string Works { get; }` — mod.json "works" as written: the lowest UnderRailWorks version the mod needs, e.g. "0.0.1" (null: not given, any Works). On an older Works the mod isn't loaded (Error: "needs UnderRailWorks 0.0.3 or newer..."); a dev build counts as older than the release it leads to.
 
