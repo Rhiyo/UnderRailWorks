@@ -52,7 +52,7 @@ patches on stable names survive updates.
   with `--from`, carried from the old build's map (matched things keep their names, new ones get new names). Names:
   the real name where the exe keeps it or its save code shows it, else `T00001`-style ids; members `F1`/`M1` per type
   (kept names stay, overloads `#2`). Text (TSV): `type`/`field`/`method`, stable name, scrambled name, field type or
-  signature, source, `first`/`carried`/`new`.
+  signature, source, `first`/`carried`/`new`/`gone`.
 - **Published names never change.** Once a map with a name has shipped, mods may have it compiled in, so
   it stays, also when a better one turns up (a real name found later for `T01234`, a clearer member name). The better
   name is added **as a second row** for the same thing, right below the first, with `alias` in the source column
@@ -62,6 +62,10 @@ patches on stable names survive updates.
   - reverse lookup (`GameCode.NameOf`) gives the **first** row's name, the one published first;
   - carrying (`--from`) keeps every row of a thing, the first one first, so the alias survives later game updates.
   Never edit or delete a published row, and never put the alias above the original.
+- **A published name is never given to anything else.** A member that comes out unmatched in a new build (removed, or
+  changed past matching) keeps its rows with state `gone` and no scrambled name: GameCode finds nothing by it, and
+  carrying keeps the row. New `F`/`M` numbers in a type count on past every name the type ever had, so `M5` can't
+  come back as another method after `M3` and `M5` were rewritten (types already have the header's `next`).
 - `maps/names-<version>.tsv`: the committed maps, one per game build, each carried from the one before (names only,
   no game code). `build.sh` ships the one whose MD5 matches the game it builds against as
   `UnderRailWorks-names.tsv`; none: a warning, and GameCode returns nothing.
@@ -72,7 +76,8 @@ patches on stable names survive updates.
   must resolve.
 - Tests:
   - `test-namemap.sh [seeds]` carries the map to a scrambled copy and checks every carried name against the
-    scrambler's record (`--check-map`).
+    scrambler's record (`--check-map`), and that a member made unmatched is retired (`gone`, kept through a second
+    carry) with its method renumbered past it.
   - Last run: 76,474 right, **0 wrong**, 3,603 not carried, of 80,077 (seeds 1-3).
   - Real update 1.2.0.23 -> 1.3.1.2: all 3,477 tagged types kept their stable name (0 different, 0 lost);
     948/948 fields with save names.

@@ -9,7 +9,9 @@
 //     else an id (T01234); a nested type's id belongs to it alone (not "outer/inner").
 //   - fields: the kept name, else the save code's name, else F1, F2... within the type.
 //   - methods: the kept name (".ctor", "Draw", "GetObjectData"; overloads "#2", "#3"), else M1, M2... within the type.
-//   Once given, a name never changes (published names are in mods' code). A better name is added by hand as a second
+//   Once given, a name never changes (published names are in mods' code), and is never given to anything else: a member
+//   that is gone from a build (removed, or changed past matching) keeps its row with state "gone" and no scrambled name,
+//   carried from map to map, and new F/M numbers count on past every name the type ever had. A better name is added by hand as a second
 //   row for the same thing, right below the first (source "alias"): lookups find it by either name, reverse lookups
 //   (GameCode.NameOf) give the first row's, and carrying keeps both, the first one first (tools/names/README.md).
 // The map is text (TSV), one thing per line, with what's needed to find it in this build (scrambled name, signature):
@@ -17,6 +19,7 @@
 //   type	<stable>	<scrambled full name, '+' for nested>	<source: kept|save|id>	<carried|new>
 //   field	<stable type>	<stable field>	<scrambled field name>	<field type>
 //   method	<stable type>	<stable method>	<scrambled method name>	<signature: return(params), generic arity `n>
+//   field|method	<stable type>	<stable member>	(empty)	<its last extra>		gone     a retired name (GameCode skips it)
 // Signatures use NameMap.Key: framework and XNA types by full name, game types by their scrambled names in this build.
 using System;
 using System.Collections.Generic;
@@ -44,12 +47,19 @@ static class NameMap
         var aliases = new Dictionary<object, List<string>>();
         Action<object, string, string> alias = (def, first, name) => { if (name == first) return; List<string> l; if (!aliases.TryGetValue(def, out l)) aliases[def] = l = new List<string>(); if (!l.Contains(name)) l.Add(name); };
         int nextId = 1;
+        // The old map's member rows per stable type (carried or not, retired ones too): their names are never given again.
+        var oldRows = new Dictionary<string, List<Entry>>();
         if (oldExe != null)
         {
             var old = ModuleDefinition.ReadModule(oldExe);
             var oldTypes = old.GetTypes().ToDictionary(t => Scrambled(t), t => t);
             var oldEntries = Read(oldMap, out nextId);
             var match = Remap.MatchAll(old, module);
+            foreach (var e in oldEntries.Where(e => e.Kind != "type"))
+            {
+                List<Entry> l; if (!oldRows.TryGetValue(e.Type, out l)) oldRows[e.Type] = l = new List<Entry>();
+                l.Add(e);
+            }
             // Every name of an old type (first and alias rows) -> the type; the rows in file order, so the first stays first.
             var stableOf = new Dictionary<string, TypeDefinition>();
             foreach (var e in oldEntries.Where(e => e.Kind == "type"))
@@ -66,6 +76,7 @@ static class NameMap
                 TypeDefinition nt; if (!match.TryGetValue(ot, out nt)) continue;
                 if (e.Kind == "field")
                 {
+                    if (e.State == "gone") continue;
                     var of = ot.Fields.FirstOrDefault(f => f.Name == e.Scrambled && Key(f.FieldType) == e.Extra);
                     var nf = of == null ? null : Remap.MatchFieldIn(of, nt, match);
                     if (nf != null && !fieldName.ContainsKey(nf)) { fieldName[nf] = e.Member; carried.Add(nf); }
@@ -73,6 +84,7 @@ static class NameMap
                 }
                 else
                 {
+                    if (e.State == "gone") continue;
                     var om = ot.Methods.FirstOrDefault(m => m.Name == e.Scrambled && Sig(m) == e.Extra);
                     var nm = om == null ? null : Remap.MatchMethodIn(om, nt, match);
                     if (nm != null && !methodName.ContainsKey(nm)) { methodName[nm] = e.Member; carried.Add(nm); }
@@ -94,10 +106,15 @@ static class NameMap
             if (name == null || usedTypeNames.Contains(name)) name = "T" + (nextId++).ToString("D5");
             typeName[t] = name; usedTypeNames.Add(name);
         }
+        // Per type: the old map's member names that no member carries now (retired, written as "gone" rows).
+        var retired = new Dictionary<TypeDefinition, List<Entry>>();
         foreach (var t in types)
         {
             GameMap.Info info; infos.TryGetValue(t, out info);
-            var taken = new HashSet<string>(t.Fields.Where(fieldName.ContainsKey).Select(f => fieldName[f]).Concat(t.Fields.Where(aliases.ContainsKey).SelectMany(f => aliases[f])));
+            List<Entry> past; if (!oldRows.TryGetValue(typeName[t], out past)) past = new List<Entry>();
+            var pastFields = past.Where(e => e.Kind == "field").Select(e => e.Member);
+            var pastMethods = past.Where(e => e.Kind != "field").Select(e => e.Member);
+            var taken = new HashSet<string>(t.Fields.Where(fieldName.ContainsKey).Select(f => fieldName[f]).Concat(t.Fields.Where(aliases.ContainsKey).SelectMany(f => aliases[f])).Concat(pastFields));
             int n = NextIndex(taken, "F");
             foreach (var f in t.Fields)
             {
@@ -107,7 +124,7 @@ static class NameMap
                 if (name == null || taken.Contains(name)) name = "F" + (n++);
                 fieldName[f] = name; taken.Add(name);
             }
-            var takenM = new HashSet<string>(t.Methods.Where(methodName.ContainsKey).Select(m => methodName[m]).Concat(t.Methods.Where(aliases.ContainsKey).SelectMany(m => aliases[m])));
+            var takenM = new HashSet<string>(t.Methods.Where(methodName.ContainsKey).Select(m => methodName[m]).Concat(t.Methods.Where(aliases.ContainsKey).SelectMany(m => aliases[m])).Concat(pastMethods));
             int k = NextIndex(takenM, "M");
             foreach (var m in t.Methods)
             {
@@ -121,6 +138,11 @@ static class NameMap
                 else name = "M" + (k++);
                 methodName[m] = name; takenM.Add(name);
             }
+            // What the old map named in this type that nothing here carries: kept as retired names.
+            var live = new HashSet<string>(t.Fields.Select(f => "field\n" + fieldName[f]).Concat(t.Fields.Where(aliases.ContainsKey).SelectMany(f => aliases[f].Select(a => "field\n" + a)))
+                .Concat(t.Methods.Select(m => "method\n" + methodName[m])).Concat(t.Methods.Where(aliases.ContainsKey).SelectMany(m => aliases[m].Select(a => "method\n" + a))));
+            var gone = past.Where(e => !live.Contains(e.Kind + "\n" + e.Member)).GroupBy(e => e.Kind + "\n" + e.Member).Select(g => g.First()).ToList();
+            if (gone.Count > 0) retired[t] = gone;
         }
 
         string md5;
@@ -148,6 +170,10 @@ static class NameMap
                     w.WriteLine(string.Join("\t", "method", typeName[t], methodName[m], m.Name, Sig(m), "", oldExe == null ? "first" : c ? "carried" : "new"));
                     if (aliases.TryGetValue(m, out more)) foreach (var a in more) w.WriteLine(string.Join("\t", "method", typeName[t], a, m.Name, Sig(m), "alias", "carried"));
                 }
+                List<Entry> gone;
+                if (retired.TryGetValue(t, out gone))
+                    foreach (var e in gone.OrderBy(e => e.Kind, StringComparer.Ordinal).ThenBy(e => e.Member, StringComparer.Ordinal))
+                        w.WriteLine(string.Join("\t", e.Kind, typeName[t], e.Member, "", e.Extra, "", "gone"));
             }
         }
         Console.WriteLine("map " + version + ": " + types.Count + " types (" + source.Values.Count(s => s == "kept") + " kept names, " + source.Values.Count(s => s == "save") + " from save code), " + members + " members"

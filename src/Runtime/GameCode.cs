@@ -146,6 +146,7 @@ namespace UnderRailWorks
                         if (line.Length == 0 || line[0] == '#') continue;
                         var c = line.Split('\t');
                         if (c.Length < 5) continue;
+                        if (c.Length > 6 && c[6] == "gone") continue;     // a retired name (the member left the game): never given again, found by nothing
                         // A thing may have several rows (a better name added later as an alias row below the first,
                         // tools/names/README.md): every name finds it, the first row's is its name (NameOf), and an
                         // alias type name finds the members listed under the first.
