@@ -199,6 +199,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `Music.Override` / `RemoveOverride` (a `Func<string>` chooser, first answer from the lowest in load order) are
   replaced by the hook `Music.Choosing` (`SongChoice`: `GameChoice`, settable `Song`): handlers see what the game
   plays, run in load order and the last mod has the final say, as everywhere else.
+- `Crafting.All` returns a copy (it handed out Works' own cached list: one mod's `Clear()` emptied `Crafting.Known`
+  for all).
 
 ### Removed
 

@@ -156,7 +156,7 @@ namespace UnderRailWorks
         internal static Recipe Of(cwp r)
         {
             if (r == null) return null;
-            return Crafting.All.FirstOrDefault(x => x.Id == r.TechnicalName) ?? new Recipe { Id = r.TechnicalName, Name = r.LocalizedName, Category = r.Category.ToString() };
+            return Crafting.GameRecipes.FirstOrDefault(x => x.Id == r.TechnicalName) ?? new Recipe { Id = r.TechnicalName, Name = r.LocalizedName, Category = r.Category.ToString() };
         }
     }
 
@@ -180,7 +180,7 @@ namespace UnderRailWorks
             if (Simulation.Refuses("Crafting.CraftAs")) return "not in a copy";
             var body = who == null ? null : who.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
             var sheet = aspect == null ? null : aspect.aa();
-            var bp = All.FirstOrDefault(b => b.Id == recipeId);
+            var bp = GameRecipes.FirstOrDefault(b => b.Id == recipeId);
             var maker = bp == null || bp.Type == null ? null : Activator.CreateInstance(bp.Type) as cwp;
             if (maker == null) maker = ModRecipes.Select(r => r.Blueprint as cwp).FirstOrDefault(b => b != null && b.TechnicalName == recipeId);     // a mod's recipe
             if (sheet == null || maker == null || components == null) return "no such recipe";
@@ -235,8 +235,10 @@ namespace UnderRailWorks
         }
 
         static List<Recipe> all;
-        // Every recipe in the game (its blueprint classes; not mods' recipes, see ModRecipes), sorted by name.
-        public static IList<Recipe> All
+        // Every recipe in the game (its blueprint classes; not mods' recipes, see ModRecipes), sorted by name. A copy:
+        // changing it changes nothing.
+        public static IList<Recipe> All { get { return GameRecipes.ToList(); } }
+        internal static List<Recipe> GameRecipes
         {
             get
             {
@@ -260,7 +262,7 @@ namespace UnderRailWorks
                 var p = World.Player == null ? null : World.Player.PlayerData;
                 if (p == null) return new List<Recipe>();
                 var known = new HashSet<string>(p.d().Select(r => r.ao() == null ? null : r.ao().TechnicalName).Where(n => n != null));
-                return All.Where(b => known.Contains(b.Id)).ToList();
+                return GameRecipes.Where(b => known.Contains(b.Id)).ToList();
             }
         }
 
@@ -269,7 +271,7 @@ namespace UnderRailWorks
         public static bool Learn(string idOrName)
         {
             var p = World.Player == null ? null : World.Player.PlayerData;
-            var b = All.FirstOrDefault(x => string.Equals(x.Id, idOrName, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Name, idOrName, StringComparison.OrdinalIgnoreCase));
+            var b = GameRecipes.FirstOrDefault(x => string.Equals(x.Id, idOrName, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Name, idOrName, StringComparison.OrdinalIgnoreCase));
             if (p == null || b == null) return false;
             p.b(b.Type);
             return true;
