@@ -110,6 +110,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `WorksSettings.Get` reads `UnderRailWorks.ini` only (no fallback to UnderRailFixes' `UnderrailFix.ini`).
 - An `underrail.exe` that UnderRailFixes still patches isn't patched: Works says, at each start, to uninstall
   UnderRailFixes with its own patcher or verify the game files, and starts the game as it is installed.
+- `HookOrder`'s numbers are 1000 apart (`First = 0`, `Early = 1000`, `Normal = 2000`, `Late = 3000`, `Last = 4000`;
+  were 0 to 4): they are the sort key and mods compile them in, so a level between two can be added later without
+  moving these.
 
 ### Removed
 

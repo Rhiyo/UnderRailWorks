@@ -1088,7 +1088,7 @@ The base of Hook and ReplaceHook: adding and removing a mod's handlers, in an or
 
 ## HookOrder  _(enum, Hooks.cs)_
 
-Where a handler runs among a hook's handlers; handlers of the same order keep the load order. In a Hook, First runs first and Last runs last (the final say: a value it sets stays). In a ReplaceHook or a "first answer" hook it is the other way round: Last is asked first (the final say again), First is asked last.
+Where a handler runs among a hook's handlers; handlers of the same order keep the load order. In a Hook, First runs first and Last runs last (the final say: a value it sets stays). In a ReplaceHook or a "first answer" hook it is the other way round: Last is asked first (the final say again), First is asked last. The numbers are the sort key and are 1000 apart, so a level between two (or before First, below 0) can be added later without moving these.
 
 Values: `First, Early, Normal, Late, Last`
 

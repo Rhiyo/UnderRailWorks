@@ -24,8 +24,9 @@ namespace UnderRailWorks
 
 // Where a handler runs among a hook's handlers; handlers of the same order keep the load order. In a Hook, First runs
 // first and Last runs last (the final say: a value it sets stays). In a ReplaceHook or a "first answer" hook it is the
-// other way round: Last is asked first (the final say again), First is asked last.
-public enum HookOrder { First = 0, Early = 1, Normal = 2, Late = 3, Last = 4 }
+// other way round: Last is asked first (the final say again), First is asked last. The numbers are the sort key and
+// are 1000 apart, so a level between two (or before First, below 0) can be added later without moving these.
+public enum HookOrder { First = 0, Early = 1000, Normal = 2000, Late = 3000, Last = 4000 }
 
 // The base of Hook and ReplaceHook: adding and removing a mod's handlers, in an order. Hooks run on the game's thread
 // (add and remove handlers there too). A run goes over the handlers as they were when it started: one added or removed
