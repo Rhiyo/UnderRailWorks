@@ -124,7 +124,7 @@ public sealed class HudLayout : WorksMod
     {
         // A mod's anchor, else the one its default place suggests.
         var natural = p.Anchor ?? Ui.AnchorOfPlace(Ui.Place(p.DefaultX, p.DefaultY, p.Element.Width, p.Element.Height, hud.Width, hud.Height));
-        return new Part { Name = "mod:" + p.Key, OldName = "mod:" + p.Name, Element = p.Element, Natural = natural };
+        return new Part { Name = "mod:" + p.Key, OldName = "mod:" + p.Mod + "/" + p.Name, Element = p.Element, Natural = natural };
     }
 
     // The anchor a part takes where it is now: per axis its natural one, unless its centre is in the opposite third

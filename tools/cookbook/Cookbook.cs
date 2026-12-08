@@ -293,9 +293,9 @@ public sealed class Cookbook : WorksMod
         Hud.WhenReady(this, root =>     // now if the HUD is there, and on every rebuild (Hud.Created: rebuilds only)
         {
             var badge = Ui.Custom(80, 20, c => c.Text("Hi!", c.Bounds.X + 4, c.Bounds.Y + 2, Color.White));
-            Hud.AddPart(this, "Badge", badge, HudAnchor.TopRight, 10, 120);
+            Hud.AddPart(this, "badge", "Badge", badge, HudAnchor.TopRight, 10, 120);
         });
-        var readout = HudText.Add(this, "Readout", HudAnchor.TopRight, 10, 150);     // lines of text; survives HUD rebuilds
+        var readout = HudText.Add(this, "readout", "Readout", HudAnchor.TopRight, 10, 150);     // lines of text; survives HUD rebuilds
         GameEvents.Update.Add(this, e => { var p = World.Player; readout.Show(p == null ? null : new HudLines().Add("HP " + (int)p.Health).Add(Text.Count(3, "turn"), Color.Orange)); });
     }
     #endregion

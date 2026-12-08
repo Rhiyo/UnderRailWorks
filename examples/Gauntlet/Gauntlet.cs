@@ -45,7 +45,7 @@ public sealed class Gauntlet : WorksMod
         Combat.ModifyTurnPoints.Add(this, t => { if (t.Character != null && t.Character.IsPlayer && now.ApLess > 0) t.ActionPoints = Math.Max(1, t.ActionPoints - now.ApLess); });
         Prices.ModifyBuying.Add(this, p => { if (now.Prices != 100) p.Markup *= now.Prices / 100f; });
         Progression.ModifyXp.Add(this, x => { if (now.Xp != 100) x.Amount = Math.Max(0, x.Amount * now.Xp / 100); });
-        note = HudText.Add(this, "Gauntlet", HudAnchor.TopRight, 12, 110);
+        note = HudText.Add(this, "status", "Gauntlet", HudAnchor.TopRight, 12, 110);
         config.Changed.Add(this, e => Show());
         Hud.Created.Add(this, e => Show());
         NewGameOptions.AddChoice(this, "challenge", "Gauntlet", new[] { "Off", "Tough", "Brutal", "Custom" }, 0);

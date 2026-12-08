@@ -59,7 +59,7 @@ public sealed class Hunger : WorksMod
                 var t = T("meter", (int)Math.Round(satiety));
                 c.Text(t, b.X + (b.Width - Ui.TextWidth(t)) / 2, b.Y + 1, Color.White);
             });
-            Hud.AddPart(this, "Hunger meter", meter, HudAnchor.TopLeft, 10, 160);
+            Hud.AddPart(this, "meter", "Hunger meter", meter, HudAnchor.TopLeft, 10, 160);
             Ui.Show(meter, config.Meter);
         });
         Commands.Add(this, "hunger.set", "hunger.set <percent>: how fed you are now", args =>

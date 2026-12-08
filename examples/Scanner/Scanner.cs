@@ -29,7 +29,7 @@ public sealed class Scanner : WorksMod
     {
         config = GetConfig<ScannerConfig>();
         holdKey = Keybinds.Add(this, "hold", "Scanner (hold)", Keys.LeftAlt);
-        readout = HudText.Add(this, "Scanner", HudAnchor.TopRight, 10, 80);
+        readout = HudText.Add(this, "readout", "Scanner", HudAnchor.TopRight, 10, 80);
         readout.MinWidth = 220;
         readout.Background = new Color(6, 10, 12) * 0.88f;
         readout.Border = new Color(90, 160, 200);

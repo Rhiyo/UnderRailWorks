@@ -39,7 +39,7 @@ public sealed partial class WorksTest
             if (cvLabel == null)
             {
                 cvLabel = Ui.Label("Cover test", 200);
-                Hud.AddPart(this, "Cover test", cvLabel, HudAnchor.TopLeft, 100, 120);
+                Hud.AddPart(this, "cover_test", "Cover test", cvLabel, HudAnchor.TopLeft, 100, 120);
             }
             var part = Hud.ModParts.FirstOrDefault(p => p.Name == "Cover test");
             var r = "hud " + Hud.Exists + "; text width " + Ui.TextWidth("Cover test");
@@ -80,7 +80,7 @@ public sealed partial class WorksTest
         // read by reflection: a count only).
         Commands.Add(this, "wt.cvpanel", "wt.cvpanel: a panel's child, then the panel cleared (CoverTest.cs)", a =>
         {
-            if (cvPanel == null) { cvPanel = Ui.Panel(220, 80); Hud.AddPart(this, "Cover panel", cvPanel, HudAnchor.TopRight, 10, 200); }
+            if (cvPanel == null) { cvPanel = Ui.Panel(220, 80); Hud.AddPart(this, "cover_panel", "Cover panel", cvPanel, HudAnchor.TopRight, 10, 200); }
             var child = Ui.Label("child", 100);
             Ui.Add(cvPanel, child, 4, 4);
             bool before = Ui.IsShown(child);

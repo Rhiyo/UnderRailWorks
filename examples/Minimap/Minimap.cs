@@ -162,7 +162,7 @@ public sealed class Minimap : WorksMod
         bool left = config.Corner == Corner.TopLeft || config.Corner == Corner.BottomLeft, top = config.Corner == Corner.TopRight || config.Corner == Corner.TopLeft;
         var anchor = top ? (left ? HudAnchor.TopLeft : HudAnchor.TopRight) : (left ? HudAnchor.BottomLeft : HudAnchor.BottomRight);
         int dx = top ? 12 : left ? 56 : 52, dy = top ? (left ? 145 : 62) : 12;
-        Hud.AddPart(this, "Minimap", panel, anchor, dx, dy);     // an anchored HUD part: layout mods can move it
+        Hud.AddPart(this, "minimap", "Minimap", panel, anchor, dx, dy);     // an anchored HUD part: layout mods can move it
         Ui.Show(panel, config.Show && !hidden);
         sinceDraw = 1;
     }

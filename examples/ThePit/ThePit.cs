@@ -66,7 +66,7 @@ public sealed class ThePit : WorksMod
             Id = "pit_master", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 12, Y = 26,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Pit Master", Dialog = "pit/master",
         });
-        status = HudText.Add(this, "The Pit", HudAnchor.Top, 0, 40);
+        status = HudText.Add(this, "status", "The Pit", HudAnchor.Top, 0, 40);
         status.MinWidth = 0;
         status.Background = new Color(30, 8, 4) * 0.85f;
         GameEvents.GameStarted.Add(this, e => Reset());

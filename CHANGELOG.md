@@ -180,6 +180,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   was placed. A mod's placements go when it is switched off, reloaded (its `Load` places them again) or fails to load
   (they stayed until a restart, with the old code's `OnUse`). An `Id` another mod placed is refused with an error on
   the card naming both (it silently replaced the other's).
+- `Hud.AddPart(mod, id, name, ...)` and `HudText.Add(mod, id, name, ...)` take a lasting id besides the shown name, as
+  `Ui.Window` does: layout mods save the player's place under the id (`HudModPart.Id`; `Key` is `<mod>/<id>`), so a
+  renamed or translated label keeps it. The id is checked (letters, digits, `_`, `-`). HUD Layout takes over places
+  saved under the old `<mod>/<name>` keys.
 
 ### Removed
 

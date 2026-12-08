@@ -1116,8 +1116,8 @@ The in-game HUD: its parts, mods' own parts, and showing or hiding it.
 - `static IList<HudModPart> ModParts { get; }` — The mod parts on the HUD now.
 - `static UiElement Root { get; }` — The in-game screen: mods add their own elements to it (they draw above the HUD).
 - `static bool Visible { get; set; }` — The whole HUD shown (the game's HUD toggle).
-- `static void AddPart(WorksMod mod, string name, UiElement element, int x, int y)` — Adds a mod's element to the HUD as a named part (e.g. "Minimap") at its default place, and announces it (PartAdded), so a layout mod can move it where the player put it. Call it again when the element is rebuilt. x, y: interface units from the HUD's top-left (not stacked with other parts). Nothing without a HUD or element.
-- `static void AddPart(WorksMod mod, string name, UiElement element, HudAnchor anchor, int dx, int dy)` — Anchored: (dx, dy) from anchor (see At), so it sits right on any HUD size and layout mods know its anchor. Mod parts on the same anchor stack instead of covering each other or the game's parts (below).
+- `static void AddPart(WorksMod mod, string id, string name, UiElement element, int x, int y)` — Adds a mod's element to the HUD as a part at its default place, and announces it (PartAdded), so a layout mod can move it where the player put it. id: the part's lasting name within the mod (letters, digits, '_', '-'; ArgumentException otherwise): layout mods save the player's place under it, so never change it; name: what players see (e.g. "Minimap"), free to change or translate. Call it again with the same id when the element is rebuilt. x, y: interface units from the HUD's top-left (not stacked with other parts). Nothing without a HUD or element.
+- `static void AddPart(WorksMod mod, string id, string name, UiElement element, HudAnchor anchor, int dx, int dy)` — Anchored: (dx, dy) from anchor (see At), so it sits right on any HUD size and layout mods know its anchor. Mod parts on the same anchor stack instead of covering each other or the game's parts (below).
 - `static HudAnchor AnchorOf(HudPart part)` — Where the game itself anchors each of its parts (its own layout: the portrait at 10,10, the system bar 10 from the top right, the action bar centred 10 above the bottom, the feed at the left above the XP bar...).
 - `static Point At(HudAnchor anchor, UiElement element, int dx, int dy)` — Where element would sit at offset (dx, dy) from anchor in the HUD: dx/dy count inwards from the anchored edges (from the centre, rightwards/downwards, for Top/Bottom/Left/Right/Center's free axis).
 - `static UiElement Get(HudPart part)` — A part of the game's HUD (null when the game didn't make it: zoom buttons are optional). Move it or hide it with Ui.Move / Ui.Show, from Hud.Created (the game builds the HUD anew on loads and resolution changes). Resizing isn't supported: the parts are drawn at fixed sizes.
@@ -1158,9 +1158,10 @@ A mod's element on the HUD as a named part (Hud.AddPart), passed by Hud.PartAdde
 - `int DefaultX { get; }` — Where the mod put it, across (interface units; for an anchored part, after stacking).
 - `int DefaultY { get; }` — Where the mod put it, down (interface units; for an anchored part, after stacking).
 - `UiElement Element { get; }` — The part's element on the HUD.
-- `string Key { get; }` — Unique across mods ("Minimap/Minimap", "BountyHunter/Abilities"): two mods may use the same part name.
-- `string Mod { get; }` — the mod's id
-- `string Name { get; }` — e.g. ""
+- `string Id { get; }` — Its id within the mod (Hud.AddPart's id): what layout mods save places under.
+- `string Key { get; }` — Unique across mods ("Minimap/minimap", "BountyHunter/abilities"): two mods may use the same part id.
+- `string Mod { get; }` — The mod's id.
+- `string Name { get; }` — What players see (Hud.AddPart's name, e.g. "Minimap"); may change between versions or languages.
 
 ## HudPart  _(enum, Hud.cs)_
 
@@ -1176,13 +1177,13 @@ Arguments of Hud.PartAdded: the HUD part a mod just added.
 
 ## HudText  _(class, Hud.cs)_
 
-A HUD part showing lines of text (a status readout, a tracker): create it once in Load, then Show the current lines whenever they may have changed. It is rebuilt only when the text or colours change, removed while there are no lines, and comes back by itself after the game rebuilds its HUD (loads, resolution changes). Players can move it like any HUD part. board = HudText.Add(this, "Status Board", HudAnchor.Top, 0, 10); board.Show(new HudLines().Add("Health " + hp, Color.Red).Add("AP " + ap));
+A HUD part showing lines of text (a status readout, a tracker): create it once in Load, then Show the current lines whenever they may have changed. It is rebuilt only when the text or colours change, removed while there are no lines, and comes back by itself after the game rebuilds its HUD (loads, resolution changes). Players can move it like any HUD part. board = HudText.Add(this, "board", "Status Board", HudAnchor.Top, 0, 10); board.Show(new HudLines().Add("Health " + hp, Color.Red).Add("AP " + ap));
 
 - `Color Background { get; set; }` — The panel's fill (default near-black, 80% opaque). Applies from the next change shown.
 - `Color? Border { get; set; }` — The panel's frame colour; null: the panel's own (orange). Applies from the next change shown.
 - `int MinWidth { get; set; }` — The panel's narrowest width, in Small's units (Ui.S scales it); default 160. Applies from the next change shown.
 - `bool Visible { get; }` — It is on the HUD now (it has lines, and there is a HUD).
-- `static HudText Add(WorksMod mod, string name, HudAnchor anchor, int dx, int dy)` — A text part named name for the mod, at (dx, dy) from anchor (Hud.AddPart's anchored form). Nothing shows until Show; then it follows every HUD the game builds.
+- `static HudText Add(WorksMod mod, string id, string name, HudAnchor anchor, int dx, int dy)` — A text part for the mod, at (dx, dy) from anchor (Hud.AddPart's anchored form; id and name as there: id is kept, name shown). Nothing shows until Show; then it follows every HUD the game builds. Throws ArgumentException for an id Hud.AddPart refuses.
 - `void Hide()` — Removes it from the HUD until the next Show (it doesn't come back with a rebuilt HUD either).
 - `void Show(HudLines lines)` — Shows these lines (rebuilt only if they changed); null or none: removed. Without a HUD they are kept and shown when one is built.
 

@@ -120,21 +120,26 @@ public static partial class Hud
         foreach (var p in modParts.Where(p => p.Mod == mod).ToList()) { Ui.Remove(p.Element); modParts.Remove(p); }
     }
 
-    // Adds a mod's element to the HUD as a named part (e.g. "Minimap") at its default place, and announces it
-    // (PartAdded), so a layout mod can move it where the player put it. Call it again when the element is rebuilt.
-    // x, y: interface units from the HUD's top-left (not stacked with other parts). Nothing without a HUD or element.
-    public static void AddPart(WorksMod mod, string name, UiElement element, int x, int y) { AddPart(mod, name, element, null, x, y); }
+    // Adds a mod's element to the HUD as a part at its default place, and announces it (PartAdded), so a layout mod can
+    // move it where the player put it. id: the part's lasting name within the mod (letters, digits, '_', '-';
+    // ArgumentException otherwise): layout mods save the player's place under it, so never change it; name: what
+    // players see (e.g. "Minimap"), free to change or translate. Call it again with the same id when the element is
+    // rebuilt. x, y: interface units from the HUD's top-left (not stacked with other parts). Nothing without a HUD or
+    // element.
+    public static void AddPart(WorksMod mod, string id, string name, UiElement element, int x, int y) { AddPart(mod, id, name, element, null, x, y); }
     // Anchored: (dx, dy) from anchor (see At), so it sits right on any HUD size and layout mods know its anchor. Mod
     // parts on the same anchor stack instead of covering each other or the game's parts (below).
-    public static void AddPart(WorksMod mod, string name, UiElement element, HudAnchor anchor, int dx, int dy)
+    public static void AddPart(WorksMod mod, string id, string name, UiElement element, HudAnchor anchor, int dx, int dy)
     {
+        ModIds.CheckContentId("HUD part", id);
         var at = At(anchor, element, dx, dy);
-        AddPart(mod, name, element, (HudAnchor?)anchor, at.X, at.Y);
+        AddPart(mod, id, name, element, (HudAnchor?)anchor, at.X, at.Y);
     }
-    static void AddPart(WorksMod mod, string name, UiElement element, HudAnchor? anchor, int x, int y)
+    static void AddPart(WorksMod mod, string id, string name, UiElement element, HudAnchor? anchor, int x, int y)
     {
+        ModIds.CheckContentId("HUD part", id);
         if (Current == null || element == null) return;
-        var part = new HudModPart { Name = name, Mod = mod == null ? "" : mod.Id, Element = element, DefaultX = x, DefaultY = y, Anchor = anchor };
+        var part = new HudModPart { Id = id, Name = name ?? id, Mod = mod == null ? "" : mod.Id, Element = element, DefaultX = x, DefaultY = y, Anchor = anchor };
         modParts.RemoveAll(p => p.Key == part.Key || p.Element.Control.Parent == null);
         if (anchor != null)
         {
@@ -316,10 +321,14 @@ public static partial class Hud
 // A mod's element on the HUD as a named part (Hud.AddPart), passed by Hud.PartAdded.
 public sealed class HudModPart
 { internal HudModPart() { }
-    public string Name { get; internal set; }       // e.g. "Minimap"
-    public string Mod { get; internal set; }        // the mod's id
-    // Unique across mods ("Minimap/Minimap", "BountyHunter/Abilities"): two mods may use the same part name.
-    public string Key { get { return Mod + "/" + Name; } }
+    // Its id within the mod (Hud.AddPart's id): what layout mods save places under.
+    public string Id { get; internal set; }
+    // What players see (Hud.AddPart's name, e.g. "Minimap"); may change between versions or languages.
+    public string Name { get; internal set; }
+    // The mod's id.
+    public string Mod { get; internal set; }
+    // Unique across mods ("Minimap/minimap", "BountyHunter/abilities"): two mods may use the same part id.
+    public string Key { get { return Mod + "/" + Id; } }
     // The part's element on the HUD.
     public UiElement Element { get; internal set; }
     // Where the mod put it, across (interface units; for an anchored part, after stacking).
@@ -349,11 +358,11 @@ public sealed class HudLines
 // whenever they may have changed. It is rebuilt only when the text or colours change, removed while there are no
 // lines, and comes back by itself after the game rebuilds its HUD (loads, resolution changes). Players can move it
 // like any HUD part.
-//   board = HudText.Add(this, "Status Board", HudAnchor.Top, 0, 10);
+//   board = HudText.Add(this, "board", "Status Board", HudAnchor.Top, 0, 10);
 //   board.Show(new HudLines().Add("Health " + hp, Color.Red).Add("AP " + ap));
 public sealed class HudText
 {
-    readonly WorksMod mod; readonly string name; readonly HudAnchor anchor; readonly int dx, dy;
+    readonly WorksMod mod; readonly string id, name; readonly HudAnchor anchor; readonly int dx, dy;
     UiPanel panel; string shown; HudLines last;
     // The panel's narrowest width, in Small's units (Ui.S scales it); default 160. Applies from the next change shown.
     public int MinWidth { get; set; } = 160;
@@ -364,13 +373,15 @@ public sealed class HudText
     // A line's height: the mod text font's (Ui.LineHeight), so it follows the interface size.
     internal static int LineHeight { get { return Ui.LineHeight; } }
 
-    HudText(WorksMod mod, string name, HudAnchor anchor, int dx, int dy) { this.mod = mod; this.name = name; this.anchor = anchor; this.dx = dx; this.dy = dy; }
+    HudText(WorksMod mod, string id, string name, HudAnchor anchor, int dx, int dy) { this.mod = mod; this.id = id; this.name = name; this.anchor = anchor; this.dx = dx; this.dy = dy; }
 
-    // A text part named name for the mod, at (dx, dy) from anchor (Hud.AddPart's anchored form). Nothing shows until
-    // Show; then it follows every HUD the game builds.
-    public static HudText Add(WorksMod mod, string name, HudAnchor anchor, int dx, int dy)
+    // A text part for the mod, at (dx, dy) from anchor (Hud.AddPart's anchored form; id and name as there: id is kept,
+    // name shown). Nothing shows until Show; then it follows every HUD the game builds. Throws ArgumentException for
+    // an id Hud.AddPart refuses.
+    public static HudText Add(WorksMod mod, string id, string name, HudAnchor anchor, int dx, int dy)
     {
-        var t = new HudText(mod, name, anchor, dx, dy);
+        ModIds.CheckContentId("HUD part", id);
+        var t = new HudText(mod, id, name, anchor, dx, dy);
         Hud.Created.Add(mod, root => { t.panel = null; t.shown = null; if (t.last != null) t.Show(t.last); });
         Hud.Destroyed.Add(mod, g => { t.panel = null; t.shown = null; });
         return t;
@@ -402,7 +413,7 @@ public sealed class HudText
             Ui.SetColor(label, items[i].Value);
             Ui.Add(panel, label, 8, 4 + i * LineHeight);
         }
-        Hud.AddPart(mod, name, panel, anchor, dx, dy);
+        Hud.AddPart(mod, id, name, panel, anchor, dx, dy);
     }
 
     // Removes it from the HUD until the next Show (it doesn't come back with a rebuilt HUD either).

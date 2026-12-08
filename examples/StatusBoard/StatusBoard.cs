@@ -28,7 +28,7 @@ public sealed class StatusBoard : WorksMod
     public override void Load()
     {
         config = GetConfig<StatusBoardConfig>();
-        board = HudText.Add(this, "Status Board", HudAnchor.Top, 0, 10);
+        board = HudText.Add(this, "board", "Status Board", HudAnchor.Top, 0, 10);
         StatusEffects.Removed.Add(this, s =>
         {
             if (!config.AnnounceEnd || s.Character == null || !s.Character.IsPlayer || string.IsNullOrEmpty(s.Name)) return;

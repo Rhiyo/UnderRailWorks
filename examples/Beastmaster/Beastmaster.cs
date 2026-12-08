@@ -48,7 +48,7 @@ public sealed class Beastmaster : WorksMod
                 int left = Math.Max(0, (int)Math.Ceiling(leaveAt - GameClock.Turns));
                 c.Text(T("status", pet.Name, (int)pet.Health, (int)pet.MaxHealth, left), c.Bounds.X + 6, c.Bounds.Y + 3, new Color(215, 215, 205));     // (a status line: grows with the font)
             });
-            Hud.AddPart(this, "Companion", panel, HudAnchor.Left, 10, 0);
+            Hud.AddPart(this, "companion", "Companion", panel, HudAnchor.Left, 10, 0);
             Ui.Show(panel, false);
         });
     }

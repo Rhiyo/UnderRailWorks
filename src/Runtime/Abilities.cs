@@ -252,7 +252,7 @@ namespace UnderRailWorks.Internal
                 Ui.Add(bar, Ui.Custom(list.Count * (Size + Gap) + Gap, Size + 2 * Gap, c => { c.Fill(c.Bounds, Back); c.Frame(c.Bounds, Frame); }), 0, 0);
                 for (int i = 0; i < list.Count; i++) Ui.Add(bar, Ui.AbilityIcon(list[i], Size), Gap + i * (Size + Gap), Gap);
                 bars[group.Key.Id] = bar;
-                Hud.AddPart(group.Key, "Abilities", bar, HudAnchor.Bottom, 0, Ui.S(70) + row * (Size + 2 * Gap + Ui.S(4)));
+                Hud.AddPart(group.Key, "abilities", "Abilities", bar, HudAnchor.Bottom, 0, Ui.S(70) + row * (Size + 2 * Gap + Ui.S(4)));
                 row++;
             }
         }
