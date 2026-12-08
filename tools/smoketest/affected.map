@@ -42,7 +42,6 @@ tools/apidoc/*                         | none | build-time API docs (./build.sh 
 tools/cookbook/*                       | none | the cookbook (./build.sh compiles it)
 tools/release-notes/*                  | none | release notes drafts
 tools/vortex/*                         | none | another site's packaging
-tools/nexus/*                          | none | another site's packaging
 tools/thunderstore/*                   | none | Thunderstore packaging (profile.sh with PACKAGES=<folder> when the layout changed)
 tools/sdk-test.sh                      | none | ./build.sh runs it
 tools/fetch-fna.sh                     | check:tools/check-release.sh | FNA is fetched once; check-release checks the bundle

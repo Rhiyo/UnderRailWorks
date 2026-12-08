@@ -106,7 +106,7 @@ tools/savecheck/              saves written by the build loaded by the stock gam
 tools/apidoc/, tools/apicheck/  the API rules check + docs/API.md; the stable-API check and test coverage
 tools/cookbook/, tools/site/  the cookbook (compiled every build); the site's hooks and areas.txt (the API's map)
 tools/names/                  the game name map and Remap (game updates), maps/names-<version>.tsv
-tools/thunderstore/           Thunderstore packaging and the mod-manager notes; tools/vortex, tools/nexus: other sites
+tools/thunderstore/           Thunderstore packaging and the mod-manager notes; tools/vortex: Vortex
 tools/release-notes/          release notes drafts; tools/fetch-fna.sh: FNA
 lib/, build/, dist/           fetched libraries and build output (not committed)
 .claude/skills/               the skills below; .github/: the docs workflow, PR and issue templates
