@@ -1409,11 +1409,11 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 - `static string DebugKind(Item item)` — The game's class for an item and its quick-slot flag (for tests). It is the game's scrambled type name, which can change with a game update.
 - `static ItemDefinition Definition(string path)` — The shared definition of the items made from path (loaded if needed); null if there's no such item. Edits here reach every such item and last until the game closes; use EditDefinition to apply them every start.
 - `static void EditDefinition(WorksMod mod, string path, Action<ItemDefinition> edit)` — Edits path's shared definition whenever the game loads it (and now, if it has). Never saved.
-- `static void EditTooltip(WorksMod mod, Action<Item, Tooltip> edit)` — Edits every item tooltip as it's built (every window that shows them): edit gets the item and its Tooltip, to add, insert or remove lines. Taken back with Items.RemoveTooltipEdit; gone when the mod is reloaded or switched off. An edit that throws is reported as the mod's error; 10 failures in a row switch it off (as hook handlers).
+- `static void EditTooltip(WorksMod mod, Action<ItemTooltip> edit)` — Edits every item tooltip as it's built (every window that shows them): edit gets the ItemTooltip (its Item, InTrade), to add, insert or remove lines. Taken back with Items.RemoveTooltipEdit; gone when the mod is reloaded or switched off. An edit that throws is reported as the mod's error; 10 failures in a row switch it off (as hook handlers).
 - `static bool Exists(string path)` — Whether an item definition exists at path (the game's or a mod's, Items.Add).
 - `static string Name(string path)` — The shown name of the items made from path; null if there's no such item.
 - `static string PathOf(WorksMod mod, string id)` — The path a mod's item gets from Items.Add ("works\<mod id, lower case>\<id>"), as Items.Add returns it.
-- `static void RemoveTooltipEdit(WorksMod mod, Action<Item, Tooltip> edit)` — Takes back an edit given to Items.EditTooltip (the same delegate). Nothing happens if it isn't there.
+- `static void RemoveTooltipEdit(WorksMod mod, Action<ItemTooltip> edit)` — Takes back an edit given to Items.EditTooltip (the same delegate). Nothing happens if it isn't there.
 - `static bool Use(Character user, Item item, Character target = null)` — A character uses an item from its bag the game's way (the capability its "use" is, e.g. a bandage's treatment; a grenade is thrown at target), as the game's own AI does: queued as the character's next action, with the AP cost, cooldowns and checks of a normal use. target: the character it is used on (null: the user itself). Uses the item's first capability. False if user isn't a character, the item has no use or the game refuses it now (e.g. a bandage below 40 % health, in combat).
 - `static bool UseAt(Character user, Item item, Point tile)` — As Items.Use, but on a map tile in the user's own area: a grenade or a flare thrown at a spot, as the game's AI throws a flare at where it lost the player: queued as the user's next action, then the game's whole throw (AP in combat, the throwing animation, the flight; Items.Landing where it lands; a flare: 15 AP, lands about 2-2.5 s after the call). Items.Using then has the tile in ItemUse.Tile. False also when the tile is outside the user's area, as Use, or when an Items.Using handler cancels it. The throwing range isn't checked here (the game's targeting checks it for the player; its AI checks it itself). Character.UseAbility does the same for any capability by its game type name; this is the way for an item.
 - `static bool UseOn(Character user, Item item, Item target)` — The same, used on another item: ammo on a weapon (reloads it), a repair kit on armour... (Its own name: an overload of Use made Use(c, item, null) ambiguous.)
@@ -1434,6 +1434,23 @@ Arguments of Containers.ItemTaking: who is about to take which item from which c
 - `Character Character { get; }` — Who takes it.
 - `Container Container { get; }` — The container the item is in.
 - `Item Item { get; }` — The item about to be taken.
+
+## ItemTooltip  _(class, ItemDefinitions.cs)_
+
+An item's tooltip while it is built (Items.EditTooltip's argument): the item, and lines, values and separators a mod adds.
+
+- `bool InTrade { get; }` — Whether it is built while a trade is open (the game passes the merchant): then true for every item's tooltip, the player's own too, not only the merchant's goods.
+- `Item Item { get; }` — The item the tooltip is for.
+- `int LineCount { get; }` — How many lines it has so far (separators count).
+- `void AddLine(string text)` — Adds a line at the end, in the game's light grey (its tooltip text colour).
+- `void AddLine(string text, Color color)` — Adds a line at the end in a colour of the mod's.
+- `void AddSeparator()` — Adds an empty line at the end (a gap between lines).
+- `void AddValue(string label, string value)` — "label: value" in the game's two colours (grey label, white value).
+- `int Find(string text)` — The first line containing text (-1: none), e.g. to insert after the value line.
+- `void InsertLine(int index, string text)` — Inserts a line before index (clamped to 0..LineCount), in the game's light grey.
+- `void InsertLine(int index, string text, Color color)` — Inserts a line before index (clamped to 0..LineCount) in a colour of the mod's.
+- `string Line(int index)` — The text of a line (its sections joined).
+- `void RemoveLine(int index)` — Removes the line at index; does nothing for an index out of range.
 
 ## ItemUse  _(class, Activities.cs)_
 
@@ -1726,9 +1743,9 @@ Items mods add to loot when it is rolled for a character or a container.
 
 - `static readonly Hook<Action<LootTarget>> Generated` — Loot was just rolled for a container or a character (once per entity per game): add or remove items in the bag or container (added items skip the durability roll and equipping; Loot.Rolling is before them).
 - `static readonly Hook<Action<LootRoll>> Rolling` — Loot is being rolled for a container or a character (once per entity per game, at its first appearance): the game's table has rolled, and the game is about to give each item durability, equip a character's and put the rest in. Add or remove items in the roll. Works' rules from Loot.Add are added first (Works' handler). Only where the game rolls a loot table (an entity without one has no roll). Loot.Generated runs after.
-- `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1)` — When loot is rolled for a character or a container (once each, at its first appearance) and where holds, add count of the item with chance (0..1). where gets the character (null for containers) and the container (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped. Intent-level: Works' handler on Loot.Rolling adds it (into the bag, not equipped). Taken back with Loot.Remove; gone when the mod is reloaded or switched off. Throws ArgumentNullException without a mod.
-- `static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1)` — The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container (rolled at its first appearance, not at its death). Throws ArgumentNullException without a mod.
-- `static void Remove(WorksMod mod, Func<Character, Container, bool> where)` — Takes back the mod's rules added with that where (the same delegate), every item path. Nothing happens if there are none.
+- `static void Add(WorksMod mod, Func<LootRoll, bool> where, string itemPath, double chance, int count = 1)` — When loot is rolled for a character or a container (once each, at its first appearance) and where holds, add count of the item with chance (0..1). where gets the roll (LootRoll: its Character, null for containers, and Container, null for characters without one). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped. Intent-level: Works' handler on Loot.Rolling adds it (into the bag, not equipped). Taken back with Loot.Remove; gone when the mod is reloaded or switched off. A where (or chance) that throws is reported as the mod's error for that roll; the rule stays. Throws ArgumentNullException without a mod or where.
+- `static void Add(WorksMod mod, Func<LootRoll, bool> where, string itemPath, Func<LootRoll, double> chance, int count = 1)` — The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container (rolled at its first appearance, not at its death). Throws ArgumentNullException without a mod, where or chance.
+- `static void Remove(WorksMod mod, Func<LootRoll, bool> where)` — Takes back the mod's rules added with that where (the same delegate), every item path. Nothing happens if there are none.
 
 ## LootEquip  _(enum, LootStores.cs)_
 
@@ -3236,22 +3253,6 @@ A mod's set of marked tiles in the area on screen (tile coordinates as World.Hov
 How a tile mark is drawn: a filled tile or its outline.
 
 Values: `Fill, Outline`
-
-## Tooltip  _(class, ItemDefinitions.cs)_
-
-An item's tooltip while it is built: lines, values and separators a mod adds.
-
-- `bool InTrade { get; }` — Whether it is built while a trade is open (the game passes the merchant): then true for every item's tooltip, the player's own too, not only the merchant's goods.
-- `int LineCount { get; }` — How many lines it has so far (separators count).
-- `void AddLine(string text)` — Adds a line at the end, in the game's light grey (its tooltip text colour).
-- `void AddLine(string text, Color color)` — Adds a line at the end in a colour of the mod's.
-- `void AddSeparator()` — Adds an empty line at the end (a gap between lines).
-- `void AddValue(string label, string value)` — "label: value" in the game's two colours (grey label, white value).
-- `int Find(string text)` — The first line containing text (-1: none), e.g. to insert after the value line.
-- `void InsertLine(int index, string text)` — Inserts a line before index (clamped to 0..LineCount), in the game's light grey.
-- `void InsertLine(int index, string text, Color color)` — Inserts a line before index (clamped to 0..LineCount) in a colour of the mod's.
-- `string Line(int index)` — The text of a line (its sections joined).
-- `void RemoveLine(int index)` — Removes the line at index; does nothing for an index out of range.
 
 ## TooltipAttribute  _(class, ModConfig.cs)_
 

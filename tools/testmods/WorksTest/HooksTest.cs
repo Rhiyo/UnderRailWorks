@@ -36,8 +36,8 @@ public sealed partial class WorksTest
                 handlers(field("UnderRailWorks.Lights", "requests")), ((System.Collections.ICollection)field("UnderRailWorks.Internal.LootHooks", "Rules")).Count,
                 asks(field("UnderRailWorks.Outlines", "Requests")), asks(field("UnderRailWorks.Outlines", "PickRequests")) };
             var before = counts();
-            Action<Item, Tooltip> tip = (i, t) => { }; Func<string> song = () => null; Func<float> light = () => 1f;
-            Func<Character, Container, bool> where = (c, b) => false; Func<bool> want = () => false, pick = () => false;
+            Action<ItemTooltip> tip = t => { }; Func<string> song = () => null; Func<float> light = () => 1f;
+            Func<LootRoll, bool> where = roll => false; Func<bool> want = () => false, pick = () => false;
             Items.EditTooltip(this, tip); Music.Override(this, song); Lights.GameLighting(this, light);
             Loot.Add(this, where, "consumables\\medicine\\bandage", 0.0); Outlines.Request(this, want); Outlines.PickThrough(this, pick);
             var added = counts();

@@ -772,7 +772,7 @@ static class ContentPacks
     {
         Keys(l, "loot rule", "item", "chance", "count", "character", "container");
         var who = new CharacterFilter(Opt(l, "character"), true, mod.Id + "'s loot rule for " + Opt(l, "item")); bool boxes = l.ContainsKey("container") && Bool(l["container"]);
-        Loot.Add(mod, (c, box) => box != null ? boxes : c != null && who.Matches(c),
+        Loot.Add(mod, r => r.Container != null ? boxes : r.Character != null && who.Matches(r.Character),
             ItemRef(Req(l, "item")), l.ContainsKey("chance") ? Num(l["chance"]) : 1.0, Math.Max(1, Int(l, "count")));
     }
 

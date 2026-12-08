@@ -12,7 +12,7 @@
 //   coloured sections (ecs / dl6); Items.EditTooltip adds lines.
 //   Items.EditDefinition(this, "weapons\\pistols\\...", d => { d.CritChance += 0.05; d.Name = "Lucky Pistol"; });
 //   var path = Items.Add(this, "stimpack", "consumables\\medicine\\healthhypo", d => { d.Name = "Stim"; d.Value = 300; });
-//   Items.EditTooltip(this, (item, tip) => tip.AddLine("Sells for " + item.Value, Color.Gold));
+//   Items.EditTooltip(this, tip => tip.AddLine("Sells for " + tip.Item.Value, Color.Gold));
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -127,10 +127,13 @@ namespace UnderRailWorks
         public double ArmorPenalty { get { var a = Game as eya; return a == null ? 0 : a.h() * 100; } set { var a = Game as eya; if (a != null) a.b(value / 100.0); } }
     }
 
-    // An item's tooltip while it is built: lines, values and separators a mod adds.
-    public sealed class Tooltip
-    { internal Tooltip() { }
+    // An item's tooltip while it is built (Items.EditTooltip's argument): the item, and lines, values and separators a
+    // mod adds.
+    public sealed class ItemTooltip
+    { internal ItemTooltip() { }
         internal ecs Game;
+        // The item the tooltip is for.
+        public Item Item { get; internal set; }
         // ecs.a (the lines) and dl6.a (a line's sections) clash with method names: read by reflection.
         static readonly FieldInfo LinesField = typeof(ecs).GetField("a");
         static readonly FieldInfo SectionsField = typeof(dl6).GetField("a");
@@ -193,12 +196,12 @@ namespace UnderRailWorks
             return new Item(item);
         }
 
-        // Edits every item tooltip as it's built (every window that shows them): edit gets the item and its Tooltip, to
-        // add, insert or remove lines. Taken back with Items.RemoveTooltipEdit; gone when the mod is reloaded or switched
+        // Edits every item tooltip as it's built (every window that shows them): edit gets the ItemTooltip (its Item,
+        // InTrade), to add, insert or remove lines. Taken back with Items.RemoveTooltipEdit; gone when the mod is reloaded or switched
         // off. An edit that throws is reported as the mod's error; 10 failures in a row switch it off (as hook handlers).
-        public static void EditTooltip(WorksMod mod, Action<Item, Tooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
+        public static void EditTooltip(WorksMod mod, Action<ItemTooltip> edit) { ItemHooks.Tooltips.Add(mod, edit); }
         // Takes back an edit given to Items.EditTooltip (the same delegate). Nothing happens if it isn't there.
-        public static void RemoveTooltipEdit(WorksMod mod, Action<Item, Tooltip> edit) { if (mod == null) throw new ArgumentNullException("mod"); ItemHooks.Tooltips.Remove(edit); }
+        public static void RemoveTooltipEdit(WorksMod mod, Action<ItemTooltip> edit) { if (mod == null) throw new ArgumentNullException("mod"); ItemHooks.Tooltips.Remove(edit); }
 
         // Every item path (as Inventory.Add takes them, e.g. "oddities\\abominationbrain"): the game's data, sorted,
         // then the mods' defined ones (Items.Added); optionally only one kind (paths whose definition doesn't load are
@@ -305,7 +308,7 @@ namespace UnderRailWorks.Internal
         sealed class Edit_ { public string Mod; public Action<ItemDefinition> Edit; }
         static readonly Dictionary<string, List<Edit_>> edits = new Dictionary<string, List<Edit_>>(StringComparer.OrdinalIgnoreCase);
         internal static readonly Dictionary<string, KeyValuePair<string, Action<ItemDefinition>>> Defined = new Dictionary<string, KeyValuePair<string, Action<ItemDefinition>>>(StringComparer.OrdinalIgnoreCase);
-        internal static readonly Hook<Action<Item, Tooltip>> Tooltips = new Hook<Action<Item, Tooltip>>("Items.EditTooltip");
+        internal static readonly Hook<Action<ItemTooltip>> Tooltips = new Hook<Action<ItemTooltip>>("Items.EditTooltip");
         [ThreadStatic] static bool inside;
 
         static string Norm(string p) { return (p ?? "").Replace('/', '\\').Trim('\\'); }
@@ -377,9 +380,8 @@ namespace UnderRailWorks.Internal
         static void Tooltip(coh __0, eg __5, ecs __result)
         { try {
             if (!Tooltips.Any || __0 == null || __result == null) return;
-            var item = new Item(__0);
-            var tip = new Tooltip { Game = __result, InTrade = __5 != null };
-            Tooltips.Run(h => h(item, tip));
+            var tip = new ItemTooltip { Game = __result, Item = new Item(__0), InTrade = __5 != null };
+            Tooltips.Run(h => h(tip));
         } catch (Exception ex_) { PatchGuard.Failed("ItemDefinitions.Tooltip", ex_); }
     }
 

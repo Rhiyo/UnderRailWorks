@@ -33,7 +33,7 @@ public sealed class Scavenger : WorksMod
             new Dictionary<string, float> { { "Perception", 1f }, { "Intelligence", 0.5f } });
         // One rule per kind of salvage, each with the skill's chance (worked out when the loot is rolled).
         foreach (var path in Salvage)
-            Loot.Add(this, (dead, box) => box != null || (dead != null && !dead.IsPlayer), path, (dead, box) => Chance() / Salvage.Length, 1);
+            Loot.Add(this, roll => roll.Container != null || (roll.Character != null && !roll.Character.IsPlayer), path, roll => Chance() / Salvage.Length, 1);
         Stats.Modify.Add(this, r => { if (r.Character.IsPlayer && skill.Value >= config.BonusFrom) r.Add(StatBonus.Skill("Mechanics", 10)); });
         CustomStats.Changed.Add(this, e => { var p = World.Player; if (p != null) Stats.Refresh(p); });
         Commands.Add(this, "scavenger", "scavenger: the Scavenging skill and its loot chance", a => T("skill.name") + " " + skill.Base + " [" + skill.Value + "], salvage chance " + Math.Round(Chance() * 100) + "%");

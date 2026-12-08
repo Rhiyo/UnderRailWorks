@@ -20,7 +20,7 @@ public sealed class PackMule : WorksMod
     public override void Load()
     {
         markKey = Keybinds.Add(this, "mark", T("key"), Keys.Delete);
-        Items.EditTooltip(this, (item, tip) => { if (IsJunk(item.Code)) tip.AddLine(T("tooltip"), new Microsoft.Xna.Framework.Color(200, 160, 90)); });
+        Items.EditTooltip(this, tip => { if (IsJunk(tip.Item.Code)) tip.AddLine(T("tooltip"), new Microsoft.Xna.Framework.Color(200, 160, 90)); });
         GameEvents.Update.Add(this, e => Tick());
     }
 

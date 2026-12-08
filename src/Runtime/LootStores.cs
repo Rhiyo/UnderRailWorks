@@ -11,7 +11,7 @@
 //   equipping per item, then into the bag). Loot.Rolling edits that list, so the game still applies durability and
 //   equips NPCs; the table itself is never touched. Loot.Add's rules are Works' handler on it.
 //   Stores.AddRestock(this, "bigbret", "consumables\\medicine\\bandage", 5);
-//   Loot.Add(this, (who, box) => who != null && who.Name.Contains("Rathound"), "components\\scraps\\fabricscraps", 0.5, 2);
+//   Loot.Add(this, r => r.Character != null && r.Character.Name.Contains("Rathound"), "components\\scraps\\fabricscraps", 0.5, 2);
 //   Loot.Rolling.Add(this, r => { if (r.Character != null) r.Add("weapons\\boningknife", 1, LootEquip.Primary); });
 using System;
 using System.Collections.Generic;
@@ -170,18 +170,19 @@ namespace UnderRailWorks
         public static readonly Hook<Action<LootTarget>> Generated = new Hook<Action<LootTarget>>("Loot.Generated");
 
         // When loot is rolled for a character or a container (once each, at its first appearance) and where holds,
-        // add count of the item with chance (0..1). where gets the character (null for containers) and the container
-        // (null for characters). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where
+        // add count of the item with chance (0..1). where gets the roll (LootRoll: its Character, null for containers,
+        // and Container, null for characters without one). Rolled with Works' own random numbers: the game's rolls stay as they were. Only where
         // the game rolls a loot table (an entity without one gets nothing); an unknown path is logged and skipped.
         // Intent-level: Works' handler on Loot.Rolling adds it (into the bag, not equipped). Taken back with Loot.Remove;
-        // gone when the mod is reloaded or switched off. Throws ArgumentNullException without a mod.
-        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, double chance, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, Chance = chance, Count = count }); }
+        // gone when the mod is reloaded or switched off. A where (or chance) that throws is reported as the mod's error
+        // for that roll; the rule stays. Throws ArgumentNullException without a mod or where.
+        public static void Add(WorksMod mod, Func<LootRoll, bool> where, string itemPath, double chance, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); if (where == null) throw new ArgumentNullException("where"); LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, Chance = chance, Count = count }); }
         // The same, with the chance worked out per roll (e.g. from a skill): 0..1, for the character or the container
-        // (rolled at its first appearance, not at its death). Throws ArgumentNullException without a mod.
-        public static void Add(WorksMod mod, Func<Character, Container, bool> where, string itemPath, Func<Character, Container, double> chance, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, ChanceOf = chance, Count = count }); }
+        // (rolled at its first appearance, not at its death). Throws ArgumentNullException without a mod, where or chance.
+        public static void Add(WorksMod mod, Func<LootRoll, bool> where, string itemPath, Func<LootRoll, double> chance, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); if (where == null) throw new ArgumentNullException("where"); if (chance == null) throw new ArgumentNullException("chance"); LootHooks.Use(); LootHooks.Rules.Add(new LootHooks.Rule { Mod = mod.Id, Where = where, Path = itemPath, ChanceOf = chance, Count = count }); }
         // Takes back the mod's rules added with that where (the same delegate), every item path. Nothing happens if
         // there are none.
-        public static void Remove(WorksMod mod, Func<Character, Container, bool> where) { if (mod == null) throw new ArgumentNullException("mod"); LootHooks.Rules.RemoveAll(r => r.Mod == mod.Id && r.Where == where); }
+        public static void Remove(WorksMod mod, Func<LootRoll, bool> where) { if (mod == null) throw new ArgumentNullException("mod"); LootHooks.Rules.RemoveAll(r => r.Mod == mod.Id && r.Where == where); }
     }
 }
 
@@ -244,7 +245,7 @@ namespace UnderRailWorks.Internal
 
     static class LootHooks
     {
-        internal sealed class Rule { public string Mod, Path; public Func<Character, Container, bool> Where; public double Chance; public Func<Character, Container, double> ChanceOf; public int Count; }
+        internal sealed class Rule { public string Mod, Path; public Func<LootRoll, bool> Where; public double Chance; public Func<LootRoll, double> ChanceOf; public int Count; }
         internal static readonly List<Rule> Rules = new List<Rule>();
         [ThreadStatic] static ery rolling;
 
@@ -281,7 +282,7 @@ namespace UnderRailWorks.Internal
                 var was = ModScope.Current; ModScope.Current = r.Mod;
                 try
                 {
-                    if (!r.Where(roll.Character, roll.Container) || rng.NextDouble() >= (r.ChanceOf != null ? r.ChanceOf(roll.Character, roll.Container) : r.Chance)) continue;
+                    if (!r.Where(roll) || rng.NextDouble() >= (r.ChanceOf != null ? r.ChanceOf(roll) : r.Chance)) continue;
                     if (!roll.Add(r.Path, Math.Max(1, r.Count))) { Log.Write("loot: " + r.Mod + ": no item " + r.Path); continue; }
                     Log.Write("loot: " + r.Mod + " adds " + r.Path + " x" + r.Count + " to " + (roll.Character != null ? roll.Character.Name : "a container"));
                 }

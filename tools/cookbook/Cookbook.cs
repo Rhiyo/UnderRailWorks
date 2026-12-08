@@ -152,8 +152,8 @@ public sealed class Cookbook : WorksMod
         Items.EditDefinition(this, "consumables\\medicine\\bandage", d => d.Value *= 2);
         var path = Items.Add(this, "stim", "consumables\\medicine\\healthhypo", d => { d.Name = "Field Stim"; d.Value = 300; });
         Stores.AddRestock(this, "bigbret", path, 2);
-        Loot.Add(this, (dead, box) => dead != null && dead.Blueprint == "creatures\\rathound", path, 0.1, 1);
-        Items.EditTooltip(this, (item, tip) => { if (item.Uses.Contains("Food")) tip.AddLine("Tasty."); });
+        Loot.Add(this, r => r.Character != null && r.Character.Blueprint == "creatures\\rathound", path, 0.1, 1);
+        Items.EditTooltip(this, tip => { if (tip.Item.Uses.Contains("Food")) tip.AddLine("Tasty."); });
     }
     #endregion
 

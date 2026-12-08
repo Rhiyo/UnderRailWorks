@@ -247,7 +247,7 @@ public sealed partial class WorksTest : WorksMod
         stimPath = Items.Add(this, "stim", "consumables\\medicine\\bandage", d => { d.Name = "Works Stim"; d.Description = "A test item defined by a mod."; d.Value = 1234; d.Weight = 0.1; });
         Stores.AddRestock(this, "bigbret", stimPath, 3);
         Stores.AddOnce(this, "bigbret", "armor\\jkktacticalvest", 1);
-        Loot.Add(this, (who, box) => who != null && who.Name.Contains("Rathound"), "components\\scraps\\fabricscraps", 1.0, 7);
+        Loot.Add(this, r => r.Character != null && r.Character.Name.Contains("Rathound"), "components\\scraps\\fabricscraps", 1.0, 7);
         glow = StatusEffects.Add(this, "glow", "Works Glow", "A test status from a mod: +1 to a counter each turn.", "Status.PsiBoost", StatBonus.Dodge(15), StatBonus.Ability("Agility", 1));
         // A neutral NPC lays a bear trap next to the player (someone else's trap: the player can spot and disarm it).
         Commands.Add(this, "wt.npctrap", "wt.npctrap: a neutral NPC lays a bear trap near the player", args =>
@@ -1033,7 +1033,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Music.Add(this, "workstest", "music/test.ogg");
         Music.Override(this, () => musicOn ? "workstest" : null);
-        Items.EditTooltip(this, (item, tip) => { tip.AddSeparator(); tip.AddValue("Works", item.Code + (tip.InTrade ? " (trade)" : "")); });
+        Items.EditTooltip(this, tip => { tip.AddSeparator(); tip.AddValue("Works", tip.Item.Code + (tip.InTrade ? " (trade)" : "")); });
         Log.Info("translation: " + T("hello", "player") + " / missing: " + T("nope"));
         Mods.Provide(this, new TestApi());
         GameEvents.GameLoaded.Add(this, e => Log.Info("order: last"), HookOrder.Last);

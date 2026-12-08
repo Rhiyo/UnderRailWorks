@@ -172,6 +172,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - Works' store shipments (`Stores.AddRestock` / `AddOnce`) are named from the lower-cased mod id and item path (`/`
   read as `\`), so a mod changing how it writes either doesn't get a "once" item delivered again in every save.
   Dev-build saves deliver a mixed-case mod's once-items one more time.
+- `Loot.Add` / `Loot.Remove` take `Func<LootRoll, bool>` (and `Func<LootRoll, double>` for a worked-out chance)
+  instead of `(character, container)` pairs, and `Items.EditTooltip` / `RemoveTooltipEdit` an `Action<ItemTooltip>`
+  (`Tooltip` is renamed `ItemTooltip`, with the `Item`): one argument object that can grow, as hook handlers have.
+  `Loot.Add` throws `ArgumentNullException` without a `where`.
 
 ### Removed
 
