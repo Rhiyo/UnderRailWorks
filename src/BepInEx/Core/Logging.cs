@@ -1,3 +1,4 @@
+// Adapted from BepInEx (Copyright the BepInEx contributors); LGPL-2.1, see src/BepInEx/LICENSE.
 // BepInEx 6's logging (stand-in, see Core.cs): a plugin's ManualLogSource writes to Works' log, "<source>: <text>".
 using System;
 using System.Collections.Generic;

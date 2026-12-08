@@ -1,3 +1,4 @@
+// Adapted from BepInEx (Copyright the BepInEx contributors); LGPL-2.1, see src/BepInEx/LICENSE.
 // BepInEx 6's configuration (stand-in, see Core.cs): ConfigFile reads and writes the same .cfg files BepInEx does
 // (BepInEx\config\<GUID>.cfg; "## description", "# Setting type", "Key = value" under [Section]), so a plugin keeps
 // its settings whether the game runs with BepInEx or with Works.

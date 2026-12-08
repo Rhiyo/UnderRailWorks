@@ -1,6 +1,7 @@
 // UnderRailWorks' stand-in for BepInEx 6's BepInEx.Core: the API BepInEx plugins built for the stock game use, so the
-// same plugin DLL runs on BepInEx and in Works unchanged (docs/BepInEx.md). Written for Works (not BepInEx's code):
-// names and behaviour follow BepInEx 6's public API; logging goes to Works' log, paths are the game folder's BepInEx
+// same plugin DLL runs on BepInEx and in Works unchanged (docs/BepInEx.md). Adapted from BepInEx (Copyright the BepInEx
+// contributors), so src/BepInEx is licensed under the LGPL-2.1 (src/BepInEx/LICENSE), not MIT like the rest of Works.
+// Names and behaviour follow BepInEx 6; logging goes to Works' log, paths are the game folder's BepInEx
 // folder (beside Mods), so a plugin's .cfg file is the one it has with BepInEx. Works loads the plugins
 // (src/Runtime/ForeignMods.cs).
 using System;

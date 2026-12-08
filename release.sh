@@ -166,6 +166,7 @@ notices() {
     notice "Harmony 2.4.3 (0Harmony.dll)" https://github.com/pardeike/Harmony src/Release/harmony.txt
     notice "MonoMod (MonoMod.Core, MonoMod.Utils, MonoMod.ILHelpers, MonoMod.Backports: inside 0Harmony.dll)" https://github.com/MonoMod/MonoMod src/Release/monomod.txt
     notice "iced (MonoMod.Iced: inside 0Harmony.dll)" https://github.com/icedland/iced src/Release/iced.txt
+    notice "BepInEx (UnderRailWorks/bepinex/: Works' stand-in, adapted from BepInEx; LGPL-2.1)" https://github.com/BepInEx/BepInEx src/Release/bepinex.txt
     notice ".NET 10 runtime (dotnet/, the launcher's apphost and System.Runtime.Serialization.Formatters.dll): Microsoft's licence terms for the .NET binaries (MICROSOFT SOFTWARE LICENSE TERMS, below); its own third-party notices are in dotnet/ThirdPartyNotices.txt" https://github.com/dotnet/runtime dist/UnderRailWorks/UnderRailWorks/dotnet/LICENSE.txt
     notice "FNA (FNA.dll)" https://github.com/FNA-XNA/FNA lib/fna/licenses/FNA.txt
     notice "FNA: LzxDecoder (inside FNA.dll)" https://github.com/FNA-XNA/FNA lib/fna/licenses/FNA-lzxdecoder.txt

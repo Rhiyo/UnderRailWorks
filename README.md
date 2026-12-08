@@ -97,5 +97,6 @@ itself: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-MIT ([LICENSE](LICENSE)). Third-party notices are in the release's `THIRD-PARTY-NOTICES.txt`. UnderRail is made by
+MIT ([LICENSE](LICENSE)), except Works' BepInEx stand-in (`src/BepInEx`, the `bepinex` folder of a release), which is
+adapted from BepInEx and licensed under the LGPL-2.1 ([src/BepInEx/LICENSE](src/BepInEx/LICENSE)). Third-party notices are in the release's `THIRD-PARTY-NOTICES.txt`. UnderRail is made by
 Stygian Software; this project is not affiliated with them.

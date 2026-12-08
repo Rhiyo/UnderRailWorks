@@ -1,3 +1,4 @@
+// Adapted from BepInEx (Copyright the BepInEx contributors); LGPL-2.1, see src/BepInEx/LICENSE.
 // UnderRailWorks' stand-in for BepInEx 6's BepInEx.NET.Common (see ../Core/Core.cs): the base class of a .NET
 // Framework BepInEx plugin. Works creates the plugin and calls Load (src/Runtime/ForeignMods.cs).
 using System;
