@@ -313,6 +313,7 @@ public static class ModLoader
         foreach (var g in all.Where(m => !m.NoId).GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             foreach (var m in g.Skip(1)) if (m.Error == null) m.Error = SameId(m, g.First());
         foreach (var m in all.Where(m => m.Error == null && ModIds.Refused(m.Id) != null)) m.Error = ModIds.Refused(m.Id);
+        ForeignMods.Twins(all);     // a launcher exe beside the same mod's BepInEx plugin: only the plugin
         foreach (var m in all) m.ReadError = m.Error;
         // "startsOff" mods (gameplay changes a player should choose) that mods.ini doesn't name yet: off, written down
         // so the Mods tab and the file show it.

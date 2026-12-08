@@ -206,6 +206,53 @@ namespace UnderRailWorks.Internal
             return full.StartsWith(game, StringComparison.OrdinalIgnoreCase) ? full.Substring(game.Length) : full;
         }
 
+        // A launcher and a BepInEx plugin that are the same mod (one mod shipped both ways, both installed) would patch
+        // everything twice. The same mod: the launcher patches with a Harmony id the plugin uses too (written in its
+        // code, or its GUID). Then only the plugin runs; the launcher's card says why.
+        internal static void Twins(List<ModInfo> all)
+        {
+            var launchers = all.Where(m => m.Foreign != null && m.Foreign.Kind == Launcher && m.Error == null).ToList();
+            if (launchers.Count == 0) return;
+            var plugins = all.Where(m => m.Foreign != null && m.Foreign.Kind == Plugin && m.Enabled && m.Error == null).ToList();
+            if (plugins.Count == 0) return;
+            var idsOf = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            Func<string, HashSet<string>> ids = file => { HashSet<string> h; if (!idsOf.TryGetValue(file, out h)) idsOf[file] = h = HarmonyIds(file); return h; };
+            foreach (var l in launchers)
+            {
+                var mine = ids(l.Foreign.File);
+                if (mine.Count == 0) continue;
+                foreach (var p in plugins)
+                {
+                    var shared = mine.FirstOrDefault(x => x == p.Foreign.Guid || x == "BepInEx.Plugin." + p.Foreign.Guid || ids(p.Foreign.File).Contains(x));
+                    if (shared == null) continue;
+                    l.Error = "the same mod as the BepInEx plugin " + p.Name + " (both patch with Harmony id " + shared + "): only the plugin runs; remove " + Path.GetFileName(l.Foreign.File) + " (" + Where(l) + ")";
+                    break;
+                }
+            }
+        }
+        // The Harmony ids a DLL's code writes (new Harmony("id"), a string constant just before it).
+        static HashSet<string> HarmonyIds(string file)
+        {
+            var found = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                using (var module = ModuleDefinition.ReadModule(file, new ReaderParameters { ReadingMode = ReadingMode.Deferred }))
+                    foreach (var t in module.GetTypes())
+                        foreach (var m in t.Methods.Where(x => x.HasBody))
+                        {
+                            var il = m.Body.Instructions;
+                            for (int i = 1; i < il.Count; i++)
+                            {
+                                var ctor = il[i].Operand as MethodReference;
+                                if (il[i].OpCode.Code != Mono.Cecil.Cil.Code.Newobj || ctor == null || ctor.DeclaringType.FullName != "HarmonyLib.Harmony") continue;
+                                if (il[i - 1].OpCode.Code == Mono.Cecil.Cil.Code.Ldstr) found.Add((string)il[i - 1].Operand);
+                            }
+                        }
+            }
+            catch (Exception ex) { Log.Debug("mods: " + file + ": Harmony ids not read: " + ex.Message); }
+            return found;
+        }
+
         // Where a mod is, for messages: a foreign mod's file (several plugins can share one DLL or folder), else its folder.
         internal static string Where(ModInfo m) { return m.Foreign != null ? Shown(m.Foreign.File) : Path.GetFileName(m.Folder); }
 
