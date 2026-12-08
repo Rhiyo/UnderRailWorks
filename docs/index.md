@@ -12,6 +12,11 @@ that stay loadable by the stock game. Dependencies and load order work like tMod
 may still change between releases (each change is in the changelog), Works tells the player which mod needs an update,
 and saves are safe. See [Versions & API stability](Versioning.md).
 
+!!! note "This site follows the development version"
+    It is rebuilt from `main`, so it may list members your installed Works doesn't have yet. Your Works' own
+    reference is `UnderRailWorks.xml` beside its DLL (your IDE reads it); CHANGELOG.md's "Unreleased" section lists
+    what is newer than the last release.
+
 ## Install it to make mods
 
 Install Works as a player does ([Install](https://github.com/Rhiyo/UnderRailWorks#install)): copy the release's

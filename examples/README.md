@@ -4,7 +4,8 @@ Mods kept as code to learn from. Each uses only Works' public API (namespace `Un
 [docs/API.md](../docs/API.md)), except StableNames and GameText, which show the exception route of patching the game
 by its stable names (GameCode). `./build.sh` builds them into `build/Mods`, for testing; they are not released. Copy
 one from there into the game's `Mods` folder, or build it yourself as in [Your first
-mod](https://rhiyo.github.io/UnderRailWorks/FirstMod/). Each folder has a README with what it teaches and how to try
+mod](https://rhiyo.github.io/UnderRailWorks/FirstMod/): the examples have no project file, so copy `MyMod.csproj`
+from the template into the example's folder and set `<AssemblyName>` to its id (GameText and StableNames also need `<UseHarmony>true</UseHarmony>`). Each folder has a README with what it teaches and how to try
 it.
 
 ## Start here
