@@ -286,7 +286,7 @@ namespace UnderRailWorks.Internal
         {
             files.Clear(); icons.Clear();
             foreach (var p in replaced.AllValues) if (p.File != null) p.Texture = null;
-            foreach (var mod in ModLoader.Mods.Where(m => m.Loaded)) ScanTexturePack(mod);
+            foreach (var mod in ModLoader.Mods.Where(m => m.Loaded && m.Foreign == null)) ScanTexturePack(mod);     // (as at the start: not mods made for the stock game, whose folder may be the game's)
             dirty = true;
         }
 

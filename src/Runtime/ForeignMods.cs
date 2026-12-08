@@ -33,11 +33,18 @@ namespace UnderRailWorks.Internal
     {
         internal const string Plugin = "BepInEx plugin", Launcher = "launcher";
         internal static string BepInExRoot { get { return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ModLoader.ModsFolder)), "BepInEx"); } }
-        // Assemblies plugin folders carry that are BepInEx's own or Works' (never a plugin).
+        // Assemblies plugin folders carry that are BepInEx's own or Works' (never a plugin): by exact name for BepInEx's
+        // (a plugin may be called BepInEx.Something), MonoMod's and Cecil's by prefix.
+        static readonly HashSet<string> BepInExOwn = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "BepInEx", "BepInEx.Core", "BepInEx.NET.Common", "BepInEx.NET.CoreCLR", "BepInEx.NET.Framework.Launcher", "BepInEx.Preloader",
+            "BepInEx.Preloader.Core", "BepInEx.Preloader.Unity", "BepInEx.Unity", "BepInEx.Unity.Mono", "BepInEx.Unity.Mono.Preloader",
+            "BepInEx.Unity.IL2CPP", "BepInEx.Harmony", "BepInEx.Debug", "SemanticVersioning", "HarmonyXInterop", "0Harmony20",
+        };
         static bool NotAPlugin(string name)
         {
-            return ModCode.Shared(name) || name.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) || name.StartsWith("MonoMod", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("Mono.Cecil", StringComparison.OrdinalIgnoreCase) || name.Equals("SemanticVersioning", StringComparison.OrdinalIgnoreCase);
+            return ModCode.Shared(name) || BepInExOwn.Contains(name) || name.StartsWith("MonoMod", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Mono.Cecil", StringComparison.OrdinalIgnoreCase);
         }
 
         // A mod id from a plugin GUID or a file name: ModIds' characters only.
@@ -60,6 +67,14 @@ namespace UnderRailWorks.Internal
                 string[] dlls; try { dlls = Directory.GetFiles(plugins, "*.dll", SearchOption.AllDirectories); } catch (Exception ex) { Log.Warn("mods: " + plugins + ": " + ex.Message); dlls = new string[0]; }
                 foreach (var dll in dlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
             }
+            // Preloader patchers aren't run (Works patches the game itself; their API isn't in the stand-in).
+            try
+            {
+                var patchers = Path.Combine(BepInExRoot, "patchers");
+                if (Directory.Exists(patchers) && Directory.GetFiles(patchers, "*.dll", SearchOption.AllDirectories).Length > 0)
+                    Log.Warn("mods: " + patchers + " has BepInEx preloader patchers: Works doesn't run them (only plugins)");
+            }
+            catch { }
             // Under a mod manager (--mods-path) the profile is the whole mod set: the game folder's launchers and BepInEx
             // plugins aren't run (the profile's BepInEx\plugins is, above).
             var game = AppDomain.CurrentDomain.BaseDirectory;
@@ -94,7 +109,8 @@ namespace UnderRailWorks.Internal
         static bool Readable(string file)
         {
             try { if (new FileInfo(file).Length == 0) return false; } catch { return false; }
-            return !NotAPlugin(Path.GetFileNameWithoutExtension(file)) && ModInfo.IsManaged(file);
+            if (NotAPlugin(Path.GetFileNameWithoutExtension(file))) { Log.Debug("mods: " + file + ": BepInEx's, HarmonyX's or Works' own library, not a plugin"); return false; }
+            return ModInfo.IsManaged(file);
         }
 
         static bool IsBasePlugin(TypeReference t)
@@ -293,7 +309,6 @@ namespace UnderRailWorks.Internal
                 }
                 mod.Loaded = true;
                 var added = Owners().Where(kv => !before.ContainsKey(kv.Key) || before[kv.Key] < kv.Value).Select(kv => kv.Key).ToList();
-                foreach (var owner in added) PatchOwners[owner] = mod.Id;
                 Log.Write("mods: loaded " + mod.Id + " " + mod.VersionText + " (" + f.Kind + ", " + Shown(f.File) + ")" + (added.Count > 0 ? ", Harmony ids: " + string.Join(", ", added.ToArray()) : ""));
             }
             catch (Exception ex)
@@ -302,11 +317,12 @@ namespace UnderRailWorks.Internal
                 mod.Error = "failed: " + inner.Message;
                 mod.Loaded = false;
                 Log.Write("mods: " + mod.Id + " failed (" + f.Kind + ", " + Path.GetFileName(f.File) + "): " + inner);
+                // What it patched before failing goes too (Harmony ids new in this load), so "failed" means not running.
+                foreach (var owner in Owners().Keys.Where(k => !before.ContainsKey(k)).ToList())
+                    try { new HarmonyLib.Harmony("UnderRailWorks.foreign").UnpatchAll(owner); Log.Write("mods: " + mod.Id + ": its patches (Harmony id " + owner + ") removed"); }
+                    catch (Exception ux) { Log.Warn("mods: " + mod.Id + ": unpatching " + owner + ": " + ux.Message); }
             }
         }
-
-        // Harmony owner id -> the foreign mod that patched with it (their own ids, not "mod.<id>").
-        internal static readonly Dictionary<string, string> PatchOwners = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // Harmony owner -> how many methods it patches.
         static Dictionary<string, int> Owners()

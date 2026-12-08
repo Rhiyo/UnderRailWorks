@@ -674,6 +674,8 @@ namespace UnderRailWorks.Internal
             var id = mod.Id;
             lock (mod.ContentErrors) mod.ContentErrors.Clear();     // its content is added again (or not) by the new load
             lock (mod.ContentWarnings) mod.ContentWarnings.Clear();
+            lock (mod.LeftOut) mod.LeftOut.Clear();     // ModCompat notes them again when the new code is adapted
+            lock (mod.CantRun) mod.CantRun.Clear();
             List<IModOwned> hooks;
             lock (ModScope.Hooks) hooks = ModScope.Hooks.ToList();
             foreach (var h in hooks) h.RemoveOwner(id);
