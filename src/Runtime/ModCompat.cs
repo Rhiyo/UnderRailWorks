@@ -1,8 +1,11 @@
 // UnderRailWorks: mods built for the stock game (BepInEx plugins, launcher mods, Harmony mods made against HarmonyX)
 // run unchanged on Works' .NET 10 and Harmony. Before such a DLL loads, Cecil rewrites a few calls in memory (the file
 // is never changed):
-// - HarmonyX's own overloads, which Works' Harmony (Lib.Harmony) lacks: Harmony.Patch(..., ilmanipulator) and
-//   Harmony.PatchAll(Type), to ModCompatCalls (same effect; an ILManipulator patch is skipped with a log line).
+// - HarmonyX's own members that Works' Harmony (Lib.Harmony) lacks and that have an exact equivalent there:
+//   Harmony.Patch(..., ilmanipulator), PatchAll(Type), CreateAndPatchAll(Type/Assembly, id), UnpatchSelf, UnpatchID,
+//   CodeMatcher.MatchForward/MatchBack(useEnd, ...), SearchBack, Transpilers.EmitDelegate, to ModCompatCalls (same
+//   effect; an ILManipulator patch is skipped with a log line). The rest (HarmonyX's static UnpatchAll, ILManipulators,
+//   [HarmonyWrapSafe], HarmonyLib.Tools, MonoMod...) refuses the mod by name (Unsupported, ModCheck).
 // - Assembly.EntryPoint: a launcher mod (an exe that loads underrail.exe, patches it and calls its entry point) asks
 //   for the game's entry point after patching; the game is already running under Works, so it gets a method that only
 //   logs (ModCompatCalls.EntryPoint).
@@ -38,6 +41,38 @@ namespace UnderRailWorks.Internal
         // HarmonyX's PatchAll(Type): the class's patches, also when only its methods have [HarmonyPatch] (Lib.Harmony's
         // class processor takes those too).
         public static void HarmonyPatchAll(HarmonyLib.Harmony harmony, Type type) { harmony.CreateClassProcessor(type).Patch(); }
+
+        public static void HarmonyUnpatchSelf(HarmonyLib.Harmony harmony) { harmony.UnpatchAll(harmony.Id); }
+        public static void HarmonyUnpatchID(string harmonyID)
+        {
+            // (Lib.Harmony's UnpatchAll(null) would unpatch everyone's: HarmonyX refuses an empty id, so does this.)
+            if (string.IsNullOrEmpty(harmonyID)) throw new ArgumentNullException("harmonyID", "UnpatchID was called with a null or empty harmonyID.");
+            new HarmonyLib.Harmony("UnderRailWorks.compat").UnpatchAll(harmonyID);
+        }
+        public static HarmonyLib.Harmony HarmonyCreateAndPatchAll(Type type, string harmonyInstanceId)
+        {
+            var harmony = new HarmonyLib.Harmony(harmonyInstanceId ?? "harmony-auto-" + Guid.NewGuid());
+            HarmonyPatchAll(harmony, type);
+            return harmony;
+        }
+        public static HarmonyLib.Harmony HarmonyCreateAndPatchAllAssembly(Assembly assembly, string harmonyInstanceId)
+        {
+            var harmony = new HarmonyLib.Harmony(harmonyInstanceId ?? "harmony-auto-" + Guid.NewGuid());
+            harmony.PatchAll(assembly);
+            return harmony;
+        }
+        // HarmonyX's CodeMatcher.MatchForward/MatchBack(useEnd, ...) and SearchBack are its own MatchStart/End* and
+        // SearchBackwards, which Lib.Harmony has.
+        public static HarmonyLib.CodeMatcher MatcherMatchForward(HarmonyLib.CodeMatcher matcher, bool useEnd, HarmonyLib.CodeMatch[] matches) { return useEnd ? matcher.MatchEndForward(matches) : matcher.MatchStartForward(matches); }
+        public static HarmonyLib.CodeMatcher MatcherMatchBack(HarmonyLib.CodeMatcher matcher, bool useEnd, HarmonyLib.CodeMatch[] matches) { return useEnd ? matcher.MatchEndBackwards(matches) : matcher.MatchStartBackwards(matches); }
+        public static HarmonyLib.CodeMatcher MatcherSearchBack(HarmonyLib.CodeMatcher matcher, Func<HarmonyLib.CodeInstruction, bool> predicate) { return matcher.SearchBackwards(predicate); }
+        // HarmonyX's Transpilers.EmitDelegate: Lib.Harmony's CodeInstruction.CallClosure (one instruction calling the
+        // delegate with what is on the stack).
+        public static HarmonyLib.CodeInstruction EmitDelegate<T>(T action)
+        {
+            try { return (HarmonyLib.CodeInstruction)typeof(HarmonyLib.CodeInstruction).GetMethod("CallClosure").MakeGenericMethod(typeof(T)).Invoke(null, new object[] { action }); }
+            catch (TargetInvocationException ex) { throw ex.InnerException ?? ex; }
+        }
 
         public static MethodInfo EntryPoint(Assembly assembly)
         {
@@ -93,13 +128,37 @@ namespace UnderRailWorks.Internal
             return scope == "0Harmony" || scope.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) || ModResolver.NotFromFolders(scope);
         }
 
-        static bool IsHarmony(TypeReference t) { var s = t.Scope as AssemblyNameReference; return s != null && s.Name == "0Harmony" && t.FullName == "HarmonyLib.Harmony"; }
-        // The HarmonyX-only call this is, or null.
+        static bool InHarmony(TypeReference t, string name) { var s = t == null ? null : t.Scope as AssemblyNameReference; return s != null && s.Name == "0Harmony" && t.FullName == name; }
+        // The HarmonyX-only call this is (the ModCompatCalls method that does the same with Lib.Harmony), or null. Only
+        // exact equivalents: HarmonyX's static UnpatchAll() (every patch of everyone, Works' too), ILManipulators,
+        // CreateClassProcessor(Type, bool), [HarmonyWrapSafe] and the like have none, and ModCheck names them.
         static string HarmonyX(MethodReference m)
         {
-            if (m.DeclaringType == null || !IsHarmony(m.DeclaringType) || !m.HasThis) return null;
-            if (m.Name == "Patch" && m.Parameters.Count == 6) return "HarmonyPatch";
-            if (m.Name == "PatchAll" && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "System.Type") return "HarmonyPatchAll";
+            var t = m.DeclaringType;
+            if (t == null) return null;
+            int n = m.Parameters.Count;
+            Func<int, string> par = i => m.Parameters[i].ParameterType.FullName;
+            if (InHarmony(t, "HarmonyLib.Harmony"))
+            {
+                if (m.HasThis)
+                {
+                    if (m.Name == "Patch" && n == 6) return "HarmonyPatch";
+                    if (m.Name == "PatchAll" && n == 1 && par(0) == "System.Type") return "HarmonyPatchAll";
+                    if (m.Name == "UnpatchSelf" && n == 0) return "HarmonyUnpatchSelf";
+                    return null;
+                }
+                if (m.Name == "CreateAndPatchAll" && n == 2 && par(1) == "System.String")
+                    return par(0) == "System.Type" ? "HarmonyCreateAndPatchAll" : par(0) == "System.Reflection.Assembly" ? "HarmonyCreateAndPatchAllAssembly" : null;
+                if (m.Name == "UnpatchID" && n == 1 && par(0) == "System.String") return "HarmonyUnpatchID";
+                return null;
+            }
+            if (InHarmony(t, "HarmonyLib.CodeMatcher") && m.HasThis)
+            {
+                if ((m.Name == "MatchForward" || m.Name == "MatchBack") && n == 2 && par(0) == "System.Boolean") return m.Name == "MatchForward" ? "MatcherMatchForward" : "MatcherMatchBack";
+                if (m.Name == "SearchBack" && n == 1) return "MatcherSearchBack";
+                return null;
+            }
+            if (InHarmony(t, "HarmonyLib.Transpilers") && !m.HasThis && m.Name == "EmitDelegate" && n == 1) return "EmitDelegate";
             return null;
         }
         static bool IsEntryPoint(MethodReference m) { return m.Name == "get_EntryPoint" && m.DeclaringType != null && m.DeclaringType.FullName == "System.Reflection.Assembly"; }
@@ -187,7 +246,8 @@ namespace UnderRailWorks.Internal
                 if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0 && !(location && fromMemory)) return null;
                 if (x86) { module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit); module.Architecture = TargetArchitecture.I386; }
 
-                MethodReference patch = null, patchAll = null, entryPoint = null, skipped = null, cantRun = null, loc = null, codeBase = null;
+                var mapped = new Dictionary<string, MethodReference>();
+                MethodReference entryPoint = null, skipped = null, cantRun = null, loc = null, codeBase = null;
                 Func<string, MethodReference> helper = n => module.ImportReference(typeof(ModCompatCalls).GetMethod(n));
                 int calls = 0, locations = 0; var stubbed = new List<string>(); var broken = new List<string>();
                 foreach (var type in module.GetTypes())
@@ -213,7 +273,15 @@ namespace UnderRailWorks.Internal
                                 if (mr != null && isCall)
                                 {
                                     var x = HarmonyX(mr);
-                                    if (x != null) { ins.OpCode = OpCodes.Call; ins.Operand = x == "HarmonyPatch" ? (patch = patch ?? helper(x)) : (patchAll = patchAll ?? helper(x)); calls++; continue; }
+                                    if (x != null)
+                                    {
+                                        MethodReference to;
+                                        if (!mapped.TryGetValue(x, out to)) mapped[x] = to = helper(x);
+                                        var gm = mr as GenericInstanceMethod;
+                                        if (gm != null) { var g = new GenericInstanceMethod(to); foreach (var arg in gm.GenericArguments) g.GenericArguments.Add(arg); ins.Operand = g; }
+                                        else ins.Operand = to;
+                                        ins.OpCode = OpCodes.Call; calls++; continue;
+                                    }
                                     if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
                                     var l = LocationCall(mr);
                                     if (l != null) { ins.OpCode = OpCodes.Call; ins.Operand = l == "Location" ? (loc = loc ?? helper(l)) : (codeBase = codeBase ?? helper(l)); locations++; continue; }
