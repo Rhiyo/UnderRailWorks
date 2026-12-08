@@ -275,14 +275,16 @@ static class Saves
 
     static DateTime saveStarted;
     // Did the game's save get written? It catches its own errors (disk full, a failing check) and writes SaveError-*.txt,
-    // so a finished arg isn't proof: global.dat must be there and new.
+    // so a finished arg isn't proof: info.dat must be there and new. The game writes it last, after global.dat (which it
+    // creates before serialising, so a failed write leaves a cut global.dat but no info.dat: measured with SaveGuard's
+    // refusal in loader.sh, and by the files' times in every save a run writes).
     static bool SaveWritten(string save)
     {
         try
         {
             var dir = SaveFiles.Folder(save);
-            var global = dir == null ? null : System.IO.Path.Combine(dir, "global.dat");
-            return global != null && System.IO.File.Exists(global) && System.IO.File.GetLastWriteTimeUtc(global) >= saveStarted;
+            var info = dir == null ? null : System.IO.Path.Combine(dir, "info.dat");
+            return info != null && System.IO.File.Exists(info) && System.IO.File.GetLastWriteTimeUtc(info) >= saveStarted;
         }
         catch { return true; }     // can't tell: as before
     }
