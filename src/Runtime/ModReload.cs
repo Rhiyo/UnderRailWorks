@@ -103,6 +103,9 @@ namespace UnderRailWorks.Internal
         // found in mod folders), mod id by assembly, for as long as the assembly lives: also after the mod was switched
         // off or reloaded (its old types may still be in the game's objects). Weak: a collectible context still unloads.
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string> ever = new System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string>();
+        // The file each mod assembly was loaded from (also from memory: Assembly.Location is empty then; ModCompatCalls).
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string> files = new System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string>();
+        internal static string FileOf(Assembly a) { if (a == null) return null; lock (files) { string f; return files.TryGetValue(a, out f) ? f : null; } }
         internal static void Note(Assembly a, string mod) { if (a == null) return; lock (ever) { string had; if (!ever.TryGetValue(a, out had)) ever.Add(a, mod ?? "?"); } }
         // The id of the mod that brought the assembly, or null: not a mod's (the game, Works, .NET, FNA, Harmony...).
         internal static string ModOf(Assembly a) { if (a == null) return null; lock (ever) { string id; return ever.TryGetValue(a, out id) ? id : null; } }
@@ -187,11 +190,13 @@ namespace UnderRailWorks.Internal
                 var ctx = Context(mod, collectible);
                 bool fromMemory = (bool)IsCollectible.GetValue(ctx, null);
                 // Made for the stock game (HarmonyX's calls, .NET Framework-only code): adapted in memory (ModCompat).
-                byte[] adapted = null;
-                try { adapted = ModCompat.Rewrite(mod, dll); }
+                ModCompat.Adapted adapted = null;
+                try { adapted = ModCompat.Rewrite(mod, dll, fromMemory); }
                 catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": " + Path.GetFileName(dll) + " couldn't be checked for HarmonyX or .NET Framework calls (" + ex.Message + "): loaded as it is"); }
                 if (adapted != null)
-                    using (var s = new MemoryStream(adapted)) a = (Assembly)FromStream.Invoke(ctx, new object[] { s, null });
+                    using (var s = new MemoryStream(adapted.Dll))
+                    using (var p = adapted.Pdb != null ? new MemoryStream(adapted.Pdb) : null)
+                        a = (Assembly)FromStream.Invoke(ctx, new object[] { s, p });
                 else if (fromMemory)
                 {
                     var pdb = Path.ChangeExtension(dll, ".pdb");
@@ -203,6 +208,7 @@ namespace UnderRailWorks.Internal
             }
             ByName[a.GetName().Name] = a;
             Note(a, mod.Id);
+            lock (files) { string had; if (!files.TryGetValue(a, out had)) files.Add(a, Path.GetFullPath(dll)); }
             List<Assembly> list;
             if (!Assemblies.TryGetValue(mod.Id, out list)) Assemblies[mod.Id] = list = new List<Assembly>();
             if (!list.Contains(a)) list.Add(a);

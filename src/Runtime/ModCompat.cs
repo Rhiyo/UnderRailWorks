@@ -6,6 +6,9 @@
 // - Assembly.EntryPoint: a launcher mod (an exe that loads underrail.exe, patches it and calls its entry point) asks
 //   for the game's entry point after patching; the game is already running under Works, so it gets a method that only
 //   logs (ModCompatCalls.EntryPoint).
+// - Assembly.Location / CodeBase, when the DLL is loaded from memory (any of these changes, or a reloadable mod): the
+//   DLL's own file; for the game assembly the game folder's underrail.exe (Works runs it from UnderRailWorks.cache), so
+//   a mod finds the files beside it as on the stock game (ModCompatCalls.Location). The .pdb is kept when portable.
 // - "32-bit only" (x86, as the stock game's mods are compiled): IL needs no particular CPU, so the flag is cleared (as
 //   the launcher clears it on the game itself); .NET 10 in 64 bits refuses the DLL otherwise.
 // - A method using .NET Framework parts .NET 10 doesn't have (AppDomainManager: a launcher starting the game's
@@ -42,6 +45,24 @@ namespace UnderRailWorks.Internal
             return assembly == null ? null : assembly.EntryPoint;
         }
         public static void GameRunning(string[] args) { Log.Write("mods: a launcher mod started the game: Works runs it already"); }
+
+        // Assembly.Location / CodeBase: a mod's DLL loaded from memory (adapted here, or reloadable) has none, and the game
+        // runs from UnderRailWorks.cache; a mod made for the stock game looks for files beside them. The DLL's own file,
+        // and the game folder's underrail.exe for the game, as on the stock game.
+        public static string Location(Assembly assembly)
+        {
+            if (assembly == null) throw new NullReferenceException();
+            if (assembly == typeof(tb).Assembly) return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "underrail.exe");
+            return ModCode.FileOf(assembly) ?? assembly.Location;
+        }
+#pragma warning disable 618
+        public static string CodeBase(Assembly assembly)
+        {
+            if (assembly == null) throw new NullReferenceException();
+            var file = assembly == typeof(tb).Assembly || ModCode.FileOf(assembly) != null ? Location(assembly) : null;
+            return file != null ? new Uri(file).AbsoluteUri : assembly.CodeBase;
+        }
+#pragma warning restore 618
 
         // A left-out method that can't return quietly (ModCompat.Rewrite): what it throws.
         public static Exception CantRun(string method)
@@ -82,6 +103,12 @@ namespace UnderRailWorks.Internal
             return null;
         }
         static bool IsEntryPoint(MethodReference m) { return m.Name == "get_EntryPoint" && m.DeclaringType != null && m.DeclaringType.FullName == "System.Reflection.Assembly"; }
+        // Assembly.Location / CodeBase: the helper's name, or null.
+        static string LocationCall(MethodReference m)
+        {
+            if (m.DeclaringType == null || m.DeclaringType.FullName != "System.Reflection.Assembly" || !m.HasThis || m.Parameters.Count != 0) return null;
+            return m.Name == "get_Location" ? "Location" : m.Name == "get_CodeBase" ? "CodeBase" : null;
+        }
 
         static bool Unresolved(TypeReference t)
         {
@@ -137,25 +164,32 @@ namespace UnderRailWorks.Internal
                 || i.InterfaceType.FullName == "System.Collections.IEnumerator");
         }
 
-        // The DLL rewritten (see the top), or null: nothing to change (it loads from its file as it is).
-        internal static byte[] Rewrite(ModInfo mod, string dll)
+        internal sealed class Adapted { public byte[] Dll, Pdb; }
+        // The DLL rewritten (see the top) with its portable .pdb when it has one, or null: nothing to change (it loads as
+        // it is). fromMemory: it is loaded from memory anyway (then its Assembly.Location calls are reason enough).
+        internal static Adapted Rewrite(ModInfo mod, string dll, bool fromMemory)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            var pdb = Path.ChangeExtension(dll, ".pdb");
+            bool symbols = false;
+            try { using (var f = File.OpenRead(pdb)) { var magic = new byte[4]; symbols = f.Read(magic, 0, 4) == 4 && magic[0] == 'B' && magic[1] == 'S' && magic[2] == 'J' && magic[3] == 'B'; } } catch { }
             using (var resolver = new ModResolver(Path.GetDirectoryName(dll)))
-            using (var module = ModuleDefinition.ReadModule(dll, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred, ReadSymbols = false }))
+            using (var module = Read(dll, resolver, ref symbols))
             {
                 var refs = module.GetMemberReferences().ToList();
                 bool harmonyX = refs.OfType<MethodReference>().Any(m => HarmonyX(m) != null);
                 bool entry = refs.OfType<MethodReference>().Any(IsEntryPoint);
+                bool location = refs.OfType<MethodReference>().Any(m => LocationCall(m) != null);
                 var badTypes = new HashSet<string>(module.GetTypeReferences().Where(Unresolved).Select(t => t.FullName));
                 var badMembers = new HashSet<string>(refs.Where(UnresolvedMember).Select(m => m.FullName));
                 bool x86 = (module.Attributes & ModuleAttributes.ILOnly) != 0 && (module.Attributes & ModuleAttributes.Required32Bit) != 0;
-                if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0) return null;
+                // Location alone: only when it would be wrong (loaded from memory); else the DLL loads from its file.
+                if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0 && !(location && fromMemory)) return null;
                 if (x86) { module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit); module.Architecture = TargetArchitecture.I386; }
 
-                MethodReference patch = null, patchAll = null, entryPoint = null, skipped = null, cantRun = null;
+                MethodReference patch = null, patchAll = null, entryPoint = null, skipped = null, cantRun = null, loc = null, codeBase = null;
                 Func<string, MethodReference> helper = n => module.ImportReference(typeof(ModCompatCalls).GetMethod(n));
-                int calls = 0; var stubbed = new List<string>(); var broken = new List<string>();
+                int calls = 0, locations = 0; var stubbed = new List<string>(); var broken = new List<string>();
                 foreach (var type in module.GetTypes())
                 {
                     // A class whose own shape names a missing type (a field's type, its base class, an interface) can't
@@ -181,6 +215,8 @@ namespace UnderRailWorks.Internal
                                     var x = HarmonyX(mr);
                                     if (x != null) { ins.OpCode = OpCodes.Call; ins.Operand = x == "HarmonyPatch" ? (patch = patch ?? helper(x)) : (patchAll = patchAll ?? helper(x)); calls++; continue; }
                                     if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
+                                    var l = LocationCall(mr);
+                                    if (l != null) { ins.OpCode = OpCodes.Call; ins.Operand = l == "Location" ? (loc = loc ?? helper(l)) : (codeBase = codeBase ?? helper(l)); locations++; continue; }
                                 }
                                 var member = ins.Operand as MemberReference;
                                 if (member is MethodReference || member is FieldReference) { if (BadMember(member, badTypes, badMembers)) bad = true; }
@@ -227,19 +263,30 @@ namespace UnderRailWorks.Internal
                 }
                 lock (mod.LeftOut) foreach (var n in stubbed) if (!mod.LeftOut.Contains(n)) mod.LeftOut.Add(n);
                 lock (mod.CantRun) foreach (var n in broken) if (!mod.CantRun.Contains(n)) mod.CantRun.Add(n);
-                if (calls == 0 && stubbed.Count == 0 && !x86 && broken.Count(b => !b.EndsWith("(the class can't load)")) == 0) return null;
+                if (calls == 0 && stubbed.Count == 0 && !x86 && broken.Count(b => !b.EndsWith("(the class can't load)")) == 0 && !(locations > 0 && fromMemory)) return null;
                 using (var ms = new MemoryStream())
+                using (var ps = symbols ? new MemoryStream() : null)
                 {
-                    module.Write(ms);
+                    if (symbols) module.Write(ms, new WriterParameters { WriteSymbols = true, SymbolWriterProvider = new PortablePdbWriterProvider(), SymbolStream = ps });
+                    else module.Write(ms);
                     var said = new List<string>();
                     if (calls > 0) said.Add(calls + " HarmonyX / launcher call" + (calls > 1 ? "s" : ""));
                     if (stubbed.Count > 0) said.Add("left out, .NET Framework only: " + string.Join(", ", stubbed.ToArray()));
                     if (broken.Count > 0) said.Add("can't run on .NET 10 (the mod probably won't work): " + string.Join(", ", broken.ToArray()));
+                    if (locations > 0) said.Add(locations + " Assembly.Location call" + (locations > 1 ? "s" : "") + " answered with the file");
                     if (x86) said.Add("32-bit only flag cleared");
                     Log.Write("mods: " + mod.Id + ": " + Path.GetFileName(dll) + " adapted for Works in " + (int)watch.ElapsedMilliseconds + " ms (" + string.Join("; ", said.ToArray()) + ")");
-                    return ms.ToArray();
+                    return new Adapted { Dll = ms.ToArray(), Pdb = ps != null && ps.Length > 0 ? ps.ToArray() : null };
                 }
             }
+        }
+        // With its portable .pdb (line numbers in stack traces) when that reads; without when not.
+        static ModuleDefinition Read(string dll, IAssemblyResolver resolver, ref bool symbols)
+        {
+            if (symbols)
+                try { return ModuleDefinition.ReadModule(dll, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred, ReadSymbols = true, SymbolReaderProvider = new PortablePdbReaderProvider() }); }
+                catch (Exception) { symbols = false; }
+            return ModuleDefinition.ReadModule(dll, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred, ReadSymbols = false });
         }
 
         // What the DLL uses from Harmony or BepInEx that Works can't answer (after the rewrites above), for ModCheck: the
