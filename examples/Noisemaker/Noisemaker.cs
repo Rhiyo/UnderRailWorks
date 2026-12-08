@@ -53,7 +53,7 @@ public sealed class Noisemaker : WorksMod
             d.Value = 45;
             d.Weight = 0.3;
         });
-        code = "works." + Id.ToLowerInvariant() + ".noisemaker";     // Items.Add's code for it, the mod id lower-cased (Items.Code needs the game's data, not up yet)
+        code = Items.CodeOf(this, "noisemaker");     // the code Items.Add gave it (Items.Code(path) needs the game's data, not up yet)
         Icons.SetItemIcon(this, code, "noisemaker.png");
         Crafting.AddRecipe(this, "noisemaker", "Noisemaker", "Devices", path,
             RecipeSlot.Item("Digital Timer", "digitalTimer", 15), RecipeSlot.Item("Electronic Scraps", "electronicScraps", 0, 2)).Count = 2;

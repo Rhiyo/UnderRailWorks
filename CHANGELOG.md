@@ -94,6 +94,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `AppDomain.GetAssemblies()` for `Microsoft.Xna.Framework.Game`, or `Type.GetType` with XNA's full assembly name)
   finds it. They hold no code: each forwards its types to FNA, so every lookup ends at the types the game runs on.
   VaultVox's Ctrl+hover works unchanged.
+- `Items.CodeOf(mod, id)` and `Items.PathOf(mod, id)`: the code and path `Items.Add` gives a mod's item, without the
+  game's data (in `Load`, before or after `Items.Add`), so no mod builds `"works." + id` by hand.
 
 ### Changed
 
@@ -164,6 +166,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   id (letters, digits, `_`, `-`, with `.` between parts; it becomes a key in the settings file) and compares mod and
   id in any case. A switched-off or reloaded mod's actions leave Options -> Controls and stop acting and blocking
   other mods' default keys; adding them again brings them back with the player's key.
+- `Item.GetValue` / `SetValue` take the mod: `SetValue(mod, key, value)` stores under `"<mod id>.<key>"`, so mods'
+  keys never meet each other's or the game's own (`"Power"`, `"Ticks"`...). The raw bag is `Item.GetGameValue` /
+  `SetGameValue` (exact keys, the game's included).
 
 ### Removed
 

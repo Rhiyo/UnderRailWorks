@@ -104,13 +104,13 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.endturn", "wt.endturn: the player's combat turn ends", a => World.Player == null ? "no player" : "end turn: " + World.Player.EndTurn());
         // A bonus from a marked worn item (Stats.Modify + Item.SetValue): Stealth with it on, off, on again.
-        Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue("WorksTest.blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
+        Stats.Modify.Add(this, r => { if (r.Character.Equipment.All.Values.Any(i => i.GetValue(this, "blessed") as bool? == true)) r.Add(StatBonus.Skill("Stealth", 5)); });
         Commands.Add(this, "wt.blessed", "wt.blessed: marks the player's armour, then Stealth worn / taken off / worn again", a =>
         {
             var p = World.Player; var armor = p == null ? null : p.Equipment[EquipSlot.Armor];
             if (armor == null) return "no armour";
             int before = p.Skill("Stealth");
-            armor.SetValue("WorksTest.blessed", true); Stats.Refresh(p);
+            armor.SetValue(this, "blessed", true); Stats.Refresh(p);
             int worn = p.Skill("Stealth");
             var off = p.Equipment.Unequip(EquipSlot.Armor);
             int taken = p.Skill("Stealth");
@@ -620,15 +620,15 @@ public sealed partial class WorksTest : WorksMod
             var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             var item = c == null ? null : c.Equipment[EquipSlot.PrimaryWeapon] ?? c.Inventory.Items.FirstOrDefault();
             if (item == null) return "none";
-            item.SetValue("wt_mark", args[1]);
+            item.SetValue(this, "wt_mark", args[1]);
             return "marked " + item.Name + " " + args[1];
         });
         Commands.Add(this, "wt.itemmarkof", "wt.itemmarkof [name]: the value wt.itemmark kept (any item of the character's)", args =>
         {
             var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             if (c == null) return "none";
-            var item = c.Inventory.Items.Concat(c.Equipment.All.Values).FirstOrDefault(i => i.GetValue("wt_mark") != null);
-            return "mark " + (item == null ? "(none)" : item.Name + " " + item.GetValue("wt_mark"));
+            var item = c.Inventory.Items.Concat(c.Equipment.All.Values).FirstOrDefault(i => i.GetValue(this, "wt_mark") != null);
+            return "mark " + (item == null ? "(none)" : item.Name + " " + item.GetValue(this, "wt_mark"));
         });
         Commands.Add(this, "wt.ap", "wt.ap <name>: that fighter's AP (as the combat panel shows it)", args =>
         {

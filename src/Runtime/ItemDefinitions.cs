@@ -174,6 +174,12 @@ namespace UnderRailWorks
         // the file's header on saves. Throws ArgumentException for an id that is empty or has '.', ':', '\', '/' or
         // spaces.
         public static string Add(WorksMod mod, string id, string basePath, Action<ItemDefinition> edit) { return ItemHooks.Define(mod.Id, ModIds.CheckContentId("item", id), basePath, edit); }
+        // The code a mod's item gets from Items.Add ("works.<mod id, lower case>.<id>"), for what takes a code
+        // (Icons.SetItemIcon, Inventory.Count, RecipeSlot.Item, Item.Code). Needs no game data: usable in Load, also
+        // before Items.Add. Throws ArgumentException for an id Items.Add would refuse.
+        public static string CodeOf(WorksMod mod, string id) { if (mod == null) throw new ArgumentNullException("mod"); return ModIds.ItemCode(mod.Id, ModIds.CheckContentId("item", id)); }
+        // The path a mod's item gets from Items.Add ("works\<mod id, lower case>\<id>"), as Items.Add returns it.
+        public static string PathOf(WorksMod mod, string id) { if (mod == null) throw new ArgumentNullException("mod"); return ModIds.ItemPath(mod.Id, ModIds.CheckContentId("item", id)); }
 
         // A new item of path (a stock or mod path, as Inventory.Add takes them), stacks of it, in no inventory yet: for
         // Inventory.Put, Container.Put or a recipe's make function (Crafting.AddRecipe), after editing it if wanted
@@ -259,13 +265,25 @@ namespace UnderRailWorks
                 return list == null ? new List<string>() : list.Where(kv => kv.Value != null).Select(kv => kv.Value.Name).ToList();
             }
         }
-        // A plain value kept on this one item (saved with it; the stock game keeps and ignores it); null if not set.
-        public object GetValue(string key) { var p = Game.CustomProperties; return p == null || !p.HasProperty(key) ? null : p[key]; }
-        // Keeps a value on this item (null removes it). Saved inside the item (II:CP), so the stock game reads it back:
-        // only plain values (a number, bool, string, DateTime, Guid); anything else throws ArgumentException (it would
-        // make the save unloadable without the mod).
-        public void SetValue(string key, object value)
+        // mod's value kept on this one item under key (saved with it; the stock game keeps and ignores it); null if not
+        // set. Each mod has its own keys (stored as "<mod id, lower case>.<key>"): two mods' "owner" don't meet.
+        public object GetValue(WorksMod mod, string key) { return GetGameValue(ValueKey(mod, key)); }
+        // Keeps mod's value on this item under key (null removes it), as GetValue. key: letters, digits, '_' and '-'
+        // (ArgumentException otherwise). Saved inside the item (II:CP), so the stock game reads it back: only plain
+        // values (a number, bool, string, DateTime, Guid); anything else throws ArgumentException (it would make the
+        // save unloadable without the mod).
+        public void SetValue(WorksMod mod, string key, object value) { SetGameValue(ValueKey(mod, key), value); }
+        static string ValueKey(WorksMod mod, string key) { if (mod == null) throw new ArgumentNullException("mod"); return ModIds.Qualified(mod.Id, ModIds.CheckContentId("item value", key)); }
+        // Low-level: a value in the item's own property bag by its exact key, the game's included ("Ticks", "Power",
+        // "IsSpecialMerchandise": the game reads and changes these itself) and every mod's ("<mod id>.<key>"); null if
+        // not set. Prefer GetValue(mod, key) for a mod's own values.
+        public object GetGameValue(string key) { var p = Game.CustomProperties; return key == null || p == null || !p.HasProperty(key) ? null : p[key]; }
+        // Low-level: sets a value in the item's property bag by its exact key (null removes it), as SetValue (plain
+        // values only) but without a mod's prefix: to change one of the game's own values. A game key changes what the
+        // game does with the item.
+        public void SetGameValue(string key, object value)
         {
+            if (key == null) throw new ArgumentNullException("key");
             if (value == null) { Game.CustomProperties.RemoveProperty(key); return; }
             var t = value.GetType();
             if (!(t.IsPrimitive || t == typeof(string) || t == typeof(decimal) || t == typeof(DateTime) || t == typeof(Guid)))

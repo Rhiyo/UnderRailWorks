@@ -67,9 +67,9 @@ public sealed partial class WorksTest
             item.Definition.Name = "C1 Tonic";
             item.Definition.Code = "works.c1tonic";     // items stack by code: with the hypo's own it merged into stock hypos
             item.Definition.Value = 777;
-            item.SetValue("c1_by", c.Crafter == null ? "?" : c.Crafter.Name);
-            item.SetValue("c1_parts", string.Join(",", c.Components.Select(kv => kv.Key + "=" + kv.Value.Code + "x" + kv.Value.Stacks)));
-            Log.Info("c1: make #" + c1Makes + " " + c.Recipe.Id + " by " + (c.Crafter == null ? "?" : c.Crafter.Name) + " from " + item.GetValue("c1_parts") + ", Result " + (c.Recipe.Result ?? "null"));
+            item.SetValue(this, "c1_by", c.Crafter == null ? "?" : c.Crafter.Name);
+            item.SetValue(this, "c1_parts", string.Join(",", c.Components.Select(kv => kv.Key + "=" + kv.Value.Code + "x" + kv.Value.Stacks)));
+            Log.Info("c1: make #" + c1Makes + " " + c.Recipe.Id + " by " + (c.Crafter == null ? "?" : c.Crafter.Name) + " from " + item.GetValue(this, "c1_parts") + ", Result " + (c.Recipe.Result ?? "null"));
             return item;
         }, RecipeSlot.Item("Bandages", "med.bandage", 0, 2));
         Commands.Add(this, "wt.c1craft", "wt.c1craft: craft C1 Tonic (a code-made result) from 2 bandages, then log it (DialogCraftTest.cs)", a =>
@@ -88,7 +88,7 @@ public sealed partial class WorksTest
     string C1Bag()
     {
         var t = World.Player.Inventory.Items.FirstOrDefault(i => i.Name == "C1 Tonic");
-        var s = t == null ? "no C1 Tonic" : "C1 Tonic " + t.Code + " x" + t.Stacks + ", value " + t.Value + ", by " + t.GetValue("c1_by") + ", parts " + t.GetValue("c1_parts") + ", kind " + t.Kind + ", stock hypos named " + string.Join("/", World.Player.Inventory.Items.Where(i => i.Code == (t == null ? "" : t.Code) && i != t).Select(i => i.Name));
+        var s = t == null ? "no C1 Tonic" : "C1 Tonic " + t.Code + " x" + t.Stacks + ", value " + t.Value + ", by " + t.GetValue(this, "c1_by") + ", parts " + t.GetValue(this, "c1_parts") + ", kind " + t.Kind + ", stock hypos named " + string.Join("/", World.Player.Inventory.Items.Where(i => i.Code == (t == null ? "" : t.Code) && i != t).Select(i => i.Name));
         Log.Info("c1: bag " + s);
         return s;
     }
