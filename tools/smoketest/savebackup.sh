@@ -5,7 +5,8 @@
 # - the stock game saving over that slot deletes the folder, so UnderRailWorks.json goes: simulated by deleting it;
 # - loading the save then restores the mods' data from the copy (WorksTest's wt.sd probe is back, a log line says so),
 #   and the next save writes UnderRailWorks.json again;
-# - the stock game's loader reads that save (check-saves.sh --only).
+# - the stock game's loader reads that save (check-saves.sh --only);
+# - a save over a slot that fails puts the slot's old save back; a good one leaves no "(backup)" folder.
 # Usage: tools/smoketest/savebackup.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -13,8 +14,8 @@ SKILL="$REPO/.claude/skills/run-underrail/scripts"
 DIST="$REPO/dist/UnderRailWorks"; MODS="$REPO/build/Mods"
 . "$HERE/../env.sh"
 WORK="${WORK:-$CACHE/savebackup}"; need_save
-export TEST_GAME="$WORK/game" RUN=savebackup
-[ -d "$DIST" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
+export TEST_GAME="$WORK/game" RUN=savebackup EXTRA_MODS="GuardProbe"
+[ -d "$DIST" ] && [ -d "$MODS/WorksTest" ] && [ -d "$MODS/GuardProbe" ] || { echo "run ./build.sh first" >&2; exit 1; }
 . "$HERE/gamecopy.sh"
 . "$SKILL/common.sh" >/dev/null 2>&1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
@@ -27,7 +28,7 @@ pass=0; fail=0
 ok() { pass=$((pass+1)); }
 bad() { fail=$((fail+1)); echo "FAIL: $1"; }
 
-printf 'wait 8\nwt.load %s\n' "$SAVE" > "$WT/menurun.txt"
+printf 'wait 8\nworks.mod on GuardProbe\nwt.load %s\n' "$SAVE" > "$WT/menurun.txt"
 timeout 100 "$SKILL/launch.sh" --save "$SAVE" 1280 720 >/dev/null 2>&1
 closenotice "$LOG" 40
 waitfor "$LOG" "zone loaded" 150; sleep 6
@@ -44,6 +45,13 @@ raw = zlib.decompress(data[i:], 16 + zlib.MAX_WBITS) if i >= 0 else data
 sys.exit(0 if sys.argv[2].encode() in raw and b'works_data' in raw else 1)
 PY
 then ok; else bad "global.dat holds works_data with the file's token ($TOKEN)"; fi
+# A save over bk1 that fails (GuardProbe puts its own object into the game's variables: SaveGuard refuses the
+# write): the old bk1 is put back whole, and no "bk1 (backup)" is left; then a good save over it leaves none either.
+run 'gp.stash' 'wt.save bk1' 'gp.unstash'; sleep 3
+if grep -q "bk1 wasn't written: the previous save in that slot was put back" "$LOG" && [ -f "$SAVES/bk1/info.dat" ] && grep -q '"probe"' "$J"; then ok; else bad "a failed save over bk1 puts the old save back (info.dat and UnderRailWorks.json)"; fi
+run 'wt.save bk1'; waitfor "$LOG" "saves: saving bk1" 30; sleep 5
+if [ -f "$SAVES/bk1/info.dat" ] && [ ! -e "$SAVES/bk1 (backup)" ]; then ok; else bad "a good save over bk1 leaves no 'bk1 (backup)'"; fi
+TOKEN=$(grep -oP '"token": *"\K[0-9a-f]+' "$J" 2>/dev/null)
 # The stock game saving over the slot: the folder rewritten without UnderRailWorks.json.
 rm -f "$J"
 run 'wt.load bk1'; waitfor "$LOG" "restored from the copy inside the save" 60; waitfor "$LOG" "zone loaded" 90; sleep 6

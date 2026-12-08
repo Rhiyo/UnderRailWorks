@@ -91,7 +91,7 @@ static class Saves
         // global.dat: d6f.b(string folder, bool transitional).
         harmony.Patch(Game("d6f").GetMethod("b", any, null, new[] { typeof(string), typeof(bool) }, null), prefix: m("GlobalWriting"), finalizer: m("GlobalWritten"));
         // Lifecycle: arg (save), ari (load), arf (new game), arp (zone loaded).
-        harmony.Patch(Game("d6f").GetMethod("arg", any), prefix: m("SaveStarting"), postfix: m("SaveDone"));
+        harmony.Patch(Game("d6f").GetMethod("arg", any), prefix: m("SaveStarting"), finalizer: m("SaveDone"));     // a finalizer: also when the save throws
         harmony.Patch(Game("d6f").GetMethod("ari", any), prefix: m("Loading"), finalizer: m("LoadFinished"));
         harmony.Patch(Game("d6f").GetMethod("arf", any), postfix: m("NewGameCreated"));
         harmony.Patch(Game("d6f").GetMethod("arp", any), postfix: m("ZoneLoadedHook"));
@@ -387,14 +387,50 @@ static class Saves
     }
 
     static string savingName;
-    static void SaveStarting(string __0) { saveStarted = DateTime.UtcNow.AddSeconds(-2); savingName = __0; try { Run("recording mod statuses", ModStatusStore.Record); Run("recording mod slots", ModSlots.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) { var e = new SaveWrite { Name = __0 }; GameEvents.Saving.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
+    // The slot's old save while the game writes the new one. The game deletes the old folder before writing (unless it
+    // keeps it as "<name> (previous)", its third argument), so a save that fails (disk full, an exception, a mod
+    // refusing it) would leave the slot empty. Works moves the old folder aside instead (a rename: no copy, no extra
+    // space), deletes it once the new save is written, and moves it back if it wasn't. A crash in between leaves it as
+    // "<name> (backup)" in the Load list, as the game's own "(previous)" saves are.
+    static string backupOf, backupFolder;
+    static void KeepOld(string save, bool keepPrevious)
+    {
+        backupOf = backupFolder = null;
+        if (keepPrevious) return;     // the game moves it to "(previous)" itself
+        var dir = SaveFiles.Folder(save);
+        if (dir == null || !System.IO.Directory.Exists(dir)) return;
+        var aside = dir.TrimEnd('\\', '/') + " (backup)";
+        try
+        {
+            if (System.IO.Directory.Exists(aside)) System.IO.Directory.Delete(aside, true);     // left by a crash: older
+            System.IO.Directory.Move(dir, aside);
+            backupOf = dir; backupFolder = aside;
+        }
+        catch (Exception ex) { Log.Warn("saves: couldn't keep the old " + save + " aside while saving (" + ex.Message + "); the game replaces it as usual"); }
     }
-    static void SaveDone(string __0) { try {
-        bool written = SaveWritten(__0);
+    static void DropOrRestoreOld(string save, bool written)
+    {
+        if (backupFolder == null) return;
+        string aside = backupFolder, dir = backupOf; backupOf = backupFolder = null;
+        try
+        {
+            if (written) { System.IO.Directory.Delete(aside, true); return; }
+            if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);     // what the failed save left
+            System.IO.Directory.Move(aside, dir);
+            Log.Warn("saves: " + save + " wasn't written: the previous save in that slot was put back");
+        }
+        catch (Exception ex) { Log.Warn("saves: " + save + ": the old save kept aside is " + aside + " (" + ex.Message + ")"); }
+    }
+    static void SaveStarting(string __0, bool __2) { saveStarted = DateTime.UtcNow.AddSeconds(-2); savingName = __0; KeepOld(__0, __2); try { Run("recording mod statuses", ModStatusStore.Record); Run("recording mod slots", ModSlots.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) { var e = new SaveWrite { Name = __0 }; GameEvents.Saving.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
+    }
+    static Exception SaveDone(string __0, Exception __exception) { try {
+        bool written = __exception == null && SaveWritten(__0);
+        DropOrRestoreOld(__0, written);
         if (written) Run("writing mod save data", () => SaveFiles.Save(__0));
         else Log.Warn("saves: " + __0 + " wasn't written by the game (see its SaveError file): no mod data written, no Saved event");
         Run("re-applying placements", World.ReapplyAll);
         if (written && GameEvents.Saved.Any) { var e = new SaveWrite { Name = __0 }; GameEvents.Saved.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveDone", ex_); }
+        return __exception;
     }
     static void NewGameCreated() { LoadedFrom = null; SaveFiles.NewGame(); World.ForgetAll(); Run("imported character data", CharacterFiles.NewGame); if (!Session.CreationOnly) NewGameEvents(); }
     static void NewGameEvents() { var e = new GameStart { IsNew = true }; if (GameEvents.NewGame.Any) GameEvents.NewGame.Run(h => h(e)); if (GameEvents.GameStarted.Any) GameEvents.GameStarted.Run(h => h(e)); }
