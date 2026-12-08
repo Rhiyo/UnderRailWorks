@@ -271,9 +271,10 @@ public static partial class Ui
     static string Axis(int at, int size, int room, char start, char mid, char end)
     {
         int center = at + size / 2;
-        if (center < room / 3) return start + at.ToString();
-        if (center > room * 2 / 3) return end + (room - at - size).ToString();
-        return mid + (center - room / 2).ToString();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;     // written into mods' ini files: any PC reads them
+        if (center < room / 3) return start + at.ToString(inv);
+        if (center > room * 2 / 3) return end + (room - at - size).ToString(inv);
+        return mid + (center - room / 2).ToString(inv);
     }
 
     static bool Axis(string text, int size, int room, char start, char mid, char end, out int at)
@@ -281,7 +282,8 @@ public static partial class Ui
         at = 0;
         text = text.Trim();
         int n;
-        if (text.Length > 1 && !char.IsDigit(text[0]) && text[0] != '-' && int.TryParse(text.Substring(1), out n))
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (text.Length > 1 && !char.IsDigit(text[0]) && text[0] != '-' && int.TryParse(text.Substring(1), System.Globalization.NumberStyles.Integer, inv, out n))
         {
             if (text[0] == start) at = n;
             else if (text[0] == end) at = room - size - n;
@@ -289,7 +291,7 @@ public static partial class Ui
             else return false;
             return true;
         }
-        return int.TryParse(text, out at);     // an old pixel position
+        return int.TryParse(text, System.Globalization.NumberStyles.Integer, inv, out at);     // an old pixel position
     }
     // On screen now: it and every parent visible, up to the live HUD, the Options screen or another screen the game
     // shows now (a closed window's children are still attached to the window, so their own flags say nothing).

@@ -5,6 +5,7 @@
 // once at launch; Width/Height are written back when the in-game menu changes them.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnderRailWorks;
@@ -146,21 +147,30 @@ HotReload=0
                 if (File.Exists(Path)) values = Parse(File.ReadAllLines(Path));
                 var defaults = Parse(Default.Split('\n'));
                 int version;
-                if (!values.ContainsKey("SettingsVersion") || !int.TryParse(values["SettingsVersion"], out version)) version = 1;
+                if (!values.ContainsKey("SettingsVersion") || !int.TryParse(values["SettingsVersion"], NumberStyles.Integer, CultureInfo.InvariantCulture, out version)) version = 1;
                 if (!File.Exists(Path) || version < Version || defaults.Keys.Any(k => !values.ContainsKey(k)))
                 {
                     // Write the current file (comments and all), keeping the user's values that still mean the same.
                     foreach (var r in Reset) if (version < r.Value && values.Remove(r.Key)) Log.Write("settings: " + r.Key + " reset to the new default (its meaning changed)");
-                    values["SettingsVersion"] = Version.ToString();
+                    // Never lowered: a file a later Works wrote keeps saying so (that Works resets what it must).
+                    values["SettingsVersion"] = Math.Max(version, Version).ToString(CultureInfo.InvariantCulture);
                     var lines = Default.Replace("\r\n", "\n").TrimEnd('\n').Split('\n').Select(l =>
                     {
                         int eq = l.IndexOf('=');
                         if (eq <= 0 || l.StartsWith(";")) return l;
                         string key = l.Substring(0, eq).Trim(), v;
                         return values.TryGetValue(key, out v) ? key + "=" + v : l;
-                    });
+                    }).ToList();
+                    // Keys this Works doesn't know (a later Works', or added by hand) are kept, at the end.
+                    var unknown = values.Where(kv => !defaults.ContainsKey(kv.Key)).ToList();
+                    if (unknown.Count > 0)
+                    {
+                        lines.Add("");
+                        lines.Add("; Kept from the file: settings this version of Works doesn't know.");
+                        lines.AddRange(unknown.Select(kv => kv.Key + "=" + kv.Value));
+                    }
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
-                    File.WriteAllText(Path, string.Join("\n", lines) + "\n");
+                    WriteLines(lines);
                     values = Parse(File.ReadAllLines(Path));
                 }
             }
@@ -194,7 +204,7 @@ HotReload=0
     static int? Number(string key)
     {
         int n;
-        return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) && n > 0 ? n : (int?)null;
+        return int.TryParse((Get(key) ?? "").Trim().TrimEnd('%', ' '), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && n > 0 ? n : (int?)null;
     }
 
     public static bool ResolutionFix => !ResolutionHooksFailed && Flag("ResolutionFix");
@@ -217,7 +227,7 @@ HotReload=0
     public static string UiInsetX => Get("UiInsetX");
     public static string UiInsetY => Get("UiInsetY");
     public static bool DpiAware => Flag("DpiAware");
-    static int Percent(string key, int fallback, int min, int max) { int n; return int.TryParse((Get(key) ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback; }
+    static int Percent(string key, int fallback, int min, int max) { int n; return int.TryParse((Get(key) ?? "").Trim().TrimEnd('%', ' '), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? Math.Max(min, Math.Min(max, n)) : fallback; }
     public static bool WindowIcon => Flag("WindowIcon");
     // Part of the interface scale and zoom hooks (the world batch's projection): off when they failed.
     public static bool HalfPixelFix => !DisplayHooksFailed && Flag("HalfPixelFix");
@@ -247,8 +257,8 @@ HotReload=0
     // Called when the in-game menu picks a resolution; null = native.
     public static void SetSize(int? w, int? h)
     {
-        Set("Width", w.HasValue ? w.Value.ToString() : "native");
-        Set("Height", h.HasValue ? h.Value.ToString() : "native");
+        Set("Width", w.HasValue ? w.Value.ToString(CultureInfo.InvariantCulture) : "native");
+        Set("Height", h.HasValue ? h.Value.ToString(CultureInfo.InvariantCulture) : "native");
     }
 
     // The value as written in the file (null if missing), e.g. to put it back after a revert.
@@ -272,9 +282,17 @@ HotReload=0
             int i = lines.FindIndex(l => l.TrimStart().StartsWith(key + "=", StringComparison.OrdinalIgnoreCase));
             if (i >= 0) lines[i] = key + "=" + value;
             else lines.Add(key + "=" + value);
-            File.WriteAllText(Path, string.Join("\n", lines) + "\n");
+            WriteLines(lines);
         }
         catch (Exception ex) { Log.Warn("could not write " + FileName + ": " + ex.Message); }
+    }
+
+    // The whole file through a temporary one: a crash while writing never leaves it cut.
+    static void WriteLines(List<string> lines)
+    {
+        string temp = Path + ".tmp";
+        File.WriteAllText(temp, string.Join("\n", lines) + "\n");
+        FileRetry.Replace(temp, Path);
     }
 }
 
@@ -307,7 +325,7 @@ public static class ScaleRules
         else if (text.Contains(".") || text.Contains(","))
             return double.TryParse(text.Replace(',', '.'), System.Globalization.NumberStyles.Float, inv, out v) ? (int)Math.Round(length * v) : 0;
         int px;
-        return int.TryParse(text, out px) ? px : 0;
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out px) ? px : 0;
     }
 
     // A set percentage, or UiScale=auto -> how many whole 2160p screens fit in the screen's shorter side (1 up to

@@ -151,7 +151,19 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - **`"works"` is required in mod.json** and must be a version: it is the only format version of mods and content
   packs (the content-pack format is experimental, versioned by it). A `"requires"` / `"optional"` / `"incompatible"`
   entry whose id or version doesn't parse, or a `"sortAfter"` / `"sortBefore"` entry that isn't a mod id, keeps the
-  mod from loading, with why on its card.
+  mod from loading, with why on its card. `"works"` is read first: a mod for a later Works says which Works it needs,
+  whatever else its mod.json holds. Each value must have its JSON type (text in quotes, `"version": "1.2"`, not `1.2`;
+  lists in `[ ]`; `startsOff` `true`/`false`), or the mod isn't loaded, with the key named. A dependency has one
+  lowest version (`"Id >= 1.2"` or `"Id@1.2"`, both "at least"): a range is an error. Ids `game`, `underrail`,
+  `bepinex`, `harmony`, `steam`, `gog`, `galaxy`, `fna`, `player`, `all` and `none` are kept for Works.
+- **mod.json and content packs are strict JSON** (RFC 8259; a UTF-8 byte order mark is allowed): no comments, no
+  trailing commas, no line breaks inside strings, no `+1`, `.5` or `01`. Errors name the line and column.
+- **Mods' settings files** (`config\<mod id>.ini`) start with Works' line `@version=1` (the file's format, for later
+  migrations; keys starting with `@` are Works' own and not in `ModSettings.Keys`). `ModSettings.Set` throws
+  `ArgumentException` for a key or value that wouldn't read back (a line break, `=` in the key, a key starting with
+  `;`, `#`, `[` or `@`) and changes the line that is read when a key is there twice. Numbers are read with the
+  invariant culture. A `ModConfig` field of a type it can't read back (not bool, int, float, double, string or an
+  enum) makes the config fail to load, naming the field; a value in the file that doesn't read is logged with its key.
 - **Events and hooks take one argument object** (a class that can gain fields later), never loose values or a
   delegate type of their own; a hook that changes something has settable fields (`LayerTint.Color`,
   `InterfacePlace.From`, `AnswerLabel.Text`). C# events are hooks too (`Add(this, handler)`, with Works' error

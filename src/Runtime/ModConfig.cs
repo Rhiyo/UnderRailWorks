@@ -13,8 +13,10 @@
 //   ... in the mod: var config = GetConfig<MyConfig>();  config.Strength;  override OnChanged() to react.
 //
 // Field initialisers are the defaults ("Default settings" puts them back). Values are stored by field name: bool 1/0,
-// int as a number, enum as its name in lower case (read in any case). Supported types: bool, int, float (as a
-// slider in steps), enums, string (a text field); other fields are ini-only. The rows are built on SettingsPage, the
+// int as a number, enum as its name in lower case (read in any case). Supported types: bool, int, float and double
+// (as a slider in steps), enums, string (a text field); a public field of any other type makes the config fail to load
+// (the mod fails with which field), as it could be written but never read back. A value in the file that doesn't read
+// as its field's type is logged with its key, and the field keeps its value. The rows are built on SettingsPage, the
 // low-level way to a settings page (a mod can have both: the config's rows come first).
 using System;
 using System.IO;
@@ -182,16 +184,27 @@ public abstract class ModConfig
     internal void Load(ModInfo mod)
     {
         Mod = mod;
+        var unsupported = Fields().FirstOrDefault(f => !Supported(f.FieldType));
+        if (unsupported != null)
+            throw new NotSupportedException(GetType().Name + "." + unsupported.Name + ": a " + unsupported.FieldType.Name + " field can't be a ModConfig setting (bool, int, float, double, string or an enum; keep other values out of the config's public fields)");
         defaults = (ModConfig)Activator.CreateInstance(GetType());
         settings = ModSettings.For(mod.Id, IniText());
-        foreach (var f in Fields())
-        {
-            string v = settings.Get(f.Name);
-            if (v == null) continue;
-            object parsed = Parse(f, v);
-            if (parsed != null) f.SetValue(this, parsed);
-        }
+        foreach (var f in Fields()) Read(f);
         Changes++;
+    }
+
+    static bool Supported(Type t) { return t == typeof(bool) || t == typeof(int) || t == typeof(float) || t == typeof(double) || t == typeof(string) || t.IsEnum; }
+
+    // The field's value from the settings file; one that doesn't read as the field's type is logged with its key and
+    // leaves the field as it is.
+    void Read(FieldInfo f)
+    {
+        string v = settings.Get(f.Name);
+        if (v == null) return;
+        object parsed = Parse(f, v);
+        if (parsed != null) f.SetValue(this, parsed);
+        else Log.Warn("mods: " + Mod.Id + ": settings: " + f.Name + "=" + v + " isn't " + (f.FieldType.IsEnum ? "one of " + string.Join(", ", Enum.GetNames(f.FieldType).Select(n => n.ToLowerInvariant()).ToArray())
+            : f.FieldType == typeof(bool) ? "1 or 0" : "a number") + " (" + Path.GetFileName(settings.Path) + "): " + Format(f.GetValue(this)) + " is used");
     }
 
     // The settings file written the first time: a header, then each field's tooltip and default.
@@ -305,15 +318,10 @@ public abstract class ModConfig
 
     // Reads the values again from the mod's settings (as Accept or WorksMod.Settings.Set left them; works.reload
     // re-reads the file first), then calls OnChanged and Changed. A value that doesn't parse leaves its field as it
-    // was.
+    // was (logged with its key).
     public void Reload()
     {
-        foreach (var f in Fields())
-        {
-            string v = settings.Get(f.Name);
-            object parsed = v == null ? null : Parse(f, v);
-            if (parsed != null) f.SetValue(this, parsed);
-        }
+        foreach (var f in Fields()) Read(f);
         Changes++;
         try { ModScope.As(Mod.Id, null, OnChanged); } catch (Exception ex) { ModErrors.Report(Mod.Id, "OnChanged", ex); }
         var c = changed;

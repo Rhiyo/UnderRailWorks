@@ -3,6 +3,8 @@
 // replacing that folder (an update, a mod manager's reinstall) would take the player's settings with it.
 // The mod passes its defaults as ini text (with comments) on first use; the file is written from them when missing,
 // and later edits keep the file's lines and comments.
+// Every file Works writes starts with the reserved line "@version=1" (the file format's version; ModIni has the line
+// rules). Lines whose key starts with '@' are Works' own: kept in the file, never among the mod's keys.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,13 +27,16 @@ public sealed class ModSettings
     // Bumped on every change, so code reading settings per frame can keep its own copy.
     public int Changes { get; private set; }
 
+    // The file's format version (its "@version=" line: ModIni), 0 for a file without one.
+    internal int FormatVersion { get; private set; }
+
     ModSettings(string mod, string defaults)
     {
         Mod = mod;
         Path = FileOf(mod);
         try
         {
-            if (!File.Exists(Path) && defaults != null) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)); File.WriteAllText(Path, defaults.Replace("\r\n", "\n")); }
+            if (!File.Exists(Path) && defaults != null) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)); File.WriteAllText(Path, ModIni.WithFormat(defaults)); }
             if (File.Exists(Path)) Parse(File.ReadAllLines(Path));
         }
         catch (Exception ex) { Log.Warn("mods: " + mod + ": settings: " + ex.Message); }
@@ -52,7 +57,7 @@ public sealed class ModSettings
         else if (defaults != null && !File.Exists(s.Path))
         {
             // Made first without defaults (the mod read Settings before GetConfig): the file is written from them now.
-            try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(s.Path)); File.WriteAllText(s.Path, defaults.Replace("\r\n", "\n")); s.ReadAgain(); }
+            try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(s.Path)); File.WriteAllText(s.Path, ModIni.WithFormat(defaults)); s.ReadAgain(); }
             catch (Exception ex) { Log.Warn("mods: " + mod + ": settings: " + ex.Message); }
         }
         return s;
@@ -74,21 +79,12 @@ public sealed class ModSettings
     }
     internal static IEnumerable<ModSettings> Every { get { return All.Values.ToList(); } }
 
-    void Parse(IEnumerable<string> lines)
-    {
-        foreach (string raw in lines)
-        {
-            string line = raw.Trim();
-            int eq = line.IndexOf('=');
-            if (line.Length == 0 || line[0] == ';' || line[0] == '#' || line[0] == '[' || eq < 0) continue;
-            values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
-        }
-    }
+    void Parse(IEnumerable<string> lines) { FormatVersion = ModIni.Parse(lines, values); }
 
     // key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits
     // to the file while the game runs are seen after works.reload.
     public string Get(string key) { string v; return values.TryGetValue(key, out v) ? v : null; }
-    // Every key in the file (e.g. to clear a mod's own saved entries).
+    // Every key in the file (e.g. to clear a mod's own saved entries); not Works' own "@" lines.
     public IList<string> Keys { get { return values.Keys.ToList(); } }
 
     // key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
@@ -101,31 +97,29 @@ public sealed class ModSettings
         if (v == "0" || v == "off" || v == "false") return false;
         return fallback;
     }
-    internal static int ParseInt(string value, int fallback, int min, int max)
-    {
-        int n;
-        return int.TryParse((value ?? "").TrimEnd('%', ' '), out n) ? Math.Max(min, Math.Min(max, n)) : fallback;
-    }
+    internal static int ParseInt(string value, int fallback, int min, int max) { return ModIni.ParseInt(value, fallback, min, max); }
 
     // key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them)
     // when missing or not a number.
     public int Int(string key, int fallback, int min, int max) { return ParseInt(Get(key), fallback, min, max); }
 
-    // Changes the value now and in the file (its "key=" line, however spaced, or a new line at the end; other lines and
-    // comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig
-    // sees it on Reload.
+    // Changes the value now and in the file (its "key=" line, however spaced, the last one when the key is there twice
+    // as that is the one read, or a new line at the end; other lines and comments kept). Nothing happens when the value
+    // is the same (any case). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a
+    // key or value that wouldn't read back as written: a key that is empty, has '=' or a line break, or starts with
+    // ';', '#', '[' or '@'; a value with a line break.
     public void Set(string key, string value)
     {
+        var problem = ModIni.KeyProblem(key);
+        if (problem != null) throw new ArgumentException(problem + ": \"" + key + "\"", "key");
+        problem = ModIni.ValueProblem(value);
+        if (problem != null) throw new ArgumentException(problem + " (" + key + ")", "value");
         if (string.Equals(Get(key), value, StringComparison.OrdinalIgnoreCase)) return;
         values[key] = value;
         Changes++;
         try
         {
-            var lines = File.Exists(Path) ? File.ReadAllLines(Path).ToList() : new List<string>();
-            // Its line, however it's spaced ("key = value" as a person may write it, which the reader accepts too).
-            int i = lines.FindIndex(l => { int eq = l.IndexOf('='); var t = l.TrimStart(); return eq > 0 && !t.StartsWith(";") && !t.StartsWith("#") && string.Equals(l.Substring(0, eq).Trim(), key, StringComparison.OrdinalIgnoreCase); });
-            if (i >= 0) lines[i] = key + "=" + value;
-            else lines.Add(key + "=" + value);
+            var lines = ModIni.Set(File.Exists(Path) ? File.ReadAllLines(Path) : new string[0], key, value);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
             string temp = Path + ".tmp";
             File.WriteAllText(temp, string.Join("\n", lines) + "\n");

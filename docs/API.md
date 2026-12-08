@@ -1892,7 +1892,7 @@ A mod's settings declared as a class of public fields: Works loads and saves the
 - `ModInfo Mod { get; }` — The mod this config belongs to (set when Works loads the config).
 - `virtual void OnChanged()` — After the values were read again (Reload: Accept in Options -> Works, works.reload, works.config). Runs before Changed.
 - `virtual void OnEdit(string field, SettingsEdit edit)` — While the player edits the Options page, before Accept: field (a field of this config) was just changed. Change other settings to match with edit.Set (this mod's, or another's: edit.Set("OtherMod", "Field", value)); a value set here doesn't call OnEdit again. E.g. switching an effect on switches on what it needs: public override void OnEdit(string field, SettingsEdit edit) { if (field == "Fancy" && edit.On("Fancy")) edit.Set("Shadows", true); }
-- `void Reload()` — Reads the values again from the mod's settings (as Accept or WorksMod.Settings.Set left them; works.reload re-reads the file first), then calls OnChanged and Changed. A value that doesn't parse leaves its field as it was.
+- `void Reload()` — Reads the values again from the mod's settings (as Accept or WorksMod.Settings.Set left them; works.reload re-reads the file first), then calls OnChanged and Changed. A value that doesn't parse leaves its field as it was (logged with its key).
 
 ## ModDependency  _(class, ModLoader.cs)_
 
@@ -2037,11 +2037,11 @@ A mod's settings file (config\<id>.ini in Works' folder) as raw keys and values 
 - `readonly string Mod` — Mod: the mod's id. Path: the full path of its settings file, config\<id>.ini in Works' folder (not the mod's folder).
 - `readonly string Path` — Mod: the mod's id. Path: the full path of its settings file, config\<id>.ini in Works' folder (not the mod's folder).
 - `int Changes { get; }` — Bumped on every change, so code reading settings per frame can keep its own copy.
-- `IList<string> Keys { get; }` — Every key in the file (e.g. to clear a mod's own saved entries).
+- `IList<string> Keys { get; }` — Every key in the file (e.g. to clear a mod's own saved entries); not Works' own "@" lines.
 - `bool Bool(string key, bool fallback)` — key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
 - `string Get(string key)` — key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits to the file while the game runs are seen after works.reload.
 - `int Int(string key, int fallback, int min, int max)` — key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them) when missing or not a number.
-- `void Set(string key, string value)` — Changes the value now and in the file (its "key=" line, however spaced, or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload.
+- `void Set(string key, string value)` — Changes the value now and in the file (its "key=" line, however spaced, the last one when the key is there twice as that is the one read, or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a key or value that wouldn't read back as written: a key that is empty, has '=' or a line break, or starts with ';', '#', '[' or '@'; a value with a line break.
 
 ## ModSkill  _(class, CustomStats.cs)_
 

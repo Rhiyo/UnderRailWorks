@@ -20,6 +20,7 @@
     <Compile Include="../../src/Runtime/FileRetry.cs" Link="Runtime/FileRetry.cs" />
     <Compile Include="../../src/Runtime/ModIconPath.cs" Link="Runtime/ModIconPath.cs" />
     <Compile Include="../../src/Runtime/ModsIni.cs" Link="Runtime/ModsIni.cs" />
+    <Compile Include="../../src/Runtime/ModIni.cs" Link="Runtime/ModIni.cs" />
     <Compile Include="../../src/Runtime/SteamBridge.cs" Link="Runtime/SteamBridge.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -808,7 +808,7 @@ public static class ModLoader
             List<string> gone;
             var lines = ModsIni.Forget(File.ReadAllLines(ListPath), present, out gone);
             if (gone.Count == 0) return;
-            File.WriteAllText(ListPath, string.Join("\n", lines.ToArray()) + "\n");
+            WriteText(ListPath, string.Join("\n", lines.ToArray()) + "\n");
             foreach (var id in gone) Log.Write("mods: forgot " + id + " (its folder is gone): its place in the load order and its on/off setting");
         }
         catch (Exception ex) { Log.Warn("mods: forgetting absent mods: " + ex.Message); }
@@ -844,7 +844,7 @@ public static class ModLoader
                 lines.Add("; " + OrderKey + ": the load order set in the main menu's Mods screen (first loads first; later has the final say). Delete the line for the mods' own order.");
                 lines.Add(OrderKey + "=" + string.Join(",", ids.ToArray()));
             }
-            File.WriteAllText(ListPath, string.Join("\n", lines) + "\n");
+            WriteText(ListPath, string.Join("\n", lines) + "\n");
             PlayerOrder = ids == null ? new List<string>() : ids.ToList();     // the next change in this session merges against this one
             Log.Write("mods: load order set (next start): " + (ids == null || ids.Count == 0 ? "the mods' own" : string.Join(", ", ids.ToArray())));
         }
@@ -904,7 +904,7 @@ public static class ModLoader
             var lines = new List<string> { "; UnderRailWorks mod profile \"" + name + "\": which mods are on (<id>=1/0) and their load order. Main menu -> Mods -> Profiles." };
             lines.AddRange((mods ?? new KeyValuePair<string, bool>[0]).Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
             if (order != null && order.Count > 0) lines.Add(OrderKey + "=" + string.Join(",", order.ToArray()));
-            File.WriteAllText(Path.Combine(ProfileFolder, name + ".ini"), string.Join("\n", lines) + "\n");
+            WriteText(Path.Combine(ProfileFolder, name + ".ini"), string.Join("\n", lines) + "\n");
             if (current) SetLine("@profile", name);
             Log.Write("mods: profile " + name + " saved" + (current ? "" : " (not made the current profile)"));
             return true;
@@ -1032,7 +1032,7 @@ public static class ModLoader
             var lines = File.Exists(ListPath) ? File.ReadAllLines(ListPath).ToList() : new List<string>();
             lines.RemoveAll(l => l.TrimStart().StartsWith(key + "=", StringComparison.OrdinalIgnoreCase));
             if (value != null) lines.Add(key + "=" + value);
-            File.WriteAllText(ListPath, string.Join("\n", lines) + "\n");
+            WriteText(ListPath, string.Join("\n", lines) + "\n");
         }
         catch (Exception ex) { Log.Warn("mods: could not write mods.ini: " + ex.Message); }
     }
@@ -1050,10 +1050,18 @@ public static class ModLoader
             string line = id + "=" + (on ? "1" : "0");
             lines.RemoveAll(l => mine(l));
             if (i >= 0) lines.Insert(Math.Min(i, lines.Count), line); else lines.Add(line);
-            File.WriteAllText(ListPath, string.Join("\n", lines) + "\n");
+            WriteText(ListPath, string.Join("\n", lines) + "\n");
             Log.Write("mods: " + id + (on ? " on" : " off") + " in mods.ini");
         }
         catch (Exception ex) { Log.Warn("mods: could not write mods.ini: " + ex.Message); }
+    }
+
+    // mods.ini and profiles through a temporary file: a crash while writing never leaves them cut (order and switches lost).
+    static void WriteText(string path, string text)
+    {
+        string temp = path + ".tmp";
+        File.WriteAllText(temp, text);
+        FileRetry.Replace(temp, path);
     }
 
     // A mod that failed while loading: whatever it registered before the failure (handlers, Harmony patches, commands,
