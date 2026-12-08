@@ -80,15 +80,14 @@ Each needs a decision or a test in game.
   gear on can be vetoed (`Equipment.Equipping`, `EquipAttempt.Cancel`); taking it off can't (no `Unequipping` yet,
   only `Unequipped` after the fact): add it when a mod needs it.
 
-- [ ] **Shims for existing mods (after 0.0.1):** run current UnderRail mods in Works with no changes by
-  their authors: a BepInEx 6 stand-in for the ~7 stock-exe plugins on Nexus (modelled on Resonite's BepisLoader), and
-  starting an `underrail.exe.config` mod's AppDomainManager (VaultVox) from the config Works backs up (OtherConfig.cs).
-  Measure each mod against a prototype first. The small step already there: `"entry"` methods may take a `WorksMod`.
+- [x] Shims for existing mods: BepInEx 6 plugins and launcher mods run unchanged (d5cc675, docs/BepInEx.md).
+- [ ] Still open from that item: starting an `underrail.exe.config` mod's AppDomainManager (VaultVox). Measure it
+  against a prototype first.
 
 ## Distribution (the owner's steps marked)
 
-- [ ] Thunderstore: the UnderRail community (Owner: #game-requests on Thunderstore's Discord; draft in
-  tools/thunderstore/README.md), then upload under the team Rhiyo (tools/thunderstore/package.sh).
+- [ ] Thunderstore: the UnderRail community exists (site-only, Dec 2026). Owner: create the team Rhiyo, then upload
+  as tools/thunderstore/README.md says (package.sh checked before each GitHub release; AI Generated category).
 - [ ] One-click installs from r2modman / Gale / the Thunderstore Mod Manager: prepared, the owner submits: the
   ecosystem-schema entry with the `underrailworks` loader, r2modman's and Gale's support, as local branches;
   tools/thunderstore/README.md lists the PRs, branches and descriptions. Works side done and tested (profile.sh,

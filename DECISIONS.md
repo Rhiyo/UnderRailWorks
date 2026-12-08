@@ -7,9 +7,11 @@ in the same commit as the work it shapes.
 
 ## The product
 
-- **Works is its own loader, not a BepInEx host or plugin** (2026-11-28 research; 2026-11-30 the owner dropped a
-  BepInEx compatibility host). BepInEx can't start or host a game Works has moved to 64-bit .NET 10 and FNA; every
-  large XNA/FNA modding scene runs its own loader (SMAPI's model). Plugins port almost line for line (docs/FromBepInEx.md).
+- **Works is its own loader, not BepInEx; it runs BepInEx 6 plugins and launcher mods made for the stock game
+  unchanged** (2026-11-28 research; 2026-12-07, d5cc675: a built-in BepInEx stand-in, adapted from BepInEx, LGPL-2.1;
+  it replaced "no BepInEx compatibility host", 2026-11-30). BepInEx can't start or host a game Works has moved to
+  64-bit .NET 10 and FNA; every large XNA/FNA modding scene runs its own loader (SMAPI's model). Players keep their
+  plugins; authors port to Works' API to survive game updates (docs/BepInEx.md, docs/FromBepInEx.md).
 - **Mods change the game with Harmony at run time; no rebuilt game is shipped** (Nov 2026). Styg hasn't allowed
   shipping a rebuilt game; Harmony patches in memory (tModLoader's model, with Harmony). Harmony is bundled.
 - **No game code or game files are shipped; decompiled code never enters the repo** (Nov 2026). The game is Styg's.
