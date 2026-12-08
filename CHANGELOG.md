@@ -228,6 +228,11 @@ or removed in a later release, and each such change is listed here. Nothing is m
   area (`null`: that tile in every area of the zone): a zone's areas (a building's floors) each have their own tiles,
   and switching off a ground-floor exit closed the basement's exit on the same tile too. The walk to an exit and
   `Character.TakeExitAt` check the walker's area. `Disable` throws `ArgumentNullException` without a mod.
+- `Inventory.Put(item, merge = true)` and `Container.Put(item, who, merge = true)` return the `Item` that holds what
+  was put (`Inventory.Put` returned nothing, `Container.Put` a bool; null now means refused). A stackable item (ammo,
+  medicine, components) joins the stacks there and the game keeps copies, so the `Item` passed in is in no bag
+  afterwards: use the one returned. `merge: false` puts the item itself in, whole. `ModSlot.Take` returns the bag's
+  item that holds it (for a stackable item it returned one that was in no bag).
 - **Mods' dialogs, songs and sounds are named after the mod**: `Dialogs.Add`, `Music.Add` and `Sound.Add` (and a
   content pack's `dialogs` and `music` `"add"`) store them as `<mod id>/<name>`, the mod id lower-cased (a song's whole
   id lower-cased, as songs are), and return that name: use it with `Dialogs.Start`, `Dialogs.Override`,

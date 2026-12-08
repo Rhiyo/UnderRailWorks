@@ -169,6 +169,18 @@ public sealed partial class WorksTest : WorksMod
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
         });
+        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself", a =>
+        {
+            var p = World.Player; if (p == null) return "no player";
+            p.Inventory.Add("consumables\\medicine\\bandage", 2, false);
+            var b = p.Inventory.Items.FirstOrDefault(i => i.Code == "med.bandage");
+            if (b == null || !p.Inventory.Remove(b)) return "put: no bandage";
+            var merged = p.Inventory.Put(b);
+            bool inBag = merged != null && p.Inventory.Items.Contains(merged), passedInBag = p.Inventory.Items.Contains(b);
+            var whole = merged != null && p.Inventory.Remove(merged) ? p.Inventory.Put(merged, false) : null;
+            var line = "put: merged held in bag " + inBag + ", the passed item in bag " + passedInBag + "; unmerged is the same item " + (whole != null && whole == merged) + ", in bag " + (whole != null && p.Inventory.Items.Contains(whole));
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "wt.useitem", "wt.useitem <name>: the player uses a bag item whose name contains <name> (Items.Use), then lists its status effects", a =>
         {
             var p = World.Player; var item = p.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(string.Join(" ", a), StringComparison.OrdinalIgnoreCase) >= 0);
@@ -376,7 +388,7 @@ public sealed partial class WorksTest : WorksMod
             var box = args.Count < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
             var item = box == null ? null : World.Player.Inventory.Items.FirstOrDefault();
             if (item == null) return "nothing to put";
-            if (!World.Player.Inventory.Remove(item) || !box.Put(item, World.Player)) return "not put";
+            if (!World.Player.Inventory.Remove(item) || box.Put(item, World.Player) == null) return "not put";
             return "put " + item + "; items " + box.Items.Count;
         });
         Commands.Add(this, "wt.addto", "wt.addto <id start> <item path>: a stock item into that container", args => { var box = args.Count < 2 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : box.Add(args[1]) ? "added; items " + box.Items.Count : "not added"; });

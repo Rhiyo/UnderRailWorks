@@ -65,15 +65,18 @@ public sealed class Container
         return true;
     }
     // Puts an item in, as dragging it in from who's bag does (take it out of the bag first): with who, the container's
-    // own "put" handler runs with them as the one putting (an owned container's reaction; ItemPut).
-    public bool Put(Item item, Character who = null)
+    // own "put" handler runs with them as the one putting (an owned container's reaction; ItemPut). Returns the
+    // container's item that holds it now, as Inventory.Put (merge true: a stackable item joins its stacks there, and
+    // the Item passed in is in no container; merge false or an item that doesn't stack: the item itself). Null: no
+    // item, no container, or refused (Simulation).
+    public Item Put(Item item, Character who = null, bool merge = true)
     {
-        if (Simulation.Refuses("Container.Put") || item == null || Items_ == null) return false;
-        Items_.z3(item.Game, true);
+        if (Simulation.Refuses("Container.Put") || item == null || Items_ == null) return null;
+        var held = Inventory.PutInto(Items_, item.Game, merge);
         var body = who == null ? null : who.Entity as c5x;
         var putter = body == null ? null : body.GetAspect<amc>();
         if (putter != null) try { ((csy)Game).kk(Items_, item.Game, putter); } catch (Exception ex) { Log.Warn("containers: putting for " + who.Name + ": " + ex.Message); }
-        return true;
+        return held == null ? null : new Item(held);
     }
     // Replaces everything in it with these items (a copy showing another game's container: Simulation.Apply). An open
     // loot window on it follows (its item grid listens to the container's adds and removes).

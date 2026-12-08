@@ -47,8 +47,30 @@ public sealed partial class Inventory
     // (measured: items given to a co-op character showed "Item acquired" on the host's screen).
     bool IsThePlayer { get { var o = owner(); var g = bpo.GetService<cnk>(); var st = g == null ? null : g.aqu(); return o != null && st != null && ReferenceEquals(o, st.v()); } }
 
-    // Puts an item that exists (taken out of a container or another bag: its condition, ammo and stacks kept) into the bag.
-    public void Put(Item item) { if (item != null && !Simulation.Refuses("Inventory.Put")) Owner.Bag.z3(item.Game, true); }
+    // Puts an item that exists (taken out of a container or another bag: its condition, ammo and stacks kept) into the
+    // bag, and returns the bag's item that holds it now. merge true (as the game's drags): a stackable item (ammo,
+    // medicine, components) joins the bag's stacks of its kind and the game keeps copies, not the object given, so the
+    // one returned is the stack it joined or was copied into (the first that took any of it: more than one stack can
+    // hold is spread over several, Inventory.Items lists them), and the Item passed in is in no bag. merge false, or an
+    // item that doesn't stack: the item itself goes in, whole, and is returned. Null: no item, or refused (Simulation).
+    public Item Put(Item item, bool merge = true)
+    {
+        if (item == null || Simulation.Refuses("Inventory.Put")) return null;
+        var held = PutInto(Owner.Bag, item.Game, merge);
+        return held == null ? null : new Item(held);
+    }
+    // dbi.z3 (a bag's or a container's add) for an existing item; returns the item in the bag that holds it (Put).
+    internal static coh PutInto(dbi bag, coh item, bool merge)
+    {
+        var def = item.Definition;
+        bool stacks = merge && def != null && !string.IsNullOrEmpty(def.a5()) && def.be() > 1;
+        if (!stacks) { bag.z3(item, false); return item; }
+        var before = bag.z2().Select(i => new KeyValuePair<coh, int>(i, i.Stacks)).ToList();
+        bag.z3(item, true);
+        var after = bag.z2();
+        foreach (var kv in before) if (kv.Key.Stacks > kv.Value && after.Any(i => ReferenceEquals(i, kv.Key))) return kv.Key;
+        return after.FirstOrDefault(i => !before.Any(kv => ReferenceEquals(kv.Key, i)) && i.Definition != null && i.Definition.a5() == def.a5());
+    }
     // Takes this very item (its whole stack) out of the bag, e.g. to Put it into another character's bag: its condition,
     // ammo and stacks kept. False: it isn't in this bag (equipped items aren't).
     public bool Remove(Item item) { if (item == null || Simulation.Refuses("Inventory.Remove")) return false; return Owner.Bag.z5(item.Game); }

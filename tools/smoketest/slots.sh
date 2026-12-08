@@ -3,7 +3,7 @@
 # money) placed in the inventory window by the mod. An item put in is worn (Equipment.Worn, Equipped), out of the bag;
 # money is refused; a slot on an NPC (Waylon) too; it stays through a zone change and a save + load; the save, as the stock game reads it, has the item
 # in the bag (tools/savecheck). The item: a steel plate (given first).; taking it out puts it back in the bag. Works' own moves of the item around the save and the load raise no
-# Inventory.ItemRemoved.
+# Inventory.ItemRemoved. Inventory.Put returns the bag's item that holds what was put (wt.put: bandages, which stack).
 # Usage: tools/smoketest/slots.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -43,6 +43,7 @@ run 'wt.charm'; sleep 1
 run 'wt.charmof Waylon'; sleep 1
 TAKE_AT=$(wc -l < "$LOG")
 run 'wt.charm take'; sleep 1
+run 'wt.put'; sleep 1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -56,6 +57,8 @@ check "back after the save was written (still in the slot)" "console: wt.charm -
 check "back in the slot after loading the save (the player's and an NPC's)" "slots: 2 item\\(s\\) back in mods' slots"
 check "an NPC's slot after the load"          "console: wt.charmof Waylon -> charmof Waylon: Steel Plates, worn list has it True"
 check "taken out: in the bag again"           "charm take: [A-Z]"
+check "Inventory.Put returns the bag's item holding it (merged: a stack, not the passed item; merge false: the item itself)" \
+      "put: merged held in bag True, the passed item in bag False; unmerged is the same item True, in bag True"
 # Works' own moves of the slots' items around the save and the load (out to the bag and back) aren't the bag's
 # "removed" (Inventory.ItemRemoved).
 if sed -n "$((SAVE_FROM+1)),${TAKE_AT}p" "$LOG" | grep -qE "inventory: removed"; then fail=$((fail+1)); echo "FAIL: no ItemRemoved for the slots' items at the save and load (found: $(sed -n "$((SAVE_FROM+1)),${TAKE_AT}p" "$LOG" | grep -m1 -E 'inventory: removed' | cut -c1-160))"; else pass=$((pass+1)); fi

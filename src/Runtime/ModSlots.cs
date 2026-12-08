@@ -48,14 +48,14 @@ public sealed class ModSlot
         if (old != null) who.Inventory.Put(new Item(old));
         return true;
     }
-    // Takes its item into the character's bag and returns it (null: it was empty, or refused (Simulation)).
+    // Takes its item into the character's bag and returns the bag's item holding it (Inventory.Put: a stackable item
+    // joins the bag's stacks, so that may be a stack it merged into). Null: it was empty, or refused (Simulation).
     public Item Take(Character who)
     {
         var s = ModSlots.For(who, this, false);
         if (s == null || s.Item == null || Simulation.Refuses("ModSlot.Take")) return null;
         var item = s.Item; s.Item = null;
-        who.Inventory.Put(new Item(item));
-        return new Item(item);
+        return who.Inventory.Put(new Item(item));
     }
     // "<mod>:<id>".
     public override string ToString() { return Key; }
