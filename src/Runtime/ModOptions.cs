@@ -106,7 +106,7 @@ public sealed class SettingsPage
     // take input; while shown returns false the row is hidden and the rows below move up. null: no condition of that
     // kind. Read other rows with Get, so a condition follows the player's edits before Accept. A condition that throws
     // is reported as the mod's and dropped. False when no row was built for key (yet).
-    public bool When(string key, Func<bool> enabled, Func<bool> shown)
+    public bool When(string key, Func<bool> enabled = null, Func<bool> shown = null)
     {
         var r = rows.LastOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
         if (r == null) return false;
@@ -233,9 +233,12 @@ public sealed class SettingsPage
 
     // A dropdown: texts are what the player sees, values what the settings file holds (the same length; compared in any case).
     // Shows key's value, or fallback when it is missing or not one of values (the first item when fallback isn't one
-    // either). Nothing is added when texts is empty.
+    // either). Nothing is added when texts is empty. Throws ArgumentException when values isn't one per text (as
+    // NewGamePage.Choice).
     public void Choice(string key, string label, string[] texts, string[] values, string fallback)
     {
+        if (texts == null || texts.Length == 0) return;
+        if (values == null || values.Length != texts.Length) throw new ArgumentException("a value for each text", "values");
         var items = texts.Select((t, i) => new FixChoice(t, values[i])).ToList();
         string v = read(key);
         if (v == null || !items.Any(i => i.Value.Equals(v, StringComparison.OrdinalIgnoreCase))) v = fallback;

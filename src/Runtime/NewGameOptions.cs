@@ -5,7 +5,7 @@
 // string) and read back with Get; a save from before the option existed gives the fallback. Not changeable later: as the game's own difficulty.
 // Two ways in:
 //   NewGameOptions.AddChoice(this, "challenge", "Challenge", new[] { "Off", "Tough", "Brutal" }, 0);
-//   NewGameOptions.AddSlider(this, "taken", "Damage you take", 100, 100, 300, 10, percent: true);
+//   NewGameOptions.AddSlider(this, "taken", "Damage you take", 100, 300, 10, 100, percent: true);
 // leave the look to Works (today both are the screen's slider rows, as its Custom tab's). Row by row, the low-level way
 // (AddSlider and AddChoice are built on it):
 //   NewGamePage.Add(this, p => { p.Heading("Gauntlet"); p.Toggle("ironman", "Ironman", false);
@@ -55,24 +55,25 @@ namespace UnderRailWorks
             }
         }
 
-        // A slider on the new-game screen's Mods tab, from min to max, starting at value (step: its small step, 5 x
-        // step the large one), shown as a number or a percentage. The same key again replaces it. Read the choice with
+        // A slider on the new-game screen's Mods tab, from min to max (step: its small step, 5 x step the large one),
+        // starting at fallback, shown as a number or a percentage. The same key again replaces it. Read the choice with
         // Get. Works chooses how it looks (today the screen's slider row: NewGamePage.Slider); built on NewGamePage.
-        public static void AddSlider(WorksMod mod, string key, string label, int value, int min, int max, int step = 1, bool percent = false)
+        // The numbers are in the order of every slider of the API (NewGamePage.Slider, SettingsPage.Slider).
+        public static void AddSlider(WorksMod mod, string key, string label, int min, int max, int step, int fallback, bool percent = false)
         {
             if (mod == null) throw new ArgumentNullException("mod");
-            Register(mod, key, p => p.Slider(key, label, min, max, step, value, percent));
+            Register(mod, key, p => p.Slider(key, label, min, max, step, fallback, percent));
         }
 
-        // A choice between names. Its value is the index. Throws ArgumentException with fewer than two names. The same
-        // key again replaces it. Works chooses how it looks (today a slider over the names, showing the chosen one:
+        // A choice between names. Its value is the index, starting at fallback. Throws ArgumentException with fewer
+        // than two names. The same key again replaces it. Works chooses how it looks (today a slider over the names, showing the chosen one:
         // NewGamePage.Slider with names); built on NewGamePage. For a dropdown, see NewGamePage.Choice.
-        public static void AddChoice(WorksMod mod, string key, string label, string[] names, int value = 0)
+        public static void AddChoice(WorksMod mod, string key, string label, string[] names, int fallback = 0)
         {
             if (mod == null) throw new ArgumentNullException("mod");
             if (names == null || names.Length < 2) throw new ArgumentException("a choice needs two or more names");
             var copy = names.ToArray();
-            Register(mod, key, p => p.Slider(key, label, copy, value));
+            Register(mod, key, p => p.Slider(key, label, copy, fallback));
         }
 
         internal static void Forget(string mod)
