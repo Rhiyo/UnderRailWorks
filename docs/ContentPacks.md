@@ -131,6 +131,14 @@ part is always lower-cased):
 | a feat (`Feats.Add`) | `mod_<mod id>__<id>`, lower case, each part with every character but a-z and 0-9 written as `_` and its hex code (`pack_rat` -> `pack_5frat`) |
 | a zone (`Zones.Add`) | `<mod id>.<id>` |
 | a status effect (`StatusEffects.Add`, pack `statuses`) | `mod:<mod id>:<id>` (in Works' file beside the save) |
+| an equipment slot (`EquipmentSlots.Add`) | `<mod id>:<id>` |
+| a code mod's variables (`Condition.Flag(mod, name)`, `Outcome.SetFlag(mod, name)`...) | `<mod id>.<name>`, as a pack's |
+| a value kept on an item (`Item.SetValue(mod, key, value)`) | `<mod id>.<key>` in the item's property bag |
+| a store shipment (`Stores.AddRestock` / `AddOnce`, pack `stores`) | `works:<mod id>:<item path>` (path lower case, `\`), `:once` added for once-only ones |
+
+The spellings differ (`.`, `:`, the `works`, `mod` and `works_once` prefixes) because each grew where the game
+already had its own form for that kind of name; they are the contract now and stay as listed, so a save made with
+one Works version loads in every later one.
 
 Other ids are **global**: they share one space with the game and every other mod. Start them with your mod's id (or
 something as unique) so two mods never collide:
