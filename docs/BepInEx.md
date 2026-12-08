@@ -8,8 +8,8 @@ Mods made for the normal game run in Works unchanged: no port, no mod.json.
 - **Launcher mods** (an exe that starts the game with its patches, such as the Cheat Menu's `UnderrailCheats.exe`):
   leave the exe in the game folder and start the game as usual. Works runs the mod inside the game. Only launchers
   built the way the Cheat Menu's is are supported (see below).
-- **A mod that comes as both** (the Cheat Menu does): Works runs only the plugin and says so on the exe's card. Remove
-  the exe.
+- **A mod that comes as both** (the Cheat Menu does): when the exe patches with a Harmony id the plugin also uses,
+  Works runs only the plugin and says so on the exe's card. Remove the exe.
 - A plugin or launcher can also go in its own folder in `Mods` (no mod.json needed; the DLL may sit in a subfolder,
   such as `plugins\`).
 - **With a mod manager's profile:** `BepInEx\plugins` and `BepInEx\config` are the profile's (beside its mods
@@ -28,21 +28,25 @@ Works' BepInEx stand-in (the `bepinex` folder) is adapted from BepInEx and licen
 Build your plugin for BepInEx 6 (.NET Framework) against the normal game, as you would anyway: the same DLL runs on
 BepInEx and in Works. Works provides:
 
-- `BasePlugin` (`Load`, `Log`, `Config`, `HarmonyInstance`), `[BepInPlugin]`, `[BepInDependency]` (hard: required;
+- `BasePlugin` (`Load`, `Log`, `Config`, `HarmonyInstance` with the id `BepInEx.Plugin.<GUID>`), `[BepInPlugin]`, `[BepInDependency]` (hard: required;
   soft: loaded first when present; version ranges are ignored), `[BepInIncompatibility]`, `[BepInProcess]`;
 - `ConfigFile` (`Bind`, `ConfigEntry<T>`, `ConfigDescription`, `AcceptableValueRange`/`List`, `SettingChanged`,
-  `Save`, `Reload`; `Reload` doesn't raise `SettingChanged`), writing BepInEx's `.cfg` format;
+  `Save`, `Reload`), writing BepInEx's `.cfg` format;
 - `ManualLogSource` and `Logger.CreateLogSource` (also `$"..."` log calls), `Paths`, `MetadataHelper`;
-- Harmony, including HarmonyX's `PatchAll(Type)` and `Patch` overloads (an ILManipulator patch is skipped). Not there
-  yet: HarmonyX's other extras (`Harmony.CreateAndPatchAll`, `UnpatchSelf`, `CodeMatcher.MatchForward(bool, ...)`,
-  `Transpilers.EmitDelegate`, ILManipulators) and MonoMod;
+- Harmony, including HarmonyX's `PatchAll(Type)`, `Patch` overloads (an ILManipulator patch is skipped),
+  `Harmony.CreateAndPatchAll`, `UnpatchSelf`, `UnpatchID`, `CodeMatcher.MatchForward`/`MatchBack(bool, ...)`,
+  `SearchBack` and `Transpilers.EmitDelegate`. Not there: HarmonyX's static `UnpatchAll()`, ILManipulators,
+  `[HarmonyWrapSafe]`, `HarmonyLib.Tools` and MonoMod (a plugin using them isn't loaded, see below);
 - `Assembly.Location`: your plugin's own file (the game's is `underrail.exe` in the game folder);
 - XNA 4.0 by name and by reference (answered by FNA), and plugins compiled as 32-bit only.
 
-A DLL with several plugin classes is one mod; other plugins can depend on any of its GUIDs.
+Each plugin class (each `[BepInPlugin]` GUID) is a mod of its own, also several in one DLL; plugins that reference
+each other's DLLs share one copy, as on BepInEx.
 
 Works runs the game as a 64-bit .NET 10 program. A method using .NET Framework features .NET 10 doesn't have (such as
-`AppDomainManager`) is left out with a log line, and the rest of the plugin runs. If your plugin uses part of BepInEx
+`AppDomainManager`) is left out with a log line, and the rest of the plugin runs. A constructor, an async or iterator
+method, or a class built on such features can't be left out quietly: it fails when used, and the Mods screen says the
+plugin probably won't work. If your plugin uses part of BepInEx
 or HarmonyX that Works doesn't provide yet, it isn't loaded and the Mods screen names what's missing; please
 [open an issue](https://github.com/Rhiyo/UnderRailWorks/issues).
 
