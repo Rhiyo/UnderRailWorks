@@ -1,34 +1,56 @@
 # Thunderstore
 
-UnderRail has no Thunderstore community yet. Everything for one-click installs from the Thunderstore mod managers
-(r2modman, the Thunderstore Mod Manager, which is built from r2modman, and Gale) is prepared but not submitted:
-three branches in the maintainer's local clones of the managers' repositories, not pushed anywhere and not in this
-repo. These are the maintainer's steps. Anyone else taking this up starts from a fresh clone of each upstream
-repository (its default branch; links in "The prepared branches"), makes the changes listed there, and runs the
-repository's own tests.
+**Where things stand (Dec 2026):**
+- UnderRail's community exists, site-only: <https://thunderstore.io/c/underrail/> (live schema entry
+  `games/data/underrail.yml` in ecosystem-schema: `r2modman: null`, Steam only, no loader).
+- No mod manager (r2modman, the Thunderstore Mod Manager, Gale) lists UnderRail, and the site's "Install with Mod
+  Manager" button can't work for it. Players use **Manual Download**; the package READMEs say so (package.sh).
+- One-click installs need three more changes, prepared in the maintainer's local clones, not pushed anywhere: an edit
+  of the live schema entry, r2modman's support, Gale's support ("The prepared branches"). Anyone else starts from a
+  fresh clone of each upstream repository and makes the changes listed there.
+
+**Packages** (team `Rhiyo`; names are permanent, Thunderstore shows `_` as a space; the table is `PACKAGE` in
+package.sh, the only place they're set):
+
+| Mod id (`mod.json`, `Mods/<id>/`) | Package | Suggested categories |
+|---|---|---|
+| UnderRailWorks | `Rhiyo-UnderRailWorks` | Libraries, Tools, AI Generated |
+| WallVision | `Rhiyo-Wall_Vision` | Mods, AI Generated |
+| HudLayout | `Rhiyo-HUD_Layout` | Mods, AI Generated |
+| MovableWindows | `Rhiyo-Movable_Windows` | Mods, AI Generated |
+
+package.sh refuses every other zip (Coop included). A mod's dependency on Works is the version its mod.json `works`
+names; one on another mod is that mod's newest release zip.
+
+**A package version can't be changed or deleted once uploaded**, and only a higher version replaces it. A mistake
+found after upload (layout, manifest, description, icon) costs a release number: a new Works or mod release
+everywhere, not only on Thunderstore. So check the packages **before** the GitHub release is published.
+
 The steps, in this order:
 
-1. **Request the community** on Discord: <https://discord.thunderstore.io/>, channel `#game-requests`, following the
-   post guidelines next to "New Post". Draft post below. It says the schema entry and the manager support are ready.
-2. **Ecosystem schema PR** (UnderRail + the `underrailworks` loader). Thunderstore staff usually make the entry
-   themselves; offering the branch in the post saves them that. Once merged and the community exists:
-3. **Make a Thunderstore team** (the namespace packages are uploaded under) on thunderstore.io. Everything here uses
-   `Rhiyo` (`TEAM=Rhiyo` in package.sh, and the loader package id `Rhiyo-UnderRailWorks` in all three branches):
-   with another team name, change it in the three branches too.
-4. **Release on GitHub first** (`release.sh`, then `release-mod.sh` per mod): their zips in `dist/release` are what
-   gets packaged.
-5. **Package and upload:** `TEAM=<team> tools/thunderstore/package.sh` writes `dist/thunderstore/<Team>-<Name>-<version>.zip`;
-   upload each on thunderstore.io (UnderRailWorks first: the mods depend on it), picking categories there.
-6. **r2modman PR** and **Gale PR** (below). r2modman's needs the schema's `underrailworks` value (its game list comes
-   from the schema); Gale keeps its own game list, so its PR can go in any time.
-
-Until the managers support it, players get the packages on the website and install them by hand (each package's
-README says how, and how to install with a manager once that works).
+1. **The team:** create `Rhiyo` on thunderstore.io before anything else (team names are unique and permanent).
+2. **Check Works' package before releasing it:** at the commit to release, `./build.sh`, then zip the build as the
+   release would be (`cd dist && zip -qr <scratch>/rel/UnderRailWorks-X.Y.Z.zip UnderRailWorks`) and run
+   `REL=<scratch>/rel OUT=<scratch>/ts tools/thunderstore/package.sh`. Check its output: the manifest in
+   <https://thunderstore.io/tools/manifest-v1-validator/>, the README in <https://thunderstore.io/tools/markdown-preview/>,
+   the zip's layout (`unzip -l`). Then `release.sh`.
+3. **The same for each mod:** `DRY_RUN=1 release-mod.sh <Mod> "notes"` (after Works' release, so its `works` is the
+   released version), package.sh over `dist/release`, check; then the real `release-mod.sh`.
+4. **Package and upload:** `tools/thunderstore/package.sh --from-github` writes
+   `dist/thunderstore/<Team>-<Package>-<version>.zip`. Upload each on thunderstore.io, community UnderRail,
+   UnderRailWorks first (the mods depend on it), with the categories above. **Every package gets `AI Generated`**:
+   Thunderstore's global rules say "A package with AI generated assets or code should be given the `AI Generated`
+   category if such a category exists in the community the package was uploaded to." UnderRail's community has it.
+5. **Schema edit, r2modman PR, Gale PR** (below). r2modman's game list comes from the schema, so its PR needs the
+   schema edit; Gale keeps its own game list, so its PR can go in any time. When a manager supports UnderRail, edit
+   the package READMEs on the site (no new version needed) to bring back the manager install, with this line:
+   "Uninstalling in the manager leaves three small start files in the game folder (they start the unmodded game);
+   delete them to remove Works completely."
 
 Icons: the UnderRailWorks package gets the logo (`assets/logo/logo-256.png`); a mod's package gets the mod's own logo
 (the picture its mod.json `icon` names, else `icon.png` in its folder: what the Mods screen shows), else a 256x256 PNG
-in `icons/<Name>.png`, else a lettered placeholder from `make-icons.py`. package.sh stops when the icon isn't a
-256x256 PNG.
+in `icons/<mod id>.png`, else a lettered placeholder from `make-icons.py`. package.sh stops when the icon isn't a
+256x256 PNG. Works' package also carries `CHANGELOG.md` (the page's Changelog tab).
 
 ## How the managers install and start Works
 
@@ -55,8 +77,7 @@ What Works does with that (all measured in game, tools/smoketest):
 - `--vanilla`, or no launcher next to the start files (the game started from Steam after the manager left them
   there): the stock game. `vanilla.sh`, 9 checks (stock main menu, Wine's own mscoree in the game process, the
   stand-in put back).
-- `package.sh` refuses a mod whose mod.json has no `id` (Works refuses such a mod too: a folder name is never an id), and
-  the packages' READMEs say how to install with a manager.
+- `package.sh` refuses a mod whose mod.json has no `id` (Works refuses such a mod too: a folder name is never an id).
 - The player's settings are all in the profile's `UnderRailWorks/config/` (Works' own `UnderRailWorks.ini`
   and the mods' `<mod id>.ini`), its logs in `UnderRailWorks/`: each profile has its own. Gale's fork names
   the log (`UnderRailWorks/UnderRailWorks.log`) and the config folder (`UnderRailWorks/config`).
@@ -73,29 +94,41 @@ GitHub, then in the clone `git remote add fork git@github.com:<you>/<repo>.git &
 the PR from the fork, with the description below. Without the maintainer's clone: clone the upstream repository, make
 a branch from its default branch, and make the changes each section lists.
 
-### 1. ecosystem-schema: UnderRail and the `underrailworks` loader
+### 1. ecosystem-schema: an edit of UnderRail's live entry, and the `underrailworks` loader
 
-- Repository: <https://github.com/thunderstore-io/ecosystem-schema>, local
-  branch **`underrail`** (2 commits).
+- Repository: <https://github.com/thunderstore-io/ecosystem-schema>, local branch **`underrail`** (2 commits). It was
+  made before Thunderstore added UnderRail (commit 502907fe, "Add: UnderRail") and now conflicts: rebuild it on the
+  current default branch as an **edit of the live `games/data/underrail.yml`**. Keep its `uuid`
+  (`440e8d33-420f-4854-97c9-b88bed594d22`), label `underrail`, its four assets (`games/assets/underrail/`) and its
+  seven categories; add only what managers need.
 - `games/src/models.ts`, `schema/packageLoaders.ts`, `schema/defaults.ts`: the loader value `underrailworks`
   (name "UnderRailWorks", no install rules), as MIO's was added. `games/misc/modloader-packages.yml`:
   `Rhiyo-UnderRailWorks`, root folder `""`.
-- `games/data/underrail.yml`: label `underrail`, Steam 250520 and `other` (GOG copies), folder `Underrail`,
-  `underrail.exe`, no data folder, the default categories, no assets yet (`iconUrl: null`; staff provide them).
-- Tested: a Python copy of the schema's zod validator (a local script, not in the repo).
+- The six differences between the branch and the live entry:
+
+  | | Our branch | Live |
+  |---|---|---|
+  | distributions | `steam` 250520 + `other` (GOG) | `steam` only |
+  | assets | none (`iconUrl: null`) | four, provided by staff (keep) |
+  | manager definition | an `r2modman` block (folder `Underrail`, `underrail.exe`, no data folder) | `r2modman: null` (add ours) |
+  | package loader | `underrailworks` | none (add) |
+  | loader package | `Rhiyo-UnderRailWorks` in modloader-packages.yml | not registered (add) |
+  | categories | the defaults | `mods, modpacks, tools, libraries, misc, audio, ai-generated` (keep) |
+
+- Tested: a Python copy of the schema's zod validator (a local script, not in the repo), on the old branch.
   Not run: the repo's own `yarn run validate` / `yarn test` (no node where it was prepared).
 
 PR description draft:
 
-> **Add UnderRail and the UnderRailWorks package loader**
+> **UnderRail: mod manager support and the UnderRailWorks package loader**
 >
-> UnderRail (Stygian Software, Steam 250520, also on GOG) for the community requested in #game-requests.
-> Its mods run on UnderRailWorks (https://github.com/Rhiyo/UnderRailWorks), which gets its own loader value,
+> UnderRail's entry (added in 502907fe) is site-only (`r2modman: null`). This adds the manager definition and the
+> loader its mods run on, UnderRailWorks (https://github.com/Rhiyo/UnderRailWorks), as its own loader value,
 > `underrailworks`, as MIO and BepisLoader did: the manager puts the loader into `<profile>/UnderRailWorks` with its
 > three start files at the profile root (copied into the game folder at launch), mods into
 > `<profile>/mods/<Team-Package>/`, and starts the game with `--works-root`/`--mods-path` (or `--vanilla`).
-> The loader package is registered as `Rhiyo-UnderRailWorks`. The r2modman and Gale support is ready in PRs of
-> their own. No assets yet.
+> The loader package is registered as `Rhiyo-UnderRailWorks`. The entry's uuid, assets and categories are unchanged.
+> The r2modman and Gale support is ready in PRs of their own.
 
 ### 2. r2modman: the loader's installers and launch
 
@@ -176,24 +209,3 @@ PR description draft:
 >   `--vanilla` (the start files in the game folder then start the unmodded game).
 >
 > Unit tests for both installers are included.
-
-## Draft #game-requests post
-
-> **UnderRail** (Stygian Software, 2015; Steam 250520, also on GOG). Isometric turn-based RPG on .NET / XNA.
->
-> **Modding today:** data-file mods on Nexus (about 45), a few BepInEx 6 plugins, and UnderRailWorks
-> (<https://github.com/Rhiyo/UnderRailWorks>, MIT): an engine upgrade (64-bit .NET 10 + FNA, any resolution) and a
-> mod framework with its own loader, API, Mods screen and settings, released with three mods (Wall Vision,
-> HUD Layout, Movable Windows). We'd publish Works and its mods on Thunderstore, with more from other authors as the
-> API grows.
->
-> **Install layout:** Works installs by copying its files into the game folder (three small start files start it;
-> the game's own files are never changed); mods are folders, `Mods/<Name>/` with a `mod.json`. For mod managers,
-> Works runs from a profile: `--works-root <profile>/UnderRailWorks --mods-path <profile>/mods`, with the start files
-> copied into the game folder (Proton needs no DLL override), and `--vanilla` for an unmodded start.
->
-> **Ready to submit:** an ecosystem-schema entry (label `underrail`) with its own loader value `underrailworks`
-> (like BepisLoader and MIO), and matching r2modman and Gale changes with tests. A site-only community is fine to
-> start with if the loader needs more review.
->
-> **Contact:** the UnderRailWorks GitHub (issues).
