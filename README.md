@@ -83,8 +83,8 @@ with `UnderRailWorks\UnderRailWorks.log` attached.
 day. Nothing about you or your game is sent. Turn it off with `UpdateChecks=0` in
 `UnderRailWorks\config\UnderRailWorks.ini`.
 
-**Do BepInEx mods work?** Yes: Works is its own loader, but it runs BepInEx 6 plugins and launcher mods made for
-the normal game unchanged. Install them as their page says and start the game as usual
+**Do BepInEx mods work?** Yes: Works is its own loader, but it runs BepInEx 6 plugins made for the normal game
+unchanged (and launcher mods built like the Cheat Menu's). Install them as their page says and start the game as usual
 ([details](docs/BepInEx.md)).
 
 **Will a Works update break my mods?** The API is still experimental, so a mod may occasionally need an update. Works
