@@ -505,7 +505,7 @@ public sealed partial class WorksTest : WorksMod
             var p = World.Player; if (p == null) return "no player";
             int dx = args.Length > 0 ? int.Parse(args[0]) : 3, dy = args.Length > 1 ? int.Parse(args[1]) : 0;
             string name = args.Length > 2 ? args[2] : null;
-            World.Place(new Placement { Id = "wt_pet_" + dx + "_" + dy + "_" + name, Zone = World.ZoneId, Area = p.Area.Name, X = (int)p.Position.X + dx, Y = (int)p.Position.Y + dy, Blueprint = "creatures\\cat", Name = name });
+            World.Place(this, new Placement { Id = "wt_pet_" + dx + "_" + dy + "_" + name, Zone = World.ZoneId, Area = p.Area.Name, X = (int)p.Position.X + dx, Y = (int)p.Position.Y + dy, Blueprint = "creatures\\cat", Name = name });
             return "placed";
         });
         Commands.Add(this, "wt.trapslot", "wt.trapslot: the bag's first trap into quick slot 1", args =>
@@ -519,7 +519,7 @@ public sealed partial class WorksTest : WorksMod
             var found = new System.Collections.Generic.List<string>();
             foreach (var bp in new[] { "objects\\devices\\largelever", "objects\\devices\\levery", "objects\\devices\\sfconsole", "objects\\devices\\sfconsole1", "objects\\devices\\powerplantconsoleoff", "objects\\devices\\powerplantconsoleon" })
             {
-                World.Place(new Placement { Id = "wt_probe_" + found.Count, Zone = World.ZoneId, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = bp, OnUse = who => Log.Info("probe used") });
+                World.Place(this, new Placement { Id = "wt_probe_" + found.Count, Zone = World.ZoneId, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = bp, OnUse = who => Log.Info("probe used") });
                 found.Add(bp + ": " + World.Use(World.Player, "wt_probe_" + found.Count));
             }
             return string.Join("; ", found);
@@ -1029,7 +1029,7 @@ public sealed partial class WorksTest : WorksMod
             if (trigger != null) trigger.Remove();
             trigger = Triggers.Add(this, e.Zone, null, new Microsoft.Xna.Framework.Rectangle(px - 1, py - 1, 3, 3), who => Log.Info("trigger: entered by " + who.Name), who => Log.Info("trigger: left by " + who.Name));
             var t = World.FreeTilesNear(px, py, 4).Skip(3).FirstOrDefault();
-            World.Place(new Placement { Id = "wt_lever", Zone = e.Zone, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = "objects\\devices\\lever", OnUse = who => Log.Info("lever used by " + (who == null ? "?" : who.Name)) });
+            World.Place(this, new Placement { Id = "wt_lever", Zone = e.Zone, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = "objects\\devices\\lever", OnUse = who => Log.Info("lever used by " + (who == null ? "?" : who.Name)) });
         });
         Music.Add(this, "workstest", "music/test.ogg");
         Music.Override(this, () => musicOn ? "workstest" : null);
@@ -1159,7 +1159,7 @@ public sealed partial class WorksTest : WorksMod
         Combat.ModifyIncomingDamage.Add(this, d => Log.Info("incoming to " + (d.Target == null ? "?" : d.Target.Name) + " from " + d.AttackerName + ": hit " + d.Hit + ", crit " + d.Critical + ", " + string.Join(" + ", d.Parts) + WithWhat(d.Attacker, d.Weapon, d.Ammo)));
         Combat.AttackResolved.Add(this, o => Log.Info("resolved: " + (o.Target == null ? "?" : o.Target.Name) + " lost " + o.HealthLost + (o.Killed ? " (killed)" : "") + WithWhat(o.Attacker, o.Weapon, o.Ammo)));
         // A test merchant at the north gate (Big Bret's store).
-        World.Place(new Placement { Id = "workstest_merchant", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 23,
+        World.Place(this, new Placement { Id = "workstest_merchant", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 23,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Test Merchant", Store = "bigbret" });
         Trade.Opened.Add(this, e => Log.Info("trade with " + (e.Merchant == null ? "?" : e.Merchant.Name) + ": " + (e.Merchant == null ? 0 : e.Merchant.Merchant.Stock.Count) + " items, markup " + (e.Merchant == null ? 0 : e.Merchant.Merchant.Markup)));
         Quests.Changed.Add(this, e => Log.Info("quest " + e.Quest + " -> " + e.State));

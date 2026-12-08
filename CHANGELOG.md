@@ -176,6 +176,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   instead of `(character, container)` pairs, and `Items.EditTooltip` / `RemoveTooltipEdit` an `Action<ItemTooltip>`
   (`Tooltip` is renamed `ItemTooltip`, with the `Item`): one argument object that can grow, as hook handlers have.
   `Loot.Add` throws `ArgumentNullException` without a `where`.
+- `World.Place(mod, placement)` takes the mod (it used whatever mod Works thought was running) and returns whether it
+  was placed. A mod's placements go when it is switched off, reloaded (its `Load` places them again) or fails to load
+  (they stayed until a restart, with the old code's `OnUse`). An `Id` another mod placed is refused with an error on
+  the card naming both (it silently replaced the other's).
 
 ### Removed
 

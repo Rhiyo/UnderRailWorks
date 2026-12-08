@@ -61,7 +61,7 @@ public sealed class ThePit : WorksMod
             d.Line("broke", "No coin, no blood. Come back with " + config.Fee + " charons.").Next(Dialog.End);
             d.Line("stop", "Smart. The beasts that are out stay out, mind.").Next(Dialog.End);
         });
-        World.Place(new Placement
+        World.Place(this, new Placement
         {
             Id = "pit_master", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 12, Y = 26,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Pit Master", Dialog = "pit/master",

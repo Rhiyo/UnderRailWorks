@@ -539,7 +539,7 @@ namespace UnderRailWorks.Internal
             return null;
         }
 
-        // A running mod's code stopped: its Unload, everything Works knows it registered, its patches and placements,
+        // A running mod's code stopped: its Unload, everything Works knows it registered (placements too), its patches,
         // its config; not Loaded, no load index. Returns the names of its code (for ReloadUsers).
         static List<string> StopCode(ModInfo mod, string why)
         {
@@ -552,7 +552,6 @@ namespace UnderRailWorks.Internal
                 ModScope.Current = was;
                 Forget(mod);
                 WorksPatches.Check(why, mod);
-                try { World.ForgetPlacements(mod.Id); } catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": placements: " + ex.Message); }
                 ModConfig.Forget(ModCode.Release(mod));
             }
             finally { ModScope.Current = was; }
@@ -738,6 +737,7 @@ namespace UnderRailWorks.Internal
             step("party rules", () => { Party.Forget(id); Exits.Forget(id); WorldMap.Forget(id); });
             step("switches", () => ModSwitches.Forget(id));
             step("keybinds", () => Keybinds.Forget(id));
+            step("placements", () => World.ForgetPlacements(id));
             step("zones", () => Zones.Forget(id));
             step("skill rules", () => Skills.Forget(id));
             step("feat edits", () => Feats.Forget(id));

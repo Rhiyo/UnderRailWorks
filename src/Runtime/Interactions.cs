@@ -5,7 +5,7 @@
 //   click to use) and an OnUse handler. Placed like characters (taken out around saves, re-created on zone load);
 //   using it runs the handler instead of the object's own use (a prefix on bim.a(user, variant, skip, skip)).
 //   Triggers.Add(this, "LU-SouthGateStation-N", "LU-SouthGateStation-N", new Rectangle(10, 20, 3, 3), who => Notify.OverPlayer("A draft..."), null);
-//   World.Place(new Placement { Id = "lever", Zone = ..., X = 12, Y = 22, Blueprint = "objects\\devices\\...", OnUse = who => ... });
+//   World.Place(this, new Placement { Id = "lever", Zone = ..., X = 12, Y = 22, Blueprint = "objects\\devices\\...", OnUse = who => ... });
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -8,7 +8,7 @@
 // - Placed characters: the game's spawn helper (vq.a: blueprint, zone, location), as its spawnEntity command.
 //   Works' placements are never saved: Works spawns them whenever their zone loads and takes them out right before
 //   the game stores the zone (Saves.cs), so the stock game never sees them.
-//   World.Place(new Placement { Id = "mymod.stranger", Zone = "...", Area = "...", X = 10, Y = 12,
+//   World.Place(this, new Placement { Id = "mymod.stranger", Zone = "...", Area = "...", X = 10, Y = 12,
 //       Blueprint = "creatures\\generichumans\\foundryworker", Name = "Stranger", Dialog = "mymod/stranger",
 //       When = Condition.Not(Condition.Quest("mymod.crate", QuestState.Completed)) });
 using System;
@@ -308,29 +308,42 @@ public static partial class World
     public static string ZoneId { get { var game = bpo.GetService<cnk>(); return game == null || game.aqu() == null || game.aqu().c() == null ? null : game.aqu().c().b(); } }
 
     static readonly Dictionary<string, string> placementOwners = new Dictionary<string, string>();
-    // A mod switched off: its placements go (a reload keeps them: the new code places them again by id).
+    // A mod switched off, reloaded or failed: its placements go (a reloaded mod's Load places them again). One already in
+    // the world stays as it is until the zone loads again.
     internal static void ForgetPlacements(string mod)
     {
         var ids = placementOwners.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
         foreach (var id in ids) placementOwners.Remove(id);
         lock (placements) placements.RemoveAll(p => ids.Contains(p.Id));
     }
-    // Adds a placement, replacing one with the same Id (prefix ids with the mod's id): placed now if the player is in
-    // its zone and When holds, and each time that zone loads while When holds. One already in the world stays as it is
-    // until the zone loads again. Throws ArgumentException without Id, Zone or Blueprint; does nothing in a copy of
-    // another game (Simulation.IsMirror) outside Simulation.Apply.
-    public static void Place(Placement p)
+    // Adds mod's placement, replacing mod's own with the same Id: placed now if the player is in its zone and When
+    // holds, and each time that zone loads while When holds. It belongs to mod: it goes when mod is switched off,
+    // reloaded (its Load places it again) or fails to load. One already in the world stays as it is until the zone
+    // loads again. Ids are shared by all mods (World.Placed, World.Use find them): prefix them with the mod's id; an
+    // Id another mod placed is refused (an error on this mod's card, naming both; False). Throws
+    // ArgumentNullException without a mod, ArgumentException without Id, Zone or Blueprint; does nothing (false) in a
+    // copy of another game (Simulation.IsMirror) outside Simulation.Apply.
+    public static bool Place(WorksMod mod, Placement p)
     {
-        if (Simulation.Refuses("World.Place")) return;
+        if (mod == null) throw new ArgumentNullException("mod");
+        return Place(mod.Id, p);
+    }
+    internal static bool Place(string owner, Placement p)
+    {
+        if (Simulation.Refuses("World.Place")) return false;
         if (p == null || p.Id == null || p.Zone == null || p.Blueprint == null) throw new ArgumentException("a placement needs Id, Zone and Blueprint");
-        var owner = ModScope.Current ?? "";
+        owner = owner ?? "";
         string had;
         if (placementOwners.TryGetValue(p.Id, out had) && !string.Equals(had, owner, StringComparison.OrdinalIgnoreCase))
-            Log.Write("world: " + (owner.Length == 0 ? "?" : owner) + " replaces " + (had.Length == 0 ? "another" : had + "'s") + " placement " + p.Id + " (prefix ids with the mod's id)");
+        {
+            ModProblems.ContentError(owner, "placement " + p.Id + ": " + (had.Length == 0 ? "another mod" : had) + " placed one with that id (prefix ids with the mod's id): " + (had.Length == 0 ? "its" : had + "'s") + " stays");
+            return false;
+        }
         placementOwners[p.Id] = owner;
         lock (placements) { placements.RemoveAll(x => x.Id == p.Id); placements.Add(p); }
         despawned.Remove(p.Id);     // placed again on purpose
         if (string.Equals(ZoneId, p.Zone, StringComparison.OrdinalIgnoreCase)) SpawnPlacements(Areas.CurrentZone(), p.Zone);
+        return true;
     }
 
     // --- Temporary characters (arena waves, ambushes, summons) ------------------------------------------------------
@@ -357,7 +370,7 @@ public static partial class World
         if (zone == null || area == null || current == null || area.Game.Zone != current) return null;
         var id = "spawn:" + (++spawned);
         var p = new Placement { Id = id, Zone = zone, Area = area.Name, X = x, Y = y, Blueprint = blueprint, Friendly = side == Side.Neutral, Side = side, Facing = facing, Temporary = true };
-        Place(p);
+        Place(ModScope.Current, p);
         p.When = Condition.Code(() => false);     // created: never again
         return Placed(id);
     }
@@ -385,7 +398,7 @@ public static partial class World
         if (zone == null || area == null || current == null || area.Game.Zone != current) return null;
         var id = "object:" + (++spawned);
         var p = new Placement { Id = id, Zone = zone, Area = area.Name, X = (int)Math.Floor(at.X), Y = (int)Math.Floor(at.Y), At = at, Blueprint = blueprint, Friendly = false, Temporary = true };
-        Place(p);
+        Place(ModScope.Current, p);
         p.When = Condition.Code(() => false);     // created: never again
         c5x e;
         if (!placed.TryGetValue(id, out e) || e.Area == null) return null;
@@ -462,7 +475,7 @@ public static partial class World
             var id = "spawn:" + (++spawned);
             var np = new Placement { Id = id, Zone = ZoneId, Area = p.Area.Name, X = tiles[i].X, Y = tiles[i].Y, Blueprint = t.From.Blueprint, Name = t.From.Name,
                 Friendly = t.From.Friendly, Side = t.From.Side, Setup = t.From.Setup, Dialog = t.From.Dialog, Store = t.From.Store, OnUse = t.From.OnUse, Temporary = true };
-            Place(np);
+            Place(ModScope.Current, np);
             np.When = Condition.Code(() => false);
             var c = Placed(id);
             if (c == null) continue;

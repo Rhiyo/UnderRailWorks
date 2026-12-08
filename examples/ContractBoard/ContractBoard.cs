@@ -62,7 +62,7 @@ public sealed class ContractBoard : WorksMod
             d.Line("paid", "Clean work. Here's your pay.").Next(Dialog.End);
         });
 
-        World.Place(new Placement
+        World.Place(this, new Placement
         {
             Id = "contracts_board", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 11, Y = 20,
             Blueprint = "creatures\\generichumans\\sgsoldier1", Name = "Contractor", Dialog = "contracts/board",

@@ -39,7 +39,7 @@ public sealed class NeuralReallocation : WorksMod
             d.Line("skills", "Done. Your skill points are loose: place them at your next level-up. Try not to forget your own name.").Next(Dialog.End);
             d.Line("abilities", "Done. Your abilities are back to the bare minimum; place the points at your next level-up. Walk slowly for a while.").Next(Dialog.End);
         });
-        World.Place(new Placement
+        World.Place(this, new Placement
         {
             Id = "neural_technician", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 21,
             Blueprint = "creatures\\generichumans\\coretechrunner", Name = "Neurotechnician", Dialog = "neural/technician",

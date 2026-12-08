@@ -4,7 +4,7 @@
 // ground floor is renovated, UpperFloor_Bedroom_Bed "black"), and on entering the zone copies the furniture for each
 // value from a hidden map layer into the zone. Mods add their own things with placements (never saved), not elements:
 // the element list is fixed and anything put there is written into the save.
-//   if (PlayerHouse.Renovated(HouseFloor.Main)) World.Place(new Placement { Zone = PlayerHouse.Zone, Area = PlayerHouse.Area, ... });
+//   if (PlayerHouse.Renovated(HouseFloor.Main)) World.Place(this, new Placement { Zone = PlayerHouse.Zone, Area = PlayerHouse.Area, ... });
 //   PlayerHouse.Element("UpperFloor_Bedroom_Bed")   // "black", "regular"... or null
 using System;
 using System.Collections.Generic;

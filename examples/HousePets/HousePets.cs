@@ -131,7 +131,7 @@ public sealed class HousePets : WorksMod
                 When = Condition.Code(() => PetNumber(number) != null && PlayerHouse.Renovated(HouseFloor.Main) && !withPlayer.Contains(number)),
             };
             placements[number] = placement;
-            World.Place(placement);
+            World.Place(this, placement);
             var placed = World.Placed(placement.Id);
             if (placed != null) active[placed] = number;
             Dialogs.Add(this, DialogOf(number), b => Talk(b, number));

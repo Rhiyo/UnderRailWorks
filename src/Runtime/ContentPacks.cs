@@ -467,7 +467,7 @@ static class ContentPacks
     static void LoadPlacement(Dictionary<string, object> p)
     {
         Keys(p, "placement", "id", "zone", "area", "x", "y", "blueprint", "name", "dialog", "store", "friendly", "when");
-        World.Place(new Placement
+        World.Place(ModScope.Current, new Placement
         {
             Id = Req(p, "id"), Zone = Req(p, "zone"), Area = Opt(p, "area") ?? Req(p, "zone"), X = Int(p, "x"), Y = Int(p, "y"),
             Blueprint = Req(p, "blueprint"), Name = Opt(p, "name"), Dialog = Opt(p, "dialog"), Store = Opt(p, "store"),

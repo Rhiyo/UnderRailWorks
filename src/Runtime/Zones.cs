@@ -70,7 +70,7 @@ namespace UnderRailWorks
             if (mod == null || id == null || zone == null || toZone == null) throw new ArgumentException("an exit needs a mod, an id, its zone and where it goes");
             var p = new Placement { Id = mod.Id + ".exit." + id, Zone = zone, Area = area ?? zone, X = x, Y = y, Blueprint = blueprint, Name = name,
                 OnUse = who => { if (who != null && who.IsPlayer) World.Travel(toZone, toWaypoint); } };
-            World.Place(p);
+            World.Place(mod, p);
             return p;
         }
 

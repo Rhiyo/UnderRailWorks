@@ -41,7 +41,7 @@ public sealed class TheStranger : WorksMod
             d.Line("after", "We're square. Watch out for your twin.").Next(Dialog.End);
         });
 
-        World.Place(new Placement
+        World.Place(this, new Placement
         {
             Id = "stranger_npc", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 14, Y = 21,
             Blueprint = "creatures\\generichumans\\foundryworker", Name = "Stranger", Dialog = "stranger/talk",
