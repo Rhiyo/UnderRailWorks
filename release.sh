@@ -178,6 +178,7 @@ notices() {
     notice "FNA3D (x64/FNA3D.dll)" https://github.com/FNA-XNA/FNA3D lib/fna/licenses/FNA3D.txt
     notice "MojoShader (inside x64/FNA3D.dll)" https://github.com/icculus/mojoshader lib/fna/licenses/MojoShader.txt
     notice "FAudio (x64/FAudio.dll)" https://github.com/FNA-XNA/FAudio lib/fna/licenses/FAudio.txt
+    notice "QOA decoder (inside x64/FAudio.dll)" https://github.com/phoboslab/qoa src/Release/qoa.txt
     notice "SDL3 (x64/SDL3.dll)" https://github.com/libsdl-org/SDL lib/fna/licenses/SDL3.txt
     notice "MinGW-w64 runtime (statically linked into mscoree.dll, the start file for Wine/Proton)" https://www.mingw-w64.org src/Release/mingw-w64-runtime.txt
     echo "=== Versions of the above ==="; cat lib/fna/SOURCES.txt
