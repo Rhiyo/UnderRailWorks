@@ -43,6 +43,12 @@ namespace UnderRailWorks.Internal
         }
         public static void GameRunning(string[] args) { Log.Write("mods: a launcher mod started the game: Works runs it already"); }
 
+        // A left-out method that can't return quietly (ModCompat.Rewrite): what it throws.
+        public static Exception CantRun(string method)
+        {
+            Log.Warn("mods: " + method + " uses parts of .NET Framework that .NET 10 doesn't have and was left out: it can't run");
+            return new PlatformNotSupportedException(method + " uses parts of .NET Framework that .NET 10 doesn't have (left out by UnderRailWorks)");
+        }
         public static void Skipped(string method)
         {
             Log.Write("mods: " + method + " uses parts of .NET Framework that .NET 10 doesn't have: skipped (Works does what it was for, or it isn't needed)");
@@ -80,7 +86,7 @@ namespace UnderRailWorks.Internal
         static bool Unresolved(TypeReference t)
         {
             while (t is TypeSpecification) t = ((TypeSpecification)t).ElementType;
-            if (t is GenericParameter) return false;
+            if (t == null || t is GenericParameter) return false;     // (a function pointer has no element type: Bad looks inside it)
             var top = t; while (top.DeclaringType != null) top = top.DeclaringType;
             var scope = top.Scope as AssemblyNameReference;
             if (scope == null || !Framework(scope.Name)) return false;
@@ -90,8 +96,8 @@ namespace UnderRailWorks.Internal
         {
             var owner = m.DeclaringType;
             if (owner == null) return false;
-            var top = owner.GetElementType(); while (top.DeclaringType != null) top = top.DeclaringType;
-            var scope = top.Scope as AssemblyNameReference;
+            var top = owner.GetElementType(); while (top != null && top.DeclaringType != null) top = top.DeclaringType;
+            var scope = top == null ? null : top.Scope as AssemblyNameReference;
             if (scope == null || !Framework(scope.Name)) return false;
             if (Unresolved(owner)) return true;
             // A multi-dimensional array's Get, Set, Address and constructor are made by the runtime: no assembly defines them.
@@ -100,6 +106,35 @@ namespace UnderRailWorks.Internal
             if (mr != null && (Unresolved(mr.ReturnType) || mr.Parameters.Any(p => Unresolved(p.ParameterType)))) return true;
             try { var def = mr != null ? (IMemberDefinition)mr.Resolve() : m is FieldReference ? ((FieldReference)m).Resolve() : null; return def == null; }
             catch { return true; }
+        }
+        // A type that names one of the missing ones anywhere: itself, an array/pointer/by-ref of it, a generic argument
+        // (List<AppDomainManager>), a function pointer's signature.
+        static bool Bad(TypeReference t, HashSet<string> badTypes, int depth = 0)
+        {
+            if (t == null || depth > 32 || t is GenericParameter) return false;
+            var gi = t as GenericInstanceType;
+            if (gi != null) return Bad(gi.ElementType, badTypes, depth + 1) || gi.GenericArguments.Any(x => Bad(x, badTypes, depth + 1));
+            var fp = t as FunctionPointerType;
+            if (fp != null) return Bad(fp.ReturnType, badTypes, depth + 1) || fp.Parameters.Any(x => Bad(x.ParameterType, badTypes, depth + 1));
+            var spec = t as TypeSpecification;
+            if (spec != null) return Bad(spec.ElementType, badTypes, depth + 1);
+            return badTypes.Contains(t.FullName);
+        }
+        // A member reference .NET 10 can't bind: missing itself (badMembers: MemberRefs), on a missing type, or a generic
+        // method instantiated with one.
+        static bool BadMember(MemberReference m, HashSet<string> badTypes, HashSet<string> badMembers)
+        {
+            var gm = m as GenericInstanceMethod;
+            if (gm != null) return BadMember(gm.ElementMethod, badTypes, badMembers) || gm.GenericArguments.Any(x => Bad(x, badTypes));
+            return badMembers.Contains(m.FullName) || Bad(m.DeclaringType, badTypes);
+        }
+        // A compiler-made async or iterator method's body (MoveNext of its state machine class).
+        static bool StateMachine(MethodDefinition m)
+        {
+            if (m.Name != "MoveNext" || m.HasParameters) return false;
+            var t = m.DeclaringType;
+            return t.Name.StartsWith("<", StringComparison.Ordinal) && t.Interfaces.Any(i => i.InterfaceType.FullName == "System.Runtime.CompilerServices.IAsyncStateMachine"
+                || i.InterfaceType.FullName == "System.Collections.IEnumerator");
         }
 
         // The DLL rewritten (see the top), or null: nothing to change (it loads from its file as it is).
@@ -118,63 +153,90 @@ namespace UnderRailWorks.Internal
                 if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0) return null;
                 if (x86) { module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit); module.Architecture = TargetArchitecture.I386; }
 
-                MethodReference patch = null, patchAll = null, entryPoint = null, skipped = null;
+                MethodReference patch = null, patchAll = null, entryPoint = null, skipped = null, cantRun = null;
                 Func<string, MethodReference> helper = n => module.ImportReference(typeof(ModCompatCalls).GetMethod(n));
-                int calls = 0; var stubbed = new List<string>();
+                int calls = 0; var stubbed = new List<string>(); var broken = new List<string>();
                 foreach (var type in module.GetTypes())
-                    foreach (var method in type.Methods.Where(m => m.HasBody))
+                {
+                    // A class whose own shape names a missing type (a field's type, its base class, an interface) can't
+                    // load at all: nothing to stub, the mod is told it probably won't work.
+                    try
                     {
-                        var il = method.Body.Instructions;
-                        bool bad = method.Body.Variables.Any(v => badTypes.Contains(v.VariableType.FullName));
-                        foreach (var ins in il)
-                        {
-                            var mr = ins.Operand as MethodReference;
-                            if (mr != null)
-                            {
-                                var x = HarmonyX(mr);
-                                if (x != null) { ins.OpCode = OpCodes.Call; ins.Operand = x == "HarmonyPatch" ? (patch = patch ?? helper(x)) : (patchAll = patchAll ?? helper(x)); calls++; continue; }
-                                if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
-                                if (badMembers.Contains(mr.FullName)) bad = true;
-                            }
-                            var fr = ins.Operand as FieldReference;
-                            if (fr != null && badMembers.Contains(fr.FullName)) bad = true;
-                            var tr = ins.Operand as TypeReference;
-                            if (tr != null && badTypes.Contains(tr.FullName)) bad = true;
-                        }
-                        if (!bad) continue;
-                        // Not compilable on .NET 10: a log line and a default return instead.
-                        string name = type.FullName + "." + method.Name;
-                        stubbed.Add(name);
-                        var body = method.Body;
-                        body.Instructions.Clear(); body.ExceptionHandlers.Clear(); body.Variables.Clear();
-                        var p = body.GetILProcessor();
-                        p.Emit(OpCodes.Ldstr, mod.Id + ": " + name);
-                        p.Emit(OpCodes.Call, skipped = skipped ?? helper("Skipped"));
-                        foreach (var par in method.Parameters.Where(x => x.IsOut))
-                        {
-                            p.Emit(OpCodes.Ldarg, par);
-                            p.Emit(OpCodes.Initobj, ((ByReferenceType)par.ParameterType).ElementType);
-                        }
-                        var ret = method.ReturnType;
-                        if (ret.FullName != "System.Void")
-                        {
-                            if (ret.IsValueType || ret.IsGenericParameter)
-                            {
-                                var v = new VariableDefinition(ret); body.Variables.Add(v); body.InitLocals = true;
-                                p.Emit(OpCodes.Ldloca, v); p.Emit(OpCodes.Initobj, ret); p.Emit(OpCodes.Ldloc, v);
-                            }
-                            else p.Emit(OpCodes.Ldnull);
-                        }
-                        p.Emit(OpCodes.Ret);
+                        if (badTypes.Count > 0 && (Bad(type.BaseType, badTypes) || type.Interfaces.Any(i => Bad(i.InterfaceType, badTypes)) || type.Fields.Any(f => Bad(f.FieldType, badTypes))))
+                            broken.Add(type.FullName + " (the class can't load)");
                     }
+                    catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": " + type.FullName + " couldn't be checked: " + ex.Message); }
+                    foreach (var method in type.Methods.Where(m => m.HasBody))
+                        try
+                        {
+                            var body = method.Body;
+                            bool sig = Bad(method.ReturnType, badTypes) || method.Parameters.Any(x => Bad(x.ParameterType, badTypes));
+                            bool bad = sig || body.Variables.Any(v => Bad(v.VariableType, badTypes)) || body.ExceptionHandlers.Any(h => Bad(h.CatchType, badTypes));
+                            foreach (var ins in body.Instructions)
+                            {
+                                var mr = ins.Operand as MethodReference;
+                                bool isCall = ins.OpCode.Code == Code.Call || ins.OpCode.Code == Code.Callvirt;
+                                if (mr != null && isCall)
+                                {
+                                    var x = HarmonyX(mr);
+                                    if (x != null) { ins.OpCode = OpCodes.Call; ins.Operand = x == "HarmonyPatch" ? (patch = patch ?? helper(x)) : (patchAll = patchAll ?? helper(x)); calls++; continue; }
+                                    if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
+                                }
+                                var member = ins.Operand as MemberReference;
+                                if (member is MethodReference || member is FieldReference) { if (BadMember(member, badTypes, badMembers)) bad = true; }
+                                else if (member is TypeReference && Bad((TypeReference)member, badTypes)) bad = true;
+                            }
+                            if (!bad) continue;
+                            string name = type.FullName + "." + method.Name;
+                            body.Instructions.Clear(); body.ExceptionHandlers.Clear(); body.Variables.Clear();
+                            var p = body.GetILProcessor();
+                            p.Emit(OpCodes.Ldstr, mod.Id + ": " + name);
+                            // A constructor (the object or the class would be left half set up), an async or iterator method
+                            // (an await that never ends, an empty sequence) or a method whose own signature is missing can't
+                            // be skipped quietly: it throws, and the mod is told it probably won't work.
+                            if (method.IsConstructor || StateMachine(method) || sig)
+                            {
+                                broken.Add(name + (method.IsConstructor ? (method.IsStatic ? " (the class's set-up)" : " (a constructor)") : sig ? "" : " (an async or iterator method)"));
+                                p.Emit(OpCodes.Call, cantRun = cantRun ?? helper("CantRun"));
+                                p.Emit(OpCodes.Throw);
+                                continue;
+                            }
+                            // Else: a log line and a default return, so the rest of the mod runs.
+                            stubbed.Add(name);
+                            p.Emit(OpCodes.Call, skipped = skipped ?? helper("Skipped"));
+                            foreach (var par in method.Parameters.Where(x => x.IsOut))
+                            {
+                                var byRef = par.ParameterType as ByReferenceType;
+                                if (byRef == null) continue;     // [Out] without by-ref (an [Out] byte[]): nothing to set
+                                p.Emit(OpCodes.Ldarg, par);
+                                p.Emit(OpCodes.Initobj, byRef.ElementType);
+                            }
+                            var ret = method.ReturnType;
+                            if (ret.FullName != "System.Void")
+                            {
+                                if (ret.IsValueType || ret.IsGenericParameter)
+                                {
+                                    var v = new VariableDefinition(ret); body.Variables.Add(v); body.InitLocals = true;
+                                    p.Emit(OpCodes.Ldloca, v); p.Emit(OpCodes.Initobj, ret); p.Emit(OpCodes.Ldloc, v);
+                                }
+                                else p.Emit(OpCodes.Ldnull);
+                            }
+                            p.Emit(OpCodes.Ret);
+                        }
+                        catch (Exception ex) { Log.Warn("mods: " + mod.Id + ": " + type.FullName + "." + method.Name + " couldn't be checked for .NET Framework-only code (" + ex.Message + "): kept as it is"); }
+                }
                 lock (mod.LeftOut) foreach (var n in stubbed) if (!mod.LeftOut.Contains(n)) mod.LeftOut.Add(n);
-                if (calls == 0 && stubbed.Count == 0 && !x86) return null;
+                lock (mod.CantRun) foreach (var n in broken) if (!mod.CantRun.Contains(n)) mod.CantRun.Add(n);
+                if (calls == 0 && stubbed.Count == 0 && !x86 && broken.Count(b => !b.EndsWith("(the class can't load)")) == 0) return null;
                 using (var ms = new MemoryStream())
                 {
                     module.Write(ms);
-                    Log.Write("mods: " + mod.Id + ": " + Path.GetFileName(dll) + " adapted for Works in " + (int)watch.ElapsedMilliseconds + " ms ("
-                        + (calls > 0 ? calls + " HarmonyX / launcher call" + (calls > 1 ? "s" : "") : "") + (calls > 0 && stubbed.Count > 0 ? "; " : "")
-                        + (stubbed.Count > 0 ? "left out, .NET Framework only: " + string.Join(", ", stubbed.ToArray()) : "") + (x86 ? (calls > 0 || stubbed.Count > 0 ? "; " : "") + "32-bit only flag cleared" : "") + ")");
+                    var said = new List<string>();
+                    if (calls > 0) said.Add(calls + " HarmonyX / launcher call" + (calls > 1 ? "s" : ""));
+                    if (stubbed.Count > 0) said.Add("left out, .NET Framework only: " + string.Join(", ", stubbed.ToArray()));
+                    if (broken.Count > 0) said.Add("can't run on .NET 10 (the mod probably won't work): " + string.Join(", ", broken.ToArray()));
+                    if (x86) said.Add("32-bit only flag cleared");
+                    Log.Write("mods: " + mod.Id + ": " + Path.GetFileName(dll) + " adapted for Works in " + (int)watch.ElapsedMilliseconds + " ms (" + string.Join("; ", said.ToArray()) + ")");
                     return ms.ToArray();
                 }
             }

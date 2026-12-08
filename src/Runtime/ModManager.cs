@@ -229,6 +229,9 @@ static class ModManager
                 List<string> leftOut; lock (m.LeftOut) leftOut = m.LeftOut.ToList();
                 if (leftOut.Count > 0) add("Partly supported: left out " + string.Join(", ", leftOut.Take(4).ToArray()) + (leftOut.Count > 4 ? " and " + (leftOut.Count - 4) + " more" : "")
                     + " (.NET Framework only, not in .NET 10). If something in the mod doesn't work, this may be why.", Bad);
+                List<string> cantRun; lock (m.CantRun) cantRun = m.CantRun.ToList();
+                if (cantRun.Count > 0) add("Probably won't work: " + string.Join(", ", cantRun.Take(3).ToArray()) + (cantRun.Count > 3 ? " and " + (cantRun.Count - 3) + " more" : "")
+                    + " use .NET Framework parts .NET 10 doesn't have and can't run (they fail when used).", Bad);
                 if (m.Failures > 0) add("Errors this session: " + m.Failures + " (last: " + m.LastFailure + "); see UnderRailWorks.log", Bad);
                 List<string> off; lock (m.SwitchedOff) off = m.SwitchedOff.ToList();
                 foreach (var s in off) add("Switched off: " + s + ". The rest of the mod still runs; restart the game to try again.", Bad);

@@ -182,6 +182,9 @@ public sealed class ModInfo
     internal readonly List<string> ContentWarnings = new List<string>();
     // Methods ModCompat left out (they use .NET Framework parts .NET 10 doesn't have), shown on the Mods screen.
     internal readonly List<string> LeftOut = new List<string>();
+    // What ModCompat had to leave out that can't run at all (a constructor, an async or iterator method, a class that
+    // can't load: "Type.Method (why)"): the Mods screen says the mod probably won't work.
+    internal readonly List<string> CantRun = new List<string>();
 
     // A .NET assembly, not a native library (a mod may ship one for its own DllImports; checked by its metadata).
     internal static bool IsManaged(string dll)
