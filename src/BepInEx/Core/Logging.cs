@@ -39,9 +39,10 @@ namespace BepInEx.Logging
 
         public void Log(LogLevel level, object data)
         {
-            Logger.Write(level, SourceName, data);
+            var args = new LogEventArgs(data, level, this);
+            Logger.Write(level, SourceName, data, this, args);
             var e = LogEvent;
-            if (e != null) try { e(this, new LogEventArgs(data, level, this)); } catch { }
+            if (e != null) try { e(this, args); } catch { }
         }
         public void Log(LogLevel level, BepInEx.Core.Logging.Interpolation.BepInExLogInterpolatedStringHandler logHandler) { if (logHandler.Enabled) Log(level, logHandler.ToString()); }
         public void LogFatal(object data) { Log(LogLevel.Fatal, data); }
@@ -83,12 +84,15 @@ namespace BepInEx.Logging
             return UnderRailWorks.LogLevel.Debug;
         }
         internal static bool Enabled(LogLevel level) { return UnderRailWorks.WorksLog.IsWritten(Works(level)); }
-        internal static void Write(LogLevel level, string source, object data)
+        // To Works' log (at its level), and to every listener whose filter takes the level, as BepInEx passes them: the
+        // source as sender and in the event's Source (null for the stand-in's own lines, which have no source).
+        internal static void Write(LogLevel level, string source, object data, ILogSource from = null, LogEventArgs args = null)
         {
-            if (!Enabled(level)) return;
-            UnderRailWorks.WorksLog.Write(Works(level), "bepinex: " + source, data == null ? "null" : data.ToString());
+            if (Enabled(level)) UnderRailWorks.WorksLog.Write(Works(level), "bepinex: " + source, data == null ? "null" : data.ToString());
             ILogListener[] ls; lock (listeners) ls = listeners.ToArray();
-            foreach (var l in ls) try { if ((l.LogLevelFilter & level) != 0) l.LogEvent(null, new LogEventArgs(data, level, null)); } catch { }
+            if (ls.Length == 0) return;
+            args = args ?? new LogEventArgs(data, level, from);
+            foreach (var l in ls) try { if ((l.LogLevelFilter & level) != 0) l.LogEvent(from, args); } catch { }
         }
     }
 }

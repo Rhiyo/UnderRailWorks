@@ -288,8 +288,8 @@ namespace BepInEx.Configuration
         internal void OnSettingChanged(object sender, ConfigEntryBase changedEntry)
         {
             if (changedEntry == null) throw new ArgumentNullException("changedEntry");
-            if (disableSaving) return;
-            if (SaveOnConfigSet) Save();
+            // (Reload and a saved value bound: SettingChanged as in BepInEx, but no Save of a file being read.)
+            if (SaveOnConfigSet && !disableSaving) Save();
             var h = SettingChanged;
             if (h == null) return;
             var args = new SettingChangedEventArgs(changedEntry);
