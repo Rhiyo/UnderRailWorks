@@ -24,7 +24,12 @@ namespace UnderRailWorks
 public sealed class Keybind
 { internal Keybind() { }
     internal Hotkey Slot;
-    internal string Mod, ModName, Id;
+    internal string ModName;
+    internal bool Active = true;     // false: its mod was switched off or reloaded (the slot stays for when it comes back)
+    // The id of the mod that added it.
+    public string Mod { get; internal set; }
+    // Its id within the mod (Keybinds.Add's id).
+    public string Id { get; internal set; }
     // What the Controls tab shows after the mod's name (Keybinds.Add's label).
     public string Label { get; internal set; }
     // The key the mod asked for (Keys.None: unbound by default).
@@ -35,15 +40,11 @@ public sealed class Keybind
     // True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the
     // game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there
     // mustn't run a mod's action).
-    public bool Pressed { get { return Keybinds.Replaying == this || (Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key)); } }
+    public bool Pressed { get { return Keybinds.Replaying == this || (Active && Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key)); } }
     static bool OptionsOpen { get { var o = UiHooks.CurrentOptions; return o != null && o.Parent != null; } }
-    // The id of the mod that added it.
-    public string ModId { get { return Mod; } }
-    // Its id within the mod (Keybinds.Add's id).
-    public string KeyId { get { return Id; } }
     // True while the key is held. Not while typing in a text box; unlike Pressed, also while the Options window is
     // open.
-    public bool Down { get { return Key != Keys.None && !Input.Typing && Input.Down(Key); } }
+    public bool Down { get { return Active && Key != Keys.None && !Input.Typing && Input.Down(Key); } }
     internal string SettingKey { get { return "key." + Id; } }
 
     // Binds the action to key (Keys.None: unbound) and saves it in the mod's settings file (key.<id>), as rebinding it
@@ -85,7 +86,7 @@ public static class Keybinds
     {
         pressed.Clear();
         if (!Simulation.KeyNeedsTheRealGame.Any || !Simulation.IsMirror || Input.Typing) return;
-        foreach (var k in all) if (k.Key != Keys.None && Input.Pressed(k.Key)) pressed.Add(k);
+        foreach (var k in all) if (k.Active && k.Key != Keys.None && Input.Pressed(k.Key)) pressed.Add(k);
         if (pressed.Count > 0) Simulation.RefusedBy.Clear();
     }
     // After the mods' Update handlers.
@@ -100,7 +101,7 @@ public static class Keybinds
     // a key another player pressed on their machine, done here (the real game). False when the mod has no such key.
     public static bool Replay(string modId, string keyId, Character who)
     {
-        var k = all.FirstOrDefault(x => string.Equals(x.Mod, modId, StringComparison.OrdinalIgnoreCase) && x.Id == keyId);
+        var k = all.FirstOrDefault(x => x.Active && string.Equals(x.Mod, modId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Id, keyId, StringComparison.OrdinalIgnoreCase));
         if (k == null) return false;
         Replaying = k;
         try { Party.As(who, () => GameEvents.Update.RunFor(modId, h => h(new GameUpdate { Seconds = 0 }))); }
@@ -108,9 +109,11 @@ public static class Keybinds
         return true;
     }
 
-    // Registers an action (call from Load). id: unique within the mod; label: what the Controls tab shows after the mod's
-    // name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's
-    // settings file (key.<id>).
+    // Registers an action (call from Load). id: unique within the mod (any case), letters, digits, '_', '-' and '.'
+    // between them (ArgumentException otherwise; ArgumentNullException without a mod); label: what the Controls tab
+    // shows after the mod's name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept
+    // in the mod's settings file (key.<id>). The action leaves the Controls tab when the mod is switched off or
+    // reloaded, and comes back with its key when the mod adds it again.
     public static Keybind Add(WorksMod mod, string id, string label) { return Add(mod, id, label, Keys.None); }     // unbound by default
     // Registers an action with a default key (as the Add above). The default starts unbound when another mod's key
     // already has it, or, once the game's keys are loaded, when it is one of the game's own; a key the player chose is
@@ -118,13 +121,16 @@ public static class Keybinds
     // (Not an optional parameter: an enum default value makes the build's retargeting resolve XNA itself.)
     public static Keybind Add(WorksMod mod, string id, string label, Keys defaultKey)
     {
-        var existing = all.FirstOrDefault(k => k.Mod == mod.Id && k.Id == id);
-        if (existing != null) { existing.Label = label; existing.DefaultKey = defaultKey; return existing; }     // a reloaded mod: same slot, its new texts
+        if (mod == null) throw new ArgumentNullException("mod");
+        if (id == null) throw new ArgumentNullException("id");
+        foreach (var part in id.Split('.')) ModIds.CheckContentId("keybind", part);
+        var existing = all.FirstOrDefault(k => string.Equals(k.Mod, mod.Id, StringComparison.OrdinalIgnoreCase) && string.Equals(k.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (existing != null) { existing.Label = label; existing.DefaultKey = defaultKey; existing.Active = true; return existing; }     // a reloaded mod: same slot, its new texts
         var k2 = new Keybind { Slot = (Hotkey)(First + all.Count), Mod = mod.Id, ModName = mod.Info.Name, Id = id, Label = label, DefaultKey = defaultKey };
         Keys key;
         var saved = mod.Settings.Get(k2.SettingKey);
         k2.Key = saved != null && Enum.TryParse(saved, true, out key) ? key : defaultKey;
-        var clash = all.FirstOrDefault(k => k.Key != Keys.None && k.Key == k2.Key);
+        var clash = all.FirstOrDefault(k => k.Active && k.Key != Keys.None && k.Key == k2.Key);
         if (clash != null && saved == null)
         {
             // Two mods' defaults: the first keeps it, this one starts unbound (one key, one action).
@@ -184,7 +190,7 @@ public static class Keybinds
     internal static string ClashOf(Keybind k, Keys key)
     {
         if (key == Keys.None) return null;
-        var other = all.FirstOrDefault(x => x != k && x.Key == key);
+        var other = all.FirstOrDefault(x => x != k && x.Active && x.Key == key);
         if (other != null) return other.ModName + " (" + other.Label + ")";
         var game = ces.a();
         var table = game == null || game.aq1() == null || game.aq1().e() == null ? null : game.aq1().e().c();
@@ -195,7 +201,7 @@ public static class Keybinds
 
     // A mod's keys, in the order added (for its settings page); empty when it has none.
     public static IList<Keybind> Of(WorksMod mod) { return OfId(mod == null ? null : mod.Id); }
-    internal static IList<Keybind> OfId(string modId) { return all.Where(k => string.Equals(k.Mod, modId, StringComparison.OrdinalIgnoreCase)).ToList(); }
+    internal static IList<Keybind> OfId(string modId) { return all.Where(k => k.Active && string.Equals(k.Mod, modId, StringComparison.OrdinalIgnoreCase)).ToList(); }
 
     // The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory").
     // Keys.None: no such action, or unbound.
@@ -206,6 +212,10 @@ public static class Keybinds
     }
     // A key's name for showing: "(none)" for Keys.None, else the Keys name ("F7", "OemTilde").
     public static string Name(Keys key) { return key == Keys.None ? "(none)" : key.ToString(); }
+
+    // A mod switched off or reloaded: its actions leave the Controls tab and stop acting (their slots stay: Add brings
+    // them back with the player's key).
+    internal static void Forget(string mod) { foreach (var k in all) if (string.Equals(k.Mod, mod, StringComparison.OrdinalIgnoreCase)) k.Active = false; }
 
     static Keybind Find(Hotkey h) { int i = (int)h - First; return i >= 0 && i < all.Count ? all[i] : null; }
 
@@ -226,7 +236,7 @@ public static class Keybinds
     { try {
         var list = ListField.GetValue(__instance) as List<Hotkey>;
         if (list == null) return;
-        foreach (var k in all) if (!list.Contains(k.Slot)) list.Add(k.Slot);
+        foreach (var k in all) if (!k.Active) list.Remove(k.Slot); else if (!list.Contains(k.Slot)) list.Add(k.Slot);
     } catch (Exception ex_) { PatchGuard.Failed("Keybinds.AddRows", ex_); }
     }
 

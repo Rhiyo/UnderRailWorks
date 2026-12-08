@@ -160,6 +160,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `ModSettings.Set` writes a change of case (`"Fast"` to `"fast"`; it was dropped as no change), and the new
   `ModSettings.Remove(key)` takes a key out of the settings and the file. `ModSettings.Mod` and `Path` are read-only
   properties (were fields).
+- `Keybind.ModId` / `KeyId` are now `Keybind.Mod` / `Id`, as on every other mod-made thing. `Keybinds.Add` checks its
+  id (letters, digits, `_`, `-`, with `.` between parts; it becomes a key in the settings file) and compares mod and
+  id in any case. A switched-off or reloaded mod's actions leave Options -> Controls and stop acting and blocking
+  other mods' default keys; adding them again brings them back with the player's key.
 
 ### Removed
 

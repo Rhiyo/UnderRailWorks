@@ -1457,9 +1457,9 @@ A mod's key binding (Keybinds.Add): its key, label, and whether it is pressed or
 - `Keys DefaultKey { get; }` — The key the mod asked for (Keys.None: unbound by default).
 - `bool Down { get; }` — True while the key is held. Not while typing in a text box; unlike Pressed, also while the Options window is open.
 - `Keys Key { get; }` — The key bound now: the player's choice, else the default (Keys.None: unbound, also when the default was taken by another mod's key or one of the game's).
-- `string KeyId { get; }` — Its id within the mod (Keybinds.Add's id).
 - `string Label { get; }` — What the Controls tab shows after the mod's name (Keybinds.Add's label).
-- `string ModId { get; }` — The id of the mod that added it.
+- `string Mod { get; }` — The id of the mod that added it.
+- `string Id { get; }` — Its id within the mod (Keybinds.Add's id).
 - `bool Pressed { get; }` — True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there mustn't run a mod's action).
 - `bool Rebind(Keys key)` — Binds the action to key (Keys.None: unbound) and saves it in the mod's settings file (key.<id>), as rebinding it in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another action already uses (any other mod action, the same mod's other actions included, or one of the game's own) is bound anyway (both act, as with a key the player chose: Keybinds.Add) and the clash is logged. Returns false then; true when no other action uses the key, or for Keys.None. The game's own keys can only be checked once its settings are loaded: before that (early in a mod's Load) only mods' actions count.
 
@@ -1477,7 +1477,7 @@ What Keybinds.Changed passes: the keybind, its key before and now, and where it 
 Key bindings for mods, in the game's Controls tab, and the keys of the game's own actions.
 
 - `static readonly Hook<Action<KeybindChange>> Changed` — After a mod's keybind got another key: the player rebound it in Options (Controls tab or SettingsPage.KeyField; run on Accept, once per keybind that changed) or a mod called Keybind.Rebind. The new key is already bound and saved in the mod's settings file. Not run when the key stays the same.
-- `static Keybind Add(WorksMod mod, string id, string label)` — Registers an action (call from Load). id: unique within the mod; label: what the Controls tab shows after the mod's name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's settings file (key.<id>).
+- `static Keybind Add(WorksMod mod, string id, string label)` — Registers an action (call from Load). id: unique within the mod (any case), letters, digits, '_', '-' and '.' between them (ArgumentException otherwise; ArgumentNullException without a mod); label: what the Controls tab shows after the mod's name ("Minimap: Show/hide"): keep it short, the column is narrow. The player's key is kept in the mod's settings file (key.<id>). The action leaves the Controls tab when the mod is switched off or reloaded, and comes back with its key when the mod adds it again.
 - `static Keybind Add(WorksMod mod, string id, string label, Keys defaultKey)` — Registers an action with a default key (as the Add above). The default starts unbound when another mod's key already has it, or, once the game's keys are loaded, when it is one of the game's own; a key the player chose is kept (both act). Adding the same id again returns the same Keybind with the new label and default. (Not an optional parameter: an enum default value makes the build's retargeting resolve XNA itself.)
 - `static Keys GameKey(string action)` — The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory"). Keys.None: no such action, or unbound.
 - `static string Name(Keys key)` — A key's name for showing: "(none)" for Keys.None, else the Keys name ("F7", "OemTilde").
@@ -1488,7 +1488,7 @@ Key bindings for mods, in the game's Controls tab, and the keys of the game's ow
 
 A mod key pressed on a copy of another game (Simulation.KeyNeedsTheRealGame): which keybind.
 
-- `Keybind Keybind { get; }` — The mod's keybind pressed (Keybind.ModId, Keybind.KeyId; Keybinds.Replay in the real game).
+- `Keybind Keybind { get; }` — The mod's keybind pressed (Keybind.Mod, Keybind.Id; Keybinds.Replay in the real game).
 
 ## LabelAttribute  _(class, ModConfig.cs)_
 

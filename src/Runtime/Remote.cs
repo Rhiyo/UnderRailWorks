@@ -385,7 +385,7 @@ namespace UnderRailWorks
     public sealed class KeyPress
     {
         internal KeyPress() { }
-        // The mod's keybind pressed (Keybind.ModId, Keybind.KeyId; Keybinds.Replay in the real game).
+        // The mod's keybind pressed (Keybind.Mod, Keybind.Id; Keybinds.Replay in the real game).
         public Keybind Keybind { get; internal set; }
     }
 

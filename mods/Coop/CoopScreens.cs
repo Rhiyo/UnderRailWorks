@@ -42,8 +42,8 @@ public sealed partial class Coop : IPlayerScreens
         Simulation.KeyNeedsTheRealGame.Add(this, e =>
         {
             var k = e.Keybind;
-            if (host == null || host.Closed || !inWorld || k.ModId == Id) return;
-            host.Send("KEY", k.ModId, k.KeyId);
+            if (host == null || host.Closed || !inWorld || k.Mod == Id) return;
+            host.Send("KEY", k.Mod, k.Id);
         });
     }
 

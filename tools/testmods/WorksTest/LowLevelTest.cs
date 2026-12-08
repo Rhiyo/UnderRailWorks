@@ -21,8 +21,8 @@ public sealed partial class WorksTest
 {
     void LowLevelTest()
     {
-        Keybinds.Changed.Add(this, e => Log.Info("lowlevel: key changed " + e.Keybind.ModId + "/" + e.Keybind.KeyId + " " + e.OldKey + " -> " + e.Key + " (in options " + e.InOptions + "), now " + e.Keybind.Key));
-        Func<Keybind> Gift = () => Keybinds.Of(this).FirstOrDefault(k => k.KeyId == "gift");     // added later in Load
+        Keybinds.Changed.Add(this, e => Log.Info("lowlevel: key changed " + e.Keybind.Mod + "/" + e.Keybind.Id + " " + e.OldKey + " -> " + e.Key + " (in options " + e.InOptions + "), now " + e.Keybind.Key));
+        Func<Keybind> Gift = () => Keybinds.Of(this).FirstOrDefault(k => k.Id == "gift");     // added later in Load
         Commands.Add(this, "wt.rebind", "wt.rebind <key>: Keybind.Rebind on WorksTest's gift key; logs whether the key is its alone", a =>
         {
             Keys key; var gift = Gift();
