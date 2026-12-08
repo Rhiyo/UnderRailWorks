@@ -6,7 +6,7 @@
 //   Party.NeedTogether(this, PartyNeed.EnterZone, "cc_ph");   // everyone near the one leaving, to enter that zone
 //   Party.NeedTogether(this, PartyNeed.Talk, "dialogs\\core city\\jyles");   // ...to start that conversation
 //   Party.NeedTogether(this, PartyNeed.Use, lever.EntityId); // ...to use that object
-//   Exits.Disable(this, World.ZoneId, 9, 5);                 // that exit tile does nothing until Enable
+//   Exits.Disable(this, World.ZoneId, null, 9, 5);           // that exit tile (any area) does nothing until Enable
 // A fight doesn't end while a hostile combatant has detected any party member (the game checks only the player).
 // The rules are checked where the game does those things (a zone change a0l.a(c5x, c2w), the start of a conversation
 // dka.amu, an object's use bim.a, the walk to an exit ale.a(tile, trigger)), whoever starts them; refused with a
@@ -212,17 +212,40 @@ namespace UnderRailWorks
     // exit trigger has a condition); this is on top of that.
     public static class Exits
     {
-        static readonly Dictionary<string, string> off = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);     // "zone|x|y" -> mod
-        static string Key(string zone, int x, int y) { return (zone ?? "") + "|" + x + "|" + y; }
-        // Switches off the exit on tile x, y of a zone (zone id as World.ZoneId shows it): a walk to that tile is
+        static readonly Dictionary<string, string> off = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);     // "zone|area|x|y" -> mod ("" area: any)
+        static string Key(string zone, string area, int x, int y) { return (zone ?? "") + "|" + (area ?? "") + "|" + x + "|" + y; }
+        static bool SameTile(string key, string zone, int x, int y) { var p = key.Split('|'); return p.Length == 4 && string.Equals(p[0], zone ?? "", StringComparison.OrdinalIgnoreCase) && p[2] == x.ToString() && p[3] == y.ToString(); }
+        // Switches off the exit on tile x, y of a zone's area (zone id as World.ZoneId shows it, area as Area.Name; null:
+        // that tile in every area of the zone, a building's floors each have their own grid): a walk to that tile is
         // refused and the walker says "That way is closed.". One tile only: an exit of several tiles needs each. Kept
-        // until Enable or the mod is switched off; not saved.
-        public static void Disable(WorksMod mod, string zone, int x, int y) { lock (off) off[Key(zone, x, y)] = mod.Id; }
-        // Switches the exit on tile x, y back on (whichever mod switched it off).
-        public static void Enable(string zone, int x, int y) { lock (off) off.Remove(Key(zone, x, y)); }
-        // No mod has switched off the exit on that tile (true also where there is no exit; the game's own conditions
-        // aren't checked here: Area.Exits has those).
-        public static bool IsEnabled(string zone, int x, int y) { lock (off) return !off.ContainsKey(Key(zone, x, y)); }
+        // until Enable or the mod is switched off or reloaded; not saved. Throws ArgumentNullException without a mod.
+        public static void Disable(WorksMod mod, string zone, string area, int x, int y)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            lock (off) off[Key(zone, area, x, y)] = mod.Id;
+        }
+        // Switches the exit on tile x, y back on (whichever mod switched it off): the switch-off made for that area;
+        // area null: every switch-off of that tile in the zone, for any area or one.
+        public static void Enable(string zone, string area, int x, int y)
+        {
+            lock (off)
+            {
+                if (area != null) { off.Remove(Key(zone, area, x, y)); return; }
+                foreach (var k in off.Keys.Where(k => SameTile(k, zone, x, y)).ToList()) off.Remove(k);
+            }
+        }
+        // No mod has switched off the exit on that tile of the zone's area, nor that tile in every area (true also
+        // where there is no exit; the game's own conditions aren't checked here: Area.Exits has those). area null:
+        // no switch-off of that tile in any area.
+        public static bool IsEnabled(string zone, string area, int x, int y)
+        {
+            lock (off)
+            {
+                if (off.Count == 0) return true;
+                if (area != null) return !off.ContainsKey(Key(zone, null, x, y)) && !off.ContainsKey(Key(zone, area, x, y));
+                return !off.Keys.Any(k => SameTile(k, zone, x, y));
+            }
+        }
         internal static void Forget(string mod) { lock (off) foreach (var k in off.Where(kv => kv.Value == mod).Select(kv => kv.Key).ToList()) off.Remove(k); }
     }
 }
@@ -236,8 +259,9 @@ namespace UnderRailWorks.Internal
         {
             try
             {
-                if (__0 == null || Exits.IsEnabled(World.ZoneId, __0.Location.X, __0.Location.Y)) return true;
                 var who = __instance.a8() as c5x;
+                var area = who == null ? null : Character.Of(who).Area;
+                if (__0 == null || Exits.IsEnabled(World.ZoneId, area == null ? null : area.Name, __0.Location.X, __0.Location.Y)) return true;
                 if (who != null) Combat.Float(Character.Of(who), "That way is closed.", Color.Orange);
                 return false;
             }

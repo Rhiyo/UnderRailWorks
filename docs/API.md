@@ -926,9 +926,9 @@ An exit of an area: its tiles, and whether it leads to another zone or another a
 
 Zone exits (the tiles World.ExitTiles lists) switched off and on. An exit that's off refuses the walk to it (the player's click and Character.TakeExitAt alike). The game's own exits can also be closed by its map scripts (each exit trigger has a condition); this is on top of that.
 
-- `static void Disable(WorksMod mod, string zone, int x, int y)` — Switches off the exit on tile x, y of a zone (zone id as World.ZoneId shows it): a walk to that tile is refused and the walker says "That way is closed.". One tile only: an exit of several tiles needs each. Kept until Enable or the mod is switched off; not saved.
-- `static void Enable(string zone, int x, int y)` — Switches the exit on tile x, y back on (whichever mod switched it off).
-- `static bool IsEnabled(string zone, int x, int y)` — No mod has switched off the exit on that tile (true also where there is no exit; the game's own conditions aren't checked here: Area.Exits has those).
+- `static void Disable(WorksMod mod, string zone, string area, int x, int y)` — Switches off the exit on tile x, y of a zone's area (zone id as World.ZoneId shows it, area as Area.Name; null: that tile in every area of the zone, a building's floors each have their own grid): a walk to that tile is refused and the walker says "That way is closed.". One tile only: an exit of several tiles needs each. Kept until Enable or the mod is switched off or reloaded; not saved. Throws ArgumentNullException without a mod.
+- `static void Enable(string zone, string area, int x, int y)` — Switches the exit on tile x, y back on (whichever mod switched it off): the switch-off made for that area; area null: every switch-off of that tile in the zone, for any area or one.
+- `static bool IsEnabled(string zone, string area, int x, int y)` — No mod has switched off the exit on that tile of the zone's area, nor that tile in every area (true also where there is no exit; the game's own conditions aren't checked here: Area.Exits has those). area null: no switch-off of that tile in any area.
 
 ## ExpansionChange  _(class, Expansions.cs)_
 

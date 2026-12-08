@@ -224,6 +224,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   threw).
 - `Markers.Add(mod, id, zone, area, x, y, label, color)` takes the area after the zone, as `Triggers.Add` and
   `Zones.AddExit` do (it was last, after the colour); `null` is still any area of the zone.
+- `Exits.Disable(mod, zone, area, x, y)`, `Enable(zone, area, x, y)` and `IsEnabled(zone, area, x, y)` take the
+  area (`null`: that tile in every area of the zone): a zone's areas (a building's floors) each have their own tiles,
+  and switching off a ground-floor exit closed the basement's exit on the same tile too. The walk to an exit and
+  `Character.TakeExitAt` check the walker's area. `Disable` throws `ArgumentNullException` without a mod.
 - **Mods' dialogs, songs and sounds are named after the mod**: `Dialogs.Add`, `Music.Add` and `Sound.Add` (and a
   content pack's `dialogs` and `music` `"add"`) store them as `<mod id>/<name>`, the mod id lower-cased (a song's whole
   id lower-cased, as songs are), and return that name: use it with `Dialogs.Start`, `Dialogs.Override`,
