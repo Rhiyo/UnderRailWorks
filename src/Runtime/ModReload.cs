@@ -587,7 +587,19 @@ namespace UnderRailWorks.Internal
         // start as well (RestartPending) instead of loading without it. Null when it's loaded or waits for the next
         // start, else why not (it stays switched on, as after a start where it failed, so the Mods screen shows the
         // reason).
+        // Mods that require each other (a load order loop, refused at the start too) would recurse for ever: the mods
+        // being switched on in this call are kept, and meeting one again is the loop.
+        static readonly List<ModInfo> switchingOn = new List<ModInfo>();
         internal static string SwitchOn(ModInfo mod, List<ModInfo> alsoOn = null)
+        {
+            if (switchingOn.Contains(mod))
+                return "load order loop with " + string.Join(", ", switchingOn.SkipWhile(m => m != mod).Skip(1).Select(m => m.Name).ToArray()) + " (they require each other)";
+            switchingOn.Add(mod);
+            try { return SwitchOnOnce(mod, alsoOn); }
+            finally { switchingOn.Remove(mod); }
+        }
+
+        static string SwitchOnOnce(ModInfo mod, List<ModInfo> alsoOn)
         {
             if (Hud.Exists) return "mods are switched on and off from the main menu";
             if (mod.Loaded && mod.Enabled) return null;     // (Loaded and not Enabled: a NeedsRestart mod switched off for the next start)
