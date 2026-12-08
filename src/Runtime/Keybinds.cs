@@ -125,7 +125,21 @@ public static class Keybinds
         if (id == null) throw new ArgumentNullException("id");
         foreach (var part in id.Split('.')) ModIds.CheckContentId("keybind", part);
         var existing = all.FirstOrDefault(k => string.Equals(k.Mod, mod.Id, StringComparison.OrdinalIgnoreCase) && string.Equals(k.Id, id, StringComparison.OrdinalIgnoreCase));
-        if (existing != null) { existing.Label = label; existing.DefaultKey = defaultKey; existing.Active = true; return existing; }     // a reloaded mod: same slot, its new texts
+        if (existing != null)     // a reloaded mod: same slot, its new texts
+        {
+            existing.Label = label; existing.DefaultKey = defaultKey;
+            // Another mod may have taken its key while it was off: the same rule as a new keybind (a default yields, a
+            // key the player chose is kept and both are named).
+            var taken = all.FirstOrDefault(k => k != existing && k.Active && k.Key != Keys.None && k.Key == existing.Key);
+            if (taken != null && mod.Settings.Get(existing.SettingKey) == null)
+            {
+                Log.Write("keys: " + existing.ModName + " (" + existing.Label + ") wanted " + existing.Key + ", already " + taken.ModName + "'s (" + taken.Label + "): unbound, set one in Options -> Controls");
+                existing.Key = Keys.None;
+            }
+            else if (taken != null) Log.Write("keys: " + existing.ModName + " (" + existing.Label + ") and " + taken.ModName + " (" + taken.Label + ") both use " + existing.Key + ": change one in Options -> Controls");
+            existing.Active = true;
+            return existing;
+        }
         var k2 = new Keybind { Slot = (Hotkey)(First + all.Count), Mod = mod.Id, ModName = mod.Info.Name, Id = id, Label = label, DefaultKey = defaultKey };
         Keys key;
         var saved = mod.Settings.Get(k2.SettingKey);
