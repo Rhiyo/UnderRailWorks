@@ -55,7 +55,9 @@ outside the mod's folder (`../`, or an absolute path) is refused. A missing file
 
 ### JSON rules
 
-- Plain JSON: no comments, no trailing commas.
+- Plain JSON (RFC 8259), read strictly: no comments, no trailing commas, no line breaks inside a string (write
+  `\n`), no `+1`, `.5` or `01`. A UTF-8 byte order mark at the start is fine. An error names the line and column.
+  mod.json follows the same rules.
 - Keys are read ignoring case (`"oddityXp"` and `"oddityxp"` are the same key). If a key appears twice in one
   object, the last one wins.
 - Backslashes in game paths are doubled: `"weapons\\boningknife"`.
