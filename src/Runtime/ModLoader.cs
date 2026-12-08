@@ -432,7 +432,10 @@ public static class ModLoader
         var mods = new List<string>();
         Strays.Clear();
         Func<string, string, bool> has = (dir, pattern) => { try { return Directory.GetFiles(dir, pattern).Length > 0; } catch { return false; } };
-        Func<string, bool> isMod = dir => has(dir, "mod.json") || has(dir, "mod.json.old") || has(dir, "*.dll") || has(dir, "*.dll.old") || has(dir, "*.exe");
+        Func<string, string, bool> below = (dir, pattern) => { try { return Directory.GetFiles(dir, pattern, SearchOption.AllDirectories).Length > 0; } catch { return false; } };
+        // (Also: DLLs only in subfolders and no mod.json anywhere: a BepInEx plugin package, plugins\X.dll; ReadAll reads it.)
+        Func<string, bool> isMod = dir => has(dir, "mod.json") || has(dir, "mod.json.old") || has(dir, "*.dll") || has(dir, "*.dll.old") || has(dir, "*.exe")
+            || (below(dir, "*.dll") && !below(dir, "mod.json") && !below(dir, "mod.json.old"));
         Action<string, string> stray = (path, why) => { var n = Path.GetFileName(path); Strays.Add(new ModInfo { Id = n, Name = n, Folder = path, Error = why, Stray = true }); Log.Write("mods: " + n + " in " + ModsFolder + " isn't a mod: " + why); };
         foreach (var dir in Directory.GetDirectories(ModsFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
         {

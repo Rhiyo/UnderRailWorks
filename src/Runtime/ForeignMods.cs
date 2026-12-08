@@ -60,18 +60,31 @@ namespace UnderRailWorks.Internal
                 string[] dlls; try { dlls = Directory.GetFiles(plugins, "*.dll", SearchOption.AllDirectories); } catch (Exception ex) { Log.Warn("mods: " + plugins + ": " + ex.Message); dlls = new string[0]; }
                 foreach (var dll in dlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
             }
-            string[] exes; try { exes = Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, "*.exe"); } catch { exes = new string[0]; }
+            // Under a mod manager (--mods-path) the profile is the whole mod set: the game folder's launchers and BepInEx
+            // plugins aren't run (the profile's BepInEx\plugins is, above).
+            var game = AppDomain.CurrentDomain.BaseDirectory;
+            if (ModLoader.Managed)
+            {
+                var own = Path.Combine(game, "BepInEx", "plugins");
+                int n = 0;
+                try { if (Directory.Exists(own) && !Path.GetFullPath(own).TrimEnd('\\', '/').Equals(Path.GetFullPath(plugins).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) n = Directory.GetFiles(own, "*.dll", SearchOption.AllDirectories).Length; } catch { }
+                if (n > 0) Log.Write("mods: " + own + " (" + n + " DLLs) and the game folder's launcher exes aren't used: a mod manager profile (--mods-path) has its own BepInEx\\plugins");
+                else Log.Write("mods: the game folder's launcher exes aren't used: a mod manager profile (--mods-path) holds its own mods");
+                return list;
+            }
+            string[] exes; try { exes = Directory.GetFiles(game, "*.exe"); } catch { exes = new string[0]; }
             foreach (var exe in exes.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
             return list;
         }
 
-        // A folder in Mods without a mod.json: its plugins and launchers (empty: none).
+        // A folder in Mods without a mod.json: its plugins, also in subfolders (as BepInEx\plugins is read; a mod manager's
+        // package often holds plugins\X.dll or BepInEx\plugins\X.dll), and its launchers (empty: none).
         internal static List<ModInfo> InFolder(string folder)
         {
             var list = new List<ModInfo>();
             try
             {
-                foreach (var dll in Directory.GetFiles(folder, "*.dll").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
+                foreach (var dll in Directory.GetFiles(folder, "*.dll", SearchOption.AllDirectories).OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
                 foreach (var exe in Directory.GetFiles(folder, "*.exe").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
             }
             catch (Exception ex) { Log.Warn("mods: " + folder + ": " + ex.Message); }
