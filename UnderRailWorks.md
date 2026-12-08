@@ -1846,7 +1846,7 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
   `Inventory.Put(item)` (an existing item into a bag).
 - **The player's orders:** `Simulation.PlayerOrdering` (tf.lj: every click order and the attack key; Kind Walk /
   Attack / Talk / Use / Ability / Travel, the tile, Target, TargetEntityId; Cancel).
-- **A world shown from elsewhere:** `Simulation.Frozen` (ix.a runs walking only: em1 / qy / bpr / dnf / bsz;
+- **A world shown from elsewhere:** `Simulation.Frozen` (held by mods: `SetFrozen`) (ix.a runs walking only: em1 / qy / bpr / dnf / bsz;
   crp.aho skipped), `Camera.Follow(character)` (dka.akx().ae0).
 - **Player-style characters:** `World.SpawnFromCharacterFile(path, x, y)` (a .char sheet, the body built as the
   player's by d6f.a(au2), then given a StandAloneProvider with its own sheet), `Character.ExportTo(path[, date])`
@@ -1881,7 +1881,7 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
 - **Sight:** `Character.CanSee(other)` (the game's field of view, walls and all: bm6.a(tile); wider than the sight range: an NPC's is at least 10 tiles), `Character.SightRange` (the sheet's: the player 13, a Commoner 10, a Rathound Alpha 8),
   `Character.HasNoticed(other)` (its AI's detected state, bm6.e; not sight: a starting fight tells the enemies about
   the player's whole side).
-- **A copy of another game:** `Simulation.IsMirror` makes Works' world-changing calls refuse (logged once each) and
+- **A copy of another game:** `Simulation.IsMirror` (held by mods: `SetMirror`; off on the main menu) makes Works' world-changing calls refuse (logged once each) and
   skips mod placements on zone load; `Simulation.Apply(...)` is the copy's own way through.
 - **Zones as data:** `Zones.Export(zoneId)` / `Import(bytes)` / `ZoneOf` (the three stored blobs, lmaps\<zone>_L1.uzl,
   .uzdm, .ap, from bmg's ccc; the current zone stored first with d6f.arr(false)), `Variables.Snapshot()` /
@@ -1901,7 +1901,7 @@ All game-side; the networking stays in the Co-op mod (docs/Multiplayer.md). Each
 - **The acting player:** `Party.Acting`, `Party.As(character, action)`: while a party member acts, `World.Player` is
   that member for mods' handlers (object use, container opening, item taking, items into their bag, their XP). So
   mods written for one player act for whoever did it in co-op.
-- **Player screens:** `PlayerScreens.Provider` (`IPlayerScreens`: Popup, Message), set by a multiplayer mod. Ui.Ask,
+- **Player screens:** `PlayerScreens.Provider` (`IPlayerScreens`: Popup, Message), set by a multiplayer mod (`SetProvider`, owned: gone with the mod). Ui.Ask,
   AskNumber, Confirm, Choose and Notify.Log go to the acting player's screen when that's another player's; the answer
   runs the callback here as that player. Single player: unchanged. A mod can aim one at a player with
   `Party.As(player, () => Ui.Confirm(...))`.

@@ -131,12 +131,12 @@ namespace UnderRailWorks
             // Tests: finish a new game's character creation without the point checks (a character made for co-op, etc.).
             // Tests: a new game from the main menu without the Rules screen (default rules): creation opens; works.accept starts it.
             // Tests: Party's switches by name (to find which one a behaviour comes from).
-            Add("UnderRailWorks", "works.partyrule", "works.partyrule <name> <on|off>: (tests) set one of Party's bool switches (TriggersCountMembers, Safeguards...)", a =>
+            Add("UnderRailWorks", "works.partyrule", "works.partyrule <name> <on|off>: (tests) hold one of the party rules on for Works, or let Works' hold go (Party.SetRule: TriggersCountMembers, Safeguards...)", a =>
             {
-                var p = a.Length < 2 ? null : typeof(Party).GetProperty(a[0], System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
-                if (p == null || p.PropertyType != typeof(bool)) return "works.partyrule <" + string.Join("|", typeof(Party).GetProperties(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public).Where(x => x.PropertyType == typeof(bool) && x.CanWrite).Select(x => x.Name).ToArray()) + "> <on|off>";
-                p.SetValue(null, a[1] == "on", null);
-                return a[0] + " " + (a[1] == "on" ? "on" : "off");
+                PartyRule rule;
+                if (a.Length < 2 || !Enum.TryParse(a[0], true, out rule) || !Enum.IsDefined(typeof(PartyRule), rule)) return "works.partyrule <" + string.Join("|", Enum.GetNames(typeof(PartyRule))) + "> <on|off>";
+                Party.HoldRule("UnderRailWorks", rule, a[1] == "on");
+                return rule + " " + (a[1] == "on" ? "on" : "off");
             });
             // Diagnostics: the world view (where it's drawn, its size, the camera's centre and zoom).
             Add("UnderRailWorks", "works.view", "works.view: the world view's place and size on screen, the camera's centre and zoom", a =>

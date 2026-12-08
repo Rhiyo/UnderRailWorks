@@ -880,6 +880,7 @@ static class UiHooks
     { try {
         if (UnderRailWorks.Hud.Exists) { UnderRailWorks.Hud.Gone(); if (UnderRailWorks.Hud.Destroyed.Any) { var g = new HudGone(); UnderRailWorks.Hud.Destroyed.Run(h => h(g)); } }     // back to the main menu: no HUD
         UiWindows.HudGone();     // a main menu built anew (after Options): windows on the old one are gone with it
+        ModSwitches.MainMenu();     // no game to be a copy of, or frozen
         UnderRailWorks.MainMenu.Built((a8k)__instance);
         try { UnderRailWorks.MainMenu.ShowVersion((a8k)__instance); } catch (Exception ex) { Log.Warn("main menu: Works' version: " + ex.Message); }
         try { ContentPacks.CheckReferences(); } catch (Exception ex) { Log.Warn("content: checking references: " + ex.Message); }     // once, when the game's item data is there

@@ -55,7 +55,7 @@ namespace UnderRailWorks.Internal
         internal static readonly MethodInfo End = typeof(dka).GetMethod("y", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
 
         internal static bool FrozeForEnd;
-        internal static void NewWorld() { if (FrozeForEnd) { FrozeForEnd = false; Simulation.Frozen = false; } }
+        internal static void NewWorld() { if (FrozeForEnd) { FrozeForEnd = false; Simulation.FrozenHold.Set("UnderRailWorks", false); } }
         [ThreadStatic] static Character lastDied;     // GameOverAttempt.Character: the game-ending death comes first
         // The blow's attacker is recorded by value (ap9: name, faction, Uid): found again by Uid among the zone's characters.
         internal static Character KillerOf(cwt blow)

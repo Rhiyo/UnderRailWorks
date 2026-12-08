@@ -32,6 +32,9 @@ namespace UnderRailWorks
         public Character Old { get; internal set; }
     }
 
+    // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
+    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4 }
+
     // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
     public static class Party
     {
@@ -81,7 +84,7 @@ namespace UnderRailWorks
         // around). For that moment the member counts as the player (its IsPlayer flag and player aspect set, then put
         // back); what the trigger then does to "the player" itself (a dialog job, a cutscene) is the player's. NPCs' own
         // reactions to the player (walking up to talk, guards, attacking on sight) still see only the player.
-        public static bool TriggersCountMembers { get; set; }
+        public static bool TriggersCountMembers { get { return RuleHolds[(int)PartyRule.TriggersCountMembers].On; } }
         // While a map trigger runs for a party member (TriggersCountMembers): that member (e.g. a conversation the
         // trigger starts was set off by them). Null otherwise.
         public static Character TriggeringCharacter { get; internal set; }
@@ -89,23 +92,36 @@ namespace UnderRailWorks
         // The game's faction-armour conditions (map data: "wearing CAU armor", "wearing Tchortist armor", "not wearing the
         // Gray Army uniform"; they read the player's gear) count the whole party: "wearing" if any member wears it, "not
         // wearing" only if none does. One disguised member is enough for the group (and members can split factions).
-        public static bool FactionArmorCountsAnyMember { get; set; }
+        public static bool FactionArmorCountsAnyMember { get { return !armorAlone && RuleHolds[(int)PartyRule.FactionArmorCountsAnyMember].On; } }
+        [ThreadStatic] internal static bool armorAlone;     // asking the game about the player alone (Party.cs: Alone)
 
         // NPCs' own reactions to the player (walking up to talk, guards warning trespassers, attacking on sight,
         // noticing a sneaking player, idle comments: the AI steps whose code asks for the player's sheet) also react to
         // the party's other members: such a step is asked again with the player's body taken to be the member's (the
         // sheet, so stats and gear, stays the player's), and its action then runs for the member it passed for. Random
         // steps that also look at the player are asked once per member, so they come up a little more often.
-        public static bool ReactionsCountMembers { get; set; }
+        public static bool ReactionsCountMembers { get { return RuleHolds[(int)PartyRule.ReactionsCountMembers].On; } }
 
         // Spotting and disarming traps work for the party's other members as for the player: a trap a member spots is
         // revealed (the game's reveal and "Trap detected!" are the player's), and disarming one gives them its XP. For
         // the scan or the disarm the member counts as the player (as for triggers).
-        public static bool TrapsCountMembers { get; set; }
+        public static bool TrapsCountMembers { get { return RuleHolds[(int)PartyRule.TrapsCountMembers].On; } }
         // Safeguards for members the game doesn't expect: scripts that remove every non-player character in a place
         // (the lift cutscenes kill whoever rides along) spare them, and a member's pickpocketing is refused (the game's
         // window for it opens for the player, with the player's bag).
-        public static bool Safeguards { get; set; }
+        public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
+
+        // Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's
+        // go when it is switched off or reloaded. The rules' properties above say what each does. Throws
+        // ArgumentNullException without a mod, ArgumentOutOfRangeException for a rule that isn't one.
+        public static void SetRule(WorksMod mod, PartyRule rule, bool on)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            if ((int)rule < 0 || (int)rule >= RuleHolds.Length) throw new ArgumentOutOfRangeException("rule");
+            HoldRule(mod.Id, rule, on);
+        }
+        internal static void HoldRule(string mod, PartyRule rule, bool on) { RuleHolds[(int)rule].Set(mod, on); }
+        static readonly ModHold[] RuleHolds = Enum.GetNames(typeof(PartyRule)).Select(n => new ModHold("Party." + n)).ToArray();
 
         // Makes c a party member for mod (a character someone else plays): in Members while alive and in the zone,
         // until Remove, a save loading or a new game, or the mod is switched off. Not saved.
@@ -308,8 +324,8 @@ namespace UnderRailWorks.Internal
             Func<dth, string> both = d =>
             {
                 bool party = d.jh(null);
-                bool was = Party.FactionArmorCountsAnyMember; Party.FactionArmorCountsAnyMember = false;
-                bool alone; try { alone = d.jh(null); } finally { Party.FactionArmorCountsAnyMember = was; }
+                bool was = Party.armorAlone; Party.armorAlone = true;
+                bool alone; try { alone = d.jh(null); } finally { Party.armorAlone = was; }
                 return party + " (player alone " + alone + ")";
             };
             var r = "armor: CAU " + both(new cb2()) + ", Tchortist " + both(new enj()) + ", not Gray Army " + both(new e7c()) + "; party rule " + (Party.FactionArmorCountsAnyMember ? "on" : "off");

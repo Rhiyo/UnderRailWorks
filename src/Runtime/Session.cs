@@ -239,7 +239,12 @@ namespace UnderRailWorks
 
         // False: character creation offers no Import (the button is hidden, and its dialog doesn't open). Co-op turns it
         // off while hosting or joined: only characters made in creation, nothing from another game or modded setup.
-        public static bool CreationImport = true;
+        // False while any mod turns it off (SetCreationImport).
+        public static bool CreationImport { get { return !NoImport.On; } }
+        // mod turns Import off (allowed: false) or lets it be again (true). Import is off while any mod has it off; a
+        // mod's goes when it is switched off or reloaded. Throws ArgumentNullException without a mod.
+        public static void SetCreationImport(WorksMod mod, bool allowed) { if (mod == null) throw new ArgumentNullException("mod"); NoImport.Set(mod.Id, !allowed); }
+        static readonly ModHold NoImport = new ModHold("Session.CreationImport off");
 
         // What a character file (.char) has that a game using only these expansions wouldn't: feats and skills of
         // another expansion (their DLC), a level above 25 or specializations without Expedition (the game's veteran
@@ -318,7 +323,7 @@ namespace UnderRailWorks
             // player downed by a burst). So the fight is ended here, as the game does it then (crp.ahr).
             var m = Combat.Manager;
             try { if (m != null && m.ahg()) m.ahr(); } catch (Exception ex) { Log.Warn("game over: ending the fight: " + ex.Message); }
-            Simulation.Frozen = true; DeathHooks.FrozeForEnd = true;
+            Simulation.FrozenHold.Set("UnderRailWorks", true); DeathHooks.FrozeForEnd = true;
             DeathHooks.End.Invoke(screen, null);
             return true;
         }

@@ -5,7 +5,7 @@
 //   SaveGames.SaveNow("coop-host");  SaveGames.Load("coop-host");
 //   var c = World.ByEntityId(id);  c.PlaceAt(new Vector3(12.5f, 30, 0), facing);
 //   Simulation.PlayerOrdering.Add(this, o => { if (o.Kind == PlayerOrderKind.Walk) { Send(o.X, o.Y); o.Cancel(); } });
-//   Camera.Follow(myCharacter);  Simulation.Frozen = true;
+//   Camera.Follow(myCharacter);  Simulation.SetFrozen(this, true);
 // The game's side (UnderRail 1.3.1.2):
 // - Saving: cnk.arg(folder) writes the save at once on the calling thread (the save workflow al1 queues the same call
 //   behind its "Saving..." overlay); cnk.arh() is the game's "may save now" (not in combat, not disabled by a script).
@@ -314,7 +314,8 @@ namespace UnderRailWorks
         // Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it.
         // The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
         public static string Location { get { return SaveLocation.Wanted; } }
-        // Sets Location: folder (a single folder name inside Saves) or null for the game's own. Throws
+        // Sets Location: folder (a single folder name inside Saves) or null for the game's own. The location belongs to
+        // the mod that set it: when that mod is switched off or reloaded, the game's own comes back. Throws
         // ArgumentNullException without a mod, ArgumentException for an empty name, one with path characters or only
         // dots, or the Saves folder's own name.
         public static void UseLocation(WorksMod mod, string folder)
@@ -322,7 +323,17 @@ namespace UnderRailWorks
             if (mod == null) throw new ArgumentNullException("mod");
             if (folder != null && (folder.Trim().Length == 0 || folder.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0 || folder.Trim('.').Length == 0 || string.Equals(folder, d5x.u, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException("a folder name (no slashes; not \"" + d5x.u + "\")", "folder");
+            if (folder != null && locationBy != null && !string.Equals(locationBy, mod.Id, StringComparison.OrdinalIgnoreCase))
+                Log.Write("saves: " + mod.Id + " moves the save location from " + locationBy + "'s");
+            locationBy = folder == null ? null : mod.Id;
             SaveLocation.Set(folder);
+        }
+        static string locationBy;
+        internal static void ForgetLocation(string mod)
+        {
+            if (locationBy == null || !string.Equals(locationBy, mod, StringComparison.OrdinalIgnoreCase)) return;
+            Log.Write("saves: " + mod + " is gone: the game's own save location again");
+            locationBy = null; SaveLocation.Set(null);
         }
         // The saves the Load Game window lists, newest first (folder names, as Load takes them); empty before the
         // game's services exist.
@@ -406,14 +417,23 @@ namespace UnderRailWorks
 
         // Nothing in the zone acts by itself (no AI, attacks, triggers, aspects, combat turns), while it is still drawn
         // and the UI works: for a world set from elsewhere (PlaceAt, Health). Walk orders still walk (MoveTo) and
-        // deaths still play out to the game's corpse.
-        public static bool Frozen { get; set; }
+        // deaths still play out to the game's corpse. On while any mod holds it (SetFrozen; Works itself for the game-over
+        // screen); off on the main menu.
+        public static bool Frozen { get { return FrozenHold.On; } }
+        // mod holds Frozen (on: true) or lets it go (false). Frozen is on while any mod holds it; a mod's hold goes when
+        // it is switched off or reloaded, and every hold on the main menu. Throws ArgumentNullException without a mod.
+        public static void SetFrozen(WorksMod mod, bool on) { if (mod == null) throw new ArgumentNullException("mod"); FrozenHold.Set(mod.Id, on); }
+        internal static readonly ModHold FrozenHold = new ModHold("Simulation.Frozen");
 
         // This game is a copy of another one, set from there (a co-op joiner's): Works' calls that change the world
         // (Spawn, Place, SpawnFromCharacterFile, items in and out of bags and containers, GiveXp, TeleportTo,
         // Travel, Use) do nothing here, so other mods running on this machine don't make things only it would see. The
-        // mod that keeps the copy makes its changes inside Apply. The game can't save while it is set.
-        public static bool IsMirror { get; set; }
+        // mod that keeps the copy makes its changes inside Apply. The game can't save while it is set. On while any mod
+        // holds it (SetMirror); off on the main menu.
+        public static bool IsMirror { get { return MirrorHold.On; } }
+        // mod holds IsMirror (on: true) or lets it go (false), as SetFrozen. Throws ArgumentNullException without a mod.
+        public static void SetMirror(WorksMod mod, bool on) { if (mod == null) throw new ArgumentNullException("mod"); MirrorHold.Set(mod.Id, on); }
+        internal static readonly ModHold MirrorHold = new ModHold("Simulation.IsMirror");
         // Runs changes with Works' world-changing calls allowed on a copy (IsMirror), on this thread; calls nest.
         public static void Apply(Action changes)
         {

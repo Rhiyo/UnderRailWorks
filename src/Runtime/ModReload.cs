@@ -736,6 +736,7 @@ namespace UnderRailWorks.Internal
             step("new game options", () => NewGameOptions.Forget(id));
             step("main menu buttons", () => MainMenu.Forget(id));
             step("party rules", () => { Party.Forget(id); Exits.Forget(id); WorldMap.Forget(id); });
+            step("switches", () => ModSwitches.Forget(id));
             step("zones", () => Zones.Forget(id));
             step("skill rules", () => Skills.Forget(id));
             step("feat edits", () => Feats.Forget(id));

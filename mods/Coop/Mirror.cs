@@ -153,7 +153,7 @@ public sealed partial class Coop
         // Joiners waiting for the world: after a new zone's first moments (worldSendAt), or when the host can save again
         // (a fight's save failed).
         if (worldSendAt == DateTime.MaxValue && DateTime.UtcNow >= settleBy) { worldSendAt = DateTime.UtcNow; Log.Warn("the zone didn't settle in 10 s: sending the world anyway"); }
-        if (triggersBack && DateTime.UtcNow >= worldSendAt) { triggersBack = false; if (listener != null) Party.TriggersCountMembers = true; }
+        if (triggersBack && DateTime.UtcNow >= worldSendAt) { triggersBack = false; if (listener != null) Party.SetRule(this, PartyRule.TriggersCountMembers, true); }
         if (DateTime.UtcNow >= worldSendAt)
             foreach (var s in seats.Values.Where(s => s.WorldPending && s.Character != null).ToList())
                 if (s.WorldWaiting || SaveGames.CanSave) { s.WorldWaiting = false; SendWorld(s); }
@@ -268,7 +268,7 @@ public sealed partial class Coop
         {
             case "WORLD":
             {
-                receiving = true; inWorld = false; Simulation.Frozen = false;
+                receiving = true; inWorld = false; Simulation.SetFrozen(this, false);
                 var folder = SaveGames.Folder(JoinSave);
                 try { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); } catch (Exception ex) { Log.Error("can't clear " + folder + ": " + ex.Message); }
                 Tell("receiving the host's world...");
@@ -287,9 +287,9 @@ public sealed partial class Coop
             case "WORLDEND":
                 receiving = false;
                 spawned.Clear(); early.Clear();
-                Simulation.IsMirror = true;     // already while it loads: other mods' load handlers don't add to the copy
+                Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
-                else { Simulation.IsMirror = false; Tell("couldn't load the host's world (a different game version or DLC?)"); }
+                else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
                 return;
             case "WALK":
             {
@@ -512,8 +512,8 @@ public sealed partial class Coop
         if (!loading) return;
         loading = false;
         inWorld = true; followed = null;
-        Simulation.Frozen = true;
-        Simulation.IsMirror = true;     // other mods here don't change this copy (Works refuses; Co-op's changes go through Apply)
+        Simulation.SetFrozen(this, true);
+        Simulation.SetMirror(this, true);     // other mods here don't change this copy (Works refuses; Co-op's changes go through Apply)
         foreach (var w in early) Place(w);
         early.Clear();
         if (!SaveGames.Delete(JoinSave)) Log.Warn("couldn't delete " + JoinSave + " after loading it");     // loaded: not one of this player's saves
@@ -549,20 +549,20 @@ public sealed partial class Coop
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         if (hadWorld && World.Player != null)
         {
-            Simulation.Frozen = true;
+            Simulation.SetFrozen(this, true);
             quittingWorld = true;
             Session.QuitToMainMenu();
             return;
         }
-        Simulation.Frozen = false;
-        Simulation.IsMirror = false;
+        Simulation.SetFrozen(this, false);
+        Simulation.SetMirror(this, false);
     }
     void BackOnMainMenu()
     {
         if (!quittingWorld) return;
         quittingWorld = false;
-        Simulation.Frozen = false;
-        Simulation.IsMirror = false;
+        Simulation.SetFrozen(this, false);
+        Simulation.SetMirror(this, false);
     }
 
     void LoadMirror()

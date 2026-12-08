@@ -89,5 +89,5 @@ public sealed partial class Coop : IPlayerScreens
         }
     }
 
-    void LoadScreens() { PlayerScreens.Provider = this; LoadKeys(); LoadButtons(); }
+    void LoadScreens() { PlayerScreens.SetProvider(this, this); LoadKeys(); LoadButtons(); }
 }

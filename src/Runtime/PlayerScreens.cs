@@ -42,12 +42,24 @@ namespace UnderRailWorks
         bool IsRemote(Character who);
     }
 
-    // Where popups and messages for other players go: a co-op mod sets Provider.
+    // Where popups and messages for other players go: a co-op mod sets the provider (SetProvider).
     public static class PlayerScreens
     {
         // The co-op mod's screens, or null (the default: everything is shown here). Works asks it for the acting player
         // (Party.Acting); a provider that throws counts as false (shown here; a throwing Popup or Message is logged).
-        public static IPlayerScreens Provider { get; set; }
+        public static IPlayerScreens Provider { get { return provider; } }
+        // Sets Provider for mod (null: mod's goes, if it is the one set). It goes when mod is switched off or reloaded.
+        // A later call by another mod replaces it (logged). Throws ArgumentNullException without a mod.
+        public static void SetProvider(WorksMod mod, IPlayerScreens screens)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            if (screens == null) { if (providerBy != null && string.Equals(providerBy, mod.Id, StringComparison.OrdinalIgnoreCase)) { provider = null; providerBy = null; } return; }
+            if (providerBy != null && !string.Equals(providerBy, mod.Id, StringComparison.OrdinalIgnoreCase)) Log.Write("player screens: " + mod.Id + " replaces " + providerBy + "'s");
+            provider = screens; providerBy = mod.Id;
+        }
+        static volatile IPlayerScreens provider;
+        static string providerBy;
+        internal static void Forget(string mod) { if (providerBy != null && string.Equals(providerBy, mod, StringComparison.OrdinalIgnoreCase)) { provider = null; providerBy = null; } }
 
         // Shown elsewhere (true), or here (false).
         internal static bool Route(RemotePopup popup, Action<string> answer)

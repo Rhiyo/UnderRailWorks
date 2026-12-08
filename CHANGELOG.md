@@ -150,6 +150,13 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `InvalidOperationException`): only a mod writes its own section. `SaveData.Get<T>` converts stored lists and
   dictionaries element by element (`Get<List<string>>`, `Get<int[]>`, `Get<Dictionary<string, int>>`), which before a
   save was the passed object and after a load always the fallback.
+- Game-wide switches belong to the mods that set them, and go when such a mod is switched off or reloaded:
+  `Party.SetRule(mod, PartyRule, on)` (new enum `PartyRule`; the five rule properties are read-only, a rule is on
+  while any mod has it on), `Simulation.SetMirror(mod, on)` / `SetFrozen(mod, on)` (`IsMirror` and `Frozen` read-only,
+  also off on the main menu), `Session.SetCreationImport(mod, allowed)` (`CreationImport` was a writable field),
+  `PlayerScreens.SetProvider(mod, screens)` (`Provider` read-only). `SaveGames.UseLocation` remembers its mod: the
+  game's own save location comes back when that mod goes. A mod that stopped (switched off live, or failed) left the
+  game unable to save, frozen, or saving to its folder.
 
 ### Removed
 

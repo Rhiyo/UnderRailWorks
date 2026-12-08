@@ -89,14 +89,14 @@ public sealed partial class Coop : WorksMod
         // The group travels together: an exit is taken only with every player near the one taking it (Works' Party).
         ApplyTravelRule();
         // The map's player-only triggers (story, quests, barks, dialog areas) fire for any player stepping in.
-        Party.TriggersCountMembers = true;
+        Party.SetRule(this, PartyRule.TriggersCountMembers, true);
         // The faction-armour conditions: met if any player wears it.
-        Party.FactionArmorCountsAnyMember = true;
+        Party.SetRule(this, PartyRule.FactionArmorCountsAnyMember, true);
         // NPCs react to any player's position (stats stay the host's).
-        Party.ReactionsCountMembers = true;
+        Party.SetRule(this, PartyRule.ReactionsCountMembers, true);
         // Traps work for every player; the game's scripts and windows that only know one player don't hurt the others.
-        Party.TrapsCountMembers = true;
-        Party.Safeguards = true;
+        Party.SetRule(this, PartyRule.TrapsCountMembers, true);
+        Party.SetRule(this, PartyRule.Safeguards, true);
         Log.Info("hosting on port " + port);
         Notify.Log("Co-op: hosting on port " + port + ". Others join with Co-op, Join a Game and your address" + (port == DefaultPort ? "" : ":" + port), Say);
         return null;
@@ -114,11 +114,11 @@ public sealed partial class Coop : WorksMod
         slots.Clear(); lobby = null; starting = false;
         listener.Stop(); listener = null;
         Party.DontNeedTogether(this, PartyNeed.EnterZone, null);
-        Party.TriggersCountMembers = false;
-        Party.FactionArmorCountsAnyMember = false;
-        Party.ReactionsCountMembers = false;
-        Party.TrapsCountMembers = false;
-        Party.Safeguards = false;
+        Party.SetRule(this, PartyRule.TriggersCountMembers, false);
+        Party.SetRule(this, PartyRule.FactionArmorCountsAnyMember, false);
+        Party.SetRule(this, PartyRule.ReactionsCountMembers, false);
+        Party.SetRule(this, PartyRule.TrapsCountMembers, false);
+        Party.SetRule(this, PartyRule.Safeguards, false);
         Log.Info("stopped hosting");
         Changed();
     }
@@ -642,7 +642,7 @@ public sealed partial class Coop : WorksMod
         Commands.Add(this, "coop.door", "coop.door <id start>: your character uses that door (wt.doors lists them)", a => { var d = a.Length == 0 ? null : World.Doors.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return d == null ? "no such door" : Mine("USE", d.EntityId); });
         // No importing in co-op (host or joiner): characters come from creation only, never from another game or another
         // mod setup (its items and stats might not exist here).
-        GameEvents.Update.Add(this, e => Session.CreationImport = listener == null && host == null);
+        GameEvents.Update.Add(this, e => Session.SetCreationImport(this, listener == null && host == null));
         // Tests: open a window by name (layouts are checked by Works: "ui: window ... fits" in the log).
         Commands.Add(this, "coop.ui", "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|talk|close>: open a Co-op window (tests)", a2 =>
         {
@@ -789,7 +789,7 @@ public sealed partial class Coop : WorksMod
             worldSendAt = DateTime.MaxValue; settleBy = DateTime.UtcNow.AddSeconds(10);
             // Meanwhile only the host's character sets off the map's triggers: the zone's own start (a new game's intro)
             // is the player's, not a joined character's placed beside it (seen: Bobby taking the intro's trigger).
-            Party.TriggersCountMembers = false; triggersBack = true;
+            Party.SetRule(this, PartyRule.TriggersCountMembers, false); triggersBack = true;
             foreach (var s in seats.Values.Where(s => s.Character != null)) { s.WorldPending = true; s.WorldWaiting = true; }
             orphans.RemoveAll(o => o.Character == null || o.Character.Area == null);
         });
@@ -820,7 +820,7 @@ public sealed partial class Coop : WorksMod
 
     public override void Unload()
     {
-        if (PlayerScreens.Provider == this) PlayerScreens.Provider = null;
+        PlayerScreens.SetProvider(this, null);
         StopHosting();
         if (host != null) { host.Close(); host = null; }
     }

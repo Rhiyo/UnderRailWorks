@@ -17,7 +17,7 @@ EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 Session, SaveData, SaveGames, Variables, GameClock, NewGameRules, NewCharacter, CharacterCreation, CharacterRules, GameStart, SaveWrite, CharacterExport, CharacterImport, CreationOpened
 
 [Characters & party] Characters in the world: the player, NPCs, attitudes, placing them, the party.
-Character, Characters, CharacterSpawn, Attitude, Side, Placement, DefenseStats, Resistance, Party, PartyNeed, CharacterControl, FollowerArrival
+Character, Characters, CharacterSpawn, Attitude, Side, Placement, DefenseStats, Resistance, Party, PartyNeed, PartyRule, CharacterControl, FollowerArrival
 
 [Stats, progression & effects] Abilities, skills, feats, XP and levels, status effects, special abilities.
 Stats, StatRebuild, StatBonus, Skills, CustomStats, CustomStat, ModBaseAbility, ModSkill, Feats, ModFeat, FeatRequirements
