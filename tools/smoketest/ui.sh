@@ -51,7 +51,7 @@ check "dragged by its title bar: Moved"       "drag: moved from 200,150 to 350,2
 check "... and it is there"                   "console: wt.drag where -> drag window at 350,230"
 MOVES=$(grep -c "drag: moved from" "$LOG"); [ "$MOVES" = 1 ] && ok || bad "a press on the body moved it (Moved ran $MOVES times)"
 LAST=$(grep "console: wt.drag where ->" "$LOG" | tail -1); case "$LAST" in *"at 350,230"*) ok;; *) bad "a press on the body moved it ($LAST)";; esac
-grep -q "^window.dragtest" "$TEST_GAME/UnderRailWorks/config/WorksTest.ini" 2>/dev/null && ok || bad "the window's place wasn't remembered (config/WorksTest.ini: window.dragtest)"
+grep -q "^@window.dragtest=" "$TEST_GAME/UnderRailWorks/config/WorksTest.ini" 2>/dev/null && ok || bad "the window's place wasn't remembered (config/WorksTest.ini: Works' own line @window.dragtest)"
 never "no errors"                             "ui: drag: |UiDraggable.Moved.*failed"
 # Test runs never connect to Steam (run-underrail's common.sh; WITH_STEAM=1 only to test Steam itself).
 if grep -q "helper: InitSteam -> 1" "$LOG" 2>/dev/null; then bad "the test connected to Steam"; else ok; fi

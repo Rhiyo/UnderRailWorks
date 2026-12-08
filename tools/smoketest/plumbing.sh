@@ -59,7 +59,7 @@ check "low-level profile applied"              "d2: low-level save True, applied
 check "restored (and deleted)"                 "d2: restored True; HudLayout loaded True; wt-d2 kept False; deleted wt-d2b True, again False; current null"
 check "a translator switched off and on"       "d2: translator switched: translated by WtTranslate / off: d2.translated / on: translated by WtTranslate"
 check "Commands.All"                           "d2: commands [0-9]+; works by UnderRailWorks; wt.d2cmd by WorksTest: wt.d2cmd: Commands.All; sorted True"
-check "Running cancelled a line"               "console: wt.d2blocked: cancelled by a Commands.Running handler"
+check "Running cancelled a line"               "console: wt.d2blocked: cancelled by WorksTest's Commands.Running handler"
 never "... the cancelled command never ran"    "d2: the blocked command ran"
 check "Running changed a line"                 "d2: echo hi there"
 check "LoadedFrom at GameLoaded"               "d2: GameLoaded, loaded from $SAVE"
