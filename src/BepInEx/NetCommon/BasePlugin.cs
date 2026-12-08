@@ -19,9 +19,12 @@ namespace BepInEx.NET.Common
             if (metadata == null) throw new InvalidOperationException(GetType().FullName + " has no [BepInPlugin] attribute");
             Log = Logger.CreateLogSource(metadata.Name);
             Config = new ConfigFile(Path.Combine(Paths.ConfigPath, metadata.GUID + ".cfg"), false, metadata);
+            HarmonyInstance = new HarmonyLib.Harmony(metadata.GUID);
         }
         public ManualLogSource Log { get; private set; }
         public ConfigFile Config { get; private set; }
+        // A Harmony instance with the plugin's GUID as its id, as BepInEx gives every plugin.
+        public HarmonyLib.Harmony HarmonyInstance { get; private set; }
         public abstract void Load();
         // True: the plugin undid what Load did (BepInEx's default is false: it can't be unloaded).
         public virtual bool Unload() { return false; }

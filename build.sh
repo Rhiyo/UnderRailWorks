@@ -197,7 +197,7 @@ MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/XnaFacades.exe" "$HERE/src/Bui
 # stock game (src/Runtime/ForeignMods.cs).
 mkdir -p "$OUT64/bepinex"
 mcs -nologo -optimize+ -target:library -out:"$OUT64/bepinex/BepInEx.Core.dll" -r:"$WORKS" -r:System.Core.dll "$HERE"/src/BepInEx/Core/*.cs
-mcs -nologo -optimize+ -target:library -out:"$OUT64/bepinex/BepInEx.NET.Common.dll" -r:"$WORKS" -r:"$OUT64/bepinex/BepInEx.Core.dll" "$HERE"/src/BepInEx/NetCommon/*.cs
+mcs -nologo -optimize+ -target:library -out:"$OUT64/bepinex/BepInEx.NET.Common.dll" -r:"$WORKS" -r:"$OUT64/bepinex/BepInEx.Core.dll" -r:"$HARMONY" "$HERE"/src/BepInEx/NetCommon/*.cs
 
 # Works ships without mods (players add the ones they want). The released mods (mods/*: each its own GitHub release,
 # release-mod.sh) into dist/mods/<name>/, the folder a player drops into the game's Mods folder.
