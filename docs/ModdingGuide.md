@@ -255,12 +255,11 @@ Cookbook: "Settings that depend on others".
 
 ## 4. Testing
 
-- Switching your mod off and on from the main menu's Mods screen (or `works.mod off|on <id>` in the console, main
-  menu only) runs one half of a reload each: off runs your `Unload()` and removes what you registered through Works,
+- Switching your mod off and on from the main menu's Mods screen runs one half of a reload each: off runs your `Unload()` and removes what you registered through Works,
   your Harmony patches and your placements; on runs `Load` and `PostLoad`. What the game itself already holds
   (item definitions, feats, quests, status effects, zones, pictures, sounds) stays until a restart, and the Mods screen
   says so. Mods that use your API hear of you being switched on through `Mods.Reloaded`.
-- `works.reload` (in the console: the `` ` `` key in game) re-reads pictures, translations and settings.
+- `works.reload` (in the console: the `` ` `` key, in a loaded game) re-reads pictures, translations and settings.
 - Code without restarting: `HotReload=1` in `config\UnderRailWorks.ini`, then build your mod into its folder while the game
   runs: within a couple of seconds the new DLL is loaded (the log says "reload: reloaded <id>"). Or by hand:
   `works.reload <mod id>`, `works.reload code` (every changed mod). Works removes what the old code registered through

@@ -74,6 +74,6 @@ written. With a mod manager, the logs are in its profile's `UnderRailWorks` fold
 
 1. Take `UnderRailWorks.log` from the run where it happened (or `UnderRailWorks.old.log` if you've started the game
    since); for a problem at startup also `UnderRailLauncher.log` and `UnderRailWorks.start.log`.
-2. Optionally, in the game's console (the `` ` `` key) type `works.health`: it lists versions, anything that didn't
+2. Optionally, in the game's console (the `` ` `` key, in a loaded game) type `works.health`: it lists versions, anything that didn't
    start, and mods with problems.
 3. [Open an issue](https://github.com/Rhiyo/UnderRailWorks/issues) with the log and what you did.

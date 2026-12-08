@@ -67,8 +67,7 @@ outside the mod's folder (`../`, or an absolute path) is refused. A missing file
 Packs load once when the game starts, after every mod's code (so a pack can use conditions, effects, trigger
 events and sections that code mods add), in the mods' load order.
 
-To load a pack again after editing it, switch it off and on again on the main menu's **Mods** screen (or with
-`works.mod off <id>` and `works.mod on <id>` in the console, main menu only). For a pack that also has a DLL,
+To load a pack again after editing it, switch it off and on again on the main menu's **Mods** screen. For a pack that also has a DLL,
 `works.reload <id>` loads its code and its pack again (so does `HotReload=1`, when the DLL changes). A pack without a DLL can't be reloaded with
 `works.reload <id>` ("has no code"), and plain `works.reload` doesn't read packs.
 
