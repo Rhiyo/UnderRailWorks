@@ -311,7 +311,7 @@ public static class ModLoader
         foreach (var m in all) m.Enabled = !off.Contains(m.Id) && !m.ManagedOff;
         // Two folders with one id (an old copy left beside a new one): only the first loads.
         foreach (var g in all.Where(m => !m.NoId).GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
-            foreach (var m in g.Skip(1)) if (m.Error == null) m.Error = "the same id as the mod in " + Path.GetFileName(g.First().Folder) + " (remove one of the two folders)";
+            foreach (var m in g.Skip(1)) if (m.Error == null) m.Error = SameId(m, g.First());
         foreach (var m in all.Where(m => m.Error == null && ModIds.Refused(m.Id) != null)) m.Error = ModIds.Refused(m.Id);
         foreach (var m in all) m.ReadError = m.Error;
         // "startsOff" mods (gameplay changes a player should choose) that mods.ini doesn't name yet: off, written down
@@ -466,6 +466,15 @@ public static class ModLoader
             if (foreign.Count > 0) return foreign;
         }
         return new[] { Read(folder) };
+    }
+
+    // Two mods with one id: only the first loads. Mods made for the stock game get their ids from GUIDs and file names
+    // (ForeignMods.IdFor), so two different plugins can meet: named, with where each is.
+    static string SameId(ModInfo m, ModInfo first)
+    {
+        if (m.Foreign == null && first.Foreign == null) return "the same id as the mod in " + Path.GetFileName(first.Folder) + " (remove one of the two folders)";
+        return "the same mod id (" + m.Id + ") as " + first.Name + " in " + ForeignMods.Where(first) + ": only that one loads" + (m.Foreign != null && m.Foreign.Guid != null && first.Foreign != null && first.Foreign.Guid != null && m.Foreign.Guid != first.Foreign.Guid
+            ? " (GUIDs " + first.Foreign.Guid + " and " + m.Foreign.Guid + " give one mod id)" : " (remove one of the two)");
     }
 
     static ModInfo Read(string folder)
@@ -701,7 +710,7 @@ public static class ModLoader
             foreach (var m in ReadAll(dir))
             {
                 m.Enabled = !off.Contains(m.Id);
-                if (m.Error == null && !m.NoId && Find(m.Id) != null) m.Error = "the same id as the mod in " + Path.GetFileName(Find(m.Id).Folder) + " (remove one of the two folders)";
+                if (m.Error == null && !m.NoId && Find(m.Id) != null) m.Error = SameId(m, Find(m.Id));
                 if (m.Error == null) m.Error = ModIds.Refused(m.Id);
                 m.ReadError = m.Error;
                 if (m.StartsOff && !listed.Contains(m.Id)) { m.Enabled = false; SetEnabled(m.Id, false); }

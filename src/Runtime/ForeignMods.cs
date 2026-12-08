@@ -6,7 +6,7 @@
 // - Launcher mods: an exe beside underrail.exe (or in a folder in Mods) that loads the game, patches it with Harmony
 //   and calls its entry point. Works runs its Main while mods load; its call to start the game only logs, the game being
 //   already running (ModCompat).
-// Each plugin DLL or launcher is a mod on the Mods screen (id: its GUID or name, with characters a mod id can't have
+// Each plugin class ([BepInPlugin] GUID) or launcher is a mod on the Mods screen (id: its GUID or name, with characters a mod id can't have
 // as '_'), switched on and off like any other; it starts and stops only with the game (ModInfo.NeedsRestart: BepInEx
 // plugins can't be unloaded). [BepInDependency] is "requires" (hard) or "optional" (soft), [BepInIncompatibility]
 // "incompatible", [BepInProcess] naming other programs only keeps it from loading. Their DLLs go through ModCheck
@@ -58,7 +58,7 @@ namespace UnderRailWorks.Internal
             {
                 Log.Write("mods: BepInEx plugins from " + plugins);
                 string[] dlls; try { dlls = Directory.GetFiles(plugins, "*.dll", SearchOption.AllDirectories); } catch (Exception ex) { Log.Warn("mods: " + plugins + ": " + ex.Message); dlls = new string[0]; }
-                foreach (var dll in dlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.Add(m); }
+                foreach (var dll in dlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
             }
             string[] exes; try { exes = Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, "*.exe"); } catch { exes = new string[0]; }
             foreach (var exe in exes.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
@@ -71,7 +71,7 @@ namespace UnderRailWorks.Internal
             var list = new List<ModInfo>();
             try
             {
-                foreach (var dll in Directory.GetFiles(folder, "*.dll").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.Add(m); }
+                foreach (var dll in Directory.GetFiles(folder, "*.dll").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
                 foreach (var exe in Directory.GetFiles(folder, "*.exe").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
             }
             catch (Exception ex) { Log.Warn("mods: " + folder + ": " + ex.Message); }
@@ -89,7 +89,7 @@ namespace UnderRailWorks.Internal
             return t != null && t.FullName == "BepInEx.NET.Common.BasePlugin" && t.Scope != null && t.Scope.Name == "BepInEx.NET.Common";
         }
 
-        static ModInfo ReadPlugin(string dll)
+        static List<ModInfo> ReadPlugin(string dll)
         {
             if (!Readable(dll)) return null;
             try
@@ -109,21 +109,24 @@ namespace UnderRailWorks.Internal
                         if (IsBasePlugin(b)) found.Add(t);
                     }
                     if (found.Count == 0) return null;
-                    var first = found[0];
-                    var meta = first.CustomAttributes.First(a => a.AttributeType.FullName == "BepInEx.BepInPlugin");
-                    Func<int, string> arg = i => meta.ConstructorArguments.Count > i ? meta.ConstructorArguments[i].Value as string : null;
-                    string guid = arg(0) ?? Path.GetFileNameWithoutExtension(dll);
-                    var m = new ModInfo
-                    {
-                        Id = IdFor(guid), Name = arg(1) ?? guid, Folder = Path.GetDirectoryName(dll), Version = ModInfo.ParseVersion(arg(2)),
-                        Author = AssemblyText(module, "System.Reflection.AssemblyCompanyAttribute"),
-                        Description = AssemblyText(module, "System.Reflection.AssemblyDescriptionAttribute") ?? "A BepInEx plugin (" + Shown(dll) + ")",
-                    };
-                    m.Foreign = new ForeignMod { Kind = Plugin, File = dll, Guid = guid };
-                    m.Foreign.Types.AddRange(found.Select(t => t.FullName));
-                    var requires = new List<ModDependency>(); var optional = new List<ModDependency>(); var incompatible = new List<ModDependency>();
-                    var processes = new List<string>();
+                    // Each plugin class is its own mod (its GUID, its dependencies), as BepInEx loads them: a plugin
+                    // depending on the second class's GUID finds it, and adding or reordering classes changes no id.
+                    var mods = new List<ModInfo>();
                     foreach (var t in found)
+                    {
+                        var meta = t.CustomAttributes.First(a => a.AttributeType.FullName == "BepInEx.BepInPlugin");
+                        Func<int, string> arg = i => meta.ConstructorArguments.Count > i ? meta.ConstructorArguments[i].Value as string : null;
+                        string guid = arg(0) ?? Path.GetFileNameWithoutExtension(dll);
+                        var m = new ModInfo
+                        {
+                            Id = IdFor(guid), Name = arg(1) ?? guid, Folder = Path.GetDirectoryName(dll), Version = ModInfo.ParseVersion(arg(2)),
+                            Author = AssemblyText(module, "System.Reflection.AssemblyCompanyAttribute"),
+                            Description = AssemblyText(module, "System.Reflection.AssemblyDescriptionAttribute") ?? "A BepInEx plugin (" + Shown(dll) + ")",
+                        };
+                        m.Foreign = new ForeignMod { Kind = Plugin, File = dll, Guid = guid };
+                        m.Foreign.Types.Add(t.FullName);
+                        var requires = new List<ModDependency>(); var optional = new List<ModDependency>(); var incompatible = new List<ModDependency>();
+                        var processes = new List<string>();
                         foreach (var a in t.CustomAttributes)
                         {
                             Mono.Collections.Generic.Collection<CustomAttributeArgument> args;
@@ -141,11 +144,13 @@ namespace UnderRailWorks.Internal
                                 case "BepInEx.BepInProcess": processes.Add(first0); break;
                             }
                         }
-                    m.Requires = requires; m.Optional = optional; m.Incompatible = incompatible;
-                    if (processes.Count > 0 && !processes.Any(p => Path.GetFileNameWithoutExtension(p).Equals("underrail", StringComparison.OrdinalIgnoreCase)))
-                        m.Error = "a BepInEx plugin for another program (" + string.Join(", ", processes.ToArray()) + ")";
-                    if (found.Count > 1) Log.Write("mods: " + m.Id + ": " + Shown(dll) + " has " + found.Count + " plugins (" + string.Join(", ", found.Select(t => t.Name).ToArray()) + "): one mod");
-                    return m;
+                        m.Requires = requires; m.Optional = optional; m.Incompatible = incompatible;
+                        if (processes.Count > 0 && !processes.Any(p => Path.GetFileNameWithoutExtension(p).Equals("underrail", StringComparison.OrdinalIgnoreCase)))
+                            m.Error = "a BepInEx plugin for another program (" + string.Join(", ", processes.ToArray()) + ")";
+                        mods.Add(m);
+                    }
+                    if (found.Count > 1) Log.Write("mods: " + Shown(dll) + " has " + found.Count + " plugins (" + string.Join(", ", mods.Select(x => x.Id).ToArray()) + "): each is a mod of its own");
+                    return mods;
                 }
             }
             catch (Exception ex) { Log.Warn("mods: " + Shown(dll) + " couldn't be read (" + ex.Message + "): not loaded"); return null; }
@@ -181,12 +186,15 @@ namespace UnderRailWorks.Internal
             var s = a != null && a.ConstructorArguments.Count > 0 ? a.ConstructorArguments[0].Value as string : null;
             return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         }
-        static string Shown(string file)
+        internal static string Shown(string file)
         {
             var game = Path.GetFullPath(Path.GetDirectoryName(Path.GetFullPath(ModLoader.ModsFolder))).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(file);
             return full.StartsWith(game, StringComparison.OrdinalIgnoreCase) ? full.Substring(game.Length) : full;
         }
+
+        // Where a mod is, for messages: a foreign mod's file (several plugins can share one DLL or folder), else its folder.
+        internal static string Where(ModInfo m) { return m.Foreign != null ? Shown(m.Foreign.File) : Path.GetFileName(m.Folder); }
 
         // Its code, as ModLoader.LoadCode does for a mod.json mod: checked, loaded into its own context (ModCompat adapts
         // it), then its plugins created and their Load called, or the launcher's Main run.

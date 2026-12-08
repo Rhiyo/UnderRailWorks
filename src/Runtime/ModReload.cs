@@ -105,6 +105,7 @@ namespace UnderRailWorks.Internal
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string> ever = new System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string>();
         // The file each mod assembly was loaded from (also from memory: Assembly.Location is empty then; ModCompatCalls).
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string> files = new System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string>();
+        static readonly Dictionary<string, Assembly> foreignFiles = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
         internal static string FileOf(Assembly a) { if (a == null) return null; lock (files) { string f; return files.TryGetValue(a, out f) ? f : null; } }
         internal static void Note(Assembly a, string mod) { if (a == null) return; lock (ever) { string had; if (!ever.TryGetValue(a, out had)) ever.Add(a, mod ?? "?"); } }
         // The id of the mod that brought the assembly, or null: not a mod's (the game, Works, .NET, FNA, Harmony...).
@@ -184,6 +185,17 @@ namespace UnderRailWorks.Internal
         internal static Assembly Load(ModInfo mod, string dll, bool collectible)
         {
             Assembly a;
+            // Mods made for the stock game (never unloaded) share one copy of each file: several plugin classes of one
+            // DLL, a plugin another plugin references, a library beside several plugins, as on BepInEx (one AppDomain).
+            if (mod.Foreign != null)
+                lock (foreignFiles)
+                    if (foreignFiles.TryGetValue(Path.GetFullPath(dll), out a))
+                    {
+                        List<Assembly> mine;
+                        if (!Assemblies.TryGetValue(mod.Id, out mine)) Assemblies[mod.Id] = mine = new List<Assembly>();
+                        if (!mine.Contains(a)) mine.Add(a);
+                        return a;
+                    }
             if (Alc == null) a = Assembly.LoadFrom(dll);     // (not .NET Core: no contexts)
             else
             {
@@ -209,6 +221,7 @@ namespace UnderRailWorks.Internal
             ByName[a.GetName().Name] = a;
             Note(a, mod.Id);
             lock (files) { string had; if (!files.TryGetValue(a, out had)) files.Add(a, Path.GetFullPath(dll)); }
+            if (mod.Foreign != null) lock (foreignFiles) foreignFiles[Path.GetFullPath(dll)] = a;
             List<Assembly> list;
             if (!Assemblies.TryGetValue(mod.Id, out list)) Assemblies[mod.Id] = list = new List<Assembly>();
             if (!list.Contains(a)) list.Add(a);
@@ -226,6 +239,11 @@ namespace UnderRailWorks.Internal
             {
                 var path = Path.Combine(folder, name + ".dll");
                 if (!File.Exists(path) || !ModInfo.IsManaged(path)) continue;
+                // Another mod's own DLL (a plugin beside this one): its copy, from that mod (Resolve asks it next), never
+                // a second one here.
+                var full = Path.GetFullPath(path);
+                if (ModLoader.All.Any(o => o != mod && o.Foreign != null && Path.GetFullPath(o.Foreign.File).Equals(full, StringComparison.OrdinalIgnoreCase))
+                    && !(mod.Foreign != null && Path.GetFullPath(mod.Foreign.File).Equals(full, StringComparison.OrdinalIgnoreCase))) return null;
                 object ctx;
                 bool collectible = contexts.TryGetValue(mod.Id, out ctx) && (bool)IsCollectible.GetValue(ctx, null);
                 var a = Load(mod, path, collectible);
