@@ -28,6 +28,7 @@ Works ships a mod template in its own folder: **`<game folder>\UnderRailWorks\sd
 | `MyMod.cs` | the code: a setting, a key, a line in the log, a message, data kept with the save |
 | `mod.json` | the mod's manifest: id, name, version, the Works it needs ([mod.json](ModJson.md)) |
 | `i18n/english.json` | the mod's texts, translatable |
+| `README.md` | the template's notes: replace it with your mod's page (it is copied into the mod and its zip) |
 
 Copy the `template` folder somewhere outside the game folder (your projects folder) and rename it, and `MyMod`
 inside it, to your mod's id. The id is permanent once you publish: settings, save data and other mods use it.
@@ -83,6 +84,10 @@ ways:
 - on the command line: `dotnet build -p:UnderRailPath=...`.
 
 On Linux under Proton this is the Linux path of the game folder: the build runs natively, not in Wine.
+
+**Works in a mod manager's profile?** Also set `UnderRailWorksPath` to the profile's `UnderRailWorks` folder. The
+build still copies the mod into the game folder's `Mods`: build with `-p:ModFolder=<profile>/mods/MyMod`, or copy the
+folder over yourself. Simpler while developing: Works installed in the game folder (step 1).
 
 ## 4. Build
 
@@ -147,8 +152,9 @@ Set `HotReload=1` in `UnderRailWorks\config\UnderRailWorks.ini` and start the ga
 
 Works ran your `Unload()`, removed everything you registered through it (handlers, commands, interface, patches...),
 loaded the new DLL and ran `Load` again; in a running game your `GameStarted`, `ZoneLoaded` and `Hud.Created` handlers
-run once to catch up. Save data, settings and key bindings stay. Without `HotReload`, type `works.reload MyMod` in
-the console (the `` ` `` key). What can't be undone without a restart is in the
+run once to catch up. Save data, settings and key bindings stay. Without `HotReload` the game keeps your DLL open, so
+on Windows the build can't replace it while the game runs: use `HotReload=1`, or close the game first. On Linux the
+build does replace it; then type `works.reload MyMod` in the console (the `` ` `` key, in a loaded game). What can't be undone without a restart is in the
 [Modding guide](ModdingGuide.md#4-testing). A content pack with no code isn't reloaded this way: switch it off and on
 on the Mods screen.
 
@@ -159,9 +165,9 @@ on the Mods screen.
   (CoreCLR), not .NET Framework. On Windows, attach your IDE's .NET (Core) debugger to `UnderRailLauncher.exe` once
   the main menu is up; breakpoints need the `.pdb` beside your DLL, which the build copies. Under Proton on Linux the
   game is a Windows process inside Wine, and Linux debuggers can't attach to it: use the log.
-- **After a hot reload** the new DLL is loaded from memory, without its `.pdb`: stack traces from the reloaded code
-  have no line numbers, and a debugger may not bind breakpoints in it. Restart the game to get them back. (With
-  `HotReload=1` mods load from memory from the start.)
+- **After a hot reload** the new DLL and its `.pdb` are loaded from memory: stack traces keep their line numbers, but
+  a debugger may not bind breakpoints in the reloaded code. Restart the game for that. (With `HotReload=1` mods load
+  from memory from the start.)
 
 ## 8. Package
 
@@ -198,17 +204,20 @@ player.
 
 ### Thunderstore
 
-UnderRail has no Thunderstore community yet; the mod managers' support for Works is prepared but not merged. When it
-is, a mod's package is your zip's folder contents at the package's root plus what Thunderstore requires:
+UnderRail's community is <https://thunderstore.io/c/underrail/>. Mod managers (r2modman, Gale) don't support
+UnderRail yet: players download from the site and install by hand. A package is your zip's folder contents at its
+root plus what Thunderstore requires:
 
 | File | What |
 |---|---|
-| `manifest.json` | `name`, `version_number` (X.Y.Z), `website_url`, `description` (up to 250 characters), `dependencies`: `"Rhiyo-UnderRailWorks-<version>"` and each mod you `require` |
+| `manifest.json` | write it by hand: `name`, `version_number` (X.Y.Z), `website_url`, `description` (up to 250 characters), `dependencies`: `"Rhiyo-UnderRailWorks-<your mod.json works>"` and each mod you `require` |
 | `icon.png` | 256x256 PNG: your mod's `icon.png` (or the picture mod.json `icon` names) when it has one |
 | `README.md` | the package page |
 | `mod.json`, your DLL and files | as in `Mods/MyMod/` |
 
-The managers (r2modman, Gale) install a mod into a folder named after the package (`mods/<Team>-<Name>/`): Works
+The package `name` takes only letters, digits and `_` (no `-`, unlike a mod id; `_` shows as a space) and can never
+change; it may differ from your mod's id. Once the managers support UnderRail, they install a mod into a folder named
+after the package (`mods/<Team>-<Name>/`): Works
 knows the mod by its mod.json `id` (required), never by its folder's name, so it is the same mod however it was
 installed. A mod switched off in a manager
 has its files renamed `*.old`; Works lists it as off. Works' own packages are made by

@@ -1,5 +1,7 @@
 # Mod template
 
+Replace this file with your mod's own page: the build copies it into the mod's folder and its zip.
+
 The walkthrough is "Your first mod": https://rhiyo.github.io/UnderRailWorks/FirstMod/
 
 1. Install UnderRailWorks into the game, and the .NET 10 SDK.
