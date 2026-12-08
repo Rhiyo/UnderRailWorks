@@ -5,7 +5,7 @@
 // target); the whole turn is stepped by e1k.avi() (false: still busy; true: the turn is over).
 //   Ai.ChooseTarget.Add(this, c => c.Npc.Name.Contains("Rathound") ? World.Player : null);
 //   Ai.Acting.Add(this, a => { if (a.Action == "Frag Grenade") a.Cancel(); });
-//   Ai.TakingTurn.Add(this, t => { if (frozen.Contains(t.Npc.Key)) t.EndTurn = true; });
+//   Ai.TakingTurn.Add(this, t => { if (frozen.Contains(t.Npc.EntityId)) t.EndTurn = true; });
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +48,9 @@ namespace UnderRailWorks
     { internal NpcTurn() { }
         // The NPC whose combat turn is being stepped.
         public Character Npc { get; internal set; }
-        // True: the NPC's turn ends now, before it acts further.
+        // True: the NPC's turn ends now, before it acts further. A setting, not a veto (NpcTurn isn't a Cancellable:
+        // nothing is refused, the turn is cut short): handlers run in load order and the last one's value is used, so a
+        // later handler can set it back to false.
         public bool EndTurn { get; set; }
     }
 

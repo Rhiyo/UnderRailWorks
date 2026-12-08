@@ -1168,11 +1168,11 @@ public sealed partial class WorksTest : WorksMod
         int trapScans = 0;
         Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer && trapScans++ < 2) Log.Info("trap detection score " + t.Score + " -> " + (t.Score + 100)); if (t.Character.IsPlayer) t.Score += 100; });
         Traps.Disarming.Add(this, d => { if (Variables.Global.Get("wt_easy", false)) d.Difficulty = 0; Log.Info("disarming: skill " + d.Skill + " vs " + d.Difficulty + (d.OwnTrap ? " (own)" : "")); });
-        Traps.Disarmed.Add(this, r => Log.Info("disarmed: " + r.Outcome));
+        Traps.DisarmAttempted.Add(this, r => Log.Info("disarmed: " + r.Outcome));
         Combat.Reloading.Add(this, r => { if (!r.Character.IsPlayer && Variables.Global.Get("wt_noreload", false)) { r.Cancel(); Log.Info("reload cancelled for " + r.Character.Name); } });
         Combat.Reloading.Add(this, r => Log.Info("reloading: " + r.Character.Name + " " + (r.Weapon == null ? "?" : r.Weapon.Name) + " with " + (r.Ammo == null ? "-" : r.Ammo.Name)));
         Combat.Reloaded.Add(this, r => Log.Info("reloaded: " + r.Character.Name));
-        Traps.Detected.Add(this, t => Log.Info("trap spotted by " + t.Character.Name + " at " + t.Position + ", detect " + t.DetectDifficulty + ", disarm " + t.DisarmDifficulty));
+        Traps.Spotted.Add(this, t => Log.Info("trap spotted by " + t.Character.Name + " at " + t.Position + ", detect " + t.DetectDifficulty + ", disarm " + t.DisarmDifficulty));
         GameEvents.ZoneLoaded.Add(this, e => Log.Info("zone " + e.Zone + (e.FirstVisit ? " (first visit)" : "")));
         Dialogs.Started.Add(this, e => Log.Info("dialog " + e.Name + " with " + (e.With == null ? "?" : e.With.Name)));
         Dialogs.Ended.Add(this, e => Log.Info("dialog ended " + e.Name));

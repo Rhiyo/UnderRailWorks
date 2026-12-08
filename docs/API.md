@@ -2217,7 +2217,7 @@ Arguments of Ai.ChooseTarget: the NPC and the character the game chose to fight.
 
 Arguments of Ai.TakingTurn: the NPC whose combat turn it is; EndTurn ends it.
 
-- `bool EndTurn { get; set; }` — True: the NPC's turn ends now, before it acts further.
+- `bool EndTurn { get; set; }` — True: the NPC's turn ends now, before it acts further. A setting, not a veto (NpcTurn isn't a Cancellable: nothing is refused, the turn is cut short): handlers run in load order and the last one's value is used, so a later handler can set it back to false.
 - `Character Npc { get; }` — The NPC whose combat turn is being stepped.
 
 ## ObjectKind  _(enum, ObjectEvents.cs)_
@@ -3304,7 +3304,7 @@ A trap in the world (laid by a character or placed in the map).
 - `Vector3 Position { get; }` — Its map position (tiles).
 - `bool Disarm(Character who)` — The character tries to disarm it, as clicking the trap does: the game's disarm capability, queued as the character's next action (it walks there first; the game's checks and time). False if it can't be queued.
 - `bool KnownTo(Character c)` — Has this character spotted it (or laid it).
-- `bool Reveal(Character who)` — Marks it spotted by a character, as the game's trap scan does when it succeeds (the character's id into the trap's spotted-by set, which KnownTo reads and the save keeps); for the player it is also discovered, so it shows on the map and can be clicked (the game's reveal). Without the scan's extras: no "Trap detected!" line, no stop, and Traps.Detected doesn't run. False: not a character, or it knew the trap already (and, for the player, it was shown already).
+- `bool Reveal(Character who)` — Marks it spotted by a character, as the game's trap scan does when it succeeds (the character's id into the trap's spotted-by set, which KnownTo reads and the save keeps); for the player it is also discovered, so it shows on the map and can be clicked (the game's reveal). Without the scan's extras: no "Trap detected!" line, no stop, and Traps.Spotted doesn't run. False: not a character, or it knew the trap already (and, for the player, it was shown already).
 
 ## TrapDisarm  _(class, Traps.cs)_
 
@@ -3315,25 +3315,27 @@ A disarm attempt about to be decided: change Difficulty for this attempt only (t
 - `bool OwnTrap { get; }` — the character's own trap: always disarmed (recovered if it has an item)
 - `Vector3 Position { get; }` — The trap's map position (tiles).
 - `int Skill { get; }` — the character's effective Traps skill
+- `Trap Trap { get; }` — The trap itself (who spotted it, its difficulties).
 
 ## TrapDisarmResult  _(class, Traps.cs)_
 
-Arguments of Traps.Disarmed: who tried, the skill against the difficulty, and the outcome.
+Arguments of Traps.DisarmAttempted: who tried, the skill against the difficulty, and the outcome.
 
 - `Character Character { get; }` — Who tried.
 - `int Difficulty { get; }` — The difficulty the attempt was against (after Traps.Disarming's changes).
 - `DisarmOutcome Outcome { get; }` — How it went, worked out by Works with the game's rule from Skill and Difficulty (the character's own trap: always disarmed; Recovered only when the trap has an item to give back).
 - `Vector3 Position { get; }` — The trap's map position (tiles).
 - `int Skill { get; }` — The character's effective Traps skill at the attempt.
+- `Trap Trap { get; }` — The trap itself (after a disarm it may be gone from the world; Position stays as it was).
 
 ## Traps  _(class, Traps.cs)_
 
 Traps: the traps in the current zone, and characters' trap detection.
 
-- `static readonly Hook<Action<TrapSpotted>> Detected` — A character spotted a trap (its scan every couple of seconds; the player's included).
-- `static readonly Hook<Action<TrapDisarmResult>> Disarmed` — A disarm attempt was decided: who, the skill against the difficulty, the outcome. Not after a cancelled one.
-- `static readonly Hook<Action<TrapDisarm>> Disarming` — A disarm attempt is about to be decided (change its Difficulty, or Cancel); Traps.Disarmed gets the outcome.
+- `static readonly Hook<Action<TrapDisarmResult>> DisarmAttempted` — A disarm attempt was decided: who, the skill against the difficulty, the outcome (TrapDisarmResult.Outcome: disarmed or recovered, but also failed or set off). Not after a cancelled one.
+- `static readonly Hook<Action<TrapDisarm>> Disarming` — A disarm attempt is about to be decided (change its Difficulty, or Cancel); Traps.DisarmAttempted gets the outcome.
 - `static readonly Hook<Action<TrapScore>> ModifyDetection` — A character's trap detection score (the player's is then x1.25 against the trap's difficulty): each handler sees the score the earlier ones left and changes TrapScore.Score (below 0 counts as 0). Also what the character sheet shows.
+- `static readonly Hook<Action<TrapSpotted>> Spotted` — A character spotted a trap (its scan every couple of seconds; the player's included): it now knows it (Trap.KnownTo); for the player the game also discovers it (Trap.IsDiscovered: shown on the map).
 - `static IList<Trap> InZone { get; }` — The traps in the current zone (all its areas).
 
 ## TrapScore  _(class, Traps.cs)_

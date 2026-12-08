@@ -304,7 +304,7 @@ prefix amc.a(cwt,Boolean) <- PartyHooks.ScriptDeath | pass-through: Party.Safegu
 prefix amc.a(cwt,Boolean) <- Saves.Dying | pass-through: returns true at once while Combat.Dying and GameEvents.GameEnding have no handler
 prefix amc.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
 prefix amc.a(List<ak1>) <- PartyHooks.ScanStarting | pass-through: Party.TrapsCountMembers is off unless a mod sets it
-prefix amc.a(List<ak1>) <- TrapHooks.Scanning | pass-through: read-only, only while Traps.Detected has a handler
+prefix amc.a(List<ak1>) <- TrapHooks.Scanning | pass-through: read-only, only while Traps.Spotted has a handler
 prefix amm.a(cku) <- CustomStatsTab.Closing | pass-through: clears Works' own pending import keys only
 prefix ar4.a(esj) <- Keybinds.AddRows | pass-through: adds rows for mod key slots only (none)
 prefix arv.c(Object,b25) <- LoadWarning.Pressed | INTENDED: asks first only when a mod that isn't running left data in the save; else returns true
@@ -372,7 +372,7 @@ prefix dka.c() <- WindowSideHooks.Clearing | pass-through: only windows a mod ke
 prefix dka.d() <- WindowSideHooks.Clearing | pass-through: only windows a mod keeps open (none)
 prefix dkk.a(Object,EventArgs) <- ItemMoveHooks.Split | pass-through: returns true while ItemMoves.Splitting has no handler
 prefix ds.fr(TimeSpan,TimeSpan) <- PartyHooks.DisarmStarting | pass-through: Party.TrapsCountMembers off
-prefix ds.fr(TimeSpan,TimeSpan) <- TrapHooks.Disarming | pass-through: returns true, __state null while Traps.Disarming/Disarmed have no handler
+prefix ds.fr(TimeSpan,TimeSpan) <- TrapHooks.Disarming | pass-through: returns true, __state null while Traps.Disarming/DisarmAttempted have no handler
 prefix e1k.avi() <- AiHooks.Turn | pass-through: returns true while Ai.TakingTurn has no handler
 prefix e3q.a() <- ProgressionHooks.PointsBefore | pass-through: __state null while Progression.ModifyLevelPoints has no handler
 prefix e3q.c(Int32) <- ProgressionHooks.Gain | pass-through: the amount untouched while Progression.ModifyXp has no handler

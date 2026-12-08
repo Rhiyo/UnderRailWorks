@@ -124,6 +124,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   gets `TradeDealt`, and `Stealing.ModifySuspicion` gets `TheftSuspicion` (so `Theft`, for `Stolen` and `Caught`, has
   no settable `Suspicion`). Handlers written as lambdas compile unchanged. The build now refuses a hook not named
   `-ing` or `Modify...` whose argument is a `Cancellable`.
+- `Traps.Disarmed` is now `Traps.DisarmAttempted` (it runs for failed and set-off attempts too, as `Locks.Attempted`
+  does) and `Traps.Detected` is `Traps.Spotted` (its argument was already `TrapSpotted`). `TrapDisarm` and
+  `TrapDisarmResult` have the `Trap` itself, as `TrapSpotted` has.
 
 ### Removed
 

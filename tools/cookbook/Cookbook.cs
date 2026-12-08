@@ -430,7 +430,7 @@ public sealed class Cookbook : WorksMod
     void TrapsExample()
     {
         Traps.Disarming.Add(this, d => { if (d.Character.IsPlayer) d.Difficulty -= 5; });     // this attempt only
-        Traps.Disarmed.Add(this, r => { if (r.Outcome == DisarmOutcome.Recovered) Notify.OverPlayer("Got it back"); });
+        Traps.DisarmAttempted.Add(this, r => { if (r.Outcome == DisarmOutcome.Recovered) Notify.OverPlayer("Got it back"); });
         Traps.ModifyDetection.Add(this, t => { if (t.Character.IsPlayer) t.Score += 10; });
     }
     #endregion
