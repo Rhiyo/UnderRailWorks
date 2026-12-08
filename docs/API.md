@@ -176,7 +176,7 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `bool CanTalk { get; }` — It can be talked to (has the dialog aspect the game's Talk uses).
 - `DefenseStats Defense { get; }` — Its defense values as the character sheet shows them (each read when asked); null for a non-character.
 - `int Detection { get; }` — How well it notices sneaking characters (compared with their Stealth).
-- `string EntityId { get; }` — The game's own id for this character: kept in saves, so a loaded copy of the save has the same one (characters mods spawn get a new one each time they're spawned).
+- `string EntityId { get; }` — The game's own id for this character: kept in saves, so a loaded copy of the save has the same one (characters mods spawn get a new one each time they're spawned). The key to remember this very character by (in SaveData, a variable's name); Character.Id names its template, shared by every character made from it.
 - `Equipment Equipment { get; }` — What it wears and wields; equip and unequip.
 - `int Facing { get; }` — Which way it faces: 0 north, 1 north-east ... 7 north-west (map directions).
 - `string Faction { get; set; }` — Its faction id, which the faction table's attitudes go by; settable.
@@ -197,7 +197,6 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `bool IsPlayer { get; }` — The character the player controls now (the game's IsPlayer); false for every other character and object.
 - `bool IsTakingTurn { get; }` — In combat: this character's turn now.
 - `bool IsWalking { get; }` — It has a walk order (going somewhere or following someone).
-- `string Key { get; }` — A stable key for remembering this character: its id, or its name when it has none (characters spawned from a blueprint have no template id).
 - `int Level { get; }` — Its character level.
 - `float MaxHealth { get; }` — Its maximum hit points.
 - `Merchant Merchant { get; }` — Its shop (the game's merchant aspect: what MakeMerchant gives): the store it runs, its stock and markup. Null: it doesn't trade. A new Merchant each time, reading the character as it is then.

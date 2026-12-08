@@ -37,7 +37,7 @@ public sealed class MerchantLedger : WorksMod
             float markup = shop.Markup;
             var items = shop.Stock.Where(i => i.Code != ItemCodes.Charons)
                 .Select(i => (object)new Dictionary<string, object> { { "item", i.Name ?? "" }, { "stacks", i.Stacks }, { "price", (int)Math.Round(i.Value * markup) } }).ToList();
-            SaveData.Set("m:" + merchant.Key, new Dictionary<string, object> { { "name", merchant.Name ?? "" }, { "zone", World.ZoneId ?? "" }, { "items", items } });
+            SaveData.Set("m:" + merchant.EntityId, new Dictionary<string, object> { { "name", merchant.Name ?? "" }, { "zone", World.ZoneId ?? "" }, { "items", items } });
             Log.Info("recorded " + merchant.Name + ": " + items.Count + " items");
         });
         GameEvents.GameStarted.Add(this, e => Migrate());

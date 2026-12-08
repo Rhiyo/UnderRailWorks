@@ -38,7 +38,7 @@ public sealed class VendorDirectory : WorksMod
         Trade.Opened.Add(this, e =>
         {
             var merchant = e.Merchant;
-            if (merchant != null && merchant.Merchant != null && Variables.Global.Available) Variables.Global.Set("vendordirectory." + merchant.Key, merchant.Merchant.Stock.Count);
+            if (merchant != null && merchant.Merchant != null && Variables.Global.Available) Variables.Global.Set("vendordirectory." + merchant.EntityId, merchant.Merchant.Stock.Count);
         });
         GameEvents.ZoneLoaded.Add(this, e => Close());
         GameEvents.Update.Add(this, e =>
@@ -78,7 +78,7 @@ public sealed class VendorDirectory : WorksMod
         {
             var merchant = m;
             int tiles = (int)Math.Round((m.Position - player.Position).Length());
-            int seen = Variables.Global.Get("vendordirectory." + m.Key, -1);
+            int seen = Variables.Global.Get("vendordirectory." + m.EntityId, -1);
             bool canTrade = (config.Remote || tiles <= config.Reach) && !Combat.InCombat;
             rows.Add(m.Name + "  -  " + Text.Count(tiles, "tile") + (seen >= 0 ? ", " + Text.Count(seen, "item") + " last time" : ", not visited"), null,
                 canTrade ? UiRows.Button("Trade", () => { Close(); Trade.Open(merchant); }) : null);

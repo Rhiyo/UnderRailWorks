@@ -119,6 +119,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `UnderRailWorks\UnderRailWorks-Patcher.exe` (install, `--uninstall`, `--remove-mods`) and the Linux patcher
   (`underrailworks-patcher` and `linux\`, about 18 MB): delete them from an earlier dev build's folder.
 - Keeping another mod's `underrail.exe.config` aside as `underrail.exe.config.<mod>.backup` (only the patcher did).
+- `Character.Key` (its template id, else its shown name: names repeat and are translated, so it was no key to keep in
+  a save): use `Character.EntityId` for this very character (kept in saves), `Character.Id` for its template.
+  MerchantLedger and VendorDirectory keep their records by `EntityId` now.
 
 ### Fixed
 

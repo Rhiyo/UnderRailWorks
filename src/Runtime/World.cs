@@ -121,9 +121,10 @@ public sealed partial class Character
         var p = path.Replace('/', '\\').Trim('\\').ToLowerInvariant();
         return p.StartsWith("locale\\") ? p.Substring(7) : p;
     }
-    // A stable key for remembering this character: its id, or its name when it has none (characters spawned from a
-    // blueprint have no template id).
-    public string Key { get { var d = Data; var id = d == null ? null : d.Id; return string.IsNullOrEmpty(id) ? Name : id; } }
+    // Its template id, or its name when it has none: what mod statuses' save entries from before the per-character id
+    // name their owner by (ModStatus.Restore's fallback). Not public: names repeat and are translated; a mod remembers
+    // a character by EntityId (this very character, in this save) or Id (its template).
+    internal string LegacyKey { get { var d = Data; var id = d == null ? null : d.Id; return string.IsNullOrEmpty(id) ? Name : id; } }
     // Still in the world: false once it was removed, or after a load or a new game (a wrapper held from before points
     // at the old world: look the character up again).
     public bool IsInWorld { get { try { return Area != null; } catch { return false; } } }

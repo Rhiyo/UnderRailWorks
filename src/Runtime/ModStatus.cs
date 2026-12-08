@@ -5,7 +5,7 @@
 // or Works' events and combat hooks checking Has).
 // Saves: mod statuses never reach a save file. Works takes them out of every character's effects right before the game
 // writes global data or stores a zone and puts them back after; their owner, time left and stacks go into the save's
-// UnderRailWorks.json and are re-applied when it loads (the player's, and characters on the loaded map by Key).
+// UnderRailWorks.json and are re-applied when it loads (the player's, and characters on the loaded map by their game id, else template id or name).
 // Caveat: eating food removes every food effect in the game, mod statuses included (re-apply in Items.Used
 // if that matters).
 //   var bleeding = StatusEffects.Add(this, "bleeding", "Bleeding", "Losing 5 health every turn.", "Status.Poison");
@@ -171,7 +171,7 @@ namespace UnderRailWorks.Internal
                 var who = Combat.OfData(OwnerField.GetValue(kv.Value) as efk);
                 if (who == null) continue;
                 // The owner by the game's unique id (names repeat: several "Lunatic"), its key as a fallback.
-                var entry = new Dictionary<string, object> { { "code", kv.Key.Code }, { "owner", who.IsPlayer ? "player" : who.Key }, { "ms", kv.Key.TimeLeft }, { "stacks", (double)kv.Key.Stacks } };
+                var entry = new Dictionary<string, object> { { "code", kv.Key.Code }, { "owner", who.IsPlayer ? "player" : who.LegacyKey }, { "ms", kv.Key.TimeLeft }, { "stacks", (double)kv.Key.Stacks } };
                 if (!who.IsPlayer && who.GameData != null) entry["uid"] = who.GameData.Uid.ToString();
                 list.Add(entry);
             }
@@ -195,7 +195,7 @@ namespace UnderRailWorks.Internal
                 object uid; e.TryGetValue("uid", out uid);
                 var who = owner == "player" ? World.Player
                     : (uid is string ? World.Characters.FirstOrDefault(c => c.GameData != null && c.GameData.Uid.ToString() == (string)uid) : null)
-                      ?? World.Characters.FirstOrDefault(c => c.Key == owner);
+                      ?? World.Characters.FirstOrDefault(c => c.LegacyKey == owner);
                 if (who != null) { Remove(s, who); Apply(s, who, Convert.ToDouble(e["ms"]), Convert.ToInt32(e["stacks"]), true); }
             }
         }

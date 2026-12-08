@@ -31,7 +31,8 @@ namespace UnderRailWorks
     public sealed partial class Character
     {
         // The game's own id for this character: kept in saves, so a loaded copy of the save has the same one (characters
-        // mods spawn get a new one each time they're spawned).
+        // mods spawn get a new one each time they're spawned). The key to remember this very character by (in SaveData,
+        // a variable's name); Character.Id names its template, shared by every character made from it.
         public string EntityId { get { return Entity.qe().ToString(); } }
         // Which way it faces: 0 north, 1 north-east ... 7 north-west (map directions).
         public int Facing { get { return (int)Entity.VisualDirection; } }

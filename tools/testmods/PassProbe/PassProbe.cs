@@ -71,7 +71,7 @@ public static class PassProbe
     {
         switch (i)
         {
-            case 0: Seed(101); Section("characters"); foreach (var c in Party.Members) DumpCharacter(c, true); foreach (var c in World.Characters.Where(c => !Party.Members.Contains(c)).OrderBy(c => c.Key).ThenBy(c => c.Name)) DumpCharacter(c, false); return;
+            case 0: Seed(101); Section("characters"); foreach (var c in Party.Members) DumpCharacter(c, true); foreach (var c in World.Characters.Where(c => !Party.Members.Contains(c)).OrderBy(c => string.IsNullOrEmpty(c.Id) ? c.Name : c.Id).ThenBy(c => c.Name)) DumpCharacter(c, false); return;
             case 1: Seed(102); Section("xp per level"); for (int l = 1; l <= Math.Max(30, Progression.MaxLevel); l++) Line("level " + l + ": " + Progression.XpFor(l)); Line("max level " + Progression.MaxLevel + ", system " + Session.ExperienceSystemName); return;
             case 2:
                 Seed(103); Section("items");
@@ -125,7 +125,7 @@ public static class PassProbe
     static void DumpCharacter(Character c, bool party)
     {
         var sb = new StringBuilder();
-        sb.Append(party ? "party " : "npc ").Append(c.Name).Append(" [").Append(c.Key).Append("] level ").Append(c.Level).Append(" xp ").Append(c.Xp)
+        sb.Append(party ? "party " : "npc ").Append(c.Name).Append(" [").Append(string.IsNullOrEmpty(c.Id) ? c.Name : c.Id).Append("] level ").Append(c.Level).Append(" xp ").Append(c.Xp)
           .Append(" hp ").Append(c.Health.ToString("R")).Append('/').Append(c.MaxHealth.ToString("R"))
           .Append(" init ").Append(c.Initiative).Append(" detection ").Append(c.Detection).Append(" sight ").Append(c.SightRange.ToString("R"));
         sb.Append("; abilities"); foreach (var a in c.AbilityNames) sb.Append(' ').Append(a).Append('=').Append(c.BaseAbility(a)).Append('/').Append(c.Ability(a));
