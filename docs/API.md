@@ -2044,14 +2044,15 @@ Between mods: another mod's API, named events any mod can raise, and comparing m
 
 A mod's settings file (config\<id>.ini in Works' folder) as raw keys and values (ModConfig is the typed way).
 
-- `readonly string Mod` — Mod: the mod's id. Path: the full path of its settings file, config\<id>.ini in Works' folder (not the mod's folder).
-- `readonly string Path` — Mod: the mod's id. Path: the full path of its settings file, config\<id>.ini in Works' folder (not the mod's folder).
 - `int Changes { get; }` — Bumped on every change, so code reading settings per frame can keep its own copy.
 - `IList<string> Keys { get; }` — Every key in the file (e.g. to clear a mod's own saved entries); not Works' own "@" lines.
+- `string Mod { get; }` — The mod's id.
+- `string Path { get; }` — The full path of its settings file: config\<id>.ini in Works' folder (not the mod's folder).
 - `bool Bool(string key, bool fallback)` — key as on/off: 1, on, true or 0, off, false (any case); fallback when missing or anything else.
 - `string Get(string key)` — key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits to the file while the game runs are seen after works.reload.
 - `int Int(string key, int fallback, int min, int max)` — key as a whole number (a trailing % is allowed), kept within min..max; fallback (as given, not kept within them) when missing or not a number.
-- `void Set(string key, string value)` — Changes the value now and in the file (its "key=" line, however spaced, the last one when the key is there twice as that is the one read, or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (any case). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a key or value that wouldn't read back as written: a key that is empty, has '=' or a line break, or starts with ';', '#', '[' or '@'; a value with a line break.
+- `bool Remove(string key)` — Removes the key now and from the file (every "key=" line of it; other lines and comments kept): a ModConfig or a mod reading it with a fallback then gets its default again. False: the key isn't there (nothing changes).
+- `void Set(string key, string value)` — Changes the value now and in the file (its "key=" line, however spaced, the last one when the key is there twice as that is the one read, or a new line at the end; other lines and comments kept). Nothing happens when the value is the same (a change of case is a change: "Fast" to "fast" is written). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a key or value that wouldn't read back as written: a key that is empty, has '=' or a line break, or starts with ';', '#', '[' or '@'; a value with a line break.
 
 ## ModSkill  _(class, CustomStats.cs)_
 

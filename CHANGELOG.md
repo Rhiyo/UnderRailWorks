@@ -157,6 +157,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `PlayerScreens.SetProvider(mod, screens)` (`Provider` read-only). `SaveGames.UseLocation` remembers its mod: the
   game's own save location comes back when that mod goes. A mod that stopped (switched off live, or failed) left the
   game unable to save, frozen, or saving to its folder.
+- `ModSettings.Set` writes a change of case (`"Fast"` to `"fast"`; it was dropped as no change), and the new
+  `ModSettings.Remove(key)` takes a key out of the settings and the file. `ModSettings.Mod` and `Path` are read-only
+  properties (were fields).
 
 ### Removed
 

@@ -19,9 +19,10 @@ public sealed class ModSettings
 {
     static readonly Dictionary<string, ModSettings> All = new Dictionary<string, ModSettings>(StringComparer.OrdinalIgnoreCase);
 
-    // Mod: the mod's id. Path: the full path of its settings file, config\<id>.ini in Works' folder (not the mod's
-    // folder).
-    public readonly string Mod, Path;
+    // The mod's id.
+    public string Mod { get; private set; }
+    // The full path of its settings file: config\<id>.ini in Works' folder (not the mod's folder).
+    public string Path { get; private set; }
     readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     // Bumped on every change, so code reading settings per frame can keep its own copy.
@@ -105,7 +106,7 @@ public sealed class ModSettings
 
     // Changes the value now and in the file (its "key=" line, however spaced, the last one when the key is there twice
     // as that is the one read, or a new line at the end; other lines and comments kept). Nothing happens when the value
-    // is the same (any case). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a
+    // is the same (a change of case is a change: "Fast" to "fast" is written). A failed write is logged. A ModConfig sees it on Reload. Throws ArgumentException for a
     // key or value that wouldn't read back as written: a key that is empty, has '=' or a line break, or starts with
     // ';', '#', '[' or '@'; a value with a line break.
     public void Set(string key, string value)
@@ -114,12 +115,27 @@ public sealed class ModSettings
         if (problem != null) throw new ArgumentException(problem + ": \"" + key + "\"", "key");
         problem = ModIni.ValueProblem(value);
         if (problem != null) throw new ArgumentException(problem + " (" + key + ")", "value");
-        if (string.Equals(Get(key), value, StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(Get(key), value, StringComparison.Ordinal)) return;
         values[key] = value;
         Changes++;
+        Write(lines => ModIni.Set(lines, key, value));
+    }
+
+    // Removes the key now and from the file (every "key=" line of it; other lines and comments kept): a ModConfig or
+    // a mod reading it with a fallback then gets its default again. False: the key isn't there (nothing changes).
+    public bool Remove(string key)
+    {
+        if (key == null || !values.Remove(key)) return false;
+        Changes++;
+        Write(lines => lines.Where(l => { int eq = l.IndexOf('='); var t = l.TrimStart(); return !(eq > 0 && !t.StartsWith(";") && !t.StartsWith("#") && string.Equals(l.Substring(0, eq).Trim(), key, StringComparison.OrdinalIgnoreCase)); }).ToList());
+        return true;
+    }
+
+    void Write(Func<IEnumerable<string>, List<string>> change)
+    {
         try
         {
-            var lines = ModIni.Set(File.Exists(Path) ? File.ReadAllLines(Path) : new string[0], key, value);
+            var lines = change(File.Exists(Path) ? File.ReadAllLines(Path) : new string[0]);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
             string temp = Path + ".tmp";
             File.WriteAllText(temp, string.Join("\n", lines) + "\n");
