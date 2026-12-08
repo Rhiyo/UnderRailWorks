@@ -65,16 +65,34 @@ namespace UnderRailWorks
         // Switched off now.
         public static IList<string> Off { get { return off.ToList(); } }
 
-        // These switched off (ids not installed are ignored), every other installed one on. On the main menu only: a game
-        // under way keeps what it started with. False: in a game, or the game's caches weren't found.
-        public static bool SwitchOff(IEnumerable<string> ids)
+        // These switched off (ids not installed are ignored), every other installed one on, for mod. On the main menu
+        // only: a game under way keeps what it started with. False: in a game, or the game's caches weren't found. The
+        // set belongs to mod: another mod's call replaces it (logged), and when mod is switched off or reloaded every
+        // installed expansion is on again (at once on the main menu, else when the game is back there). Throws
+        // ArgumentNullException without a mod.
+        public static bool SwitchOff(WorksMod mod, IEnumerable<string> ids)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            return SwitchOff(mod.Id, ids);
+        }
+        // Every installed expansion on again (SwitchOff with none). False as for SwitchOff: in a game, or the game's
+        // caches weren't found. Throws ArgumentNullException without a mod.
+        public static bool AllOn(WorksMod mod) { return SwitchOff(mod, new string[0]); }
+
+        static string offBy;     // the mod whose SwitchOff set is in effect (null: none, all on)
+        static bool restoreAtMenu;     // that mod went during a game: all on once the main menu is back
+        static bool SwitchOff(string mod, IEnumerable<string> ids)
         {
             if (Hud.Exists || SetG == null || SetH == null) return false;
             var had = Installed;
             var wasActive = Active;
             var before = string.Join(",", wasActive.ToArray());
+            if (offBy != null && mod != null && !string.Equals(offBy, mod, StringComparison.OrdinalIgnoreCase) && off.Count > 0)
+                Log.Write("expansions: " + mod + " replaces " + offBy + "'s switched-off expansions");
             off.Clear();
             foreach (var id in ids ?? new string[0]) if (id != null && had.Contains(id.ToLowerInvariant())) off.Add(id.ToLowerInvariant());
+            offBy = off.Count == 0 ? null : mod;
+            restoreAtMenu = false;
             Reset();
             Apply();
             if (string.Join(",", Active.ToArray()) != before && GameEvents.ExpansionsChanged.Any)
@@ -82,11 +100,19 @@ namespace UnderRailWorks
                 var e = new ExpansionChange { Before = wasActive, Active = Active };
                 GameEvents.ExpansionsChanged.Run(h => h(e));
             }
-            Log.Write("expansions: " + (off.Count == 0 ? "all installed on (" + string.Join(", ", had.ToArray()) + ")" : "switched off " + string.Join(", ", off.ToArray()) + "; on " + string.Join(", ", Active.ToArray())));
+            Log.Write("expansions: " + (off.Count == 0 ? "all installed on (" + string.Join(", ", had.ToArray()) + ")" : "switched off " + string.Join(", ", off.ToArray()) + " for " + mod + "; on " + string.Join(", ", Active.ToArray())));
             return true;
         }
-        // Every installed expansion on again. False as for SwitchOff: in a game, or the game's caches weren't found.
-        public static bool AllOn() { return SwitchOff(new string[0]); }
+        // A mod switched off or reloaded: the expansions it switched off are on again (on the main menu now, else
+        // when the game is back there).
+        internal static void Forget(string mod)
+        {
+            if (offBy == null || !string.Equals(offBy, mod, StringComparison.OrdinalIgnoreCase)) return;
+            Log.Write("expansions: " + mod + " is gone: every installed expansion on again" + (Hud.Exists ? " once the main menu is back" : ""));
+            if (Hud.Exists || !SwitchOff((string)null, null)) restoreAtMenu = true;
+        }
+        // The main menu is shown: a gone mod's switched-off expansions on again.
+        internal static void MainMenu() { if (restoreAtMenu) SwitchOff((string)null, null); }
 
         // The game's caches emptied, so its next question reads the marker files again.
         static void Reset()

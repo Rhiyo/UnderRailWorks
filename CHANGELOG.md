@@ -178,6 +178,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `PlayerScreens.SetProvider(mod, screens)` (`Provider` read-only). `SaveGames.UseLocation` remembers its mod: the
   game's own save location comes back when that mod goes. A mod that stopped (switched off live, or failed) left the
   game unable to save, frozen, or saving to its folder.
+  `Party.SetColor` records its mod the same way (another mod's colour for a character is replaced, logged; a mod's
+  colours go with it; `ArgumentNullException` without a mod), and `Expansions.SwitchOff(mod, ids)` / `AllOn(mod)` take
+  the mod: when it goes, every installed expansion is on again (on the main menu at once, else when the game is back
+  there), so a stopped co-op mod can't leave an expansion switched off.
 - `ModSettings.Set` writes a change of case (`"Fast"` to `"fast"`; it was dropped as no change), and the new
   `ModSettings.Remove(key)` takes a key out of the settings and the file. `ModSettings.Mod` and `Path` are read-only
   properties (were fields).

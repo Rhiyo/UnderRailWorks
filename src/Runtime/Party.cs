@@ -131,8 +131,33 @@ namespace UnderRailWorks
         // (Character.OutlineColor), names in text. Null: none (the game's own colours).
         static readonly Dictionary<Character, Color> colours = PerGame.Track(new Dictionary<Character, Color>(), "player colours");
         // Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null
-        // takes it away. Not saved.
-        public static void SetColor(WorksMod mod, Character c, Color? color) { if (c == null) return; lock (colours) { if (color.HasValue) colours[c] = color.Value; else colours.Remove(c); } }
+        // takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours
+        // a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without
+        // a mod.
+        public static void SetColor(WorksMod mod, Character c, Color? color)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            if (c == null) return;
+            lock (colours)
+            {
+                string had;
+                if (color.HasValue && colourBy.TryGetValue(c, out had) && !string.Equals(had, mod.Id, StringComparison.OrdinalIgnoreCase))
+                    Log.Write("party: " + mod.Id + " replaces " + had + "'s colour for " + c.Name);
+                if (color.HasValue) { colours[c] = color.Value; colourBy[c] = mod.Id; } else { colours.Remove(c); colourBy.Remove(c); }
+            }
+        }
+        // Who set each colour (SetColor's mod).
+        static readonly Dictionary<Character, string> colourBy = PerGame.Track(new Dictionary<Character, string>(), "player colours' mods");
+        // A mod switched off or reloaded: the colours it set go.
+        internal static void ForgetColors(string mod)
+        {
+            lock (colours)
+            {
+                var mine = colourBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
+                foreach (var c in mine) { colours.Remove(c); colourBy.Remove(c); }
+                if (mine.Count > 0) Log.Write("party: " + mod + " is gone: its " + mine.Count + " player colour(s) too");
+            }
+        }
         // c's colour from SetColor (also found through another wrapper of the same body), or null: none set.
         public static Color? ColorOf(Character c) { if (c == null) return null; lock (colours) { Color k; if (colours.TryGetValue(c, out k)) return k; if (colours.Count == 0) return null; var hit = colours.FirstOrDefault(kv => kv.Key.Entity == c.Entity); return hit.Key == null ? (Color?)null : hit.Value; } }
         // Takes c out of the party (it stays in the world). Nothing for the player or a character not added.

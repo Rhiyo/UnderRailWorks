@@ -947,11 +947,11 @@ Mods ask it to switch features on or off with the player's expansions: if (Expan
 - `static IList<string> Installed { get; }` — Installed on this computer, whether switched off or not.
 - `static IList<string> Known { get; }` — Every expansion the game knows: "xpbl" (Expedition), "xphw" (Heavy Duty).
 - `static IList<string> Off { get; }` — Switched off now.
-- `static bool AllOn()` — Every installed expansion on again. False as for SwitchOff: in a game, or the game's caches weren't found.
+- `static bool AllOn(WorksMod mod)` — Every installed expansion on again (SwitchOff with none). False as for SwitchOff: in a game, or the game's caches weren't found. Throws ArgumentNullException without a mod.
 - `static bool Has(string nameOrId)` — In use now (installed and not switched off), by name or id: "Expedition" / "xpbl", "Heavy Duty" / "xphw".
 - `static bool IsInstalled(string nameOrId)` — Installed on this computer (switched off for the game being played or not).
 - `static string Name(string id)` — Its name as the game shows it ("Expedition"); the id itself when the game has no name for it.
-- `static bool SwitchOff(IEnumerable<string> ids)` — These switched off (ids not installed are ignored), every other installed one on. On the main menu only: a game under way keeps what it started with. False: in a game, or the game's caches weren't found.
+- `static bool SwitchOff(WorksMod mod, IEnumerable<string> ids)` — These switched off (ids not installed are ignored), every other installed one on, for mod. On the main menu only: a game under way keeps what it started with. False: in a game, or the game's caches weren't found. The set belongs to mod: another mod's call replaces it (logged), and when mod is switched off or reloaded every installed expansion is on again (at once on the main menu, else when the game is back there). Throws ArgumentNullException without a mod.
 
 ## FeatChange  _(class, Feats.cs)_
 
@@ -2530,7 +2530,7 @@ The party: the player and the characters others play (a co-op mod adds them), an
 - `static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)` — That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one) needs every party member within distance tiles of the character doing it.
 - `static void RaiseLevelUp(Character who, int level)` — Raises Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile), for a multiplayer mod whose player levelled up on another machine. It changes nothing itself: the level is already in who's sheet.
 - `static void Remove(Character c)` — Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
-- `static void SetColor(WorksMod mod, Character c, Color? color)` — Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null takes it away. Not saved.
+- `static void SetColor(WorksMod mod, Character c, Color? color)` — Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without a mod.
 - `static void SetRule(WorksMod mod, PartyRule rule, bool on)` — Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's go when it is switched off or reloaded. The rules' properties above say what each does. Throws ArgumentNullException without a mod, ArgumentOutOfRangeException for a rule that isn't one.
 
 ## PartyNeed  _(enum, Party.cs)_

@@ -54,7 +54,7 @@ public sealed partial class Coop
         var keep = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
         var offNow = Expansions.Installed.Where(x => !keep.Contains(x)).ToList();
         if (offNow.Count == 0 && !expansionsSwitched) return;
-        if (Expansions.SwitchOff(offNow)) { expansionsSwitched = true; Log.Info("expansions for this game: " + Names(Expansions.Active) + (offNow.Count > 0 ? " (off: " + Names(offNow) + ")" : "")); }
+        if (Expansions.SwitchOff(this, offNow)) { expansionsSwitched = true; Log.Info("expansions for this game: " + Names(Expansions.Active) + (offNow.Count > 0 ? " (off: " + Names(offNow) + ")" : "")); }
     }
 
     void ExpansionsArrived(string[] w)
@@ -76,7 +76,7 @@ public sealed partial class Coop
             if (expansionsSwitched && listener == null && (host == null || host.Closed) && World.Player == null)
             {
                 expansionsSwitched = false; sessionExpansions = null;
-                if (Expansions.AllOn()) Log.Info("expansions: all installed ones on again (" + Names(Expansions.Installed) + ")");
+                if (Expansions.AllOn(this)) Log.Info("expansions: all installed ones on again (" + Names(Expansions.Installed) + ")");
             }
             if (lobby == "new" && expansionTicks.Count > 0)
             {

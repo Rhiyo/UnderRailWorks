@@ -768,7 +768,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Count < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
         GameEvents.ExpansionsChanged.Add(this, e => Log.Info("expansions changed: in use " + string.Join("+", Expansions.Active.ToArray()) + ", Heavy Duty " + Expansions.HeavyDuty));
         Log.Info("expansions at load: Expedition " + Expansions.Expedition + ", Heavy Duty " + Expansions.HeavyDuty + ", installed " + string.Join("+", Expansions.Installed.ToArray()));
-        Commands.Add(this, "wt.expoff", "wt.expoff [ids]: switch these expansions off (main menu only; none: all on)", a => "switched: " + Expansions.SwitchOff(a));
+        Commands.Add(this, "wt.expoff", "wt.expoff [ids]: switch these expansions off (main menu only; none: all on)", a => "switched: " + Expansions.SwitchOff(this, a));
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {

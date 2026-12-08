@@ -32,14 +32,16 @@ namespace UnderRailWorks.Internal
 
     static class ModSwitches
     {
-        // A mod switched off or reloaded: its holds, its save location, its player screens.
+        // A mod switched off or reloaded: its holds, its save location, its player screens, its player colours, its switched-off expansions.
         internal static void Forget(string mod)
         {
             ModHold.Forget(mod);
             SaveGames.ForgetLocation(mod);
             PlayerScreens.Forget(mod);
+            Party.ForgetColors(mod);
+            Expansions.Forget(mod);
         }
         // The main menu is shown: no game is a copy or frozen any more.
-        internal static void MainMenu() { Simulation.MirrorHold.Clear(); Simulation.FrozenHold.Clear(); }
+        internal static void MainMenu() { Simulation.MirrorHold.Clear(); Simulation.FrozenHold.Clear(); Expansions.MainMenu(); }
     }
 }
