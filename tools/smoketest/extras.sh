@@ -7,7 +7,7 @@
 # - WorldDraw.TileExtrasDrawn + TileMarks.Draw: a decal under each character placed around the player (some behind
 #   scenery) with Wall Vision's keyhole on (decal.png; decal-nokeyhole.png the same with it off); works.drawstats shows marks drawn into a mod's (the keyhole's) picture.
 # - Lights.Modify: one character lit fully green (screenshots with and without), works.perf while it runs.
-# - ContentPack: a custom section (wtNotes) with parsed conditions, a custom trigger event (wtPing), ParseCondition /
+# - ContentPack: a custom section (WorksTest.notes) with parsed conditions, a custom trigger event (WorksTest.ping), ParseCondition /
 #   ParseEffects from code, the built-in zoneEntered trigger still working, unknown section / event reported; a pack's
 #   own status effect (statuses section: bonuses, stacks; the effect, the status condition and the statusApplied filter
 #   naming it by its id; a bad bonus refused).
@@ -73,8 +73,8 @@ check "content: alpha matched 2 (alpha, once)" "d1: ping alpha: fired 2 of 5 tri
 check "content: once fired"                    "d1: trigger once fired"
 ONCE=$(grep -c "d1: trigger once fired" "$LOG"); [ "$ONCE" = 1 ] && ok || bad "the once trigger fired once ($ONCE)"
 check "content: built-in trigger still fires"  "d1: built-in zoneEntered still fires"
-check "content: unknown event reported"        "extras.json: trigger 5: unknown trigger event \"noSuchEvent\" \(.*wtPing"
-check "content: unknown section reported"      "extras.json: unknown section \"wtMissing\" \(.*wtNotes"
+check "content: unknown event reported"        "extras.json: trigger 5: unknown trigger event \"noSuchEvent\" \(.*WorksTest\.ping"
+check "content: unknown section reported"      "extras.json: unknown section \"wtMissing\" \(.*WorksTest\.notes"
 check "content: the file's entries"            "content: WorksTest/content/extras.json: 11 entries"
 check "content: a pack's status"               "content: WorksTest status mod:workstest:focused \\(Focused, 3 bonuses, at most 2 stacks\\)"
 check "content: a bad bonus refused"           "extras.json: status 2 \\(\"broken\"\\): unknown ability \"Luck\""

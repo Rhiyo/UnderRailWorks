@@ -38,10 +38,11 @@
 //   each game (kept as a variable in the save).
 // More conditions: equipped item code, status code (the player has it), zone id, inCombat true/false, expansion
 // "Expedition" / "Heavy Duty" (installed and in use).
-// Code mods add their own for packs: ContentPack.AddCondition(this, "myCheck", args => () => ...) and
-// ContentPack.AddEffect(this, "myEffect", args => () => ...), used as { "myCheck": ..., other args };
-// ContentPack.AddTrigger(this, "myEvent", t => ...) for "on": "myEvent"; ContentPack.AddSection(this, "mySection", s => ...)
-// for a top-level "mySection". Works' own sections and trigger events are registered through the same two calls.
+// Code mods add their own for packs, named "<mod id>.<name>": ContentPack.AddCondition(this, "MyMod.check", args => () => ...)
+// and ContentPack.AddEffect(this, "MyMod.effect", args => () => ...), used as { "MyMod.check": ..., other args };
+// ContentPack.AddTrigger(this, "MyMod.event", t => ...) for "on": "MyMod.event"; ContentPack.AddSection(this,
+// "MyMod.section", s => ...) for a top-level "MyMod.section". Works' own sections and trigger events are registered
+// through the same two calls (their names have no '.').
 // ContentPack.ParseCondition / ParseEffects build pack conditions and effects from code.
 // Checked at load (Warn, with the file and the entry; also on the mod's card and in the main menu's problems): JSON,
 // sections, each entry's keys (an unknown key is a warning: a typo used to be ignored), dialogs' and dialog patches'
@@ -84,8 +85,9 @@ public sealed class PackArgs
 
 // Conditions, effects, trigger events and sections a code mod adds for content packs (mods written as data in
 // content/*.json) to use, and parsing pack conditions and effects from code. Works' own conditions, effects, trigger
-// events and sections are the built-in ones: a mod can't replace them (name yours after the mod). What a mod adds goes
-// when it is reloaded or switched off.
+// events and sections are the built-in ones, named without a '.'; a mod's are named "<mod id>.<name>" (enforced), so
+// no later built-in can ever take a mod's name, nor two mods each other's. What a mod adds goes when it is reloaded or
+// switched off.
 public static class ContentPack
 {
     internal static readonly Dictionary<string, Func<PackArgs, Func<bool>>> Conditions = new Dictionary<string, Func<PackArgs, Func<bool>>>(StringComparer.OrdinalIgnoreCase);
@@ -114,10 +116,13 @@ public static class ContentPack
         lock (ModScope.Hooks) ModScope.Hooks.Add(new Owner());
         ContentPacks.AddBuiltIns();
     }
-    // Registers key for mod in one of the four tables; false (logged) when it's one of Works' built-ins.
+    // Registers key for mod in one of the four tables; false (logged) when it's one of Works' built-ins. A mod's key
+    // must be "<its id>.<name>": ArgumentException otherwise.
     static bool Claim<T>(string mod, string kind, string key, Dictionary<string, T> table, T value, bool builtInList)
     {
         if (string.IsNullOrEmpty(key)) throw new ArgumentException("a content pack " + kind + " needs a key");
+        if (mod != Works && (!key.StartsWith(mod + ".", StringComparison.OrdinalIgnoreCase) || key.Length == mod.Length + 1))
+            throw new ArgumentException("a content pack " + kind + " a mod adds is named \"<mod id>.<name>\" (\"" + mod + "." + key + "\", not \"" + key + "\"): Works' own names and other mods' can't meet it");
         string had;
         lock (owners)
         {
@@ -132,14 +137,14 @@ public static class ContentPack
     }
 
     // A condition packs can use as { "key": ... }: make reads the arguments once (at load) and returns the check.
-    // Not a built-in key (Works' own come first, so it would never be reached); another mod's key: replaced, logged.
+    // key: "<mod id>.<name>" ("MyMod.reputation"), else ArgumentException.
     public static void AddCondition(WorksMod mod, string key, Func<PackArgs, Func<bool>> make)
     {
         if (mod == null || make == null) throw new ArgumentNullException(mod == null ? "mod" : "make");
         Claim(mod.Id, "condition", key, Conditions, make, Array.Exists(ContentPacks.CondMains, k => k.Equals(key, StringComparison.OrdinalIgnoreCase)));
     }
-    // An effect packs can use in "do" lists: make reads the arguments and returns what to do. Not a built-in key;
-    // another mod's key: replaced, logged.
+    // An effect packs can use in "do" lists: make reads the arguments and returns what to do. key: "<mod id>.<name>",
+    // else ArgumentException.
     public static void AddEffect(WorksMod mod, string key, Func<PackArgs, Action> make)
     {
         if (mod == null || make == null) throw new ArgumentNullException(mod == null ? "mod" : "make");
@@ -148,8 +153,8 @@ public static class ContentPack
     // A trigger event packs can use as "on": "key" in their "triggers" section. start runs once per trigger that uses
     // it, while the pack loads: it reads the trigger's filters (trigger.Args, trigger.Matches) and adds a handler for
     // its event, owned by trigger.Mod, that calls trigger.Fire() when they match. Fire checks the trigger's "if" and
-    // "once" and runs its "do" effects. Works' own events (zoneEntered, questChanged...) are built this way. Not a
-    // built-in key; another mod's key: replaced, logged.
+    // "once" and runs its "do" effects. Works' own events (zoneEntered, questChanged...) are built this way. key:
+    // "<mod id>.<name>", else ArgumentException.
     public static void AddTrigger(WorksMod mod, string key, Action<PackTrigger> start)
     {
         if (mod == null || start == null) throw new ArgumentNullException(mod == null ? "mod" : "start");
@@ -158,7 +163,7 @@ public static class ContentPack
     // A section packs can have at their file's top level ("key": ...). load runs for each file that has it, after
     // every mod's code has loaded, with its value (section.Value; section.Each / EachNamed go through a list or an
     // object entry by entry, each error reported with the file and entry). Works' own sections (items, quests,
-    // dialogs...) are built this way. Not a built-in key; another mod's key: replaced, logged.
+    // dialogs...) are built this way. key: "<mod id>.<name>", else ArgumentException.
     public static void AddSection(WorksMod mod, string key, Action<PackSection> load)
     {
         if (mod == null || load == null) throw new ArgumentNullException(mod == null ? "mod" : "load");

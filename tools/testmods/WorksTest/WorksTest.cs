@@ -1064,8 +1064,8 @@ public sealed partial class WorksTest : WorksMod
                 .Option("Interesting. Anyway...", "@")
                 .Option("Bye.", Dialog.End);
         });
-        ContentPack.AddCondition(this, "testAlways", args => () => args.Bool("testAlways"));
-        ContentPack.AddEffect(this, "testLog", args => { var text = args.Text("testLog"); return () => Log.Info(text); });
+        ContentPack.AddCondition(this, "WorksTest.always", args => () => args.Bool("WorksTest.always"));
+        ContentPack.AddEffect(this, "WorksTest.log", args => { var text = args.Text("WorksTest.log"); return () => Log.Info(text); });
         Equipment.Equipped.Add(this, e => Log.Info("equipped " + e.Item.Name + " on " + e.Character.Name));
         Equipment.Unequipped.Add(this, e => Log.Info("unequipped " + e.Item.Name + " from " + e.Character.Name));
         GameEvents.Update.Add(this, e =>

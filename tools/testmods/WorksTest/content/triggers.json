@@ -1,9 +1,9 @@
 {
   "triggers": [
-    { "on": "statusApplied", "status": "agilityBoost", "do": [ { "say": "Light on my feet!" }, { "testLog": "trigger: agility boost" } ] },
-    { "on": "equipped", "item": "jkkTacticalVest", "if": { "testAlways": true }, "do": [ { "log": "The jacket fits well." }, { "testLog": "trigger: vest equipped (custom condition passed)" } ] },
-    { "id": "welcome", "on": "zoneEntered", "zone": "LU-SouthGateStation-N", "once": true, "do": [ { "testLog": "trigger: welcome (once)" } ] },
-    { "on": "gameLoaded", "if": { "expansion": "Heavy Duty" }, "do": [ { "testLog": "trigger: Heavy Duty in use (pack condition)" } ] },
-    { "on": "levelUp", "level": 2, "if": { "not": { "inCombat": true } }, "do": [ { "testLog": "trigger: level up" } ] }
+    { "on": "statusApplied", "status": "agilityBoost", "do": [ { "say": "Light on my feet!" }, { "WorksTest.log": "trigger: agility boost" } ] },
+    { "on": "equipped", "item": "jkkTacticalVest", "if": { "WorksTest.always": true }, "do": [ { "log": "The jacket fits well." }, { "WorksTest.log": "trigger: vest equipped (custom condition passed)" } ] },
+    { "id": "welcome", "on": "zoneEntered", "zone": "LU-SouthGateStation-N", "once": true, "do": [ { "WorksTest.log": "trigger: welcome (once)" } ] },
+    { "on": "gameLoaded", "if": { "expansion": "Heavy Duty" }, "do": [ { "WorksTest.log": "trigger: Heavy Duty in use (pack condition)" } ] },
+    { "on": "levelUp", "level": 2, "if": { "not": { "inCombat": true } }, "do": [ { "WorksTest.log": "trigger: level up" } ] }
   ]
 }

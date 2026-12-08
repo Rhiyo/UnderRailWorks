@@ -777,6 +777,7 @@ events don't read; an event a code mod added takes whatever keys it reads, so th
 A code mod can add to the vocabulary that packs use: `ContentPack.AddCondition` and `ContentPack.AddEffect` for new
 condition and effect keys, `ContentPack.AddTrigger` for a new `on` event, and `ContentPack.AddSection` for a new
 top-level section. A pack then uses them like the built-in ones (the code mod must be loaded; packs load after
-every mod's code). Name them after your mod: Works' own names can't be taken. See
+every mod's code). Their names are `"<mod id>.<name>"` (`"MyMod.reputation"`; any other name is an
+`ArgumentException`), so Works' own names, which have no `.`, and other mods' can never meet them. See
 [Content packs in the Cookbook](Cookbook.md#content-packs) for an example, and `ContentPack` in the
 [API reference](api/index.md).

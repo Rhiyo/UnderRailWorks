@@ -8,8 +8,8 @@
 //   wt.d1glow [on|off]: Lights.Modify lights the nearest other character fully, tinted green; logs the light it
 //     had and how many objects the hook saw in a frame.
 //   wt.d1pack: ContentPack.ParseCondition / ParseEffects from code (a good one tested and run, a bad one's message),
-//     and what the pack section "wtNotes" and the trigger event "wtPing" (content/extras.json) loaded.
-//   wt.d1ping <name>: fires the pack triggers using "wtPing" whose "name" matches.
+//     and what the pack section "WorksTest.notes" and the trigger event "WorksTest.ping" (content/extras.json) loaded.
+//   wt.d1ping <name>: fires the pack triggers using "WorksTest.ping" whose "name" matches.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -97,13 +97,13 @@ public sealed partial class WorksTest
             return d1Glow == null ? "nobody near" : "glow on " + d1Glow.Name + " at " + d1Glow.Position;
         });
 
-        ContentPack.AddSection(this, "wtNotes", s => s.Each("note", n =>
+        ContentPack.AddSection(this, "WorksTest.notes", s => s.Each("note", n =>
         {
             var when = n.Has("if") ? ContentPack.ParseCondition(n.Raw("if"), s.Where + ", note " + n.Text("text")) : null;
             d1Notes.Add(n.Text("text") + (when == null ? "" : " (if: " + when.Holds() + ")"));
         }));
-        ContentPack.AddTrigger(this, "wtPing", t => d1Pings.Add(t));
-        Commands.Add(this, "wt.d1ping", "wt.d1ping <name>: fires the content-pack triggers on \"wtPing\" whose name matches", a =>
+        ContentPack.AddTrigger(this, "WorksTest.ping", t => d1Pings.Add(t));
+        Commands.Add(this, "wt.d1ping", "wt.d1ping <name>: fires the content-pack triggers on \"WorksTest.ping\" whose name matches", a =>
         {
             var name = a.Length > 0 ? a[0] : "";
             int fired = 0;
@@ -113,8 +113,8 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.d1pack", "wt.d1pack: ContentPack.ParseCondition / ParseEffects from code, and the custom section's notes", a =>
         {
-            var cond = ContentPack.ParseCondition("{ \"all\": [ { \"testAlways\": true }, { \"not\": { \"flag\": \"wt_d1_never\" } } ] }", "WorksTest code");
-            var effects = ContentPack.ParseEffects(new List<object> { new Dictionary<string, object> { { "testLog", "d1: parsed effect ran" } }, new Dictionary<string, object> { { "setFlag", "wt_d1_set" } } }, "WorksTest code");
+            var cond = ContentPack.ParseCondition("{ \"all\": [ { \"WorksTest.always\": true }, { \"not\": { \"flag\": \"wt_d1_never\" } } ] }", "WorksTest code");
+            var effects = ContentPack.ParseEffects(new List<object> { new Dictionary<string, object> { { "WorksTest.log", "d1: parsed effect ran" } }, new Dictionary<string, object> { { "setFlag", "wt_d1_set" } } }, "WorksTest code");
             foreach (var e in effects) e.Apply();
             string bad;
             try { ContentPack.ParseCondition("{ \"money\": \"lots\" }", "WorksTest code, bad one"); bad = "no error"; }

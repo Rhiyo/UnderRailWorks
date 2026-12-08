@@ -1,18 +1,18 @@
 {
-  "wtNotes": [
+  "WorksTest.notes": [
     { "text": "plain note" },
-    { "text": "conditional note", "if": { "any": [ { "testAlways": true }, { "flag": "wt_d1_never" } ] } },
+    { "text": "conditional note", "if": { "any": [ { "WorksTest.always": true }, { "flag": "wt_d1_never" } ] } },
     { "text": "never note", "if": { "flag": "wt_d1_never" } }
   ],
   "triggers": [
-    { "on": "wtPing", "name": "alpha", "do": [ { "testLog": "d1: trigger alpha fired" } ] },
-    { "on": "wtPing", "name": "beta", "if": { "testAlways": true }, "do": [ { "testLog": "d1: trigger beta fired" }, { "setFlag": "wt_d1_beta" } ] },
-    { "id": "d1once", "on": "wtPing", "once": true, "do": [ { "testLog": "d1: trigger once fired" } ] },
-    { "on": "zoneEntered", "do": [ { "testLog": "d1: built-in zoneEntered still fires" } ] },
+    { "on": "WorksTest.ping", "name": "alpha", "do": [ { "WorksTest.log": "d1: trigger alpha fired" } ] },
+    { "on": "WorksTest.ping", "name": "beta", "if": { "WorksTest.always": true }, "do": [ { "WorksTest.log": "d1: trigger beta fired" }, { "setFlag": "wt_d1_beta" } ] },
+    { "id": "d1once", "on": "WorksTest.ping", "once": true, "do": [ { "WorksTest.log": "d1: trigger once fired" } ] },
+    { "on": "zoneEntered", "do": [ { "WorksTest.log": "d1: built-in zoneEntered still fires" } ] },
     { "on": "noSuchEvent", "do": [] },
-    { "on": "wtPing", "name": "status", "do": [ { "effect": "focused" }, { "testLog": "d1: own status applied" } ] },
-    { "on": "wtPing", "name": "status", "if": { "status": "focused" }, "do": [ { "testLog": "d1: own status on the player (pack condition)" } ] },
-    { "on": "statusApplied", "status": "focused", "do": [ { "testLog": "d1: statusApplied matched the own status" } ] }
+    { "on": "WorksTest.ping", "name": "status", "do": [ { "effect": "focused" }, { "WorksTest.log": "d1: own status applied" } ] },
+    { "on": "WorksTest.ping", "name": "status", "if": { "status": "focused" }, "do": [ { "WorksTest.log": "d1: own status on the player (pack condition)" } ] },
+    { "on": "statusApplied", "status": "focused", "do": [ { "WorksTest.log": "d1: statusApplied matched the own status" } ] }
   ],
   "statuses": [
     { "id": "focused", "name": "Focused", "description": "A test status of WorksTest's pack.", "icon": "Status.PsiBoost", "maxStacks": 2,

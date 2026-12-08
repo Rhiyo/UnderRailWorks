@@ -449,14 +449,15 @@ public sealed class Cookbook : WorksMod
     #region Content packs: a section, a trigger event and a condition of your own for data mods
     void PackVocabulary()
     {
-        // In a pack: "bounties": [ { "id": "rat", "reward": 50, "if": { "level": 3 } } ]
-        ContentPack.AddSection(this, "bounties", s => s.Each("bounty", b =>
+        // A mod's names for packs are "<mod id>.<name>" (Works' own and other mods' can never meet them).
+        // In a pack: "MyMod.bounties": [ { "id": "rat", "reward": 50, "if": { "level": 3 } } ]
+        ContentPack.AddSection(this, Id + ".bounties", s => s.Each("bounty", b =>
         {
             var when = b.Has("if") ? ContentPack.ParseCondition(b.Raw("if"), s.Where + ", bounty " + b.Text("id")) : null;
             Log.Info("bounty " + b.Text("id") + " for " + b.Int("reward") + (when != null && !when.Holds() ? " (not yet)" : ""));
         }));
-        // In a pack: { "on": "lockOpened", "do": [ { "xp": 10 } ] }
-        ContentPack.AddTrigger(this, "lockOpened", t => Locks.Attempted.Add(t.Mod, a => { if (a.Success) t.Fire(); }));
+        // In a pack: { "on": "MyMod.lockOpened", "do": [ { "xp": 10 } ] }
+        ContentPack.AddTrigger(this, Id + ".lockOpened", t => Locks.Attempted.Add(t.Mod, a => { if (a.Success) t.Fire(); }));
         foreach (var effect in ContentPack.ParseEffects("[ { \"giveMoney\": 5 }, { \"log\": \"Found 5 charons.\" } ]", "my code")) effect.Apply();
     }
     #endregion
