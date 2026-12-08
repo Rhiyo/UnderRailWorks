@@ -24,16 +24,6 @@ namespace UnderRailWorks.Internal
 {
 static class ModCheck
 {
-    sealed class Resolver : DefaultAssemblyResolver
-    {
-        public Resolver(string modFolder)
-        {
-            AddSearchDirectory(WorksHome.Folder); AddSearchDirectory(AppDomain.CurrentDomain.BaseDirectory); AddSearchDirectory(modFolder);
-            if (Directory.Exists(Path.Combine(WorksHome.Folder, "bepinex"))) AddSearchDirectory(Path.Combine(WorksHome.Folder, "bepinex"));
-            if (Directory.Exists(Path.Combine(modFolder, "lib"))) AddSearchDirectory(Path.Combine(modFolder, "lib"));
-        }
-    }
-
     internal static double Time; internal static int Count;
     internal sealed class Result { public string Error; public List<string> Warnings = new List<string>(); }
 
@@ -64,7 +54,7 @@ static class ModCheck
     internal static Result Scan(ModInfo mod, string dll)
     {
         var r = new Result();
-        var resolver = new Resolver(mod.Folder);
+        var resolver = new ModResolver(mod.Folder);     // what the runtime loads (ModCompat.cs)
         try
         {
             using (var module = ModuleDefinition.ReadModule(dll, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred }))
@@ -107,7 +97,8 @@ static class ModCheck
                 // Harmony's and BepInEx's (Works' stand-in, src/BepInEx), after ModCompat's adaptations.
                 var unsupported = ModCompat.Unsupported(module);
                 if (unsupported.Count > 0 && missing.Count == 0)
-                    r.Error = "uses parts of " + (unsupported.Any(u => u.StartsWith("BepInEx")) ? "BepInEx that Works' BepInEx support" : "Harmony that Works' Harmony") + " doesn't have yet: "
+                    r.Error = "uses parts of " + (unsupported.Any(u => u.StartsWith("BepInEx")) ? "BepInEx that Works' BepInEx support doesn't have yet"
+                        : unsupported.All(u => u.StartsWith("0Harmony")) ? "Harmony (HarmonyX) that Works' Harmony doesn't have yet" : "libraries of BepInEx that Works doesn't provide (HarmonyX's MonoMod...)") + ": "
                         + string.Join(", ", unsupported.Take(5).ToArray()) + (unsupported.Count > 5 ? " and " + (unsupported.Count - 5) + " more" : "");
                 if (missing.Count > 0)
                     r.Error = "uses parts of UnderRailWorks this version doesn't have (this is UnderRailWorks " + FixVersion.Value + "; the mod needs an update, or another Works): " + string.Join(", ", missing.Take(5).ToArray()) + (missing.Count > 5 ? " and " + (missing.Count - 5) + " more" : "");
