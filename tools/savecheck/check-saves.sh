@@ -3,7 +3,7 @@
 #   1. round trip: each save (and config.dat) loaded and written again on Windows .NET 10 under Proton by the game's
 #      own code, with the Works runtime's compatibility layer (RoundTrip);
 #   2. --play: each save loaded in the .NET 10 game, played 30 s and saved from the menu (objects .NET 10 creates
-#      itself; the StringEqualityComparer bug only showed there), 4 games at a time;
+#      itself; the StringEqualityComparer bug only showed there), GAMES at a time (default 2);
 #   3. every file from 1 and 2 loaded by the stock game's loader on Proton's Wine Mono (StockCheck), and scanned for
 #      modern names (System.Private.CoreLib, .NET 10 versions, StringEqualityComparer).
 # Builds its own game copies in $WORK: the stock game, and the stock game with dist/UnderRailWorks installed (data\
@@ -71,8 +71,9 @@ checked=("$WORK/rt/"*/ "$WORK/rt/config.dat")
 if [ "${1:-}" = --play ]; then
     echo "== 2. saves made by the .NET 10 game"
     names=(); for d in "$WORK/orig/"*/; do names+=("$(basename "$d")"); done
-    for ((i = 0; i < ${#names[@]}; i += 4)); do
-        for ((j = i; j < i + 4 && j < ${#names[@]}; j++)); do RUN=play$j TEST_GAME="$NET10" SKILL="$SKILL" "$HERE/playsave.sh" "${names[j]}" "$WORK/played" & sleep 3; done; wait
+    G="${GAMES:-2}"     # games at a time (the maintainer's limit: 2)
+    for ((i = 0; i < ${#names[@]}; i += G)); do
+        for ((j = i; j < i + G && j < ${#names[@]}; j++)); do RUN=play$j TEST_GAME="$NET10" SKILL="$SKILL" "$HERE/playsave.sh" "${names[j]}" "$WORK/played" & sleep 3; done; wait
     done
     checked+=("$WORK/played/"*/)
 fi

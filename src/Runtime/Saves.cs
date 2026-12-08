@@ -221,6 +221,7 @@ static class Saves
         Run("taking mod statuses out", ModStatusStore.Strip);
         Run("mod slot items into bags", ModSlots.Strip);
         var taken = new List<Taken>();
+        // Last: the mods' data as it will be in the file, kept inside the save too (SaveFiles.Embed).
         __state = taken;
         Run("keeping mod quests out of the save", () =>
         {
@@ -236,6 +237,7 @@ static class Saves
                     taken.Insert(0, new Taken { List = list, Entry = e, Index = i });
                 }
         });
+        Run("keeping a copy of the mods' data inside the save", () => SaveFiles.Embed(savingName));
     }
 
     static Exception GlobalWritten(List<Taken> __state, Exception __exception)
@@ -382,7 +384,8 @@ static class Saves
         catch (Exception ex_) { PatchGuard.Failed("Saves.CreationClosing", ex_); return true; }
     }
 
-    static void SaveStarting(string __0) { saveStarted = DateTime.UtcNow.AddSeconds(-2); try { Run("recording mod statuses", ModStatusStore.Record); Run("recording mod slots", ModSlots.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) { var e = new SaveWrite { Name = __0 }; GameEvents.Saving.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
+    static string savingName;
+    static void SaveStarting(string __0) { saveStarted = DateTime.UtcNow.AddSeconds(-2); savingName = __0; try { Run("recording mod statuses", ModStatusStore.Record); Run("recording mod slots", ModSlots.Record); Log.Write("saves: saving " + __0); if (GameEvents.Saving.Any) { var e = new SaveWrite { Name = __0 }; GameEvents.Saving.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.SaveStarting", ex_); }
     }
     static void SaveDone(string __0) { try {
         bool written = SaveWritten(__0);
@@ -406,6 +409,7 @@ static class Saves
         SaveLocation.Apply();
         if (__exception != null) return __exception;
         LoadedFrom = loadingSave;
+        Run("mods' data from inside the save", () => SaveFiles.Recover(loadingSave));
         Run("restoring mod quests", RestoreQuests);
         Combat.Round = 1;     // the last game's count isn't this one's (a save made mid-fight starts counting again)
         statusPending = true;

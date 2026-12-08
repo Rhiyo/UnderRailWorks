@@ -155,8 +155,8 @@ Mods: extract each mod's zip into its own folder in the game's `Mods` folder.
 
 - Play without Works: move the three start files out of the game folder (`underrail.exe.config` first).
 - Uninstall: delete the three start files and the `UnderRailWorks` folder.
-- Saves stay loadable without Works, except a save made inside a new area a mod adds (it needs that mod). Saving over
-  a slot without Works drops that slot's mod data.
+- Saves stay loadable without Works, except a save made inside a new area a mod adds (it needs that mod). Mods' data
+  survives saving without Works (Works keeps a copy inside the save).
 
 ## Links
 

@@ -457,7 +457,56 @@ namespace UnderRailWorks.Internal
         // own keys replaced, so what a later Works added stays (SideFile).
         internal static Dictionary<string, object> Root;
         // The keys of the file Works writes; any other is a later Works' and kept as read.
-        internal static readonly string[] OwnKeys = { "format", "works", "mods", "versions", "running", "zone" };
+        internal static readonly string[] OwnKeys = { "format", "works", "mods", "versions", "running", "zone", "token" };
+
+        // A copy of the file is also kept inside the save itself, as one game variable: the stock game deletes a save's
+        // folder (and with it this file) when it saves over it, but keeps and re-saves the game's variables. So after
+        // playing without Works, a save still has its mods' data as of its last save with Works (as SMAPI keeps mod data
+        // inside Stardew Valley's save, not beside it). The file stays the main copy; the copy is used when the file is
+        // missing or unreadable. "token" (new at each save) tells whether the two are from the same save.
+        internal const string BackupVariable = "works_data";
+        // Larger copies aren't kept (the file still is): the variable is written into every save.
+        const int BackupLimit = 4 * 1024 * 1024;
+        static string Token = "";
+
+        // Into the game's variables just before global.dat is written (Saves.GlobalWriting).
+        internal static void Embed(string save)
+        {
+            Token = Guid.NewGuid().ToString("N").Substring(0, 16);
+            var root = Build(save);
+            if (root == null) { Variables.Global.Remove(BackupVariable); return; }
+            var text = Json.Write(root);
+            if (text.Length > BackupLimit) { Variables.Global.Remove(BackupVariable); Log.Warn("saves: mod data is " + text.Length / 1024 + " KB: no copy kept inside the save (only " + FileName + ")"); return; }
+            Variables.Global.Set(BackupVariable, text);
+        }
+
+        // After the game's files were read (Saves.LoadFinished, before anything uses the mods' data): the copy inside the
+        // save, when the file was missing or unreadable.
+        internal static void Recover(string save)
+        {
+            var text = Variables.Global.Get<string>(BackupVariable, null);
+            if (string.IsNullOrEmpty(text)) return;
+            Dictionary<string, object> d;
+            try { d = Json.Parse(text) as Dictionary<string, object>; }
+            catch (Exception ex) { Log.Warn("saves: the copy of the mods' data inside " + save + " can't be read: " + ex.Message); return; }
+            if (d == null) return;
+            object token, mine;
+            if (Root != null)
+            {
+                if (Root.TryGetValue("token", out mine) && d.TryGetValue("token", out token) && !Equals(Convert.ToString(mine, CultureInfo.InvariantCulture), Convert.ToString(token, CultureInfo.InvariantCulture)))
+                    Log.Warn("saves: " + save + ": " + FileName + " and the copy inside the save are from different saves; the file is used");
+                return;
+            }
+            object v;
+            if (d.TryGetValue("mods", out v) && v is Dictionary<string, object>)
+                foreach (var kv in (Dictionary<string, object>)v) Current[kv.Key] = kv.Value;
+            if (d.TryGetValue("versions", out v) && v is Dictionary<string, object>)
+                foreach (var kv in (Dictionary<string, object>)v) Versions[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
+            Root = d;
+            if (Current.Count == 0) return;
+            Log.Write("saves: " + save + " was saved without UnderRailWorks: mod data for " + Current.Count + " mods restored from the copy inside the save");
+            Notify.Log("UnderRailWorks: this save was last saved without Works. Mods' data was restored as it was at its last save with Works.");
+        }
         // The file format this Works writes.
         internal const double Format = 1;
 
@@ -549,13 +598,10 @@ namespace UnderRailWorks.Internal
         return r;
     }
 
-    internal static void Save(string save)
+    // What the save's file holds now (null: nothing to keep: no mod data, no mod running, nothing a later Works wrote).
+        // Used for the file and for the copy kept inside the save (Embed).
+        static Dictionary<string, object> Build(string save)
         {
-            var dir = Folder(save);
-            if (dir == null || !Directory.Exists(dir)) return;
-            var file = Path.Combine(dir, FileName);
-            try
-            {
                 var empty = Current.Where(kv => kv.Value is Dictionary<string, object> && ((Dictionary<string, object>)kv.Value).Count == 0).Select(kv => kv.Key).ToList();
                 foreach (var k in empty) Current.Remove(k);
                 // Written with mod data or with mods running: the mods that were running, for the Load Game warning (LoadWarning).
@@ -571,8 +617,8 @@ namespace UnderRailWorks.Internal
                 // No mod data and no mod running: no file (a game with Works and no mods leaves the save folder as the
                 // stock game does; LoadWarning reads a missing file as "no mods"), unless the file read has a later
                 // Works' keys.
-                if (Current.Count == 0 && running.Count == 0 && !SideFile.HasOthers(Root, OwnKeys)) { UnderRailWorks.Internal.FileRetry.Delete(file); return; }
-                var own = new Dictionary<string, object> { { "works", FixVersion.Value }, { "mods", Current }, { "versions", versions }, { "running", running } };
+                if (Current.Count == 0 && running.Count == 0 && !SideFile.HasOthers(Root, OwnKeys)) return null;
+                var own = new Dictionary<string, object> { { "works", FixVersion.Value }, { "mods", Current }, { "versions", versions }, { "running", running }, { "token", Token } };
                 // Saved inside a zone a mod added: that mod, for the Load Game warning (the game's own save can't say).
                 var zone = World.ZoneId;
                 var owner = Zones.OwnerOf(zone);
@@ -580,11 +626,22 @@ namespace UnderRailWorks.Internal
                 {
                     var m = ModLoader.Find(owner);
                     own["zone"] = new Dictionary<string, object> { { "id", zone }, { "name", Zones.NameOf(zone) ?? zone }, { "mod", owner }, { "modName", m == null ? owner : m.Name } };
-                    Log.Write("saves: " + save + " made in " + owner + "'s zone " + zone);
                 }
                 // The file as it was read, with Works' own keys replaced: keys a later Works wrote are kept, and its
                 // format number with them (never lowered).
-                var root = SideFile.Merge(Root, own, OwnKeys, Format);
+                return SideFile.Merge(Root, own, OwnKeys, Format);
+        }
+
+        internal static void Save(string save)
+        {
+            var dir = Folder(save);
+            if (dir == null || !Directory.Exists(dir)) return;
+            var file = Path.Combine(dir, FileName);
+            try
+            {
+                var root = Build(save);
+                if (root == null) { UnderRailWorks.Internal.FileRetry.Delete(file); return; }
+                object z; if (root.TryGetValue("zone", out z) && z is Dictionary<string, object>) { var zd = (Dictionary<string, object>)z; Log.Write("saves: " + save + " made in " + zd["mod"] + "'s zone " + zd["id"]); }
                 // Through a temporary file: a crash mid-write leaves the old file whole, never a cut one.
                 var temp = file + ".tmp";
                 File.WriteAllText(temp, Json.Write(root));
