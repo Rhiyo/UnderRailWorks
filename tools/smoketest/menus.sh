@@ -111,7 +111,7 @@ check "Session.ChooseNewGameRules: the Mods tab's values in the rules" "cv: rule
 [ "$(cat $LOG | grep -c "lowlevel: new game toggle")" = 1 ] && ok || bad "NewGameOptions.Applied only for the real new game, not the Rules screen alone (lines: $(cat $LOG | grep -c "lowlevel: new game toggle"))"
 check "Hud.Created with its root"                   "cv: hud built, root [1-9][0-9]*x[1-9][0-9]*"
 check "Hud.PartAdded"                               "cv: part added: Cover test"
-check "a HUD part: Hud.ModParts, moved, placed and restored, kept inside" "cv: ui: hud True; text width [1-9][0-9]*; part WorksTest/Cover test at TopLeft [0-9]+,[0-9]+, element True; moved to 150,140 \(height [1-9][0-9]*\); place [LCR]-?[0-9]+,[TMB]-?[0-9]+ \(TopLeft\), restored True to 150,140; kept inside 0,0"
+check "a HUD part: Hud.ModParts, moved, placed and restored, kept inside" "cv: ui: hud True; text width [1-9][0-9]*; part WorksTest/cover_test at TopLeft [0-9]+,[0-9]+, element True; moved to 150,140 \(height [1-9][0-9]*\); place [LCR]-?[0-9]+,[TMB]-?[0-9]+ \(TopLeft\), restored True to 150,140; kept inside 0,0"
 check "... a drag with the button up, Hud.AnchorOf, input, the inventory's StaysOpen" "cv: ui: .*; drag of the label True, update False; feed anchored [A-Za-z]+; wheel 0, left pressed False; inventory stays open False -> True; open windows [0-9]+"
 check "WorksMod.Settings, WorksSettings.Get, ModConfig.Reload with OnChanged" "cv: settings: cvKey True = 42, file [^ ]+; Works' Log = debug; config changes [0-9]+ -> [0-9]+, OnChanged 1"
 check "UiPanel.Clear: its children no longer shown" "cv: panel: child shown True, after Clear False"
