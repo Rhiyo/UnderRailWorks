@@ -57,7 +57,12 @@ namespace UnderRailWorks.Internal
             {
                 var cache = ReadCache();
                 bool failedBefore = cache.ContainsKey("failed") && cache["failed"] is bool && (bool)cache["failed"];
-                bool fresh = cache.ContainsKey("checked") && (DateTime.UtcNow - DateTime.Parse((string)cache["checked"], null, System.Globalization.DateTimeStyles.RoundtripKind)).TotalHours < (failedBefore ? 1 : 12);
+                // When it was checked: the invariant calendar (a Thai or Saudi PC's own would misread it), and a
+                // value that doesn't read (a damaged or hand-edited file) means "not fresh": checked now and rewritten.
+                DateTime when;
+                bool fresh = cache.ContainsKey("checked") && cache["checked"] is string
+                    && DateTime.TryParse((string)cache["checked"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out when)
+                    && (DateTime.UtcNow - when.ToUniversalTime()).TotalHours < (failedBefore ? 1 : 12);
                 var latest = cache.ContainsKey("latest") && cache["latest"] is Dictionary<string, object> ? ((Dictionary<string, object>)cache["latest"]).Where(kv => kv.Value is string).ToDictionary(kv => kv.Key, kv => (string)kv.Value) : new Dictionary<string, string>();
                 var keys = new Dictionary<string, UpdateKey>();
                 foreach (var text in wanted.Select(w => w.Key).Distinct())
@@ -89,7 +94,7 @@ namespace UnderRailWorks.Internal
                         try { var v = AskNexus(k); if (v != null) latest[k.Text] = v; }
                         catch (Exception ex) { failed = true; Log.Warn("updates: " + k.Text + ": " + ex.Message); }
                     }
-                    var save = new Dictionary<string, object> { { "checked", DateTime.UtcNow.ToString("o") }, { "failed", failed }, { "latest", latest.ToDictionary(kv => kv.Key, kv => (object)kv.Value) } };
+                    var save = new Dictionary<string, object> { { "checked", DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture) }, { "failed", failed }, { "latest", latest.ToDictionary(kv => kv.Key, kv => (object)kv.Value) } };
                     try { var tmp = CachePath + ".tmp"; File.WriteAllText(tmp, Json.Write(save)); UnderRailWorks.Internal.FileRetry.Replace(tmp, CachePath); } catch { }
                     if (failed) Log.Write("updates: some checks failed: tried again at a start after an hour");
                 }
