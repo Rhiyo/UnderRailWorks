@@ -99,6 +99,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `WorksApi.Version` (this Works' version, e.g. `0.0.2` or `0.0.2-dev.14+g638ab07`) and `WorksApi.IsDevBuild`.
   `FixVersion` (left from UnderRailFixes, in the global namespace) is internal now; `FixStartup` stays public and
   global because the patched game calls it by that name, and is documented as not part of the API.
+- `Condition.Flag(mod, name)`, `Condition.AtLeast(mod, name, value)`, `Outcome.SetFlag(mod, name)`, `SetInt(mod,
+  ...)`, `AddInt(mod, ...)`: a mod's own variables, named `"<mod id>.<name>"` as content packs name them, so two mods'
+  `"met"` don't meet each other's or the game's. The forms taking a full name stay (low-level; their comments say the
+  game's variables share that namespace).
 
 ### Changed
 

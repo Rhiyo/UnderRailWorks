@@ -35,7 +35,15 @@ public sealed class Condition
     // Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that
     // throws counts as false (logged).
     public bool Holds() { try { return Test(); } catch (Exception ex) { Log.Warn("condition: " + ex.Message); return false; } }
-    // A global variable (Variables.Global) has this bool value; an unset one counts as false.
+    // mod's variable name has this bool value: the variable "<mod id, lower case>.<name>", as a content pack's
+    // { "flag": "name" } names it, so two mods' "met" never meet. The intent-level form; Flag(variable) reads any
+    // global variable by its full name. Throws ArgumentNullException without a mod.
+    public static Condition Flag(WorksMod mod, string name, bool value = true) { return Flag(ModVariable(mod, name), value); }
+    // mod's int variable name ("<mod id>.<name>", as Flag(mod, name)) is at least value.
+    public static Condition AtLeast(WorksMod mod, string name, int value) { return AtLeast(ModVariable(mod, name), value); }
+    internal static string ModVariable(WorksMod mod, string name) { if (mod == null) throw new ArgumentNullException("mod"); if (string.IsNullOrEmpty(name)) throw new ArgumentException("no variable name", "name"); return ModIds.Qualified(mod.Id, name); }
+    // A global variable (Variables.Global) by its full name has this bool value; an unset one counts as false. The
+    // game's own variables share this namespace: for a mod's own, Flag(mod, name).
     public static Condition Flag(string variable, bool value = true) { return new Condition(() => Variables.Global.Get(variable, false) == value); }
     // A global int variable is at least value; an unset one counts as 0.
     public static Condition AtLeast(string variable, int value) { return new Condition(() => Variables.Global.Get(variable, 0) >= value); }
@@ -61,7 +69,15 @@ public sealed class Outcome
     public static Outcome Code(Action run) { return new Outcome(run); }
     // Does it now, as a dialog line would (e.g. one from ContentPack.ParseEffects). Throws what it throws.
     public void Apply() { Run(); }
-    // Sets a global bool variable (Variables.Global).
+    // Sets mod's bool variable name ("<mod id, lower case>.<name>", as Condition.Flag(mod, name) and content packs name
+    // it). Throws ArgumentNullException without a mod.
+    public static Outcome SetFlag(WorksMod mod, string name, bool value = true) { return SetFlag(Condition.ModVariable(mod, name), value); }
+    // Sets mod's int variable name ("<mod id>.<name>").
+    public static Outcome SetInt(WorksMod mod, string name, int value) { return SetInt(Condition.ModVariable(mod, name), value); }
+    // Adds amount to mod's int variable name ("<mod id>.<name>"; unset counts as 0).
+    public static Outcome AddInt(WorksMod mod, string name, int amount) { return AddInt(Condition.ModVariable(mod, name), amount); }
+    // Sets a global bool variable (Variables.Global) by its full name (the game's own share the namespace: for a mod's
+    // own, SetFlag(mod, name)).
     public static Outcome SetFlag(string variable, bool value = true) { return new Outcome(() => Variables.Global.Set(variable, value)); }
     // Sets a global int variable.
     public static Outcome SetInt(string variable, int value) { return new Outcome(() => Variables.Global.Set(variable, value)); }

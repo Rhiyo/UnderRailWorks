@@ -24,7 +24,7 @@ public sealed class HelloQuest : WorksMod
                 .If(Condition.Quest(favour, QuestState.Active), "waiting")
                 .Else("start");
             d.Line("start", "Hey. You look like someone who gets things done.")
-                .Option("What do you need?", "ask", Outcome.StartQuest(favour), Outcome.SetFlag("helloquest.asked"))
+                .Option("What do you need?", "ask", Outcome.StartQuest(favour), Outcome.SetFlag(this, "asked"))
                 .Option("Not now.", Dialog.End);
             d.Line("ask", "Just talk to me again in a moment. That's the favour.").Next(Dialog.End);
             d.Line("waiting", "Back already?")

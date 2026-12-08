@@ -442,9 +442,11 @@ A condition on game state, for options, branches and lines.
 - `static Condition All(params Condition[] c)` — Holds when every one of c holds (none given: holds).
 - `static Condition Any(params Condition[] c)` — Holds when at least one of c holds (none given: doesn't).
 - `static Condition AtLeast(string variable, int value)` — A global int variable is at least value; an unset one counts as 0.
+- `static Condition AtLeast(WorksMod mod, string name, int value)` — mod's int variable name ("<mod id>.<name>", as Flag(mod, name)) is at least value.
 - `static Condition Code(Func<bool> test)` — Your own test, run each time the game checks it. If it throws, it counts as false (logged).
 - `static Condition Equals(string variable, string value)` — A global string variable equals value (case matters); an unset one counts as null.
-- `static Condition Flag(string variable, bool value = true)` — A global variable (Variables.Global) has this bool value; an unset one counts as false.
+- `static Condition Flag(string variable, bool value = true)` — A global variable (Variables.Global) by its full name has this bool value; an unset one counts as false. The game's own variables share this namespace: for a mod's own, Flag(mod, name).
+- `static Condition Flag(WorksMod mod, string name, bool value = true)` — mod's variable name has this bool value: the variable "<mod id, lower case>.<name>", as a content pack's { "flag": "name" } names it, so two mods' "met" never meet. The intent-level form; Flag(variable) reads any global variable by its full name. Throws ArgumentNullException without a mod.
 - `bool Holds()` — Checks it now, as a dialog would (e.g. one from ContentPack.ParseCondition): true when it holds. A test that throws counts as false (logged).
 - `static Condition Not(Condition c)` — Holds when c doesn't.
 - `static Condition Quest(string id, QuestState state)` — A quest is in this state (Quests.State).
@@ -2386,13 +2388,16 @@ Arguments of OptionsScreen.Created: the Options screen just built.
 Something a line or option does when reached.
 
 - `static Outcome AddInt(string variable, int amount)` — Adds amount to a global int variable (an unset one counts as 0).
+- `static Outcome AddInt(WorksMod mod, string name, int amount)` — Adds amount to mod's int variable name ("<mod id>.<name>"; unset counts as 0).
 - `void Apply()` — Does it now, as a dialog line would (e.g. one from ContentPack.ParseEffects). Throws what it throws.
 - `static Outcome Code(Action run)` — Your own code. If it throws, the conversation goes on (logged).
 - `static Outcome CompleteQuest(string id)` — Completes an active quest, announced and with its XP (Quests.Complete).
 - `static Outcome FailQuest(string id)` — Fails an active quest, announced (Quests.Fail).
 - `static Outcome Log(string text)` — A line in the game's log (Notify.Log).
-- `static Outcome SetFlag(string variable, bool value = true)` — Sets a global bool variable (Variables.Global).
+- `static Outcome SetFlag(string variable, bool value = true)` — Sets a global bool variable (Variables.Global) by its full name (the game's own share the namespace: for a mod's own, SetFlag(mod, name)).
+- `static Outcome SetFlag(WorksMod mod, string name, bool value = true)` — Sets mod's bool variable name ("<mod id, lower case>.<name>", as Condition.Flag(mod, name) and content packs name it). Throws ArgumentNullException without a mod.
 - `static Outcome SetInt(string variable, int value)` — Sets a global int variable.
+- `static Outcome SetInt(WorksMod mod, string name, int value)` — Sets mod's int variable name ("<mod id>.<name>").
 - `static Outcome SetString(string variable, string value)` — Sets a global string variable.
 - `static Outcome StartQuest(string id)` — Starts a quest, announced (Quests.Start).
 
