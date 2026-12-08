@@ -8,8 +8,9 @@ like; on a failure, note the step and send the files it names.
 **You need:** Windows 10 or 11 (64-bit), UnderRail 1.3.1.2, and a save you don't mind copying (steps 9-11 only read
 and copy saves; back up `Documents\My Games\Underrail\Saves` first if you like).
 
-**Where the logs are:** in the game folder's `UnderRailWorks` folder (`UnderRailWorks.log`, `UnderRailLauncher.log`),
-and `UnderRailWorks.start.log` in the game folder itself if the start files had a problem.
+**Where the logs are:** in the game folder's `UnderRailWorks` folder: `UnderRailWorks.log`, `UnderRailLauncher.log`,
+and `UnderRailWorks.start.log` if the start files had a problem (that one is in the game folder itself only when there
+is no `UnderRailWorks` folder).
 
 ## Install
 
