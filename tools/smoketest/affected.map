@@ -63,6 +63,7 @@ src/Build/*                            | check:tools/check-release.sh | build he
 tools/smoketest/affected.*             | none | this selector
 tools/smoketest/README.md              | none | documentation
 tools/smoketest/msnet/*                | msnet.sh | msnet.sh's probe
+tools/smoketest/bepinex/*              | bepinex.sh | bepinex.sh's test plugins and launcher
 tools/smoketest/gamecopy.sh            | smoke.sh nomods.sh examples.sh | the test game copy every script makes (smoke: MODSET=all; nomods: copied, no mods; examples: MODSET=examples)
 tools/smoketest/coopsave.py            | coop.sh coop-shop.sh | makes the co-op save
 tools/smoketest/passthrough-patches.txt | passthrough.sh | the reviewed patch list
@@ -82,13 +83,16 @@ src/SteamHost/*                        | layout.sh steam.sh msnet.sh | the Steam
 src/Runtime/SteamBridge.cs             | layout.sh steam.sh | the Steam helper's pipe (steam.sh needs Steam running)
 src/Runtime/GalaxyBridge.cs            | layout.sh | the GOG Galaxy calls through the helper (no GOG test)
 tools/install.sh                       | none | the developer's install into their game (not shipped, no test)
+src/BepInEx/*                          | bepinex.sh | Works' stand-in for BepInEx 6 (bepinex\)
 build.sh                               | smoke.sh nomods.sh check:tools/check-release.sh | the build and dist's layout
 sdk/*                                  | sdk.sh | the mod SDK template
 
 # --- src/Runtime files the API map can't place (used in addition to it) ---------------------------------------------
 src/Runtime/ModLoader.cs               | loader.sh contexts.sh kfixes.sh smoke.sh | the mod loader
 src/Runtime/ModManager.cs              | loader.sh plumbing.sh | the Mods screen, profiles
-src/Runtime/ModCheck.cs                | loader.sh smoke.sh | a mod built for a newer Works refused
+src/Runtime/ModCheck.cs                | loader.sh smoke.sh bepinex.sh | a mod built for a newer Works refused; plugins using what Works lacks refused
+src/Runtime/ForeignMods.cs             | bepinex.sh loader.sh | BepInEx plugins and launcher mods found, read and loaded
+src/Runtime/ModCompat.cs               | bepinex.sh smoke.sh | HarmonyX calls, Assembly.Location, .NET Framework-only code adapted; the resolver ModCheck uses
 src/Runtime/ModProblems.cs             | loader.sh hooks.sh | the Mods button's problem count, the notice
 src/Runtime/ModReload.cs               | contexts.sh sdk.sh loader.sh | works.reload, hot reload, XNA's names for mods
 src/Runtime/XnaFacades.cs              | loader.sh | XNA 4.0's facades loaded (XnaLookup, XnaMod)
@@ -115,7 +119,8 @@ src/Runtime/ModWorldMap.cs             | plumbing.sh | mods' world map zones
 src/Runtime/DataOverlay.cs             | plumbing.sh contexts.sh | mods' data folders
 src/Runtime/FnaMode.cs                 | smoke.sh nomods.sh msnet.sh check:tools/savecheck/check-saves.sh | FNA mode, saved type names
 src/Runtime/CoreCompat.cs              | newstate.sh passthrough.sh msnet.sh check:tools/savecheck/check-saves.sh | BinaryFormatter on .NET 10
-src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
+src/Runtime/Framework.cs               | savebackup.sh modzone.sh | the save's mod data file and its copy inside the save
+src/Runtime/Saves.cs                   | newstate.sh slots.sh smoke.sh msnet.sh savebackup.sh check:tools/savecheck/check-saves.sh | saves stay loadable by the stock game
 src/Runtime/Startup.cs                 | nomods.sh unpatchable.sh | the game's Main
 src/Runtime/EngineFixHooks.cs          | drawing.sh menus.sh nomods.sh | the engine fixes' Harmony hooks: resolution, dropdowns (menus.sh), interface scale, insets, zoom, the world drawing points (drawing.sh), Options tab, save screenshots (drawing.sh at SIZE="3840 2160" UISCALE=200 too)
 src/Runtime/Settings.cs                | log.sh nomods.sh sdk.sh | UnderRailWorks.ini (moved into config\, rewrite)
