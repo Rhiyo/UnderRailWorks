@@ -94,7 +94,10 @@ namespace UnderRailWorks.Internal
             if (!Readable(dll)) return null;
             try
             {
-                using (var module = ModuleDefinition.ReadModule(dll, new ReaderParameters { ReadingMode = ReadingMode.Deferred }))
+                // Works' resolver: [BepInDependency]'s flags are an enum of BepInEx.Core's, which Cecil must find to read
+                // the attribute (Works' stand-in has it), with or without BepInEx's own files anywhere.
+                using (var resolver = new ModResolver(Path.GetDirectoryName(dll)))
+                using (var module = ModuleDefinition.ReadModule(dll, new ReaderParameters { ReadingMode = ReadingMode.Deferred, AssemblyResolver = resolver }))
                 {
                     var found = new List<TypeDefinition>();
                     foreach (var t in module.GetTypes())
@@ -123,7 +126,9 @@ namespace UnderRailWorks.Internal
                     foreach (var t in found)
                         foreach (var a in t.CustomAttributes)
                         {
-                            var args = a.ConstructorArguments;
+                            Mono.Collections.Generic.Collection<CustomAttributeArgument> args;
+                            try { args = a.ConstructorArguments; }
+                            catch (Exception ex) { Log.Warn("mods: " + Shown(dll) + ": " + t.Name + "'s [" + a.AttributeType.Name + "] couldn't be read (" + ex.Message + "): ignored"); continue; }
                             var first0 = args.Count > 0 ? args[0].Value as string : null;
                             if (first0 == null) continue;
                             switch (a.AttributeType.FullName)
