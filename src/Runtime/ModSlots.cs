@@ -294,7 +294,7 @@ static class ModSlots
             {
                 var item = s.Item;
                 s.a(null, true);
-                s.Owner.Bag.z3(item, true);
+                s.Owner.Bag.z3(item, false);     // false: this very item, never merged into a stack (PutBack and the save's record find it by itself)
                 list.Add(new KeyValuePair<WorksItemSlot, coh>(s, item));
             }
         }
