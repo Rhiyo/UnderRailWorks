@@ -869,7 +869,7 @@ public sealed partial class WorksTest : WorksMod
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == string.Join(" ", args));
             if (c == null) return "none";
-            Dialogs.Override(c, "WorksTest/choices");
+            Dialogs.Override(this, c, "WorksTest/choices");
             return "choices for " + c.Name;
         });
         Commands.Add(this, "wt.opentrade", "wt.opentrade <name>: the player trades with that merchant (Trade.Open)", args =>

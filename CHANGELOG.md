@@ -201,6 +201,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   plays, run in load order and the last mod has the final say, as everywhere else.
 - `Crafting.All` returns a copy (it handed out Works' own cached list: one mod's `Clear()` emptied `Crafting.Known`
   for all).
+- `Dialogs.Override(mod, npc, name)` takes the mod: overrides are kept per mod (the later in the load order wins, the
+  other's comes back when it goes), go when the mod is switched off or reloaded, and a null npc does nothing (it
+  threw).
 
 ### Removed
 

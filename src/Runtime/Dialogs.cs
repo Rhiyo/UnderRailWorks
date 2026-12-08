@@ -212,7 +212,7 @@ public static partial class Dialogs
     public static readonly Hook<Action<TalkLine>> LineShown = new Hook<Action<TalkLine>>("Dialogs.LineShown");
 
     static readonly Dictionary<string, Action<DialogBuilder>> defined = new Dictionary<string, Action<DialogBuilder>>(StringComparer.OrdinalIgnoreCase);
-    static readonly ConditionalWeakTable<b0b, string> overrides = new ConditionalWeakTable<b0b, string>();
+    static readonly ConditionalWeakTable<b0b, List<KeyValuePair<string, string>>> overrides = new ConditionalWeakTable<b0b, List<KeyValuePair<string, string>>>();
 
     // A conversation, by name (prefix it with the mod's id). The builder runs each time it is opened, so it may read
     // game state (but conditions are the cleaner way).
@@ -225,17 +225,41 @@ public static partial class Dialogs
             Log.Write("dialogs: " + (owner ?? "?") + " replaces " + (had.Length == 0 ? "another" : had + "'s") + " conversation " + name + " (prefix names with the mod's id)");
         defined[name] = build; definedBy[name] = owner ?? "";
     }
-    internal static void ForgetDefined(string mod) { foreach (var k in definedBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { defined.Remove(k); definedBy.Remove(k); } }
+    internal static void ForgetDefined(string mod) { ForgetOverrides(mod); ForgetDefinedNames(mod); }
+    static void ForgetDefinedNames(string mod) { foreach (var k in definedBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { defined.Remove(k); definedBy.Remove(k); } }
 
     // A mod's conversation by this name exists (Dialogs.Add; the game's own dialogs don't count).
     public static bool Exists(string name) { return name != null && defined.ContainsKey(name); }
 
-    // Talking to this character opens the named conversation (Works' or the game's). Kept in memory only: the
-    // character's own dialog stays as saved. null: its own again.
-    public static void Override(Character npc, string name)
+    // Talking to this character opens the named conversation (Works' or the game's), for mod. Kept in memory only:
+    // the character's own dialog stays as saved. null: mod's override goes (its own again, or another mod's). When two
+    // mods override one character, the later in the load order wins; a mod's overrides go when it is switched off or
+    // reloaded. Nothing happens for a null npc. Throws ArgumentNullException without a mod.
+    public static void Override(WorksMod mod, Character npc, string name)
     {
-        overrides.Remove(npc.Entity);
-        if (name != null) overrides.Add(npc.Entity, name);
+        if (mod == null) throw new ArgumentNullException("mod");
+        if (npc == null) return;
+        var by = overrides.GetValue(npc.Entity, e => new List<KeyValuePair<string, string>>());
+        lock (by)
+        {
+            by.RemoveAll(kv => string.Equals(kv.Key, mod.Id, StringComparison.OrdinalIgnoreCase));
+            if (name != null) by.Add(new KeyValuePair<string, string>(mod.Id, name));
+        }
+        lock (overridden) { overridden.RemoveAll(w => !w.IsAlive); if (!overridden.Any(w => w.Target == by)) overridden.Add(new WeakReference(by)); }
+    }
+    static readonly List<WeakReference> overridden = new List<WeakReference>();
+    // The override in effect for an entity: the one from the mod latest in the load order.
+    static string OverrideOf(b0b entity)
+    {
+        List<KeyValuePair<string, string>> by;
+        if (entity == null || !overrides.TryGetValue(entity, out by)) return null;
+        lock (by) return by.Count == 0 ? null : by.OrderBy(kv => { var m = ModLoader.Find(kv.Key); return m == null ? -1 : m.LoadIndex < 0 ? int.MaxValue : m.LoadIndex; }).Last().Value;
+    }
+    // A mod switched off or reloaded: its overrides go.
+    internal static void ForgetOverrides(string mod)
+    {
+        List<WeakReference> list; lock (overridden) list = overridden.ToList();
+        foreach (var w in list) { var by = w.Target as List<KeyValuePair<string, string>>; if (by != null) lock (by) by.RemoveAll(kv => string.Equals(kv.Key, mod, StringComparison.OrdinalIgnoreCase)); }
     }
 
     // The character's own conversation with the player, now and from where they stand (no walking over first, unlike a
@@ -282,8 +306,8 @@ public static partial class Dialogs
     {
         // A copy of another game: conversations are the real game's (Co-op shows the host's in its own window).
         if (Simulation.IsMirror && !Simulation.Applying && !barkMode) { Simulation.Refuses("a conversation (" + name + ")"); result = false; return false; }
-        string over;
-        if (target != null && overrides.TryGetValue(target, out over)) name = over;
+        var over = OverrideOf(target);
+        if (over != null) name = over;
         if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
         if (Dialogs.Starting.Any && name != null && !barkMode)
         {
