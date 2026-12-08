@@ -9,8 +9,8 @@
 // - Assembly.EntryPoint: a launcher mod (an exe that loads underrail.exe, patches it and calls its entry point) asks
 //   for the game's entry point after patching; the game is already running under Works, so it gets a method that only
 //   logs (ModCompatCalls.EntryPoint).
-// - Assembly.Location / CodeBase, when the DLL is loaded from memory (any of these changes, or a reloadable mod): the
-//   DLL's own file; for the game assembly the game folder's underrail.exe (Works runs it from UnderRailWorks.cache), so
+// - Assembly.Location / CodeBase in a mod made for the stock game (a BepInEx plugin, a launcher), loaded from memory
+//   (any of these changes): the DLL's own file; for the game assembly the game folder's underrail.exe (Works runs it from UnderRailWorks.cache), so
 //   a mod finds the files beside it as on the stock game (ModCompatCalls.Location). The .pdb is kept when portable.
 // - "32-bit only" (x86, as the stock game's mods are compiled): IL needs no particular CPU, so the flag is cleared (as
 //   the launcher clears it on the game itself); .NET 10 in 64 bits refuses the DLL otherwise.
@@ -238,7 +238,9 @@ namespace UnderRailWorks.Internal
                 var refs = module.GetMemberReferences().ToList();
                 bool harmonyX = refs.OfType<MethodReference>().Any(m => HarmonyX(m) != null);
                 bool entry = refs.OfType<MethodReference>().Any(IsEntryPoint);
-                bool location = refs.OfType<MethodReference>().Any(m => LocationCall(m) != null);
+                // (Only mods made for the stock game: a Works mod's Location from memory stays empty, as docs/FromBepInEx.md
+                // says; it has ModInfo.Folder.)
+                bool location = mod.Foreign != null && refs.OfType<MethodReference>().Any(m => LocationCall(m) != null);
                 var badTypes = new HashSet<string>(module.GetTypeReferences().Where(Unresolved).Select(t => t.FullName));
                 var badMembers = new HashSet<string>(refs.Where(UnresolvedMember).Select(m => m.FullName));
                 bool x86 = (module.Attributes & ModuleAttributes.ILOnly) != 0 && (module.Attributes & ModuleAttributes.Required32Bit) != 0;
@@ -283,7 +285,7 @@ namespace UnderRailWorks.Internal
                                         ins.OpCode = OpCodes.Call; calls++; continue;
                                     }
                                     if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
-                                    var l = LocationCall(mr);
+                                    var l = mod.Foreign != null ? LocationCall(mr) : null;
                                     if (l != null) { ins.OpCode = OpCodes.Call; ins.Operand = l == "Location" ? (loc = loc ?? helper(l)) : (codeBase = codeBase ?? helper(l)); locations++; continue; }
                                 }
                                 var member = ins.Operand as MemberReference;
