@@ -604,7 +604,7 @@ A base ability or skill of a mod's own, for the player character: its name, poin
 
 - `int Base { get; set; }` — The player's base value in it (an ability: its start value plus what was spent; a skill: the points spent), kept in the mod's SaveData for the character. Setting it raises CustomStats.Changed.
 - `string Description { get; }` — Its description, as given when it was added.
-- `string Id { get; }` — Its id: "<mod id>.<id given to AddBaseAbility / AddSkill>".
+- `string Id { get; }` — Its id: "<mod id, lower case>.<id given to AddBaseAbility / AddSkill>".
 - `string Name { get; }` — Its shown name (the character screen's Other tab).
 - `int Value { get; }` — Its value for the player: an ability's is Base; a skill's grows with its abilities (ModSkill.Value).
 
@@ -620,9 +620,9 @@ Mods' new base abilities and skills for the player character.
 
 - `static readonly Hook<Action<CustomStatChange>> Changed` — After a value changed (the character screen, a mod): CustomStatChange.Stat, whose Base was set.
 - `static IList<ModBaseAbility> Abilities { get; }` — The base abilities mods added (AddBaseAbility), in the order added.
-- `static IList<ModSkill> SkillsAdded { get; }` — The skills mods added (AddSkill), in the order added.
-- `static ModBaseAbility AddBaseAbility(WorksMod mod, string id, string name, string description, int start = 5)` — A new base ability (start: its value for a new character; the game's start at 5).
-- `static ModSkill AddSkill(WorksMod mod, string id, string name, string description, IDictionary<string, float> abilities = null)` — A new skill; abilities: the game's (Strength...) or mod abilities (their id), with weights as the game's (1, 0.5...).
+- `static IList<ModSkill> Skills { get; }` — The skills mods added (AddSkill), in the order added.
+- `static ModBaseAbility AddBaseAbility(WorksMod mod, string id, string name, string description, int start = 5)` — A new base ability (start: its value for a new character; the game's start at 5). id: letters, digits, '_' and '-' (ArgumentException otherwise; ArgumentNullException without a mod). The same id again from the same mod returns the one added before, unchanged.
+- `static ModSkill AddSkill(WorksMod mod, string id, string name, string description, IDictionary<string, float> abilities = null)` — A new skill; abilities: the game's (Strength...) or mod abilities (their id), with weights as the game's (1, 0.5...). id as AddBaseAbility's; the same id again from the same mod returns the one added before, unchanged.
 
 ## DamagePart  _(class, Combat.cs)_
 

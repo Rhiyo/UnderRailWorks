@@ -142,6 +142,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `InvalidOperationException`; changing one still throws. `Character.Ability/Skill/BaseAbility/BaseSkill` with a name
   the game doesn't know still read 0, and now write one warning per name to the log. `StatusEffects.Apply` and
   `ModStatus.Apply` return the new `ApplyResult.NotACharacter` for such a target (was `UnknownCode`).
+- `CustomStats.AddBaseAbility` / `AddSkill` check their id as every other content id (letters, digits, `_`, `-`),
+  throw `ArgumentNullException` without a mod, give the mod part of `Id` in lower case (as status codes and feat keys;
+  saved values keep their key), and return the one added before for the same id instead of adding a second.
+  `CustomStats.SkillsAdded` is now `CustomStats.Skills`, beside `Abilities`.
 
 ### Removed
 

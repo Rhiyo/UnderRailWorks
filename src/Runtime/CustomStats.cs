@@ -34,8 +34,9 @@ namespace UnderRailWorks
     public abstract class CustomStat
     { internal CustomStat() { }
         internal WorksMod Owner;
-        // Its id: "<mod id>.<id given to AddBaseAbility / AddSkill>".
+        // Its id: "<mod id, lower case>.<id given to AddBaseAbility / AddSkill>".
         public string Id { get; internal set; }
+        internal string SaveId;     // "<mod id as in its mod.json>.<id>": the saved key's form since the first saves
         // Its shown name (the character screen's Other tab).
         public string Name { get; internal set; }
         // Its description, as given when it was added.
@@ -57,7 +58,7 @@ namespace UnderRailWorks
     public sealed class ModBaseAbility : CustomStat
     { internal ModBaseAbility() { }
         internal int Start;
-        internal override string Key { get { return "works_ability_" + Id; } }
+        internal override string Key { get { return "works_ability_" + SaveId; } }
         internal override int Default { get { return Start; } }
         // The same as Base (nothing adds to a mod ability).
         public override int Value { get { return Base; } }
@@ -67,7 +68,7 @@ namespace UnderRailWorks
     public sealed class ModSkill : CustomStat
     { internal ModSkill() { }
         internal Dictionary<string, float> Abilities;
-        internal override string Key { get { return "works_skill_" + Id; } }
+        internal override string Key { get { return "works_skill_" + SaveId; } }
         internal override int Default { get { return 0; } }
         // Points x (1 + the best related ability's weight x the game's factor for its value), as the game's skills,
         // rounded down, for World.Player: ValueFor(World.Player) (Base alone when there is no player).
@@ -100,18 +101,31 @@ namespace UnderRailWorks
         // The base abilities mods added (AddBaseAbility), in the order added.
         public static IList<ModBaseAbility> Abilities { get { return AbilityList.ToList(); } }
         // The skills mods added (AddSkill), in the order added.
-        public static IList<ModSkill> SkillsAdded { get { return SkillList.ToList(); } }
-        // A new base ability (start: its value for a new character; the game's start at 5).
+        public static IList<ModSkill> Skills { get { return SkillList.ToList(); } }
+        // A new base ability (start: its value for a new character; the game's start at 5). id: letters, digits, '_'
+        // and '-' (ArgumentException otherwise; ArgumentNullException without a mod). The same id again from the same
+        // mod returns the one added before, unchanged.
         public static ModBaseAbility AddBaseAbility(WorksMod mod, string id, string name, string description, int start = 5)
         {
-            var a = new ModBaseAbility { Owner = mod, Id = mod.Id + "." + id, Name = name, Description = description, Start = start };
+            if (mod == null) throw new ArgumentNullException("mod");
+            ModIds.CheckContentId("ability", id);
+            var full = ModIds.Qualified(mod.Id, id);
+            var had = AbilityList.FirstOrDefault(x => string.Equals(x.Id, full, StringComparison.OrdinalIgnoreCase));
+            if (had != null) return had;
+            var a = new ModBaseAbility { Owner = mod, Id = full, SaveId = mod.Id + "." + id, Name = name, Description = description, Start = start };
             AbilityList.Add(a);
             return a;
         }
-        // A new skill; abilities: the game's (Strength...) or mod abilities (their id), with weights as the game's (1, 0.5...).
+        // A new skill; abilities: the game's (Strength...) or mod abilities (their id), with weights as the game's (1,
+        // 0.5...). id as AddBaseAbility's; the same id again from the same mod returns the one added before, unchanged.
         public static ModSkill AddSkill(WorksMod mod, string id, string name, string description, IDictionary<string, float> abilities = null)
         {
-            var s = new ModSkill { Owner = mod, Id = mod.Id + "." + id, Name = name, Description = description,
+            if (mod == null) throw new ArgumentNullException("mod");
+            ModIds.CheckContentId("skill", id);
+            var full = ModIds.Qualified(mod.Id, id);
+            var had = SkillList.FirstOrDefault(x => string.Equals(x.Id, full, StringComparison.OrdinalIgnoreCase));
+            if (had != null) return had;
+            var s = new ModSkill { Owner = mod, Id = full, SaveId = mod.Id + "." + id, Name = name, Description = description,
                 Abilities = abilities == null ? new Dictionary<string, float>() : new Dictionary<string, float>(abilities, StringComparer.OrdinalIgnoreCase) };
             SkillList.Add(s);
             return s;
