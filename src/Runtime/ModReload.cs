@@ -106,6 +106,8 @@ namespace UnderRailWorks.Internal
         // The file each mod assembly was loaded from (also from memory: Assembly.Location is empty then; ModCompatCalls).
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string> files = new System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string>();
         static readonly Dictionary<string, Assembly> foreignFiles = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        // The mod whose load adapted each of those files (ModCompat's notes on it are in its LeftOut/CantRun).
+        static readonly Dictionary<string, ModInfo> foreignAdaptedFor = new Dictionary<string, ModInfo>(StringComparer.OrdinalIgnoreCase);
         internal static string FileOf(Assembly a) { if (a == null) return null; lock (files) { string f; return files.TryGetValue(a, out f) ? f : null; } }
         internal static void Note(Assembly a, string mod) { if (a == null) return; lock (ever) { string had; if (!ever.TryGetValue(a, out had)) ever.Add(a, mod ?? "?"); } }
         // The id of the mod that brought the assembly, or null: not a mod's (the game, Works, .NET, FNA, Harmony...).
@@ -194,6 +196,12 @@ namespace UnderRailWorks.Internal
                         List<Assembly> mine;
                         if (!Assemblies.TryGetValue(mod.Id, out mine)) Assemblies[mod.Id] = mine = new List<Assembly>();
                         if (!mine.Contains(a)) mine.Add(a);
+                        ModInfo first;     // a second plugin class of the same DLL: the same notes on its card
+                        if (foreignAdaptedFor.TryGetValue(Path.GetFullPath(dll), out first) && first != mod)
+                        {
+                            lock (first.LeftOut) lock (mod.LeftOut) foreach (var n in first.LeftOut) if (!mod.LeftOut.Contains(n)) mod.LeftOut.Add(n);
+                            lock (first.CantRun) lock (mod.CantRun) foreach (var n in first.CantRun) if (!mod.CantRun.Contains(n)) mod.CantRun.Add(n);
+                        }
                         return a;
                     }
             if (Alc == null) a = Assembly.LoadFrom(dll);     // (not .NET Core: no contexts)
@@ -221,7 +229,7 @@ namespace UnderRailWorks.Internal
             ByName[a.GetName().Name] = a;
             Note(a, mod.Id);
             lock (files) { string had; if (!files.TryGetValue(a, out had)) files.Add(a, Path.GetFullPath(dll)); }
-            if (mod.Foreign != null) lock (foreignFiles) foreignFiles[Path.GetFullPath(dll)] = a;
+            if (mod.Foreign != null) lock (foreignFiles) { foreignFiles[Path.GetFullPath(dll)] = a; foreignAdaptedFor[Path.GetFullPath(dll)] = mod; }
             List<Assembly> list;
             if (!Assemblies.TryGetValue(mod.Id, out list)) Assemblies[mod.Id] = list = new List<Assembly>();
             if (!list.Contains(a)) list.Add(a);
@@ -448,6 +456,7 @@ namespace UnderRailWorks.Internal
                 if (mod.Instance != null) try { mod.Instance.Unload(); } catch (Exception ex) { Log.Warn("reload: " + mod.Id + ": its Unload failed: " + ex); }
                 ModScope.Current = was;
                 removedUi = Forget(mod);
+                if (mod.Foreign == null) ClearNotes(mod);
                 WorksPatches.Check("its Unload, reloading it", mod);
                 var old = ModCode.Release(mod);
                 ModConfig.Forget(old);
@@ -643,6 +652,7 @@ namespace UnderRailWorks.Internal
             var was = ModScope.Current;
             try
             {
+                if (mod.Foreign == null) ClearNotes(mod);     // (a stock-game mod's code is never unloaded: reused, not adapted again)
                 ModLoader.LoadCode(mod, true);
                 if (mod.Loaded) { ModScope.Current = mod.Id; try { ContentPacks.Load(mod); } catch (Exception ex) { Log.Warn("content: " + mod.Id + ": " + ex.Message); } ModScope.Current = was; }
                 if (mod.Loaded) { try { AssetStore.ScanTexturePack(mod); } catch (Exception ex) { Log.Warn("assets: " + mod.Id + ": " + ex.Message); } }
@@ -680,13 +690,19 @@ namespace UnderRailWorks.Internal
         }
 
         // Everything the mod registered through Works. Returns how many interface elements went.
+        // ModCompat's notes on a mod's code, cleared before the code is loaded again (they are noted again as it is adapted).
+        internal static void ClearNotes(ModInfo mod)
+        {
+            lock (mod.LeftOut) mod.LeftOut.Clear();
+            lock (mod.CantRun) mod.CantRun.Clear();
+        }
         internal static int Forget(ModInfo mod)
         {
             var id = mod.Id;
             lock (mod.ContentErrors) mod.ContentErrors.Clear();     // its content is added again (or not) by the new load
             lock (mod.ContentWarnings) mod.ContentWarnings.Clear();
-            lock (mod.LeftOut) mod.LeftOut.Clear();     // ModCompat notes them again when the new code is adapted
-            lock (mod.CantRun) mod.CantRun.Clear();
+            // (LeftOut/CantRun stay: a mod that failed to load keeps its "probably won't work" notes; ClearNotes before
+            // its code is loaded again.)
             List<IModOwned> hooks;
             lock (ModScope.Hooks) hooks = ModScope.Hooks.ToList();
             foreach (var h in hooks) h.RemoveOwner(id);

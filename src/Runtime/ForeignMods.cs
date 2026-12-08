@@ -148,7 +148,7 @@ namespace UnderRailWorks.Internal
                         string guid = arg(0) ?? Path.GetFileNameWithoutExtension(dll);
                         var m = new ModInfo
                         {
-                            Id = IdFor(guid), Name = arg(1) ?? guid, Folder = Path.GetDirectoryName(dll), Version = ModInfo.ParseVersion(arg(2)),
+                            Id = IdFor(guid), Name = arg(1) ?? guid, Folder = Path.GetDirectoryName(dll), Version = ModInfo.ParseVersion(arg(2)), VersionPre = ModIds.PreOf(arg(2)),
                             Author = AssemblyText(module, "System.Reflection.AssemblyCompanyAttribute"),
                             Description = AssemblyText(module, "System.Reflection.AssemblyDescriptionAttribute") ?? "A BepInEx plugin (" + Shown(dll) + ")",
                         };

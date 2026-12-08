@@ -225,7 +225,7 @@ namespace UnderRailWorks.Internal
 
         internal sealed class Adapted { public byte[] Dll, Pdb; }
         // The DLL rewritten (see the top) with its portable .pdb when it has one, or null: nothing to change (it loads as
-        // it is). fromMemory: it is loaded from memory anyway (then its Assembly.Location calls are reason enough).
+        // it is). fromMemory: it is loaded from memory anyway.
         internal static Adapted Rewrite(ModInfo mod, string dll, bool fromMemory)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -237,15 +237,17 @@ namespace UnderRailWorks.Internal
             {
                 var refs = module.GetMemberReferences().ToList();
                 bool harmonyX = refs.OfType<MethodReference>().Any(m => HarmonyX(m) != null);
-                bool entry = refs.OfType<MethodReference>().Any(IsEntryPoint);
+                // (Only stock-game mods: a launcher mod starting the game; a Works mod reading the game's EntryPoint gets the real one.)
+                bool entry = mod.Foreign != null && refs.OfType<MethodReference>().Any(IsEntryPoint);
                 // (Only mods made for the stock game: a Works mod's Location from memory stays empty, as docs/FromBepInEx.md
                 // says; it has ModInfo.Folder.)
                 bool location = mod.Foreign != null && refs.OfType<MethodReference>().Any(m => LocationCall(m) != null);
                 var badTypes = new HashSet<string>(module.GetTypeReferences().Where(Unresolved).Select(t => t.FullName));
                 var badMembers = new HashSet<string>(refs.Where(UnresolvedMember).Select(m => m.FullName));
                 bool x86 = (module.Attributes & ModuleAttributes.ILOnly) != 0 && (module.Attributes & ModuleAttributes.Required32Bit) != 0;
-                // Location alone: only when it would be wrong (loaded from memory); else the DLL loads from its file.
-                if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0 && !(location && fromMemory)) return null;
+                // Location alone is reason enough for a stock-game mod: the game assembly's Location is Works' cache copy
+                // (UnderRail.Game.exe), not the game folder's underrail.exe such a mod expects.
+                if (!harmonyX && !entry && !x86 && badTypes.Count == 0 && badMembers.Count == 0 && !location) return null;
                 if (x86) { module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit); module.Architecture = TargetArchitecture.I386; }
 
                 var mapped = new Dictionary<string, MethodReference>();
@@ -284,7 +286,7 @@ namespace UnderRailWorks.Internal
                                         else ins.Operand = to;
                                         ins.OpCode = OpCodes.Call; calls++; continue;
                                     }
-                                    if (IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
+                                    if (entry && IsEntryPoint(mr)) { ins.OpCode = OpCodes.Call; ins.Operand = entryPoint = entryPoint ?? helper("EntryPoint"); calls++; continue; }
                                     var l = mod.Foreign != null ? LocationCall(mr) : null;
                                     if (l != null) { ins.OpCode = OpCodes.Call; ins.Operand = l == "Location" ? (loc = loc ?? helper(l)) : (codeBase = codeBase ?? helper(l)); locations++; continue; }
                                 }
@@ -333,7 +335,7 @@ namespace UnderRailWorks.Internal
                 }
                 lock (mod.LeftOut) foreach (var n in stubbed) if (!mod.LeftOut.Contains(n)) mod.LeftOut.Add(n);
                 lock (mod.CantRun) foreach (var n in broken) if (!mod.CantRun.Contains(n)) mod.CantRun.Add(n);
-                if (calls == 0 && stubbed.Count == 0 && !x86 && broken.Count(b => !b.EndsWith("(the class can't load)")) == 0 && !(locations > 0 && fromMemory)) return null;
+                if (calls == 0 && stubbed.Count == 0 && !x86 && broken.Count(b => !b.EndsWith("(the class can't load)")) == 0 && locations == 0) return null;
                 using (var ms = new MemoryStream())
                 using (var ps = symbols ? new MemoryStream() : null)
                 {
