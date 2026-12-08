@@ -115,6 +115,19 @@ public sealed class SettingsPage
         return true;
     }
 
+    // Hover text for the last row built for key (a setting's key; for Text and Row, the label): shown next to the
+    // mouse once it rests on the row's label (on the row's control when it has no label of its own) for half a
+    // second, as Ui.Tooltip. null: none. False when no row was built for key (yet). [Tooltip] on a ModConfig field
+    // does this for its row.
+    public bool Tooltip(string key, string text)
+    {
+        var r = rows.LastOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (r == null) return false;
+        var labels = r.Controls.Where(c => c is avo || c is d7w).ToList();     // the game's text labels
+        foreach (var c in labels.Count > 0 ? labels : r.Controls) Widgets.SetTooltip(UiElement.Of(c), text);
+        return true;
+    }
+
     // A setting as the Options page shows it now, in the settings file's form ("1"/"0", a choice's value, a number, text):
     // this page's rows, then the mod's other pages, else the value saved in the settings file; null when there's none.
     public string Get(string key) { return Value(key) ?? ModOptions.Value(mod, key); }

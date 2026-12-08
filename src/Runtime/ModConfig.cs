@@ -8,7 +8,7 @@
 //       [Label("Show the effect")] public bool ShowEffect = true;            // tick box
 //       [Label("Strength"), Range(0, 100), Increment(5)] public int Strength = 75;   // slider
 //       [Label("Style")] public Style Look = Style.Soft;                      // dropdown (enum; [Label] on members)
-//       [Tooltip("Written above the key in the settings file.")] [Hidden] public bool Debug;   // ini only
+//       [Tooltip("Above its key in the settings file ([Hidden]: no row to hover).")] [Hidden] public bool Debug;   // ini only
 //   }
 //   ... in the mod: var config = GetConfig<MyConfig>();  config.Strength;  override OnChanged() to react.
 //
@@ -45,10 +45,11 @@ namespace UnderRailWorks
     public readonly string Text;
     public LabelAttribute(string text) { Text = text; }
 }
-// ModConfig: a setting's description, written above its key when the settings file is first written (not shown in game).
+// ModConfig: a setting's description: its row's hover text in Options -> Works (SettingsPage.Tooltip), and written
+// above its key when the settings file is first written (the only place for a [Hidden] one).
 [AttributeUsage(AttributeTargets.Field)] public sealed class TooltipAttribute : Attribute
 {
-    // The description written into the settings file.
+    // The description: hover text on the setting's row, and a comment in the settings file.
     public readonly string Text;
     public TooltipAttribute(string text) { Text = text; }
 }
@@ -69,8 +70,9 @@ namespace UnderRailWorks
     public readonly float Step;
     public IncrementAttribute(float step) { Step = step; }
 }
-// ModConfig: a change to this setting needs a restart (its row's label ends in "(after a restart)").
-[AttributeUsage(AttributeTargets.Field)] public sealed class ReloadRequiredAttribute : Attribute { }
+// ModConfig: a change to this setting takes effect after the game is restarted, not when Options is accepted nor when
+// the mod is reloaded (its row's label ends in "(after a restart)").
+[AttributeUsage(AttributeTargets.Field)] public sealed class RestartRequiredAttribute : Attribute { }
 // ModConfig: a setting kept in the settings file only, with no row in Options -> Works ("Default settings" leaves it).
 [AttributeUsage(AttributeTargets.Field)] public sealed class HiddenAttribute : Attribute { }
 
@@ -278,7 +280,7 @@ public abstract class ModConfig
             if (f.GetCustomAttribute<HiddenAttribute>() != null) continue;
             var header = f.GetCustomAttribute<HeaderAttribute>();
             if (header != null) page.Subsection(header.Text);
-            string label = (f.GetCustomAttribute<LabelAttribute>()?.Text ?? Spaced(f.Name)) + (f.GetCustomAttribute<ReloadRequiredAttribute>() != null ? " (after a restart)" : "");
+            string label = (f.GetCustomAttribute<LabelAttribute>()?.Text ?? Spaced(f.Name)) + (f.GetCustomAttribute<RestartRequiredAttribute>() != null ? " (after a restart)" : "");
             var range = f.GetCustomAttribute<RangeAttribute>();
             float step = f.GetCustomAttribute<IncrementAttribute>()?.Step ?? 1;
             object d = f.GetValue(defaults);
@@ -297,6 +299,8 @@ public abstract class ModConfig
                 page.TextField(f.Name, label, (string)d ?? "", 200);
             else continue;     // ini only
             Rules(page, f);
+            var tip = f.GetCustomAttribute<TooltipAttribute>();
+            if (tip != null) page.Tooltip(f.Name, tip.Text);
             any = true;
         }
         // The mod's keys: shown here, changed in the Controls tab (one place for every key).

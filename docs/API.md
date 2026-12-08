@@ -2658,12 +2658,6 @@ Arguments of Mods.Reloaded: the mod whose code was loaded again or switched on.
 - `string Id { get; }` — The mod's id.
 - `bool SwitchedOn { get; }` — True: switched on from the Mods screen (it wasn't loaded); false: its code was loaded again (hot reload, works.reload).
 
-## ReloadRequiredAttribute  _(class, ModConfig.cs)_
-
-ModConfig: a change to this setting needs a restart (its row's label ends in "(after a restart)").
-
-- `ReloadRequiredAttribute()`
-
 ## RemotePopup  _(class, PlayerScreens.cs)_
 
 A popup meant for another player's screen: its kind, text, buttons and limits.
@@ -2691,6 +2685,12 @@ A resistance to one damage type (a character's or an item's): its threshold and 
 
 - `int Percent { get; set; }` — The damage resistance, in percent (the game's DR).
 - `int Threshold { get; set; }` — The damage threshold: a flat amount (the game's DT).
+
+## RestartRequiredAttribute  _(class, ModConfig.cs)_
+
+ModConfig: a change to this setting takes effect after the game is restarted, not when Options is accepted nor when the mod is reloaded (its row's label ends in "(after a restart)").
+
+- `RestartRequiredAttribute()`
 
 ## RoundEnd  _(class, Combat.cs)_
 
@@ -2833,6 +2833,7 @@ A mod's settings rows in Options -> Works, built row by row: the low-level way t
 - `void Text(string label, string text)` — A row of text instead of a control (label at the left, text in grey where a control would be): a value shown but not edited here, or a note. When takes its label as the key.
 - `void TextField(string key, string label, string fallback, int maxLength = 100)` — A one-line text field for a text setting (the game's own field, Ui.TextBox, in a frame): shows key's value (fallback when missing), up to maxLength characters; the player clicks it and types (each key typed is an edit). Accept writes what it holds.
 - `void Toggle(string key, string label, bool fallback)` — A tick box for an on/off setting: ticked when the settings file's key is on ("1", "true" or "on"), fallback when it's missing; Accept writes "1" or "0".
+- `bool Tooltip(string key, string text)` — Hover text for the last row built for key (a setting's key; for Text and Row, the label): shown next to the mouse once it rests on the row's label (on the row's control when it has no label of its own) for half a second, as Ui.Tooltip. null: none. False when no row was built for key (yet). [Tooltip] on a ModConfig field does this for its row.
 - `bool When(string key, Func<bool> enabled, Func<bool> shown)` — Conditions on the last row built for key (a setting's key; for Text and Row, the label), checked live while the Options page is open: while enabled returns false the row is greyed out (its labels) and its controls don't take input; while shown returns false the row is hidden and the rows below move up. null: no condition of that kind. Read other rows with Get, so a condition follows the player's edits before Accept. A condition that throws is reported as the mod's and dropped. False when no row was built for key (yet).
 
 ## Shot  _(class, ShotBreakdown.cs)_
@@ -3236,10 +3237,10 @@ An item's tooltip while it is built: lines, values and separators a mod adds.
 
 ## TooltipAttribute  _(class, ModConfig.cs)_
 
-ModConfig: a setting's description, written above its key when the settings file is first written (not shown in game).
+ModConfig: a setting's description: its row's hover text in Options -> Works (SettingsPage.Tooltip), and written above its key when the settings file is first written (the only place for a [Hidden] one).
 
 - `TooltipAttribute(string text)`
-- `readonly string Text` — The description written into the settings file.
+- `readonly string Text` — The description: hover text on the setting's row, and a comment in the settings file.
 
 ## Trade  _(class, Hud.cs)_
 

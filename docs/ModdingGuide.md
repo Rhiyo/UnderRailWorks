@@ -244,7 +244,10 @@ public override void PostLoad()     // every mod's Load has run: the API is ther
 A class deriving from `ModConfig` is the mod's settings: Works writes them to `UnderRailWorks/config/<mod id>.ini` (in
 Works' folder, not the mod's: an update that replaces the mod's folder keeps them) with defaults and comments, and
 shows its rows in **Options -> Works**, in a section of the mod's own that the player opens by clicking it (Cookbook:
-"Settings"). Rows can depend on others, live while the player edits, before Accept:
+"Settings"). Attributes on a field shape its row: `[Label("...")]`, `[Header("...")]`, `[Range(min, max)]`,
+`[Increment(step)]`, `[Tooltip("...")]` (the row's hover text, also the setting's comment in the file),
+`[RestartRequired]` (it applies after a restart: the row says so), `[Hidden]` (in the file only, no row). Rows can
+depend on others, live while the player edits, before Accept:
 
 - `[EnabledIf("Field")]` greys a row out while another setting is off (or, with a value, `[EnabledIf("Mode", "Custom")]`,
   isn't that value; `"!x"` = anything but x); `[ShowIf(...)]` hides it instead.

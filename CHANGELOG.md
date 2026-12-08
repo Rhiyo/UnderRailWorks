@@ -127,6 +127,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `Traps.Disarmed` is now `Traps.DisarmAttempted` (it runs for failed and set-off attempts too, as `Locks.Attempted`
   does) and `Traps.Detected` is `Traps.Spotted` (its argument was already `TrapSpotted`). `TrapDisarm` and
   `TrapDisarmResult` have the `Trap` itself, as `TrapSpotted` has.
+- `[Tooltip]` on a `ModConfig` field is now also its row's hover text in Options -> Works (it was only a comment in
+  the settings file), through the new `SettingsPage.Tooltip(key, text)` (hover text on any row of a settings page).
+  `[ReloadRequired]` is now `[RestartRequired]`: it means a restart of the game, not a reload of the mod.
 
 ### Removed
 

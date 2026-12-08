@@ -10,7 +10,7 @@ GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods, 
 
 [Settings & keys] A mod's settings page in Options -> Works, and its keybinds in the Controls tab.
 ModConfig, SettingsPage, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, KeybindChange, NewGameOptions, NewGamePage, NewGameChoices, ConfigChange
-HeaderAttribute, LabelAttribute, RangeAttribute, IncrementAttribute, TooltipAttribute, HiddenAttribute, ReloadRequiredAttribute
+HeaderAttribute, LabelAttribute, RangeAttribute, IncrementAttribute, TooltipAttribute, HiddenAttribute, RestartRequiredAttribute
 EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 
 [Game session & saves] New games, character creation, mod data in saves, game variables and time.
