@@ -217,6 +217,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
   lenom3242 (HalfPixelFixUnderRailWorks), whose mod is no longer needed.
 - The `graphics:` log line names FNA's `-gldevice:<driver>` launch option when the player used it ("requested OpenGL
   (launch option -gldevice)"), instead of the D3D11 Works asks for otherwise.
+- A map marker's colour is saved with its alpha (`"color": "r,g,b,a"`): a translucent marker came back opaque after a
+  load. Saves with the earlier `"colour"` key still load.
 
 ### How it behaves (for mod authors)
 

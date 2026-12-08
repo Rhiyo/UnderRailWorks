@@ -57,7 +57,7 @@ namespace UnderRailWorks
             var list = Raw(mod);
             list.RemoveAll(o => Field(o, "id") == id);
             var c = color ?? new Color(110, 190, 255);
-            list.Add(new Dictionary<string, object> { { "id", id }, { "zone", zone }, { "area", area }, { "x", x }, { "y", y }, { "label", label }, { "colour", c.R + "," + c.G + "," + c.B } });
+            list.Add(new Dictionary<string, object> { { "id", id }, { "zone", zone }, { "area", area }, { "x", x }, { "y", y }, { "label", label }, { "color", c.R + "," + c.G + "," + c.B + "," + c.A } });
             SaveData.Of(mod).SetOwn(Key, list.Cast<object>().ToList());
             Raise(mod.Id, id, false);
         }
@@ -102,9 +102,10 @@ namespace UnderRailWorks
         {
             try
             {
-                var rgb = (Field(o, "colour") ?? "110,190,255").Split(',').Select(int.Parse).ToArray();
+                // "color": r,g,b,a; saves from before 0.0.1's release have "colour": r,g,b (opaque).
+                var rgb = (Field(o, "color") ?? Field(o, "colour") ?? "110,190,255").Split(',').Select(int.Parse).ToArray();
                 return new MapMarker { Mod = mod, Id = Field(o, "id"), Zone = Field(o, "zone"), Area = Field(o, "area"), X = Convert.ToInt32(o["x"]), Y = Convert.ToInt32(o["y"]),
-                    Label = Field(o, "label"), Color = new Color(rgb[0], rgb[1], rgb[2]) };
+                    Label = Field(o, "label"), Color = new Color(rgb[0], rgb[1], rgb[2], rgb.Length > 3 ? rgb[3] : 255) };
             }
             catch { return null; }
         }
