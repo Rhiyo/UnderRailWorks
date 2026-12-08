@@ -38,7 +38,10 @@ name for it in docs, code comments and talk, so it isn't confused with installin
   - `underrail.exe.config` + `UnderRailWorks.Start.dll` (an AppDomainManager): Windows, .NET Framework.
   - `mscoree.dll` (a 32-bit stand-in exporting `_CorExeMain`, built with MinGW): Wine/Proton. Wine prefers the game
     folder's copy over its builtin one without any `WINEDLLOVERRIDES` (measured on GE-Proton 11, Valve Proton 10.0
-    and 11.0). Other .NET programs in the game folder get it too and fail (above): keep them out.
+    and 11.0). Other .NET programs in the game folder get it too: the stand-in starts each again with Wine's own
+    mscoree while it is renamed aside, as for the stock game (`run_aside`, `UNDERRAILWORKS_ASIDE` against a loop),
+    outside the job object (a launcher that starts the game and exits mustn't take the game with it). Works' own
+    programs still stay out of the game folder (above): the rename window is a cost every start would pay.
   - Both start `UnderRailWorks\UnderRailLauncher.exe` (.NET 10), passing the game folder as `UNDERRAILWORKS_GAME_DIR`
     (`--works-root <folder>` instead of `<game>\UnderRailWorks`, and `--mods-path`, for mod managers).
   - Steam's Stop: each start file puts what it starts (the launcher, or the stock game from `run_stock`)

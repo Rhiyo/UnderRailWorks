@@ -19,6 +19,10 @@ export TEST_GAME="$WORK/game" RUN=nomods
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 gamecopy "$TEST_GAME" || exit 1
 rm -rf "$TEST_GAME/Mods"
+# An older release's runtime left by updating over it (extracting the zip over the old install): the launcher removes
+# version folders files.txt doesn't name (Launcher.RemoveOldRuntimes), never the ones it does.
+mkdir -p "$TEST_GAME/UnderRailWorks/dotnet/shared/Microsoft.NETCore.App/10.0.1" "$TEST_GAME/UnderRailWorks/dotnet/host/fxr/10.0.1"
+touch "$TEST_GAME/UnderRailWorks/dotnet/shared/Microsoft.NETCore.App/10.0.1/old.dll"
 LOG="$TEST_GAME/UnderRailWorks/UnderRailWorks.log"
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 # As a player starts it: not a test run (UNDERRAILWORKS_TEST=0), so Works' test console commands are off.
@@ -58,5 +62,10 @@ LLOG="$TEST_GAME/UnderRailWorks/UnderRailLauncher.log"
 grep -qE "patched the game into UnderRailWorks.cache" "$LLOG" 2>/dev/null && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the launcher didn't build the patched game at the first start (expected: patched the game into UnderRailWorks.cache in $LLOG)"; }
 grep -qE "UnderRailWorks [0-9][^ ]*, started by mscoree.dll" "$LLOG" 2>/dev/null && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the launcher's log doesn't say mscoree.dll started it, with the version (expected: UnderRailWorks <version>, started by mscoree.dll in $LLOG)"; }
 grep -qx "UnderRailWorks/UnderRailWorks.dll" "$TEST_GAME/UnderRailWorks/files.txt" 2>/dev/null && grep -qx "mscoree.dll" "$TEST_GAME/UnderRailWorks/files.txt" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: UnderRailWorks/files.txt missing or without the runtime and the start files"; }
+[ ! -e "$TEST_GAME/UnderRailWorks/dotnet/shared/Microsoft.NETCore.App/10.0.1" ] && [ ! -e "$TEST_GAME/UnderRailWorks/dotnet/host/fxr/10.0.1" ] \
+  && grep -q "removed dotnet/shared/Microsoft.NETCore.App/10.0.1: an older release's runtime" "$LLOG" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: an older release's runtime folder wasn't removed (Launcher.RemoveOldRuntimes, $LLOG)"; }
+for d in $(grep -oE "^UnderRailWorks/dotnet/(shared/[^/]+|host/fxr)/[^/]+/" "$TEST_GAME/UnderRailWorks/files.txt" | sort -u); do
+  [ -d "$TEST_GAME/$d" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: $d (in files.txt) was removed"; }
+done
 echo "no-mods test: $pass passed, $fail failed (log: $LOG, screenshot: $WORK/menu.png)"
 [ $fail = 0 ]

@@ -14,6 +14,15 @@
   folder (right-click it -> Properties -> Security -> Edit -> your user -> Full control), or move the game outside
   `Program Files` (GOG Galaxy: the game's settings -> Manage installation -> Move). A full disk or an antivirus
   blocking the folder shows the same message with its own reason.
+- **Linux / Steam Deck (Proton), no Mods button although the files are there:** look beside `underrail.exe` for a
+  `mscoree.dll.stock`. Works renames its `mscoree.dll` to that for a moment while it starts the unmodded game or
+  another .NET program (below); if the game was stopped in that moment, the file stays renamed and the game starts
+  without Works. Rename it back to `mscoree.dll` (or copy the three start files from Works' zip again; do that too
+  whenever you update Works by copying only the `UnderRailWorks` folder).
+- **Linux / Steam Deck (Proton), another .NET program in the game folder** (a save editor, a stock-game mod's
+  launcher, BepInEx's launcher): Works' `mscoree.dll` starts it again with Wine's own, so it runs as before; Works'
+  start log notes it. If one still doesn't start, move `mscoree.dll` out of the game folder while you use it, and put
+  it back to play with Works.
 - **After a game update** Works may not know the new version yet. It says so (with a link to its newest release) and
   starts the unmodded game until Works is updated.
 
@@ -64,8 +73,9 @@ All in the game folder's `UnderRailWorks` folder:
 | File | What's in it |
 |---|---|
 | `UnderRailWorks.log` | the game with Works: versions, mods, errors (`UnderRailWorks.old.log`: the run before) |
-| `UnderRailLauncher.log` | building the patched game and starting it |
-| `UnderRailWorks.start.log` | the start files (on Windows only when something went wrong) |
+| `UnderRailLauncher.log` | building the patched game and starting it (`UnderRailLauncher.old.log`: the start before) |
+| `UnderRailWorks.start.log` | the start files (on Windows only when something went wrong; started over past 64 KB) |
+| `UnderrailSteamHost.log` | only with a mod that uses online play: the Steam helper's networking steps, this session only (no Steam id or name) |
 
 For more detail set `Log=debug` in `UnderRailWorks\config\UnderRailWorks.ini`; `LogConsole=1` shows the log as it's
 written. With a mod manager, the logs are in its profile's `UnderRailWorks` folder.
@@ -73,7 +83,7 @@ written. With a mod manager, the logs are in its profile's `UnderRailWorks` fold
 ## Reporting a problem
 
 1. Take `UnderRailWorks.log` from the run where it happened (or `UnderRailWorks.old.log` if you've started the game
-   since); for a problem at startup also `UnderRailLauncher.log` and `UnderRailWorks.start.log`.
+   since); for a problem at startup also `UnderRailLauncher.log` (or `.old.log`) and `UnderRailWorks.start.log`.
 2. Optionally, in the game's console (the `` ` `` key, in a loaded game) type `works.health`: it lists versions, anything that didn't
    start, and mods with problems.
 3. [Open an issue](https://github.com/Rhiyo/UnderRailWorks/issues) with the log and what you did.

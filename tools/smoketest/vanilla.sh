@@ -4,7 +4,8 @@
 #   1. "Start vanilla" in the manager: --vanilla on the command line, with Works installed in the game folder too.
 #   2. Started from Steam after the manager: start files, no UnderRailWorks folder in the game folder, no --works-root.
 # Both must start the stock game (the stand-in moves itself aside and starts underrail.exe again, which then gets
-# Wine's own mscoree), never Works and never a message box instead of the game; mscoree.dll is put back.
+# Wine's own mscoree), never Works and never a message box instead of the game; mscoree.dll is put back. Without an
+# UnderRailWorks folder no UnderRailWorks.start.log is written beside the game.
 # Usage: tools/smoketest/vanilla.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -55,9 +56,8 @@ check "1: said why"                    "$SL" "starting the stock game \(--vanill
 
 # 2. Only the start files (a manager's profile elsewhere), started without arguments, as Steam does.
 for f in "$DIST"/* "$TEST_GAME"/Mods; do case "$(basename "$f")" in mscoree.dll|underrail.exe.config|UnderRailWorks.Start.dll) ;; *) rm -rf "${TEST_GAME:?}/$(basename "$f")";; esac; done
-SL="$TEST_GAME/UnderRailWorks.start.log"     # no UnderRailWorks folder: the stand-in writes beside the game
+SL="$TEST_GAME/UnderRailWorks.start.log"     # no UnderRailWorks folder: the stand-in writes no log (nothing of Works' left beside the game)
 run steam
-check "2: said why"                    "$SL" "starting the stock game \(no launcher\)"
-grep -q "couldn't be started" "$SL" 2>/dev/null && bad "the stand-in said the stock game couldn't start" || ok
+[ ! -e "$SL" ] && ok || bad "2: a start log written into the game folder (there is no UnderRailWorks folder)"
 echo "vanilla test: $pass passed, $fail failed (log: $SL, screenshots: $WORK/vanilla.png, $WORK/steam.png)"
 [ $fail = 0 ]

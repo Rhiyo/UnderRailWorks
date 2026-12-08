@@ -195,13 +195,14 @@ static partial class Patcher
 
     static bool Same(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('/', '\\'), Path.GetFullPath(b).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase); }
 
-    // Via a temporary file, so a failed write never leaves half a file.
+    // Via a temporary file, so a failed write never leaves half a file: the temporary file replaces the old one in one
+    // step (File.Replace), or is moved into place when there is none.
     static void WriteSafely(string path, byte[] data)
     {
         string temp = path + ".new";
         File.WriteAllBytes(temp, data);
-        File.Copy(temp, path, true);
-        File.Delete(temp);
+        if (File.Exists(path)) File.Replace(temp, path, null);
+        else File.Move(temp, path);
     }
 
     // Every type reference into an XNA 4.0 assembly now refers to the same type in FNA (FNA has all of XNA's types,

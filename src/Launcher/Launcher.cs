@@ -17,6 +17,7 @@ static class Launcher
 {
     static string dir, works;
     static string LogPath { get { return Path.Combine(works, "UnderRailLauncher.log"); } }
+    static string OldLogPath { get { return Path.Combine(works, "UnderRailLauncher.old.log"); } }
     static void Note(string line)
     {
         try { File.AppendAllText(LogPath, DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine); } catch { }
@@ -56,14 +57,17 @@ static class Launcher
         return 1;
     }
 
-    // The cache's stamp (Patcher.Stamp) starts with the MD5 of the underrail.exe it was made from.
-    static bool SameGame(string cache, string dir)
+    // The cache's stamp (Patcher.Stamp) starts with the MD5s of what the patched game was made from: the underrail.exe,
+    // Works' UnderRailWorks.dll and the patching library. All three the same: only the mods' patchers (the rest of the
+    // stamp) differ, so the last patched game is still right for this game and this Works.
+    static bool SameGameAndWorks(string cache, string dir)
     {
         try
         {
             var stamp = File.ReadAllText(Path.Combine(cache, "stamp.txt")).Split(' ');
-            using (var h = System.Security.Cryptography.MD5.Create()) using (var f = File.OpenRead(Path.Combine(dir, "underrail.exe")))
-                return stamp.Length > 0 && stamp[0] == BitConverter.ToString(h.ComputeHash(f)).Replace("-", "");
+            Func<string, string> md5 = p => { using (var h = System.Security.Cryptography.MD5.Create()) using (var f = File.OpenRead(p)) return BitConverter.ToString(h.ComputeHash(f)).Replace("-", ""); };
+            return stamp.Length >= 3 && stamp[0] == md5(Path.Combine(dir, "underrail.exe")) && stamp[1] == md5(Path.Combine(works, "UnderRailWorks.dll"))
+                && stamp[2] == md5(Path.Combine(works, "UnderRailWorks.Patching.dll"));
         }
         catch { return false; }
     }
@@ -178,6 +182,39 @@ static class Launcher
         return 1;
     }
 
+    // Updating by extracting a release over the old one leaves the old release's .NET runtime: each patch version is a
+    // folder of its own (dotnet\shared\Microsoft.NETCore.App\10.0.14, the same under Microsoft.WindowsDesktop.App and
+    // host\fxr), over 100 MB each. Version folders there that files.txt (this release's every file) doesn't name are
+    // removed, only when files.txt names one for that folder and the runtime this launcher runs on is Works' own and
+    // listed (so the list describes this install). Nothing outside those three folders is touched.
+    static void RemoveOldRuntimes()
+    {
+        try
+        {
+            string list = Path.Combine(works, "files.txt");
+            if (!File.Exists(list)) return;
+            var shipped = File.ReadAllLines(list).Select(l => l.Trim().Replace('\\', '/')).Where(l => l.Length > 0).ToList();
+            string core = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? "";
+            string coreParent = Path.GetFullPath(Path.Combine(works, "dotnet", "shared", "Microsoft.NETCore.App"));
+            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(core)), coreParent, StringComparison.OrdinalIgnoreCase)) return;     // not on Works' own runtime
+            foreach (var parent in new[] { "dotnet/shared/Microsoft.NETCore.App", "dotnet/shared/Microsoft.WindowsDesktop.App", "dotnet/host/fxr" })
+            {
+                string prefix = "UnderRailWorks/" + parent + "/";
+                var listed = new HashSet<string>(shipped.Where(l => l.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(l => l.Substring(prefix.Length).Split('/')[0]), StringComparer.OrdinalIgnoreCase);
+                string folder = Path.Combine(works, parent.Replace('/', Path.DirectorySeparatorChar));
+                if (listed.Count == 0 || !Directory.Exists(folder)) continue;
+                if (parent.EndsWith("NETCore.App") && !listed.Contains(Path.GetFileName(core))) return;     // the list isn't this install's
+                foreach (var d in Directory.GetDirectories(folder))
+                {
+                    if (listed.Contains(Path.GetFileName(d))) continue;
+                    try { Directory.Delete(d, true); Note("removed " + parent + "/" + Path.GetFileName(d) + ": an older release's runtime (not in files.txt)"); }
+                    catch (Exception ex) { Note("couldn't remove " + d + ": " + ex.Message); }
+                }
+            }
+        }
+        catch (Exception ex) { Note("old runtimes not checked: " + ex.Message); }
+    }
+
     // Why writing the cache failed, in a player's words, with .NET's message.
     static string Reason(Exception ex)
     {
@@ -249,7 +286,9 @@ static class Launcher
             Note("not found: " + name);
             return null;
         };
-        try { File.WriteAllText(LogPath, ""); } catch { }
+        // The last start's log kept as UnderRailLauncher.old.log (the crash a player restarts after is in it), as
+        // UnderRailWorks.log keeps its .old.log.
+        try { if (File.Exists(LogPath)) File.Copy(LogPath, OldLogPath, true); File.WriteAllText(LogPath, ""); } catch { }
         // Which Works this is (version.txt, written by build.sh) and which start file started this launcher
         // (UNDERRAILWORKS_START: src/Start/Start.cs on Windows, mscoree.c under Wine); unset when it was run directly.
         string version = null;
@@ -259,6 +298,7 @@ static class Launcher
         if (separate) Note("Works from " + works + ", the game in " + dir);
         Note(".NET " + Environment.Version + " (" + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription + "), " + (Environment.Is64BitProcess ? "64" : "32") + "-bit, globalization " + Globalization());
         Environment.CurrentDirectory = dir;
+        RemoveOldRuntimes();
         // Another thread's exception ends the process: told as a crash too.
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { Note("unhandled (another thread):"); Crashed(e.ExceptionObject); };
         try
@@ -277,9 +317,10 @@ static class Launcher
         {
             string why = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException.Message : ex.Message;
             Note("couldn't patch the game: " + why);
-            // The last patched game is only right for the same game: after a game update it's the old version, which
-            // mustn't run on the new game's data. Then the stock game runs, without Works, until Works is updated.
-            if (File.Exists(Path.Combine(cache, "UnderRail.Game.exe")) && SameGame(cache, dir)) Note("running the last patched game (the game itself hasn't changed)");
+            // The last patched game is only right for the same game and the same Works: after a game update it's the old
+            // version, which mustn't run on the new game's data, and after a Works update it was patched by the old
+            // Works (which the new one refuses at start, hiding this reason). Only a mods' patcher problem keeps it.
+            if (File.Exists(Path.Combine(cache, "UnderRail.Game.exe")) && SameGameAndWorks(cache, dir)) Note("running the last patched game (the game and Works haven't changed)");
             else return CantPatch(ex, cache);
         }
         bool told = false;

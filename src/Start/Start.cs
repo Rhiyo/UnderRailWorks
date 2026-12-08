@@ -35,6 +35,7 @@ public sealed class UnderRailWorksStart : AppDomainManager
                 else if (all[i].StartsWith("--works-root=")) root = all[i].Substring("--works-root=".Length);
             }
             var launcher = Path.Combine(root, "UnderRailLauncher.exe");
+            worksRoot = root;
             Environment.SetEnvironmentVariable("UNDERRAILWORKS_GAME_DIR", dir);
             // The program's file, not the command line's first word (which is whatever the caller typed: "underrail"
             // without .exe, a short 8.3 name, another path to it).
@@ -91,16 +92,18 @@ public sealed class UnderRailWorksStart : AppDomainManager
         }
         catch { }
     }
-    // A line in UnderRailWorks.start.log: in Works' folder when there is one (as mscoree.c), else the game folder.
-    // Returns the log's path.
+    // A line in UnderRailWorks.start.log in Works' folder (as mscoree.c): none when there is no such folder (no file of
+    // Works' is left beside the game), started over past 64 KB. Returns the log's path.
+    static string worksRoot;     // --works-root's folder, else the game folder's UnderRailWorks
     static string Note(string text)
     {
         string log = "UnderRailWorks.start.log";
         try
         {
-            var dir = AppDomain.CurrentDomain.BaseDirectory;
-            var works = Path.Combine(dir, "UnderRailWorks");
-            log = Path.Combine(Directory.Exists(works) ? works : dir, "UnderRailWorks.start.log");
+            var works = worksRoot ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderRailWorks");
+            log = Path.Combine(works, "UnderRailWorks.start.log");
+            if (!Directory.Exists(works)) return log;
+            if (File.Exists(log) && new FileInfo(log).Length > 64 * 1024) File.Delete(log);
             File.AppendAllText(log, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + Environment.NewLine);
         }
         catch { }
