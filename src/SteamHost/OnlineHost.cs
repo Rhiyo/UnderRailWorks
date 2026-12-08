@@ -32,10 +32,19 @@ static class OnlineHost
     static readonly List<string> events = new List<string>();
 
     internal static void Event(params object[] parts) { lock (events) events.Add(string.Join(",", parts.Select(p => Convert.ToString(p, System.Globalization.CultureInfo.InvariantCulture)).ToArray())); }
-    // Steps, for finding what failed (UnderrailSteamHost.log next to the exe; only the networking writes it).
+    // Steps, for finding what failed (UnderrailSteamHost.log next to the exe; only the networking writes it). Started
+    // over by each helper process's first line, so it holds one session and never grows for good; no Steam id or name.
+    static bool traced;
     internal static void Trace(string what)
     {
-        try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderrailSteamHost.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + what + Environment.NewLine); } catch { }
+        try
+        {
+            var path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnderrailSteamHost.log");
+            var line = DateTime.Now.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + what + Environment.NewLine;
+            if (traced) System.IO.File.AppendAllText(path, line); else System.IO.File.WriteAllText(path, line);
+            traced = true;
+        }
+        catch { }
     }
     internal static string B64(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s ?? "")); }
 
@@ -186,8 +195,9 @@ static class SteamNet
             {
                 case "NetInfo":
                 {
-                    var id = MyId(); OnlineHost.Trace("my id " + id);
-                    var name = NameOf(id); OnlineHost.Trace("my name " + name);
+                    var id = MyId();
+                    var name = NameOf(id);
+                    OnlineHost.Trace("signed in to Steam: " + (id != 0 ? "yes" : "no") + " (the id and name aren't logged)");
                     return "steam " + id + " " + OnlineHost.B64(name);
                 }
                 case "NetHost":
