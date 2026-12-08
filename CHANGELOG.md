@@ -192,6 +192,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `args.Length` read `args.Count`. A name another mod has is refused (an error on the card naming both; the first
   stays) instead of silently replacing it, as are `works` and `works.*` names and names with spaces; `Add` returns
   whether it was added. New `Commands.Remove(mod, name)`.
+- `Music.Override` / `RemoveOverride` (a `Func<string>` chooser, first answer from the lowest in load order) are
+  replaced by the hook `Music.Choosing` (`SongChoice`: `GameChoice`, settable `Song`): handlers see what the game
+  plays, run in load order and the last mod has the final say, as everywhere else.
 
 ### Removed
 

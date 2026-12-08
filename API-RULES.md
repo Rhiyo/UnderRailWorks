@@ -59,7 +59,7 @@ it's fixed (the build says which ones are).
 - **Events are `Hook<T>`, never C# `event`.** Hooks know each handler's mod: they log its errors, drop a handler
   that keeps failing (10 failures in a row: switched off, the player told), and remove it when the mod is reloaded or fails to load. A C# event does none of
   that.
-- **A registration that takes a callback** (`Items.EditTooltip`, `Music.Override`, `Loot.Add`...) belongs to the
+- **A registration that takes a callback** (`Items.EditTooltip`, `Lights.GameLighting`, `Loot.Add`...) belongs to the
   mod that made it: it goes when that mod is reloaded or switched off. One that is asked again and again has a
   `Remove...` for the same delegate (`Items.RemoveTooltipEdit`, `Loot.Remove`), and its comment says what happens when
   the callback throws.

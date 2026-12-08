@@ -4,7 +4,7 @@
 #   Cancelled and can't take it back; the probe command doesn't run;
 # - Equipment.Equip / ToQuickSlot, Container.TakeAs and Crafting.CraftAs ask Equipping, ItemTaking and Attempting
 #   (refused once, nothing changes; then allowed), CraftAs raises Crafted (wt.pairs, in the game);
-# - callback registrations asked again and again have a Remove (wt.removes: EditTooltip, Music.Override,
+# - callback registrations asked again and again have a Remove (wt.removes: EditTooltip, Music.Choosing,
 #   GameLighting, Loot.Add, Outlines.Request / PickThrough);
 # - failures in a row (wt.hookfail): 9 failures, a success, 9 more: the handler stays; the 10th in a row switches it
 #   off. Its first 3 failures are logged in full, the rest as a count. On the main menu: the Mods button counts it

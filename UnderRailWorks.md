@@ -737,7 +737,7 @@ share a cached definition per path and save only the path; crafted items (and `c
 ## Music and sounds (Nov 2026)
 
 - `Music.Replace(mod, id, ogg)`, `Music.Add(mod, id, ogg)` (the song table built in `b6d.c()`: `za.SourcePath` may
-  be absolute), `Music.Override(mod, () => id or null)` (prefix on `c4m.ai6()`, the per-frame choice; ours is marked
+  be absolute), `Music.Choosing` (a hook: SongChoice.Song set to an id) (prefix on `c4m.ai6()`, the per-frame choice; ours is marked
   `works:<id>` in its current choice; the game takes over again when no mod answers), `Music.Songs`, `Music.Current`.
 - `Sound.Replace(mod, id, wav)` / `Add` (the sound table: `d6c`'s SoundEffect set to the WAV's), `Sound.Play(id)`
   (intent-level, on `Sound.Start(mod, id, volume, loop, kind)`: a `SoundHandle` over the Guid `b6d.aeb` returns:

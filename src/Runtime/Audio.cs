@@ -9,7 +9,7 @@
 // - Every sound plays by id: dd7.aeb(id, volume, loop, category).
 // Nothing here is saved (the game's MusicOverride_ world variables are left alone).
 //   Music.Replace(this, "Junkyard", "music/junkyard.ogg");   Music.Add(this, "fight", "music/fight.ogg");
-//   Music.Override(this, () => Combat.InCombat ? "fight" : null);
+//   Music.Choosing.Add(this, c => { if (Combat.InCombat) c.Song = "fight"; });
 //   Sound.Replace(this, "Interface.ButtonClick", "sounds/click.wav");   Sound.Play("Interface.ButtonClick");
 using System;
 using System.Collections.Generic;
@@ -27,24 +27,31 @@ namespace UnderRailWorks
     {
         // The game's song ids (from its audio bank; mods' added ones too once applied); empty before the bank is built.
         public static IList<string> Songs { get { var b = AudioHooks.Bank; return b == null ? new List<string>() : AudioHooks.SongTable(b).Keys.OrderBy(k => k).ToList(); } }
-        // The song id chosen to play now (the game's, or an Override's answer); null before the first choice or when
-        // nothing is chosen.
+        // The song id chosen to play now (the game's, or a Music.Choosing handler's); null before the first choice or
+        // when nothing is chosen.
         public static string Current { get { return AudioHooks.Playing; } }
 
         // The song id plays the mod's .ogg instead (every place the game plays it). Two mods replacing or adding one id:
         // the one later in the load order is used, the clash logged, the other's back when that mod goes. Throws
         // ArgumentException for no file or one outside the mod's folder; a missing file is logged.
         public static void Replace(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs.Set(mod.Id, id.ToLowerInvariant(), new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), false)); AudioHooks.Reapply(); }
-        // A new song id (to play with Override, or an area's "Music" property set by a mod). Throws as Replace.
+        // A new song id (to play from Music.Choosing, or an area's "Music" property set by a mod). Throws as Replace.
         public static void Add(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs.Set(mod.Id, id.ToLowerInvariant(), new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), true)); AudioHooks.Reapply(); }
 
-        // Asked every frame: a song id to play instead of the game's choice, or null for the game's. Asked from the
-        // mod lowest in the load order up; the first non-null answer wins and the rest aren't asked. Taken back with
-        // Music.RemoveOverride; gone when the mod is reloaded or switched off. One that throws is reported as the mod's
-        // error; 10 failures in a row switch it off (as hook handlers).
-        public static void Override(WorksMod mod, Func<string> choose) { AudioHooks.Choosers.Add(mod, choose); }
-        // Takes back a chooser given to Music.Override (the same delegate). Nothing happens if it isn't there.
-        public static void RemoveOverride(WorksMod mod, Func<string> choose) { if (mod == null) throw new ArgumentNullException("mod"); AudioHooks.Choosers.Remove(choose); }
+        // Every frame, the song to play is chosen: SongChoice.GameChoice is what the game plays (or would), Song what
+        // plays (null: the game's choice); set Song to a song id (the game's or Music.Add's) to play that instead, or
+        // back to null. Handlers run in load order, each seeing the Song the one before set: the last mod has the final
+        // say.
+        public static readonly Hook<Action<SongChoice>> Choosing = new Hook<Action<SongChoice>>("Music.Choosing");
+    }
+
+    // Arguments of Music.Choosing: the game's song and the one to play.
+    public sealed class SongChoice
+    { internal SongChoice() { }
+        // The song id the game plays or chose (null: none, e.g. silence between songs).
+        public string GameChoice { get; internal set; }
+        // The song id to play instead (a game song or one from Music.Add); null: the game's choice.
+        public string Song { get; set; }
     }
 
     // The game's sound effects by id: playing them, and mods' new, replaced or remapped sounds.
@@ -168,7 +175,6 @@ namespace UnderRailWorks.Internal
         internal static readonly OwnedStack<KeyValuePair<string, bool>> Songs = Stacks.Make<KeyValuePair<string, bool>>("song");
         internal static readonly OwnedStack<string> Sounds = Stacks.Make<string>("sound");
         internal static readonly OwnedStack<string> Remaps = Stacks.Make<string>("sound remap");
-        internal static readonly Hook<Func<string>> Choosers = new Hook<Func<string>>("Music.Override");
         internal static b6d Bank;
         internal static string Playing;
 
@@ -227,6 +233,7 @@ namespace UnderRailWorks.Internal
 
         // c4m.ai6(): the per-frame song choice.
         static bool chooseFailed;
+        static string gameChoice;     // the game's last own choice (while a mod's song plays, the game's is replaced)
         static bool Choose(c4m __instance)
         {
             if (chooseFailed) return true;
@@ -237,14 +244,21 @@ namespace UnderRailWorks.Internal
         static bool ChooseSong(c4m __instance)
         {
             string want = null;
-            if (Choosers.Any) Choosers.RunUntil(f => (want = f()) != null);
             var current = CurrentChoice.GetValue(__instance) as bn3;
+            if (Music.Choosing.Any)
+            {
+                var id = current == null ? null : current.a();
+                var c = new SongChoice { GameChoice = id != null && id.StartsWith("works:", StringComparison.Ordinal) ? gameChoice : id };
+                Music.Choosing.Run(h => h(c));
+                want = string.IsNullOrEmpty(c.Song) ? null : c.Song;
+            }
             if (want == null)
             {
                 // Ours (marked "works:"; Ordinal: a culture comparison ignores control characters, which matched every id):
                 // let the game choose again.
                 if (current != null && current.a() != null && current.a().StartsWith("works:", StringComparison.Ordinal)) CurrentChoice.SetValue(__instance, null);
                 Playing = current == null ? null : current.a();
+                gameChoice = Playing;
                 return true;
             }
             if (current == null || !string.Equals(current.a(), "works:" + want, StringComparison.Ordinal))

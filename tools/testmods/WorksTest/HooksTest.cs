@@ -6,7 +6,7 @@
 //     9 failures, a success, 9 failures: still there (failures in a row only); one more: the 10th in a row switches it
 //     off (the Mods screen, the main menu's notice or, in a game, the game's log). Logs "hookfail: ...".
 //   wt.removes: each callback registration that is asked again and again can be taken back: Items.EditTooltip /
-//     RemoveTooltipEdit, Music.Override / RemoveOverride, Lights.GameLighting / RemoveGameLighting, Loot.Add / Remove,
+//     RemoveTooltipEdit, Music.Choosing.Add / Remove, Lights.GameLighting / RemoveGameLighting, Loot.Add / Remove,
 //     Outlines.Request / RemoveRequest, PickThrough / RemovePickThrough (counted in Works' lists by reflection: a
 //     test). Logs "removes: ...".
 //   wt.requestfail: Lights.GameLighting and Outlines.Request follow the hooks' rule: a request that throws stays after
@@ -32,16 +32,16 @@ public sealed partial class WorksTest
             Func<object, int> handlers = hook => ((Array)hook.GetType().GetField("handlers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).GetValue(hook)).Length;
             Func<object, int> asks = o => handlers(o.GetType().GetField("hook", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(o));
             Func<int[]> counts = () => new[] {
-                handlers(field("UnderRailWorks.Internal.ItemHooks", "Tooltips")), handlers(field("UnderRailWorks.Internal.AudioHooks", "Choosers")),
+                handlers(field("UnderRailWorks.Internal.ItemHooks", "Tooltips")), handlers(field("UnderRailWorks.Music", "Choosing")),
                 handlers(field("UnderRailWorks.Lights", "requests")), ((System.Collections.ICollection)field("UnderRailWorks.Internal.LootHooks", "Rules")).Count,
                 asks(field("UnderRailWorks.Outlines", "Requests")), asks(field("UnderRailWorks.Outlines", "PickRequests")) };
             var before = counts();
-            Action<ItemTooltip> tip = t => { }; Func<string> song = () => null; Func<float> light = () => 1f;
+            Action<ItemTooltip> tip = t => { }; Action<SongChoice> song = c => { }; Func<float> light = () => 1f;
             Func<LootRoll, bool> where = roll => false; Func<bool> want = () => false, pick = () => false;
-            Items.EditTooltip(this, tip); Music.Override(this, song); Lights.GameLighting(this, light);
+            Items.EditTooltip(this, tip); Music.Choosing.Add(this, song); Lights.GameLighting(this, light);
             Loot.Add(this, where, "consumables\\medicine\\bandage", 0.0); Outlines.Request(this, want); Outlines.PickThrough(this, pick);
             var added = counts();
-            Items.RemoveTooltipEdit(this, tip); Music.RemoveOverride(this, song); Lights.RemoveGameLighting(this, light);
+            Items.RemoveTooltipEdit(this, tip); Music.Choosing.Remove(song); Lights.RemoveGameLighting(this, light);
             Loot.Remove(this, where); Outlines.RemoveRequest(this, want); Outlines.RemovePickThrough(this, pick);
             var removed = counts();
             bool up = Enumerable.Range(0, 6).All(i => added[i] == before[i] + 1), back = Enumerable.Range(0, 6).All(i => removed[i] == before[i]);

@@ -2153,11 +2153,10 @@ Values: `Left, Right, Middle`
 
 The game's music: its songs, mods' new or replaced songs, and choosing what plays.
 
-- `static string Current { get; }` — The song id chosen to play now (the game's, or an Override's answer); null before the first choice or when nothing is chosen.
+- `static readonly Hook<Action<SongChoice>> Choosing` — Every frame, the song to play is chosen: SongChoice.GameChoice is what the game plays (or would), Song what plays (null: the game's choice); set Song to a song id (the game's or Music.Add's) to play that instead, or back to null. Handlers run in load order, each seeing the Song the one before set: the last mod has the final say.
+- `static string Current { get; }` — The song id chosen to play now (the game's, or a Music.Choosing handler's); null before the first choice or when nothing is chosen.
 - `static IList<string> Songs { get; }` — The game's song ids (from its audio bank; mods' added ones too once applied); empty before the bank is built.
-- `static void Add(WorksMod mod, string id, string oggFile)` — A new song id (to play with Override, or an area's "Music" property set by a mod). Throws as Replace.
-- `static void Override(WorksMod mod, Func<string> choose)` — Asked every frame: a song id to play instead of the game's choice, or null for the game's. Asked from the mod lowest in the load order up; the first non-null answer wins and the rest aren't asked. Taken back with Music.RemoveOverride; gone when the mod is reloaded or switched off. One that throws is reported as the mod's error; 10 failures in a row switch it off (as hook handlers).
-- `static void RemoveOverride(WorksMod mod, Func<string> choose)` — Takes back a chooser given to Music.Override (the same delegate). Nothing happens if it isn't there.
+- `static void Add(WorksMod mod, string id, string oggFile)` — A new song id (to play from Music.Choosing, or an area's "Music" property set by a mod). Throws as Replace.
 - `static void Replace(WorksMod mod, string id, string oggFile)` — The song id plays the mod's .ogg instead (every place the game plays it). Two mods replacing or adding one id: the one later in the load order is used, the clash logged, the other's back when that mod goes. Throws ArgumentException for no file or one outside the mod's folder; a missing file is logged.
 
 ## NewCharacter  _(class, Cancellable.cs)_
@@ -2941,6 +2940,13 @@ Arguments of UiSlider.Changed: the value the player moved the slider to.
 
 - `UiSlider Slider { get; }` — The slider.
 - `double Value { get; }` — Its new value (the slider's Value when the handlers started).
+
+## SongChoice  _(class, Audio.cs)_
+
+Arguments of Music.Choosing: the game's song and the one to play.
+
+- `string GameChoice { get; }` — The song id the game plays or chose (null: none, e.g. silence between songs).
+- `string Song { get; set; }` — The song id to play instead (a game song or one from Music.Add); null: the game's choice.
 
 ## Sound  _(class, Audio.cs)_
 

@@ -1032,7 +1032,7 @@ public sealed partial class WorksTest : WorksMod
             World.Place(this, new Placement { Id = "wt_lever", Zone = e.Zone, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = "objects\\devices\\lever", OnUse = who => Log.Info("lever used by " + (who == null ? "?" : who.Name)) });
         });
         Music.Add(this, "workstest", "music/test.ogg");
-        Music.Override(this, () => musicOn ? "workstest" : null);
+        Music.Choosing.Add(this, c => { if (musicOn) c.Song = "workstest"; });
         Items.EditTooltip(this, tip => { tip.AddSeparator(); tip.AddValue("Works", tip.Item.Code + (tip.InTrade ? " (trade)" : "")); });
         Log.Info("translation: " + T("hello", "player") + " / missing: " + T("nope"));
         Mods.Provide(this, new TestApi());
