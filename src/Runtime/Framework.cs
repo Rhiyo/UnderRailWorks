@@ -550,8 +550,8 @@ namespace UnderRailWorks.Internal
                 foreach (var kv in (Dictionary<string, object>)v) Versions[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
             Root = d;
             if (Current.Count == 0) return;
-            Log.Write("saves: " + save + " was saved without UnderRailWorks: mod data for " + Current.Count + " mods restored from the copy inside the save");
-            Notify.Log("UnderRailWorks: this save was last saved without Works. Mods' data was restored as it was at its last save with Works.");
+            Log.Write("saves: " + save + ": its UnderRailWorks.json is missing or unreadable (saved without UnderRailWorks, or the file removed): mod data for " + Current.Count + " mods restored from the copy inside the save");
+            Notify.Log("UnderRailWorks: this save's mod data file was missing or unreadable (last saved without Works?). Mods' data was restored as it was at its last save with Works.");
         }
         // The file format this Works writes.
         internal const double Format = 1;

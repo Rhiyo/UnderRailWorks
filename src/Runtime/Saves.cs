@@ -393,6 +393,7 @@ static class Saves
     // space), deletes it once the new save is written, and moves it back if it wasn't. A crash in between leaves it as
     // "<name> (backup)" in the Load list, as the game's own "(previous)" saves are.
     static string backupOf, backupFolder;
+    const string BackupMarker = "UnderRailWorks.backup";
     static void KeepOld(string save, bool keepPrevious)
     {
         backupOf = backupFolder = null;
@@ -402,7 +403,14 @@ static class Saves
         var aside = dir.TrimEnd('\\', '/') + " (backup)";
         try
         {
-            if (System.IO.Directory.Exists(aside)) System.IO.Directory.Delete(aside, true);     // left by a crash: older
+            // One left by a crash carries Works' marker and is older than the save being replaced: deleted. A folder of
+            // that name without the marker is a save the player named so: kept, and the game replaces the slot as usual.
+            if (System.IO.Directory.Exists(aside))
+            {
+                if (!System.IO.File.Exists(System.IO.Path.Combine(aside, BackupMarker))) { Log.Write("saves: \"" + System.IO.Path.GetFileName(aside) + "\" is a save of its own: " + save + " is replaced without keeping it aside"); return; }
+                System.IO.Directory.Delete(aside, true);
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, BackupMarker), "UnderRailWorks keeps a save aside under this name while saving over it; this file marks it as such.\r\n");
             System.IO.Directory.Move(dir, aside);
             backupOf = dir; backupFolder = aside;
         }
@@ -417,6 +425,7 @@ static class Saves
             if (written) { System.IO.Directory.Delete(aside, true); return; }
             if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);     // what the failed save left
             System.IO.Directory.Move(aside, dir);
+            try { System.IO.File.Delete(System.IO.Path.Combine(dir, BackupMarker)); } catch { }
             Log.Warn("saves: " + save + " wasn't written: the previous save in that slot was put back");
         }
         catch (Exception ex) { Log.Warn("saves: " + save + ": the old save kept aside is " + aside + " (" + ex.Message + ")"); }

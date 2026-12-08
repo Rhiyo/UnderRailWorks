@@ -213,7 +213,7 @@ postfix d6f.a(bfc) <- Saves.FirstVisitHook | pass-through: reads __result only
 postfix d6f.a(Object,c4i) <- ActivityHooks.Time | pass-through: returns while GameEvents.GameTimeAdvanced has no handler
 postfix d6f.aq0() <- ZoneHooks.IndexReady | pass-through: no mod zones to add to the index
 postfix d6f.arf() <- Saves.NewGameCreated | pass-through: resets Works' own state
-postfix d6f.arg(String,Boolean,Boolean) <- Saves.SaveDone | pass-through: writes Works' UnderRailWorks.json only when a mod has data or is running (fixed: it wrote one into every save)
+finalizer d6f.arg(String,Boolean,Boolean) <- Saves.SaveDone | pass-through (a finalizer: runs when the save throws too; puts the slot's old save back if it wasn't written): writes Works' UnderRailWorks.json only when a mod has data or is running (fixed: it wrote one into every save)
 postfix d6f.arh() <- RemoteHooks.CanSave | pass-through: __result changes only on a multiplayer mirror (Simulation.IsMirror)
 postfix d6f.arp(Boolean,Boolean) <- Saves.ZoneLoadedHook | pass-through: sets a Works flag
 postfix d6f.d1(e6d) <- Saves.GameUpdated | pass-through: ZoneSettled handlers only

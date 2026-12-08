@@ -6,7 +6,8 @@
 # - loading the save then restores the mods' data from the copy (WorksTest's wt.sd probe is back, a log line says so),
 #   and the next save writes UnderRailWorks.json again;
 # - the stock game's loader reads that save (check-saves.sh --only);
-# - a save over a slot that fails puts the slot's old save back; a good one leaves no "(backup)" folder.
+# - a save over a slot that fails puts the slot's old save back; a good one leaves no "(backup)" folder; a player's own save named
+#   "<slot> (backup)" is never deleted.
 # Usage: tools/smoketest/savebackup.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -51,11 +52,16 @@ run 'gp.stash' 'wt.save bk1' 'gp.unstash'; sleep 3
 if grep -q "bk1 wasn't written: the previous save in that slot was put back" "$LOG" && [ -f "$SAVES/bk1/info.dat" ] && grep -q '"probe"' "$J"; then ok; else bad "a failed save over bk1 puts the old save back (info.dat and UnderRailWorks.json)"; fi
 run 'wt.save bk1'; waitfor "$LOG" "saves: saving bk1" 30; sleep 5
 if [ -f "$SAVES/bk1/info.dat" ] && [ ! -e "$SAVES/bk1 (backup)" ]; then ok; else bad "a good save over bk1 leaves no 'bk1 (backup)'"; fi
+# A save the player named "bk1 (backup)" (no Works marker in it) is never taken for a leftover: kept as it is.
+cp -r "$SAVES/bk1" "$SAVES/bk1 (backup)"; rm -f "$SAVES/bk1 (backup)/UnderRailWorks.backup"
+run 'wt.save bk1'; sleep 8
+if [ -f "$SAVES/bk1 (backup)/info.dat" ] && [ ! -e "$SAVES/bk1/UnderRailWorks.backup" ] && grep -q 'is a save of its own: bk1 is replaced' "$LOG"; then ok; else bad "a player's own 'bk1 (backup)' save is kept when bk1 is saved over"; fi
+rm -rf "$SAVES/bk1 (backup)"
 TOKEN=$(grep -oP '"token": *"\K[0-9a-f]+' "$J" 2>/dev/null)
 # The stock game saving over the slot: the folder rewritten without UnderRailWorks.json.
 rm -f "$J"
 run 'wt.load bk1'; waitfor "$LOG" "restored from the copy inside the save" 60; waitfor "$LOG" "zone loaded" 90; sleep 6
-if grep -q "bk1 was saved without UnderRailWorks: mod data for [0-9]* mods restored" "$LOG"; then ok; else bad "the load says the mods' data was restored from the copy"; fi
+if grep -q "bk1: its UnderRailWorks.json is missing or unreadable.*mod data for [0-9]* mods restored" "$LOG"; then ok; else bad "the load says the mods' data was restored from the copy"; fi
 N=$(wc -l < "$LOG"); run 'wt.sd'; sleep 1
 if tail -n +"$N" "$LOG" | grep -q "savedata probe=v"; then ok; else bad "WorksTest's probe is back after the load"; fi
 run 'wt.save bk2'; waitfor "$LOG" "saves: saving bk2" 30; sleep 5
