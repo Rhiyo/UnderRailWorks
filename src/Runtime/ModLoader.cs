@@ -375,7 +375,10 @@ public static class ModLoader
             // A required mod that failed while loading takes its dependents with it.
             var failed = mod.Requires.Select(d => Find(d.Id)).FirstOrDefault(d => d != null && !d.Loaded);
             if (failed != null) { mod.Error = "needs " + failed.Name + " (it failed to load)"; Log.Write("mods: " + mod.Id + " not loaded: " + mod.Error); continue; }
-            LoadCode(mod, FixSettings.HotReload);
+            // Anything LoadCode doesn't catch itself (a folder that can't be listed any more, say) is this mod's
+            // failure only: the later mods still load, and the loaded ones still get their packs and PostLoad.
+            try { LoadCode(mod, FixSettings.HotReload); }
+            catch (Exception ex) { mod.Error = "failed: " + ex.Message; mod.Loaded = false; Log.Write("mods: " + mod.Id + " failed: " + ex); Unregister(mod); }
             WorksPatches.CheckQuick("its Load", mod);
         }
         try { UpdateCheck.Start(); } catch (Exception ex) { Log.Warn("updates: " + ex.Message); }
@@ -1032,6 +1035,8 @@ public static class ModLoader
         {
             ModCode.Stamps[mod.Id] = DateTime.MinValue;
             var was0 = ModScope.Current; ModScope.Current = mod.Id;
+            // Said before any of its code runs: a mod that ends the process while loading is the last one named.
+            Log.Write("mods: loading " + mod.Id + " (" + ForeignMods.Where(mod) + ")");
             try { ForeignMods.Load(mod); } finally { ModScope.Current = was0; }
             if (!mod.Loaded) Unregister(mod);
             return;
@@ -1065,6 +1070,9 @@ public static class ModLoader
             warnings.AddRange(check.Warnings);
         }
         if (warnings.Count > 0) { mod.Warning = string.Join("; ", warnings.Distinct().ToArray()); Log.Write("mods: " + mod.Id + ": " + mod.Warning); }
+        // Said before any of its code runs (loading a DLL can run its module initializer): a mod that ends the process
+        // while loading is the last one named.
+        Log.Write("mods: loading " + mod.Id + " (" + string.Join(", ", dlls.Select(Path.GetFileName).ToArray()) + ")");
         // Every DLL first, then their entry points: a mod's own libraries are there when its Load needs them.
         var loaded = new List<KeyValuePair<string, Assembly>>();
         foreach (string dll in dlls)
