@@ -137,7 +137,10 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
         Set(h.ToArray(), o.ToArray(), r.ToArray());
     }
 
-    static int Rank(string mod) { var m = mod == null ? null : ModLoader.Find(mod); return m == null ? -1 : m.LoadIndex; }
+    // A handler's place by its mod: Works' own (no such mod) before every mod, then mods in load order; a mod being
+    // loaded now that has no place yet (switched on in the session, or reloaded after it had failed: LoadIndex -1 until
+    // its Load is done) after the others, as it will be (Stacks.Rank does the same).
+    static int Rank(string mod) { var m = mod == null ? null : ModLoader.Find(mod); return m == null ? -1 : m.LoadIndex < 0 ? int.MaxValue : m.LoadIndex; }
 
     // Removes a handler added before (the same delegate; its first place in the list, whichever mod added it).
     // Nothing happens if it isn't there.
