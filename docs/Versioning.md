@@ -173,7 +173,9 @@ update:
 
 When the update moved code Works patches before the game starts (an unsupported game version), the player is told,
 with the link to Works' latest release, and the game starts without Works and mods; the message comes again once a
-week while that lasts, and mods come back at the first start after a Works update.
+week while that lasts, and mods come back at the first start after a Works update. Today, saving over a slot while
+playing without Works drops that slot's mod data (the game rewrites the save's folder without `UnderRailWorks.json`):
+to keep it, save into new slots until Works is updated.
 
 Mods built only on the API need nothing: the same mod DLL keeps working on the updated Works.
 
