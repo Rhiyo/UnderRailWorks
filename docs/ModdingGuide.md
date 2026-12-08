@@ -215,9 +215,14 @@ without referencing its DLL).
   own and need no reference to your DLL. (Types of your own make them reference it: that works, and Works loads
   them again whenever your mod is reloaded or switched on or off, so they always run against your current code.)
 - **Events as hooks:** `new Hook<T>(this, "YourMod.Something")` (or `ReplaceHook<T>` for "one handler takes the
-  step"), exposed as a property. Other mods add handlers with `api.Something.Add(this, handler)`, as with Works' own
+  step"), exposed as a property. They follow the rules of Works' own hooks ([API rules](https://github.com/Rhiyo/UnderRailWorks/blob/main/API-RULES.md), "Events"):
+  the handler takes one argument object, `Action<A>`, never loose values or a returned value to change something,
+  so you can add to the arguments later without breaking anyone. Works' `HookValue<T>` (a `Key` and a settable
+  `Value`) and `CancellableHookValue<T>` (the same with `Cancel()`, `Cancelled` and `CancelledBy`) are made for this
+  and keep your dependents free of your DLL; a class of your own works too (derive it from `Cancellable` for a veto),
+  but then dependents reference your DLL. Other mods add handlers with `api.Something.Add(this, handler)`, as with Works' own
   hooks: they're kept in load order (`HookOrder` moves one), a handler that fails 10 times in a row is switched
-  off (with its mod named in the log, on the Mods screen and to the player), and a mod's handlers go when it's unloaded or reloaded. You fire it with `Something.Run(this, h => h(...))`
+  off (with its mod named in the log, on the Mods screen and to the player), and a mod's handlers go when it's unloaded or reloaded. You fire it with `Something.Run(this, h => h(e))` and then read what the handlers left in `e`
   (or `RunUntil` / `ReplaceHook.Run`); only the mod that made a hook can run it, and nobody can run Works' hooks.
 - **Versioning:** your `mod.json` `"version"` is your API's version. Within a major version only add (members,
   overloads, hooks); renaming or removing something is a new major version. Dependents write
@@ -230,12 +235,12 @@ without referencing its DLL).
 A mod built on yours:
 
 ```csharp
-public interface IGameText { Hook<Func<string, string, string>> Shown { get; } bool Working { get; } }
+public interface IGameText { Hook<Action<HookValue<string>>> Shown { get; } bool Working { get; } }
 
 public override void PostLoad()     // every mod's Load has run: the API is there
 {
     var text = Mods.Api<IGameText>("GameText");     // null (and a log line naming the member) if it doesn't fit
-    text.Shown.Add(this, (key, value) => key == "ui/MainMenu_Version" ? "Modded | " + value : value);
+    text.Shown.Add(this, e => { if (e.Key == "ui/MainMenu_Version") e.Value = "Modded | " + e.Value; });
 }
 ```
 

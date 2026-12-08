@@ -6,7 +6,7 @@
 WorksMod, WorksApi, ModInfo, ModDependency, ModLoader, ModProfile, ModLog, WorksLog, LogLevel, LogLine, ModMatch, Updates, StableAttribute, Expansions, ExpansionChange
 
 [Events, hooks & other mods] Reacting to the game, ordering and cancelling, and talking to other mods.
-GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, Mods, GameUpdate, GameTimeStep, ReloadedMod
+GameEvents, Hook<T>, HookBase<T>, HookOrder, ReplaceHook<T>, Cancellable, HookValue<T>, CancellableHookValue<T>, Mods, GameUpdate, GameTimeStep, ReloadedMod
 
 [Settings & keys] A mod's settings page in Options -> Works, and its keybinds in the Controls tab.
 ModConfig, SettingsPage, ModSettings, SettingsEdit, WorksSettings, Keybind, Keybinds, KeybindChange, NewGameOptions, NewGamePage, NewGameChoices, ConfigChange

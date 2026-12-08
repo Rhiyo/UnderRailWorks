@@ -8,7 +8,7 @@ namespace GameTextUserExample
 {
     public interface IGameText
     {
-        Hook<Func<string, string, string>> Shown { get; }
+        Hook<Action<HookValue<string>>> Shown { get; }
         bool Working { get; }
     }
 
@@ -33,11 +33,11 @@ namespace GameTextUserExample
             Log.Info("hooked GameText.Shown" + (again ? " again (GameText was reloaded)" : ""));
         }
 
-        string Shown(string key, string text)
+        void Shown(HookValue<string> e)
         {
-            if (key != "ui/MainMenu_Version") return text;
+            if (e.Key != "ui/MainMenu_Version") return;
             if (!told) { told = true; Log.Info("changed the main menu's version text"); }
-            return "Game Text example | " + text;
+            e.Value = "Game Text example | " + e.Value;
         }
     }
 }

@@ -224,6 +224,8 @@ public sealed class Hook<T> : HookBase<T> where T : class
     // that mod is reloaded; null: Works'); register false: not kept in Works' list (see HookBase).
     internal Hook(string name, string maker, bool register) : base(name, maker, register) { }
     // A hook of your mod's, for other mods to handle (an API mod's events). name: for the log ("MyLib.Something").
+    // T: Action<A> with one argument object A, as Works' own hooks: HookValue<T> or CancellableHookValue<T> keep
+    // dependents free of your DLL, or a class of your own (derived from Cancellable for a veto).
     public Hook(WorksMod mod, string name) : base(name, MakerId(mod)) { }
     // Runs every handler, in order (from your mod only: the one that made the hook; anyone else's call runs nothing and
     // is logged once). call: how to call one, e.g. h => h(value).
@@ -245,6 +247,39 @@ public sealed class Hook<T> : HookBase<T> where T : class
     }
     // Handlers until one returns true, from the last in load order (for "the final say wins" hooks).
     internal bool RunUntil(Func<T, bool> call) { return Each(call); }
+}
+
+// The argument of a hook a mod makes for other mods (an API mod's events), when the event is "this thing, with this
+// value; change it if you like": new Hook<Action<HookValue<T>>>(this, "MyLib.Something"). Only Works and .NET types in
+// it, so a dependent describes the hook in an interface of its own (Mods.Api<T>) without referencing the API mod's DLL,
+// and it keeps to the hook rules every Works hook keeps (one argument object, no returned value to change something).
+// The mod running the hook makes one per call, runs the handlers, then reads Value: each handler sees the Value the
+// one before left, so the last in load order has the final say. T may be any type (a ValueTuple carries several
+// values). For a veto: CancellableHookValue<T>. A mod whose dependents reference its DLL may derive argument classes of
+// its own from Cancellable instead.
+//   var e = new HookValue<string>(key, text); Shown.Run(this, h => h(e)); text = e.Value;
+public sealed class HookValue<T>
+{
+    // key: what the event is about (a text key, an item code, an id; null is allowed); value: the value to start with.
+    public HookValue(string key, T value) { Key = key; Value = value; }
+    // What the event is about, as the mod running the hook gave it (fixed: handlers read it).
+    public string Key { get; private set; }
+    // The value: as the mod running the hook gave it, or as an earlier handler set it. Set it to change what the
+    // running mod goes on with (the hook's own description says what that does).
+    public T Value { get; set; }
+}
+
+// HookValue<T> with a veto, for a hook a mod makes for other mods that can be stopped: a handler calls Cancel() (it
+// sticks; CancelledBy names the first mod that did), and the mod running the hook reads Cancelled once all ran.
+//   var e = new CancellableHookValue<int>(code, price); Buying.Run(this, h => h(e)); if (e.Cancelled) return;
+public sealed class CancellableHookValue<T> : Cancellable
+{
+    // key: what the event is about (null is allowed); value: the value to start with.
+    public CancellableHookValue(string key, T value) { Key = key; Value = value; }
+    // What the event is about, as the mod running the hook gave it (fixed: handlers read it).
+    public string Key { get; private set; }
+    // The value: as the mod running the hook gave it, or as an earlier handler set it.
+    public T Value { get; set; }
 }
 
 // The first handler that returns true replaces the game's step.

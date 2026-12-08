@@ -158,10 +158,20 @@ The world view's camera: where it looks, its zoom and how big a tile is on scree
 
 ## Cancellable  _(class, Cancellable.cs)_
 
-The base of event arguments with a veto: a handler calls Cancel() and the game's step doesn't happen. The veto sticks: no handler can take it back, whatever its place in the load order. Every handler still runs, also after a veto (in hook order, HookOrder), so read Cancelled before acting as if the step will happen; a handler that must see every other mod's veto adds itself with HookOrder.Last.
+The base of event arguments with a veto: a handler calls Cancel() and the step the event announces (the game's, or a mod's for a hook a mod made) doesn't happen. The veto sticks: no handler can take it back, whatever its place in the load order. Every handler still runs, also after a veto (in hook order, HookOrder), so read Cancelled before acting as if the step will happen; a handler that must see every other mod's veto adds itself with HookOrder.Last. A mod making a hook of its own derives its argument class from it (the constructor is protected), or uses CancellableHookValue<T>; the mod that runs the hook reads Cancelled once all handlers ran.
 
-- `bool Cancelled { get; }` — True once any handler so far called Cancel(): the game's step won't happen.
-- `void Cancel()` — Stops the game's step (each event's comment says what that means for it). Final: nothing undoes it.
+- `Cancellable()` — For argument classes deriving from it (Works' own, and mods' for the hooks they make).
+- `bool Cancelled { get; }` — True once any handler so far called Cancel(): the step won't happen.
+- `string CancelledBy { get; }` — The id of the mod whose handler cancelled first (later calls don't change it); null while not cancelled, or when the call came from no mod's code (Works' own). For log lines and messages ("cancelled by MyMod").
+- `void Cancel()` — Stops the step (each event's comment says what that means for it). Final: nothing undoes it. The first call records the mod whose code is running (CancelledBy).
+
+## CancellableHookValue<T>  _(class, Hooks.cs)_
+
+HookValue<T> with a veto, for a hook a mod makes for other mods that can be stopped: a handler calls Cancel() (it sticks; CancelledBy names the first mod that did), and the mod running the hook reads Cancelled once all ran. var e = new CancellableHookValue<int>(code, price); Buying.Run(this, h => h(e)); if (e.Cancelled) return;
+
+- `CancellableHookValue(string key, T value)` — key: what the event is about (null is allowed); value: the value to start with.
+- `string Key { get; }` — What the event is about, as the mod running the hook gave it (fixed: handlers read it).
+- `T Value { get; set; }` — The value: as the mod running the hook gave it, or as an earlier handler set it.
 
 ## Character  _(class, Catalogue.cs)_
 
@@ -1087,7 +1097,7 @@ Arguments of Combat.ModifyHitChance: the attacker, the target, the kind of attac
 
 Every handler runs.
 
-- `Hook(WorksMod mod, string name)` — A hook of your mod's, for other mods to handle (an API mod's events). name: for the log ("MyLib.Something").
+- `Hook(WorksMod mod, string name)` — A hook of your mod's, for other mods to handle (an API mod's events). name: for the log ("MyLib.Something"). T: Action<A> with one argument object A, as Works' own hooks: HookValue<T> or CancellableHookValue<T> keep dependents free of your DLL, or a class of your own (derived from Cancellable for a veto).
 - `void Run(WorksMod mod, Action<T> call)` — Runs every handler, in order (from your mod only: the one that made the hook; anyone else's call runs nothing and is logged once). call: how to call one, e.g. h => h(value).
 - `bool RunUntil(WorksMod mod, Func<T, bool> call)` — Handlers until one returns true, from the last in load order (the lower mod has the final say); true if one did. False too when the caller isn't the mod that made the hook (nothing runs).
 
@@ -1105,6 +1115,14 @@ The base of Hook and ReplaceHook: adding and removing a mod's handlers, in an or
 Where a handler runs among a hook's handlers; handlers of the same order keep the load order. In a Hook, First runs first and Last runs last (the final say: a value it sets stays). In a ReplaceHook or a "first answer" hook it is the other way round: Last is asked first (the final say again), First is asked last. The numbers are the sort key and are 1000 apart, so a level between two (or before First, below 0) can be added later without moving these.
 
 Values: `First, Early, Normal, Late, Last`
+
+## HookValue<T>  _(class, Hooks.cs)_
+
+The argument of a hook a mod makes for other mods (an API mod's events), when the event is "this thing, with this value; change it if you like": new Hook<Action<HookValue<T>>>(this, "MyLib.Something"). Only Works and .NET types in it, so a dependent describes the hook in an interface of its own (Mods.Api<T>) without referencing the API mod's DLL, and it keeps to the hook rules every Works hook keeps (one argument object, no returned value to change something). The mod running the hook makes one per call, runs the handlers, then reads Value: each handler sees the Value the one before left, so the last in load order has the final say. T may be any type (a ValueTuple carries several values). For a veto: CancellableHookValue<T>. A mod whose dependents reference its DLL may derive argument classes of its own from Cancellable instead. var e = new HookValue<string>(key, text); Shown.Run(this, h => h(e)); text = e.Value;
+
+- `HookValue(string key, T value)` — key: what the event is about (a text key, an item code, an id; null is allowed); value: the value to start with.
+- `string Key { get; }` — What the event is about, as the mod running the hook gave it (fixed: handlers read it).
+- `T Value { get; set; }` — The value: as the mod running the hook gave it, or as an earlier handler set it. Set it to change what the running mod goes on with (the hook's own description says what that does).
 
 ## HouseFloor  _(enum, PlayerHouse.cs)_
 

@@ -195,7 +195,7 @@ namespace UnderRailWorks
             {
                 var a = new CraftAttempt { Character = who, Recipe = Recipe.Of(maker), Components = comps.ToDictionary(kv => kv.Key, kv => new Item(kv.Value)) };
                 Party.As(who, () => Attempting.Run(h => h(a)));
-                if (a.Cancelled) return "refused by a mod (Crafting.Attempting)";
+                if (a.Cancelled) return "refused by " + (a.CancelledBy ?? "a mod") + " (Crafting.Attempting)";
             }
             foreach (var i in taken) sheet.Bag.z5(i);
             cfe result = null;

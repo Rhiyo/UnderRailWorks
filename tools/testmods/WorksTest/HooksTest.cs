@@ -128,12 +128,12 @@ public sealed partial class WorksTest
         Commands.Add(this, "wt.stickyprobe", "wt.stickyprobe: (tests) wt.sticky's probe line; logs when it runs", a => { probeRan = true; Log.Info("sticky: the probe ran"); return "probe ran"; });
         Commands.Add(this, "wt.sticky", "wt.sticky: (tests) one handler cancels, a later one can't take it back", a =>
         {
-            bool lastSaw = false, lastRan = false;
+            bool lastSaw = false, lastRan = false; string by = null;
             Action<ConsoleLine> first = e => { if (e.Line == "wt.stickyprobe") e.Cancel(); };
             Action<ConsoleLine> last = e =>
             {
                 if (e.Line != "wt.stickyprobe") return;
-                lastRan = true; lastSaw = e.Cancelled;
+                lastRan = true; lastSaw = e.Cancelled; by = e.CancelledBy;
             };
             Commands.Running.Add(this, first, HookOrder.First);
             Commands.Running.Add(this, last, HookOrder.Last);
@@ -143,7 +143,18 @@ public sealed partial class WorksTest
             var prop = typeof(Cancellable).GetProperty("Cancelled");
             bool setter = prop != null && prop.GetSetMethod() != null;
             bool takesArg = typeof(Cancellable).GetMethods().Any(m => m.Name == "Cancel" && m.GetParameters().Length > 0);
-            var r = "sticky: later handler ran " + lastRan + ", saw Cancelled " + lastSaw + ", public setter " + setter + ", Cancel takes a value " + takesArg + ", probe ran " + probeRan;
+            // A mod-made hook with Works' argument classes: a veto and a changed value come back to the mod running it.
+            var veto = new Hook<Action<CancellableHookValue<int>>>(this, "WorksTest.Veto");
+            veto.Add(this, e => { e.Value += 1; e.Cancel(); });
+            veto.Add(this, e => { e.Value *= 10; });
+            var v = new CancellableHookValue<int>("probe", 1);
+            veto.Run(this, h => h(v));
+            var mine = new Hook<Action<StickyProbe>>(this, "WorksTest.Own");
+            mine.Add(this, e => e.Cancel());
+            var o = new StickyProbe();
+            mine.Run(this, h => h(o));
+            var r = "sticky: later handler ran " + lastRan + ", saw Cancelled " + lastSaw + ", public setter " + setter + ", Cancel takes a value " + takesArg + ", probe ran " + probeRan
+                + ", cancelled by " + (by ?? "null") + "; mod hook: value " + v.Value + ", cancelled " + v.Cancelled + " by " + (v.CancelledBy ?? "null") + ", own class cancelled " + o.Cancelled;
             Log.Info(r);
             return r;
         });
@@ -164,3 +175,6 @@ public sealed partial class WorksTest
         });
     }
 }
+
+// A mod's own argument class with a veto (Cancellable's protected constructor): wt.sticky.
+public sealed class StickyProbe : Cancellable { }

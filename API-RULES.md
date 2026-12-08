@@ -39,6 +39,9 @@ it's fixed (the build says which ones are).
 - **A hook's handler takes one argument object (build):** `Hook<Action<T>>` (or `ReplaceHook<Func<T, bool>>`), with T
   an argument class of Works' (`ItemUse`, `TradeStart`), never loose values. A class can gain fields later;
   `Action<string, bool>` can never change without breaking every mod. Cancellable events derive from `Cancellable`.
+  The same holds for the hooks mods make for each other (an API mod's events): Works offers `HookValue<T>` and
+  `CancellableHookValue<T>` for them, so a dependent needs no reference to the API mod's DLL (docs/ModdingGuide.md,
+  "Making an API mod").
   - **T is made for the event (build):** an argument class appears in the API only as a handler's argument
     (`Action<T>` / `Func<T, ...>`, in a hook or a callback parameter) and as a member's type in other argument classes.
     A class the API hands out or takes anywhere else is an entity (`Character`, `Item`, `UiElement`, `OpenWindow`, a

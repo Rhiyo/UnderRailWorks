@@ -11,17 +11,28 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    // The base of event arguments with a veto: a handler calls Cancel() and the game's step doesn't happen. The veto
-    // sticks: no handler can take it back, whatever its place in the load order. Every handler still runs, also after
-    // a veto (in hook order, HookOrder), so read Cancelled before acting as if the step will happen; a handler that
-    // must see every other mod's veto adds itself with HookOrder.Last.
+    // The base of event arguments with a veto: a handler calls Cancel() and the step the event announces (the game's,
+    // or a mod's for a hook a mod made) doesn't happen. The veto sticks: no handler can take it back, whatever its
+    // place in the load order. Every handler still runs, also after a veto (in hook order, HookOrder), so read
+    // Cancelled before acting as if the step will happen; a handler that must see every other mod's veto adds itself
+    // with HookOrder.Last. A mod making a hook of its own derives its argument class from it (the constructor is
+    // protected), or uses CancellableHookValue<T>; the mod that runs the hook reads Cancelled once all handlers ran.
     public class Cancellable
     {
-        internal Cancellable() { }
-        // Stops the game's step (each event's comment says what that means for it). Final: nothing undoes it.
-        public void Cancel() { Cancelled = true; }
-        // True once any handler so far called Cancel(): the game's step won't happen.
+        // For argument classes deriving from it (Works' own, and mods' for the hooks they make).
+        protected Cancellable() { }
+        // Stops the step (each event's comment says what that means for it). Final: nothing undoes it. The first call
+        // records the mod whose code is running (CancelledBy).
+        public void Cancel()
+        {
+            if (!Cancelled) CancelledBy = ModScope.Current;
+            Cancelled = true;
+        }
+        // True once any handler so far called Cancel(): the step won't happen.
         public bool Cancelled { get; private set; }
+        // The id of the mod whose handler cancelled first (later calls don't change it); null while not cancelled, or
+        // when the call came from no mod's code (Works' own). For log lines and messages ("cancelled by MyMod").
+        public string CancelledBy { get; private set; }
     }
     // Arguments of Trade.Opening: the merchant whose barter window is about to open (Cancel: it doesn't).
     public sealed class TradeStart : Cancellable

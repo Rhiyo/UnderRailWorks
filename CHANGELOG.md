@@ -104,6 +104,13 @@ or removed in a later release, and each such change is listed here. Nothing is m
   ...)`, `AddInt(mod, ...)`: a mod's own variables, named `"<mod id>.<name>"` as content packs name them, so two mods'
   `"met"` don't meet each other's or the game's. The forms taking a full name stay (low-level; their comments say the
   game's variables share that namespace).
+- **Arguments for mods' own hooks:** `HookValue<T>` (a `Key` and a settable `Value`) and `CancellableHookValue<T>`
+  (the same with a veto), for the hooks an API mod makes (`new Hook<Action<HookValue<T>>>(this, "MyLib.Something")`):
+  they keep to the hook rules (one argument object, no returned value to change something) and, being Works' types,
+  let dependents describe the hook in an interface of their own without referencing the API mod's DLL. `Cancellable`'s
+  constructor is protected, so a mod can derive argument classes with a veto of its own; the new
+  `Cancellable.CancelledBy` names the mod whose handler cancelled first (the console's "cancelled by" log line and
+  `Crafting.CraftAs`'s refusal name it). The GameText example and the modding guide use them.
 
 ### Changed
 

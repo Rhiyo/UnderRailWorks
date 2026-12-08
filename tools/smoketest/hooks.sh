@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The hooks' contract, with WorksTest's HooksTest.cs:
 # - a veto sticks (wt.sticky): of two Commands.Running handlers, the first cancels, the last still runs, sees
-#   Cancelled and can't take it back; the probe command doesn't run;
+#   Cancelled and can't take it back; the probe command doesn't run; CancelledBy names WorksTest; a hook WorksTest makes
+#   with CancellableHookValue<int> and with an argument class of its own (Cancellable's protected constructor) vetoes too;
 # - Equipment.Equip / ToQuickSlot, Container.TakeAs and Crafting.CraftAs ask Equipping, ItemTaking and Attempting
 #   (refused once, nothing changes; then allowed), CraftAs raises Crafted (wt.pairs, in the game);
 # - callback registrations asked again and again have a Remove (wt.removes: EditTooltip, Music.Choosing,
@@ -49,9 +50,9 @@ check() { if grep -qE "$2" "$LOG" 2>/dev/null; then ok; else bad "$1 (expected: 
 never() { if grep -qE "$2" "$LOG" 2>/dev/null; then bad "$1 (found: $(grep -m1 -E "$2" "$LOG" | cut -c1-160))"; else ok; fi; }
 count() { local n; n=$(grep -cE "$2" "$LOG"); [ "$n" = "$3" ] && ok || bad "$1 (expected $3, found $n: $2)"; }
 # A veto sticks.
-check "the veto stuck, the later handler saw it"   "sticky: later handler ran True, saw Cancelled True, public setter False, Cancel takes a value False, probe ran False"
+check "the veto stuck, the later handler saw it"   "sticky: later handler ran True, saw Cancelled True, public setter False, Cancel takes a value False, probe ran False, cancelled by WorksTest; mod hook: value 20, cancelled True by WorksTest, own class cancelled True"
 never "the cancelled probe didn't run"              "sticky: the probe ran"
-check "the cancelled line logged"                   "console: wt.stickyprobe: cancelled by a Commands.Running handler"
+check "the cancelled line logged"                   "console: wt.stickyprobe: cancelled by WorksTest's Commands.Running handler"
 # Callback registrations can be taken back.
 check "each callback registration has a Remove"      "removes: each added True, each taken back True"
 # Failures in a row.
@@ -68,7 +69,7 @@ check "... told once in the game's log"             "mods: told the player in th
 check "light and outline requests: 10 in a row switch one off, not the first" "requestfail: light: after 1 failure present True, after 9, a success and 9 more present True, after the 10th in a row present False \\(asked 20\\); outline: after 1 failure present True, after 9, a success and 9 more present True, after the 10th in a row present False \\(asked 20\\)"
 check "... switched off, logged as an error"        "mods: WorksTest: its Lights.GameLighting handler failed 10 times in a row and was switched off"
 # -ing events on the code paths too.
-check "Equip, ToQuickSlot, TakeAs, CraftAs ask their -ing events" "pairs: equip refused True \\(still in bag True\\), then allowed True; quick slot refused True, then allowed True; take refused True \\(still True\\), then allowed True; craft refused \"refused by a mod \\(Crafting.Attempting\\)\" \\(bandages kept True\\), then crafted"
+check "Equip, ToQuickSlot, TakeAs, CraftAs ask their -ing events" "pairs: equip refused True \\(still in bag True\\), then allowed True; quick slot refused True, then allowed True; take refused True \\(still True\\), then allowed True; craft refused \"refused by WorksTest \\(Crafting.Attempting\\)\" \\(bandages kept True\\), then crafted"
 check "... with the character, and Crafted for CraftAs" "pairs: .*asked: equipping jkkTacticalVest by .*crafting works_workstest_c1tonic by .*crafted [0-9]+ by"
 echo "hooks test: $pass passed, $fail failed (log: $LOG, shots: $SHOTS)"
 [ $fail = 0 ]

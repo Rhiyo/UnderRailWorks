@@ -127,7 +127,7 @@ namespace UnderRailWorks
             {
                 var e = new ConsoleLine { Line = line };
                 Running.Run(h => h(e));
-                if (e.Cancelled) { Log.Write("console: " + line + ": cancelled by a Commands.Running handler"); return true; }
+                if (e.Cancelled) { Log.Write("console: " + line + ": cancelled by " + (e.CancelledBy == null ? "a" : e.CancelledBy + "'s") + " Commands.Running handler"); return true; }
                 if (e.Line != line) { Log.Write("console: " + line + ": changed to " + e.Line + " by a Commands.Running handler"); line = e.Line ?? ""; }
             }
             var words = Split(line);

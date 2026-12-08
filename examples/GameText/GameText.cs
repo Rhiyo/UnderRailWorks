@@ -35,9 +35,11 @@ namespace GameTextExample
         {
             var api = Api;
             if (api == null || !api.Shown.Any || __0 == null) return;
-            string text = __result;
-            api.Shown.Run(api.Mod, h => text = h(__0, text) ?? text);
-            __result = text;
+            // One argument object per lookup (Works' HookValue: the key, and the text each handler may change), so
+            // dependents need no reference to this DLL and the hook keeps Works' hook rules.
+            var e = new HookValue<string>(__0, __result);
+            api.Shown.Run(api.Mod, h => h(e));
+            if (e.Value != null) __result = e.Value;
         }
     }
 
@@ -45,11 +47,12 @@ namespace GameTextExample
     public sealed class GameTextApi
     {
         internal readonly WorksMod Mod;
-        internal GameTextApi(WorksMod mod) { Mod = mod; Shown = new Hook<Func<string, string, string>>(mod, "GameText.Shown"); }
+        internal GameTextApi(WorksMod mod) { Mod = mod; Shown = new Hook<Action<HookValue<string>>>(mod, "GameText.Shown"); }
 
-        // Every lookup of the game's text: (key, text) -> the text to show (return text unchanged for keys you don't
-        // change). Handlers run in load order, each getting the text the one before returned.
-        public Hook<Func<string, string, string>> Shown { get; private set; }
+        // Every lookup of the game's text: Key is the text's key ("category/key"), Value the text to show; set Value to
+        // change it (null: the text stays as it was). Handlers run in load order, each seeing the Value the one before
+        // set: the last has the final say.
+        public Hook<Action<HookValue<string>>> Shown { get; private set; }
         // False when the game's lookup wasn't found (a game update): Shown then never runs.
         public bool Working { get; internal set; }
     }
