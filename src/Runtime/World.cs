@@ -204,14 +204,15 @@ public sealed partial class Character
     // How well it notices sneaking characters (compared with their Stealth).
     public int Detection { get { var d = Data; return d == null ? 0 : d.Detection; } }
 
-    // A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence), with
-    // bonuses; 0 for an unknown name.
+    // A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence: AbilityNames
+    // has them as constants), with bonuses; 0 for an unknown name.
     public int Ability(string name) { var d = Data; if (d == null) return 0; var s = d.BaseAbilities.a(name); return s == null ? Unknown("Ability", name) : s.g(); }
     // A base ability's own value, without bonuses; 0 for an unknown name.
     public int BaseAbility(string name) { var d = Data; if (d == null) return 0; var s = d.BaseAbilities.a(name); return s == null ? Unknown("Ability", name) : s.f(); }
     // Sets a base ability's own value and works its stats out again. ArgumentException for an unknown name.
     public void SetBaseAbility(string name, int value) { var s = Need.BaseAbilities.a(name); if (s == null) throw new ArgumentException("no ability " + name); s.a(value); Need.bl(); }
-    // A skill by name (Guns, Persuasion, Mercantile...), with bonuses; 0 for an unknown name.
+    // A skill by name (Guns, Persuasion, Mercantile...: SkillNames has them as constants), with bonuses; 0 for an
+    // unknown name.
     public int Skill(string name) { var d = Data; if (d == null) return 0; var s = d.Skills.a(name); return s == null ? Unknown("Skill", name) : s.g(); }
     // A skill's base value, without bonuses; 0 for an unknown name.
     public int BaseSkill(string name) { var d = Data; if (d == null) return 0; var s = d.Skills.a(name); return s == null ? Unknown("Skill", name) : s.f(); }

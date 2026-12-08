@@ -24,6 +24,18 @@ Active abilities of mods' own: an icon on the mod's ability bar, used with a cli
 - `static ModAbility Add(WorksMod mod, string id, string name, string description, string icon, int apCost = 0, int cooldown = 0, AbilityTarget target = 0, Keys key = 0)` — icon: a PNG in the mod's folder (40 x 40 looks right); key: its default key (players change it in Controls). Throws ArgumentException for an id that is empty or has '.', ':', '\', '/' or spaces.
 - `static IList<ModAbility> Of(WorksMod mod)` — The abilities mod added, in the order added.
 
+## AbilityNames  _(class, Stats.cs)_
+
+The game's base ability names, as Character.Ability / BaseAbility / SetBaseAbility, CharacterCreation.BaseAbility, StatBonus.Ability and Skills.SetAbilities take them (the game's English names, the same in every language). A misspelt string compiles and reads 0 (with one log line); these don't compile when misspelt. Mods' own abilities (CustomStats.AddBaseAbility) are named by their ids. Constants: a mod compiles the text in.
+
+- `const string Agility = "Agility"` — "Agility".
+- `const string Constitution = "Constitution"` — "Constitution".
+- `const string Dexterity = "Dexterity"` — "Dexterity".
+- `const string Intelligence = "Intelligence"` — "Intelligence".
+- `const string Perception = "Perception"` — "Perception".
+- `const string Strength = "Strength"` — "Strength".
+- `const string Will = "Will"` — "Will".
+
 ## AbilityTarget  _(enum, Abilities.cs)_
 
 What a mod ability is used on: the user itself, or a character the player picks.
@@ -225,7 +237,7 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `Variables Variables { get; }` — Its own variables (the game's per-character CustomProperties, saved with it).
 - `Point? WalkTarget { get; }` — Where it is walking to (the tile of its current walk order), or null (not walking somewhere).
 - `int Xp { get; }` — Its XP. Player sheets only (the player, or a character from SpawnFromCharacterFile): 0 for others.
-- `int Ability(string name)` — A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence), with bonuses; 0 for an unknown name.
+- `int Ability(string name)` — A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence: AbilityNames has them as constants), with bonuses; 0 for an unknown name.
 - `bool Attack(Character target)` — An attack on target with what it holds, as the player's click (the game checks AP, range and line of fire, and refuses with its own message). In a fight only on its turn. False: it can't attack now.
 - `Attitude AttitudeTo(Character other)` — How it stands towards another character (its own override for the other's faction, else the faction table), e.g. whether an enemy would fight the player's ally. None for non-characters, Neutral when either has no faction.
 - `int BaseAbility(string name)` — A base ability's own value, without bonuses; 0 for an unknown name.
@@ -255,7 +267,7 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `void SetBaseAbility(string name, int value)` — Sets a base ability's own value and works its stats out again. ArgumentException for an unknown name.
 - `void SetBaseSkill(string name, int value)` — Sets a skill's base value and works its stats out again. ArgumentException for an unknown name.
 - `void SetSide(Side side)` — Puts it on a side by the rules World.Spawn uses (low-level parts: Faction, Passive, SetAttitudeToPlayer, SetAttitudeToFaction): - Neutral: passive, its own attitude to the player neutral (none to playerNativeAlly); - Hostile: not passive, hostile to the player and to the player's allies (playerNativeAlly: companions, a co-op partner), as the game's own enemies are; its faction stays; - PlayerOnly: fights the player and nobody else (a duel, an arena: a station's guards stay out of it): not passive, a faction of its own that no table knows ("works_spawn": everyone is neutral to it) and its own attitude hostile to the player (giving it the player's own faction instead turned the whole station on the player); - Ally: not passive, the game's own faction for what the player brings into a fight (playerNativeAlly, its force fields' and its checks for the player's side), no attitudes of its own. Its Attitude still reads Neutral: the faction table has no row for playerNativeAlly. A character's attitude to a faction is its own override, else the faction table, else neutral; the game copies its override for the player to playerNativeAlly as it updates the character. Ally and PlayerOnly replace its faction, which a later SetSide doesn't put back. A game character's faction and overrides are saved with it (plain strings, which the stock game reads).
-- `int Skill(string name)` — A skill by name (Guns, Persuasion, Mercantile...), with bonuses; 0 for an unknown name.
+- `int Skill(string name)` — A skill by name (Guns, Persuasion, Mercantile...: SkillNames has them as constants), with bonuses; 0 for an unknown name.
 - `void StopFollowing()` — Stops a Follow: Works orders it no more walks towards the leader.
 - `bool SwitchWeapons()` — Swaps primary and secondary weapon sets, as the X key does. False: not a character, or refused (a copy of another game).
 - `bool TakeExitAt(int x, int y)` — Walks to the zone exit on tile x, y and takes it (as the player's click on an exit). The game then changes zone: for everyone, as when the player leaves. False: no exit trigger on that tile, a mod switched it off (Exits.Disable), or it can't move. The game's own exit conditions aren't checked here.
@@ -373,7 +385,7 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static bool InCombat { get; }` — A fight is on: the zone is turn-based. The one "is there a fight" check; IsFighting(c) asks whether one character is in its turn order, and Character.IsInCombat is a character's own hostility timer.
 - `static int Round { get; }` — The fight's round, from 1 when a fight starts; counted by Works (kept after the fight ends, until the next; 1 again when a game is loaded).
 - `static int ActionPoints(Character c)` — A fighter's AP (as the combat panel shows them, rounded down); 0 outside combat or when c isn't in the fight.
-- `static int Damage(Character target, int amount, string type = "Mechanical", Character source = null, bool resistances = true)` — Damage the game's way (as its traps and scripts do: Defense.a with a hit): resistances and thresholds when resistances is true, shields, the combat log, death, and Works' damage events. type: Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio (any other name throws ArgumentException). Returns the health it took (0 when dead already, immune or absorbed, or amount <= 0).
+- `static int Damage(Character target, int amount, string type = "Mechanical", Character source = null, bool resistances = true)` — Damage the game's way (as its traps and scripts do: Defense.a with a hit): resistances and thresholds when resistances is true, shields, the combat log, death, and Works' damage events. type: Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio (DamageTypes; any other name throws ArgumentException). Returns the health it took (0 when dead already, immune or absorbed, or amount <= 0).
 - `static int GearSwapCost(Character c)` — What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl, less with a feat); moving between those slots is free. 0 outside a fight.
 - `static bool IsFighting(Character c)` — In the running fight's turn order (the fight's list of fighters): what decides whose turn it is. Not the character's own IsInCombat flag, a timer that runs down while it still takes turns.
 - `static bool Join(Character c)` — Puts c in the fight (starting one if there's none), as the game does for an attacker (a new fight with it, or it joins the running one and gets its place in the turn order). For characters whose AI doesn't notice enemies itself (a co-op partner a mod drives). False: not a character, dead, or no combat manager.
@@ -662,6 +674,18 @@ A weapon's damage of one type, from Min to Max.
 - `int Max { get; set; }` — The highest damage of this type.
 - `int Min { get; set; }` — The lowest damage of this type.
 - `string Type { get; set; }` — Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio
+
+## DamageTypes  _(class, Stats.cs)_
+
+The game's damage type names, as Combat.Damage takes them and DamagePart.Type, IncomingDamage and Character.Resistances give them. Combat.Damage throws ArgumentException for a name not among these. Constants: a mod compiles the text in.
+
+- `const string Acid = "Acid"` — "Acid".
+- `const string Bio = "Bio"` — "Bio".
+- `const string Cold = "Cold"` — "Cold".
+- `const string Electricity = "Electricity"` — "Electricity".
+- `const string Energy = "Energy"` — "Energy".
+- `const string Heat = "Heat"` — "Heat".
+- `const string Mechanical = "Mechanical"` — "Mechanical" (bullets, blades, blunt hits; Combat.Damage's default).
 
 ## DataOverlay  _(class, DataOverlay.cs)_
 
@@ -2950,6 +2974,35 @@ Running a game as a copy of another (IsMirror, Apply), the player's orders befor
 - `static void SetFrozen(WorksMod mod, bool on)` — mod holds Frozen (on: true) or lets it go (false). Frozen is on while any mod holds it; a mod's hold goes when it is switched off or reloaded, and every hold on the main menu. Throws ArgumentNullException without a mod.
 - `static void SetMirror(WorksMod mod, bool on)` — mod holds IsMirror (on: true) or lets it go (false), as SetFrozen. Throws ArgumentNullException without a mod.
 - `static void ShowCombat(CombatView view)` — For a copy (IsMirror; not checked here): the HUD shows this fight (turn panel, AP bar, End Turn) as the other game has it. Fighters not in this game are left out. Inactive: out of combat mode. Nothing without a game running or for a null view; errors are logged, not thrown.
+
+## SkillNames  _(class, Stats.cs)_
+
+The game's skill names, as Character.Skill / BaseSkill / SetBaseSkill, CharacterCreation.BaseSkill, StatBonus.Skill and Skills.SetAbilities / SetSynergies take them (the game's English names, some with a space: "Heavy Guns"). A misspelt string compiles and reads 0 (with one log line); these don't compile when misspelt. Mods' own skills (CustomStats.AddSkill) are named by their ids. Constants: a mod compiles the text in.
+
+- `const string Biology = "Biology"` — "Biology".
+- `const string Chemistry = "Chemistry"` — "Chemistry".
+- `const string Crossbows = "Crossbows"` — "Crossbows".
+- `const string Dodge = "Dodge"` — "Dodge".
+- `const string Electronics = "Electronics"` — "Electronics".
+- `const string Evasion = "Evasion"` — "Evasion".
+- `const string Guns = "Guns"` — "Guns".
+- `const string Hacking = "Hacking"` — "Hacking".
+- `const string HeavyGuns = "Heavy Guns"` — "Heavy Guns".
+- `const string Intimidation = "Intimidation"` — "Intimidation".
+- `const string Lockpicking = "Lockpicking"` — "Lockpicking".
+- `const string Mechanics = "Mechanics"` — "Mechanics".
+- `const string Melee = "Melee"` — "Melee".
+- `const string Mercantile = "Mercantile"` — "Mercantile".
+- `const string Metathermics = "Metathermics"` — "Metathermics" (psi).
+- `const string Persuasion = "Persuasion"` — "Persuasion".
+- `const string Pickpocketing = "Pickpocketing"` — "Pickpocketing".
+- `const string Psychokinesis = "Psychokinesis"` — "Psychokinesis" (psi).
+- `const string Stealth = "Stealth"` — "Stealth".
+- `const string Tailoring = "Tailoring"` — "Tailoring".
+- `const string TemporalManipulation = "Temporal Manipulation"` — "Temporal Manipulation" (psi).
+- `const string ThoughtControl = "Thought Control"` — "Thought Control" (psi).
+- `const string Throwing = "Throwing"` — "Throwing".
+- `const string Traps = "Traps"` — "Traps".
 
 ## Skills  _(class, Stats.cs)_
 

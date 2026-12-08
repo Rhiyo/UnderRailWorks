@@ -111,6 +111,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   constructor is protected, so a mod can derive argument classes with a veto of its own; the new
   `Cancellable.CancelledBy` names the mod whose handler cancelled first (the console's "cancelled by" log line and
   `Crafting.CraftAs`'s refusal name it). The GameText example and the modding guide use them.
+- `AbilityNames`, `SkillNames` and `DamageTypes`: the game's base ability, skill and damage type names as constants
+  (`SkillNames.HeavyGuns` is `"Heavy Guns"`), for the members that take them as strings (`Character.Ability` /
+  `Skill`, `StatBonus`, `Skills.SetAbilities`, `Combat.Damage`...), so a misspelt name doesn't compile instead of
+  reading 0. The string parameters stay (mods' own abilities and skills are named by their ids).
 
 ### Changed
 

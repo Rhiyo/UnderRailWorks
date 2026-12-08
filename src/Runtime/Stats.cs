@@ -38,6 +38,105 @@ namespace UnderRailWorks
         public static void Refresh(Character c) { var d = c == null ? null : c.GameData; if (d != null) d.bl(); }
     }
 
+    // The game's base ability names, as Character.Ability / BaseAbility / SetBaseAbility, CharacterCreation.BaseAbility,
+    // StatBonus.Ability and Skills.SetAbilities take them (the game's English names, the same in every language). A
+    // misspelt string compiles and reads 0 (with one log line); these don't compile when misspelt. Mods' own abilities
+    // (CustomStats.AddBaseAbility) are named by their ids. Constants: a mod compiles the text in.
+    public static class AbilityNames
+    {
+        // "Strength".
+        public const string Strength = "Strength";
+        // "Dexterity".
+        public const string Dexterity = "Dexterity";
+        // "Agility".
+        public const string Agility = "Agility";
+        // "Constitution".
+        public const string Constitution = "Constitution";
+        // "Perception".
+        public const string Perception = "Perception";
+        // "Will".
+        public const string Will = "Will";
+        // "Intelligence".
+        public const string Intelligence = "Intelligence";
+    }
+
+    // The game's skill names, as Character.Skill / BaseSkill / SetBaseSkill, CharacterCreation.BaseSkill,
+    // StatBonus.Skill and Skills.SetAbilities / SetSynergies take them (the game's English names, some with a space:
+    // "Heavy Guns"). A misspelt string compiles and reads 0 (with one log line); these don't compile when misspelt.
+    // Mods' own skills (CustomStats.AddSkill) are named by their ids. Constants: a mod compiles the text in.
+    public static class SkillNames
+    {
+        // "Guns".
+        public const string Guns = "Guns";
+        // "Heavy Guns".
+        public const string HeavyGuns = "Heavy Guns";
+        // "Throwing".
+        public const string Throwing = "Throwing";
+        // "Crossbows".
+        public const string Crossbows = "Crossbows";
+        // "Melee".
+        public const string Melee = "Melee";
+        // "Dodge".
+        public const string Dodge = "Dodge";
+        // "Evasion".
+        public const string Evasion = "Evasion";
+        // "Stealth".
+        public const string Stealth = "Stealth";
+        // "Hacking".
+        public const string Hacking = "Hacking";
+        // "Lockpicking".
+        public const string Lockpicking = "Lockpicking";
+        // "Pickpocketing".
+        public const string Pickpocketing = "Pickpocketing";
+        // "Traps".
+        public const string Traps = "Traps";
+        // "Mechanics".
+        public const string Mechanics = "Mechanics";
+        // "Electronics".
+        public const string Electronics = "Electronics";
+        // "Chemistry".
+        public const string Chemistry = "Chemistry";
+        // "Biology".
+        public const string Biology = "Biology";
+        // "Tailoring".
+        public const string Tailoring = "Tailoring";
+        // "Thought Control" (psi).
+        public const string ThoughtControl = "Thought Control";
+        // "Psychokinesis" (psi).
+        public const string Psychokinesis = "Psychokinesis";
+        // "Metathermics" (psi).
+        public const string Metathermics = "Metathermics";
+        // "Temporal Manipulation" (psi).
+        public const string TemporalManipulation = "Temporal Manipulation";
+        // "Persuasion".
+        public const string Persuasion = "Persuasion";
+        // "Intimidation".
+        public const string Intimidation = "Intimidation";
+        // "Mercantile".
+        public const string Mercantile = "Mercantile";
+    }
+
+    // The game's damage type names, as Combat.Damage takes them and DamagePart.Type, IncomingDamage and
+    // Character.Resistances give them. Combat.Damage throws ArgumentException for a name not among these.
+    // Constants: a mod compiles the text in.
+    public static class DamageTypes
+    {
+        // "Mechanical" (bullets, blades, blunt hits; Combat.Damage's default).
+        public const string Mechanical = "Mechanical";
+        // "Heat".
+        public const string Heat = "Heat";
+        // "Cold".
+        public const string Cold = "Cold";
+        // "Electricity".
+        public const string Electricity = "Electricity";
+        // "Acid".
+        public const string Acid = "Acid";
+        // "Energy".
+        public const string Energy = "Energy";
+        // "Bio".
+        public const string Bio = "Bio";
+    }
+
     // Skill rules: which abilities and which other skills raise a skill.
     public static class Skills
     {

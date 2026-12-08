@@ -277,7 +277,7 @@ public static partial class Combat
     static efk CharacterData(Character c) { var e = c.Entity as c5x; var a = e == null ? null : e.GetAspect<amc>(); return a == null ? null : a.aa(); }
     // Damage the game's way (as its traps and scripts do: Defense.a with a hit): resistances and thresholds when
     // resistances is true, shields, the combat log, death, and Works' damage events. type: Mechanical, Heat, Cold,
-    // Electricity, Acid, Energy, Bio (any other name throws ArgumentException). Returns the health it took (0 when
+    // Electricity, Acid, Energy, Bio (DamageTypes; any other name throws ArgumentException). Returns the health it took (0 when
     // dead already, immune or absorbed, or amount <= 0).
     public static int Damage(Character target, int amount, string type = "Mechanical", Character source = null, bool resistances = true)
     {
