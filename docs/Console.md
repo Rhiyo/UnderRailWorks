@@ -17,7 +17,7 @@ The game's console opens with the `` ` `` key (the one left of 1). Works adds th
 | `works.gamecode <name> [member] \| of <scrambled type> \| check` | the game's code under stable names (GameCode) |
 | `works.give <item path> [count]` | into the player's bag |
 | `works.health` | versions, parts that didn't start, patch errors, mods with problems (for bug reports) |
-| `works.mod on\|off <mod id>` | switch a mod on or off now (main menu only; what it requires, or what requires it, too) |
+| `works.mod on\|off <mod id>` | switch a mod on or off now, with what it requires or what requires it. Refused in a game, so in the console (open only in a game) it always is: switch mods on the main menu's Mods screen; this command is for test runs' main-menu commands |
 | `works.mods` | the mods and their state |
 | `works.patches [owner]` | Harmony patches on the game by owner (Works, each mod), or one owner's patched methods |
 | `works.perf [seconds]` | time each mod's handlers for a while (default 10 s), then list the busiest (also in the log) |

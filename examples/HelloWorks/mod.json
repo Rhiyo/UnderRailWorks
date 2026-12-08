@@ -1,2 +1,2 @@
 { "id": "HelloWorks", "name": "Hello Works", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
-  "description": "Example: the smallest mod. A line in the log on load, a message when you arrive in a zone, and a console command, 'hello', that says where you are." }
+  "description": "Example: the smallest mod. A line in the log on load, a message when you arrive in a zone, and a console command, 'helloworks.where', that says where you are." }
