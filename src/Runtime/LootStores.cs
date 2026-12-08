@@ -39,9 +39,11 @@ namespace UnderRailWorks
 
         // Delivered at every restock of the store (its file name under data/rules/stores, e.g. "bigbret"; any case).
         // count below 1 counts as 1; an unknown item path is logged and skipped at each read of the store. A shipment named
-        // "works:<mod>:<path>" added from Works' handler on Stores.Loading. Throws ArgumentNullException without a mod.
+        // "works:<mod id>:<path>" (both lower case, the path with '\') added from Works' handler on Stores.Loading. Throws ArgumentNullException without a mod.
         public static void AddRestock(WorksMod mod, string store, string itemPath, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); StoreHooks.Add(mod.Id, store, itemPath, count, false); }
-        // Delivered once per game, kept through restocks; otherwise as AddRestock (named "works:<mod>:<path>:once").
+        // Delivered once per game, kept through restocks; otherwise as AddRestock (named "works:<mod id>:<path>:once",
+        // as AddRestock's: the save notes it delivered by that name, so the same item from the same mod isn't delivered
+        // again however the path or the mod id's case is written later).
         public static void AddOnce(WorksMod mod, string store, string itemPath, int count = 1) { if (mod == null) throw new ArgumentNullException("mod"); StoreHooks.Add(mod.Id, store, itemPath, count, true); }
     }
 
@@ -53,8 +55,9 @@ namespace UnderRailWorks
         public string Store { get; internal set; }
         // Its shipments now, in the file's order (a copy of the list; each one is live).
         public IList<StoreShipment> Shipments { get { return Game.b().Where(d => d != null).Select(d => new StoreShipment(d)).ToList(); } }
-        // Adds a shipment with one stock item: name it uniquely (the merchant notes delivered shipments by name, in the
-        // save; a stock game ignores a name it doesn't know). once: delivered once per game and kept through restocks
+        // Adds a shipment with one stock item: name it uniquely, starting with your mod id ("mymod.rare_rifle"; the
+        // merchant notes delivered shipments by name, in the save, so a name another mod or the game uses means one of
+        // them is never delivered; a stock game ignores a name it doesn't know). once: delivered once per game and kept through restocks
         // (else delivered again at every restock). Null: unknown, empty or null item path, or no name. StoreShipment.AddItem adds more.
         public StoreShipment Add(string name, string itemPath, int count = 1, bool once = false)
         {
@@ -207,6 +210,11 @@ namespace UnderRailWorks.Internal
         }
 
         // Works' handler on Stores.Loading: the shipments of Stores.AddRestock / AddOnce.
+        internal static string ShipmentName(string mod, string path, bool once)
+        {
+            return "works:" + ModIds.Lower(mod) + ":" + (path ?? "").Trim().Replace('/', '\\').ToLowerInvariant() + (once ? ":once" : "");
+        }
+
         static void AddShipments(StoreLoad r)
         {
             List<Entry> list;
@@ -215,8 +223,9 @@ namespace UnderRailWorks.Internal
             {
                 try
                 {
-                    // The shipment's name is saved as delivered: kept as it always was.
-                    if (r.Add("works:" + e.Mod + ":" + e.Path + (e.Once ? ":once" : ""), e.Path, e.Count, e.Once) == null) Log.Write("stores: " + e.Mod + ": no item " + e.Path);
+                    // The shipment's name is saved as delivered: built from the lower-cased id and path, so a later spelling
+                    // of either is the same shipment.
+                    if (r.Add(ShipmentName(e.Mod, e.Path, e.Once), e.Path, e.Count, e.Once) == null) Log.Write("stores: " + e.Mod + ": no item " + e.Path);
                 }
                 catch (Exception ex) { ModErrors.Report(e.Mod, "store " + r.Store, ex); }
             }

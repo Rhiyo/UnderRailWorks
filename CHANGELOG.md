@@ -169,6 +169,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `Item.GetValue` / `SetValue` take the mod: `SetValue(mod, key, value)` stores under `"<mod id>.<key>"`, so mods'
   keys never meet each other's or the game's own (`"Power"`, `"Ticks"`...). The raw bag is `Item.GetGameValue` /
   `SetGameValue` (exact keys, the game's included).
+- Works' store shipments (`Stores.AddRestock` / `AddOnce`) are named from the lower-cased mod id and item path (`/`
+  read as `\`), so a mod changing how it writes either doesn't get a "once" item delivered again in every save.
+  Dev-build saves deliver a mixed-case mod's once-items one more time.
 
 ### Removed
 

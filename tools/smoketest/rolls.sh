@@ -55,7 +55,7 @@ check "Loot.Rolling for the spawned NPC"               "b1: rolling for .*knife 
 check "... the knife equipped (full condition: NPCs)" "b1: gear B1Guy: primary boningKnife condition 1;"
 check "... the bandages in the bag"                    "b1: gear B1Guy: .*bag .*bandage x2"
 check "Stores.Loading: the store's shipments"       "b1: store bigbret: [0-9]+ shipments .*removed [1-9][0-9]*, added b1:coins"
-check "... Works' own shipments are in the list"       "b1: store bigbret: .*now works:WorksTest:.*; b1:coins"
+check "... Works' own shipments are in the list"       "b1: store bigbret: .*now works:workstest:.*; b1:coins"
 check "... delivered: the added one"                    "b1: stock Trader: .*currency.sc x13"
 check "... and Works' restock item"                     "b1: stock Trader: .*works\\.workstest\\.stim x3"
 never "nothing failed"                                 "its Stores.Loading handler failed|its Loot.Rolling handler failed|its StatusEffects.Ticked handler failed"
