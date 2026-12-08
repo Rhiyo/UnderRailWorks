@@ -17,7 +17,7 @@ public sealed class TheStranger : WorksMod
     {
         Quests.Add(this, "debt", "South Gate Station", "A stranger at the north gate says he's owed " + Price + " charons by someone who looks just like me. Pay him, or don't.", xp: 75, oddityXp: 1);
 
-        Dialogs.Add(this, "stranger/talk", d =>
+        var talk = Dialogs.Add(this, "talk", d =>     // "thestranger/talk"
         {
             d.Branch("entry")
                 .If(Condition.Flag(Paid), "after")
@@ -44,7 +44,7 @@ public sealed class TheStranger : WorksMod
         World.Place(this, new Placement
         {
             Id = "stranger_npc", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 14, Y = 21,
-            Blueprint = "creatures\\generichumans\\foundryworker", Name = "Stranger", Dialog = "stranger/talk",
+            Blueprint = "creatures\\generichumans\\foundryworker", Name = "Stranger", Dialog = talk,
         });
     }
 

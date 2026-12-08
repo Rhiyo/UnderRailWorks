@@ -864,12 +864,12 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("wear " + c.Name + " " + args[1] + ": " + ok);
             return "wear " + ok;
         });
-        Dialogs.Add(this, "WorksTest/choices", d => d.Line("start", "Pick one.").Option("First answer.", Dialog.End).Option("Second answer.", Dialog.End));
+        var choices = Dialogs.Add(this, "choices", d => d.Line("start", "Pick one.").Option("First answer.", Dialog.End).Option("Second answer.", Dialog.End));
         Commands.Add(this, "wt.choices", "wt.choices <name>: talking to that character opens a test conversation with two answers", args =>
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == string.Join(" ", args));
             if (c == null) return "none";
-            Dialogs.Override(this, c, "WorksTest/choices");
+            Dialogs.Override(this, c, choices);
             return "choices for " + c.Name;
         });
         Commands.Add(this, "wt.opentrade", "wt.opentrade <name>: the player trades with that merchant (Trade.Open)", args =>
@@ -1031,8 +1031,8 @@ public sealed partial class WorksTest : WorksMod
             var t = World.FreeTilesNear(px, py, 4).Skip(3).FirstOrDefault();
             World.Place(this, new Placement { Id = "wt_lever", Zone = e.Zone, Area = World.Player.Area.Name, X = t.X, Y = t.Y, Blueprint = "objects\\devices\\lever", OnUse = who => Log.Info("lever used by " + (who == null ? "?" : who.Name)) });
         });
-        Music.Add(this, "workstest", "music/test.ogg");
-        Music.Choosing.Add(this, c => { if (musicOn) c.Song = "workstest"; });
+        var song = Music.Add(this, "workstest", "music/test.ogg");     // "workstest/workstest"
+        Music.Choosing.Add(this, c => { if (musicOn) c.Song = song; });
         Items.EditTooltip(this, tip => { tip.AddSeparator(); tip.AddValue("Works", tip.Item.Code + (tip.InTrade ? " (trade)" : "")); });
         Log.Info("translation: " + T("hello", "player") + " / missing: " + T("nope"));
         Mods.Provide(this, new TestApi());
@@ -1102,7 +1102,7 @@ public sealed partial class WorksTest : WorksMod
                 if (all.Count > 0) { if (all[0].Items.Count == 0) { all[0].Add("currency\\StygianCoin", 3); all[0].Add("consumables\\medicine\\bandage", 2); } Log.Info("open nearest: " + all[0].Open()); }
             }
             if (Input.Pressed(Keys.S) && Input.Down(Keys.LeftControl)) Log.Info("sneak: " + StatusEffects.Apply(World.Player, "stealthMode", 0));
-            if (Input.Pressed(Keys.T) && Input.Down(Keys.LeftControl)) Log.Info("pit master: " + Dialogs.Start(World.Placed("pit_master"), "pit/master"));
+            if (Input.Pressed(Keys.T) && Input.Down(Keys.LeftControl)) Log.Info("pit master: " + Dialogs.Start(World.Placed("pit_master"), "thepit/master"));
             if (Input.Pressed(Keys.H) && Input.Down(Keys.LeftControl)) { var h = World.Hovered; Log.Info("hovered: " + (h == null ? "nothing" : h.Name + " at " + h.Position) + ", mouse " + Input.Mouse); }
             if (Input.Pressed(Keys.L) && Input.Down(Keys.LeftControl)) { System.IO.File.WriteAllLines(System.IO.Path.Combine(Info.Folder, "loaded.txt"), Assets.Loaded); Log.Info("loaded textures: " + Assets.Loaded.Count); }
             if (Input.Pressed(Keys.E) && Input.Down(Keys.LeftControl)) foreach (var n in new[] { "icons\\systembar", "icons\\meds", "gui\\textures\\systembar", "Portraits\\Male\\ag1_l", "Locale\\Creatures\\pl_ds\\id" }) Log.Info("export " + n + ": " + Assets.Export(n, System.IO.Path.Combine(Info.Folder, "export", n.Replace('\\', '_') + ".png")));
@@ -1123,7 +1123,7 @@ public sealed partial class WorksTest : WorksMod
             if (Input.Pressed(Keys.U) && Input.Down(Keys.LeftControl)) { blockUse = !blockUse; Log.Info("block item use: " + blockUse); }
             if (Input.Pressed(Keys.O)) Log.Info("content index: " + ContentIndex.Write());
             if (Input.Pressed(Keys.Y)) { SaveData.Set("count", SaveData.Get("count", 0) + 1); Log.Info("mod data count = " + SaveData.Get("count", 0)); }
-            if (Input.Pressed(Keys.J) && Input.Down(Keys.LeftControl) && Input.Down(Keys.LeftShift)) { var npc = World.Placed("prospector_npc"); Log.Info("prospector " + (npc == null ? "not placed" : "at " + npc.Position + ", talk: " + Dialogs.Start(npc, "prospector/talk"))); }
+            if (Input.Pressed(Keys.J) && Input.Down(Keys.LeftControl) && Input.Down(Keys.LeftShift)) { var npc = World.Placed("prospector_npc"); Log.Info("prospector " + (npc == null ? "not placed" : "at " + npc.Position + ", talk: " + Dialogs.Start(npc, "theprospector/talk"))); }
             if (Input.Pressed(Keys.U) && !Input.Down(Keys.LeftControl)) Log.Info("trade with the test merchant: " + Trade.Open(World.Placed("workstest_merchant")));
             if (Input.Pressed(Keys.U)) { p.GiveXp(5000, "test"); Log.Info("XP now " + p.Xp + ", level " + p.Level + ", skill points " + p.SkillPoints + ", ability points " + p.AbilityPoints); }
             if (Input.Pressed(Keys.F12))

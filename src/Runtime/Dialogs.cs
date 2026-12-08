@@ -3,16 +3,16 @@
 // each time it is opened, and the game runs it in its own dialog window. What the game does, measured from its code:
 // UnderRailWorks.md, "Dialogs". Dialog models are never written to saves, so Works' conditions and actions (plain C#)
 // are safe; anything they change (variables, quests, items) goes through the stock systems.
-//   Dialogs.Add(this, "mymod/stranger", d =>
+//   var talk = Dialogs.Add(this, "stranger", d =>      // returns "mymod/stranger"
 //   {
 //       d.Line("start", "Got a minute?")
 //        .Option("Who are you?", "who")
-//        .Option("Need any help?", "job", Condition.Not(Condition.Flag("mymod.jobGiven")))
+//        .Option("Need any help?", "job", Condition.Not(Condition.Flag(this, "jobGiven")))
 //        .Option("Bye.", Dialog.End);
 //       d.Line("who", "Nobody important.").Next("start");
-//       d.Line("job", "Find my crate.", Outcome.SetFlag("mymod.jobGiven"), Outcome.StartQuest("mymod.crate")).Next("start");
+//       d.Line("job", "Find my crate.", Outcome.SetFlag(this, "jobGiven"), Outcome.StartQuest("mymod.crate")).Next("start");
 //   });
-//   Dialogs.Start(character, "mymod/stranger");      or: Dialogs.Override(character, "mymod/stranger") (Talk opens it)
+//   Dialogs.Start(character, talk);      or: Dialogs.Override(this, character, talk) (Talk opens it)
 // Text may use the game's $(context.<variable>) tokens.
 using System;
 using System.Collections.Generic;
@@ -214,24 +214,71 @@ public static partial class Dialogs
     static readonly Dictionary<string, Action<DialogBuilder>> defined = new Dictionary<string, Action<DialogBuilder>>(StringComparer.OrdinalIgnoreCase);
     static readonly ConditionalWeakTable<b0b, List<KeyValuePair<string, string>>> overrides = new ConditionalWeakTable<b0b, List<KeyValuePair<string, string>>>();
 
-    // A conversation, by name (prefix it with the mod's id). The builder runs each time it is opened, so it may read
-    // game state (but conditions are the cleaner way).
-    public static void Add(WorksMod mod, string name, Action<DialogBuilder> build) { Define(mod.Id, name, build); }
+    // A conversation of the mod's: name is the mod's own (letters, digits, '_', '-'; no '.', ':', '\\', '/' or spaces).
+    // Returns its full name, "<mod id>/<name>" with the mod id lower-cased ("mymod/stranger"): Dialogs.Start,
+    // Override, Exists, Placement.Dialog and Dialogs.Started's Name use it. Mods' names never meet the game's dialogs
+    // (paths such as "characters\\bigbret1") or another mod's; to put a conversation in place of a game one, use
+    // Dialogs.Override (a character) or Dialogs.Starting (change Name). The plain name still finds it where the game's
+    // data names a dialog (a campaign's own dialogs, maps and scripts through the data overlay): Dialogs.Resolve. The
+    // same name again (a reload) replaces the builder. The builder runs each time the conversation opens, so it may
+    // read game state (but conditions are the cleaner way). Throws ArgumentNullException without a mod or builder,
+    // ArgumentException for a name that isn't one.
+    public static string Add(WorksMod mod, string name, Action<DialogBuilder> build)
+    {
+        if (mod == null) throw new ArgumentNullException("mod");
+        if (build == null) throw new ArgumentNullException("build");
+        ModIds.CheckContentId("dialog", name);
+        var full = FullName(mod.Id, name);
+        Define(mod.Id, full, build);
+        shortNames.Set(mod.Id, name, full);
+        return full;
+    }
+    // "<mod id lower>/<name>": a mod's dialog's full name.
+    internal static string FullName(string modId, string name) { return ModIds.Lower(modId) + "/" + name; }
     static readonly Dictionary<string, string> definedBy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    internal static void Define(string owner, string name, Action<DialogBuilder> build)
+    // A mod's dialogs by their plain names (what game data may write): two mods with one name, the later in the load
+    // order is used, the clash logged (OwnedStack).
+    static readonly OwnedStack<string> shortNames = Stacks.Make<string>("dialog short name");
+    static void Define(string owner, string name, Action<DialogBuilder> build)
     {
         string had;
         if (definedBy.TryGetValue(name, out had) && !string.Equals(had, owner ?? "", StringComparison.OrdinalIgnoreCase))
-            Log.Write("dialogs: " + (owner ?? "?") + " replaces " + (had.Length == 0 ? "another" : had + "'s") + " conversation " + name + " (prefix names with the mod's id)");
+            Log.Write("dialogs: " + (owner ?? "?") + " replaces " + (had.Length == 0 ? "another" : had + "'s") + " conversation " + name);
         defined[name] = build; definedBy[name] = owner ?? "";
     }
-    internal static void ForgetDefined(string mod) { ForgetOverrides(mod); ForgetDefinedNames(mod); }
+    internal static void ForgetDefined(string mod) { ForgetOverrides(mod); ForgetDefinedNames(mod); shortNames.Forget(mod); }
     static void ForgetDefinedNames(string mod) { foreach (var k in definedBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList()) { defined.Remove(k); definedBy.Remove(k); } }
 
-    // A mod's conversation by this name exists (Dialogs.Add; the game's own dialogs don't count).
+    // A mod's conversation by this full name exists ("<mod id>/<name>", as Dialogs.Add returns it; any case). The
+    // game's own dialogs don't count, nor plain names.
     public static bool Exists(string name) { return name != null && defined.ContainsKey(name); }
 
-    // Talking to this character opens the named conversation (Works' or the game's), for mod. Kept in memory only:
+    // The conversation a name opens, as Works finds it when anything opens one (a click on a character, the game's
+    // data and scripts, Dialogs.Start): a mod's full name as it is; else a plain name (no '/' or '\\') that isn't one
+    // of the game's dialogs (a file under data\dialogs, a mod's data folder's too) but is a mod dialog's own name
+    // (any case) becomes that dialog's full name, so a campaign's data that names "talk" opens "mycampaign/talk"
+    // (two mods with that name: the later in the load order; logged). Anything else as written. Null for null.
+    public static string Resolve(string name)
+    {
+        if (name == null || defined.ContainsKey(name) || name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || shortNames.Count == 0) return name;
+        string full;
+        if (!shortNames.TryGet(name, out full) || IsGameDialog(name)) return name;
+        bool first; lock (resolved) first = resolved.Add(name);
+        if (first) Log.Debug("dialogs: \"" + name + "\" is " + full + " (" + shortNames.OwnerOf(name) + "'s)");
+        return full;
+    }
+    static readonly HashSet<string> resolved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    // A dialog file the game would load by this name (its data\dialogs folder, mods' data folders laid over it).
+    static bool IsGameDialog(string name)
+    {
+        var m = bpo.GetService<eve>();
+        if (m == null) return false;
+        try { return System.IO.File.Exists(DataOverlay.Resolve(System.IO.Path.Combine(m.y1(), name) + ".udlg")); }
+        catch (Exception) { return false; }
+    }
+
+    // Talking to this character opens the named conversation (a mod's full name from Dialogs.Add, or a game dialog's
+    // path such as "characters\\bigbret1"; looked up as Dialogs.Resolve when it opens), for mod. Kept in memory only:
     // the character's own dialog stays as saved. null: mod's override goes (its own again, or another mod's). When two
     // mods override one character, the later in the load order wins; a mod's overrides go when it is switched off or
     // reloaded. Nothing happens for a null npc. Throws ArgumentNullException without a mod.
@@ -273,7 +320,8 @@ public static partial class Dialogs
         return !string.IsNullOrEmpty(name) && Start(npc, name);
     }
 
-    // Opens the named conversation (a mod's or the game's) between the player and npc now. False: no game, the game
+    // Opens the named conversation (a mod's full name from Dialogs.Add, or a game dialog's path; looked up as
+    // Dialogs.Resolve) between the player and npc now. False: no game, the game
     // refuses (combat, hostile, one already open), a Party rule or Dialogs.Starting stops it, or a mod's dialog fails
     // to build (logged).
     public static bool Start(Character npc, string name)
@@ -308,13 +356,14 @@ public static partial class Dialogs
         if (Simulation.IsMirror && !Simulation.Applying && !barkMode) { Simulation.Refuses("a conversation (" + name + ")"); result = false; return false; }
         var over = OverrideOf(target);
         if (over != null) name = over;
+        name = Resolve(name);
         if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
         if (Dialogs.Starting.Any && name != null && !barkMode)
         {
             var e = new DialogStart { Name = name, With = target == null ? null : Character.Of(target) };
             Dialogs.Starting.Run(h => h(e));
             if (e.Cancelled) { result = false; return false; }
-            name = e.Name;     // a handler may send it to another dialog
+            name = Resolve(e.Name);     // a handler may send it to another dialog
         }
         Action<DialogBuilder> build;
         if (name == null || !defined.TryGetValue(name, out build)) return true;     // the game's own dialog

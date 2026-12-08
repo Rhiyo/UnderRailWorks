@@ -11,7 +11,7 @@
 #   the path overload (WorksTest's Field Kit) still crafts; a category that isn't one of the game's eight (All, the
 #   crafting window's filter; numbers) refused.
 # - Quest ids with a dot (a content pack's: workstest.dotq...) through the game's own quest data objects
-#   (QuestDotTest.cs, Quests.State, Quests.JournalText): in a conversation (WorksTest.DotQuest) the game's
+#   (QuestDotTest.cs, Quests.State, Quests.JournalText): in a conversation (WorksTest's dotquest, opened by its plain name) the game's
 #   StartQuestAction starts it, a branch's Condition.Quest sees it active, the game's complete action completes it (its
 #   XP given); the game's quest jobs start / fail / complete others and its fail action fails one (wt.dqjobs); data
 #   naming a quest with the mod id's own case (WorksTest.dotq5) starts it but completes it only by its exact name; the
@@ -20,6 +20,9 @@
 #   short id to its full name (any case: "DotQ6" completes workstest.dotq6); a short id two mods share (dotclash,
 #   WorksTest's and QuestShort's) is logged as a clash and the later mod's is used; a pack quest named like a game quest
 #   (TargetPracticeC) leaves game data naming it on the game's quest, with a warning in the log and on the mod's card.
+# - Mods' dialogs, songs and sounds named "<mod id>/<name>" (wt.names): Dialogs.Add / Music.Add / Sound.Add return the
+#   full name; a plain name (as a campaign's data writes it) resolves to the mod's, the later in the load order when
+#   two mods have it (QuestShort's pack has a "dotquest" too: the clash logged); a game dialog's path stays as it is.
 # Usage: tools/smoketest/dialogcraft.sh   (after ./build.sh)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -51,12 +54,12 @@ run 'wt.c1patch' 'wt.talk Waylon interfacing\sgs_medicalcomputer'; sleep 3
 "$SKILL/inp.sh" key 0x31 >/dev/null 2>&1; sleep 2
 "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2
 # Dotted quest ids through the game's own quest actions and jobs (QuestDotTest.cs): Start, Complete, Bye.
-run 'wt.talk Waylon WorksTest.DotQuest'; sleep 3
+run 'wt.talk Waylon dotquest'; sleep 3
 "$SKILL/inp.sh" key 0x31 >/dev/null 2>&1; sleep 2
 "$SKILL/inp.sh" key 0x31 >/dev/null 2>&1; sleep 2
 "$SKILL/shot.sh" "$WORK/dotquest.png" 100 >/dev/null 2>&1
 "$SKILL/inp.sh" key 0x31 >/dev/null 2>&1; sleep 2
-run 'wt.dqjobs' 'wt.dqstate' 'wt.dqshort'; sleep 1
+run 'wt.dqjobs' 'wt.dqstate' 'wt.dqshort' 'wt.names'; sleep 1
 run 'wt.c1craft'; sleep 1
 run 'wt.giveto asd consumables\\medicine\\bandage 2' 'wt.giveto asd devices\\flare 1' 'wt.craftas asd works_workstest_fieldkit Bandages=med.bandage Flare=flare'; sleep 1
 run 'wt.save c1save'; sleep 5
@@ -105,6 +108,11 @@ check "a pack quest named like a game quest: a warning" \
       "\\[Warn ?\\] mods: WorksTest: quest TargetPracticeC has the same name as a game quest: game data naming TargetPracticeC acts on the game's quest; write workstest\\.TargetPracticeC in your data"
 check "... game data naming it acts on the game's quest, and the card says so" \
       "; StartQuestAction on TargetPracticeC: workstest\\.TargetPracticeC state NotStarted, xp \\+0; card: quest TargetPracticeC has the same name as a game quest"
+check "mods' names are \"<mod id>/<name>\"; plain names resolve to the later mod's, game paths stay" \
+      "console: wt.names -> dialog workstest/dotquest exists True, plain exists False, resolve dotquest workstest/dotquest, DOTQUEST workstest/dotquest, game characters\\\\bigbret1, unknown nosuchdialog; song workstest/workstest; sound workstest/blip played, plain played"
+check "... the plain dialog name's resolution logged" "dialogs: \"dotquest\" is workstest/dotquest \(WorksTest's\)"
+check "... two mods' dialogs of one plain name: the clash logged" \
+      "clash: dialog short name dotquest is set by (QuestShort and WorksTest|WorksTest and QuestShort): WorksTest's is used"
 never "nothing failed"                             "(c1|dq): .*Exception|dialogs: .*(failed|left out|found no line)|recipes: |PatchGuard"
 echo "the stock game's loader on the save:"
 bash "$REPO/tools/savecheck/check-saves.sh" --only "$WORK/c1save" 2>&1 | tail -3

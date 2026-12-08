@@ -147,7 +147,7 @@ something as unique) so two mods never collide:
 |---|---|---|
 | quest ids | your mod's (`<mod id>.<id>`); another's only when named as `<mod id>.<id>` | a pack defining another's quest id is refused (an error on that mod's card); the rest of the pack loads |
 | variables (`flag`, `setInt`...) | your mod's (`<mod id>.<name>`), the game's own global variables; kept in saves | two mods' packs writing one name (one of them naming it explicitly) is logged as a clash |
-| dialog names | global | the later one replaces the earlier (logged) |
+| dialog names (`dialogs`, `Dialogs.Add`) | your mod's (`<mod id>/<name>`) | none; game data naming a plain name that two mods have gets the later one (logged), below |
 | placement ids | global | the later one replaces the earlier (logged) |
 | text keys | global | the later one wins |
 | new item ids | your mod's: path `works\<mod id>\<id>`, code `works.<mod id>.<id>` | none |
@@ -204,6 +204,16 @@ written. Works adds no prefix there, so write the full names (a quest also works
   The game's data has no condition on a quest's state (its dialogs check variables the game sets beside its quests); a
   pack's `quest` condition does, by the short or full name as above.
 
+- **Dialogs, songs and sounds** of your mod are `<mod id>/<name>` in the game (`Dialogs.Add`, `Music.Add`, `Sound.Add`
+  and a pack's `dialogs` and `music` "add"; the mod id lower-cased, a song's whole id too): write
+  `mycampaign/talk` in your data (recommended). A **plain name** works too: when game data (a character's dialog, a
+  script, an area's `Music` property) names a dialog, song or sound with no `/` that isn't one of the game's, Works
+  opens or plays the mod's of that name (any case). As with quests, a plain name that is one of the game's (a dialog
+  file your `data` folder adds, under `data/dialogs`, counts as the game's) is the game's, and two mods with one name:
+  the later in the load order, the clash logged (`clash: dialog short name talk ...`). Dialog files of your own in a
+  `data` folder are named by their path, as the game's are (`data/dialogs/mycampaign/talk.udlg` is
+  `mycampaign\talk`), and are never renamed.
+
 ## Sections
 
 Every section is optional. Lists are loaded entry by entry: an entry with a mistake is logged and skipped, and the
@@ -246,8 +256,11 @@ Start, complete and fail quests with the `startQuest`, `completeQuest` and `fail
 
 ### dialogs
 
-An object of new conversations, by name. Open one by giving its name to a placement's `dialog`. A name the game
-uses for its own dialog replaces that dialog.
+An object of new conversations, by name. The name is your mod's own (letters, digits, `_`, `-`; no `/`): in the game
+the conversation is `<mod id>/<name>`, the mod id lower-cased (`"talk"` in the mod `TheProspector` is
+`theprospector/talk`), so it never meets a game dialog or another mod's. Open one by giving its name to a placement's
+`dialog` (your pack writes the plain name). To put one of yours in place of a game conversation, use a placement or
+code (`Dialogs.Override`, `Dialogs.Starting`); to change a game conversation, `dialogPatches`.
 
 | Key | Type | Required | Default | |
 |---|---|---|---|---|
@@ -287,7 +300,7 @@ From TheProspector:
 
 ```json
 "dialogs": {
-  "prospector/talk": {
+  "talk": {
     "start": "entry",
     "nodes": {
       "entry": { "branch": [
@@ -417,7 +430,7 @@ zone, so use `when` to make it stay away.
 | `x`, `y` | whole number | no | 0 | The tile's column and row |
 | `blueprint` | text | yes | | What to place: a blueprint from `works.content` |
 | `name` | text | no | the blueprint's | Its shown name |
-| `dialog` | text | no | the blueprint's | The conversation Talk opens: a pack's `dialogs` name or one of the game's |
+| `dialog` | text | no | the blueprint's | The conversation Talk opens: your pack's `dialogs` name (`"talk"`), another mod's full name (`"othermod/talk"`) or one of the game's (`"characters\\bigbret1"`; `"game:<path>"` works too) |
 | `store` | text | no | none | Makes it a merchant with this game store, like `"bigbret"` |
 | `friendly` | true/false | no | true | Neutral and passive towards the player; `false` keeps the blueprint's faction |
 | `when` | condition | no | always | Present only while this holds (checked when the zone loads) |
@@ -425,7 +438,7 @@ zone, so use `when` to make it stay away.
 ```json
 "placements": [
   { "id": "prospector_npc", "zone": "LU-SouthGateStation-N", "area": "LU-SouthGateStation-N", "x": 13, "y": 24,
-    "blueprint": "creatures\\generichumans\\foundryworker", "name": "Old Prospector", "dialog": "prospector/talk" }
+    "blueprint": "creatures\\generichumans\\foundryworker", "name": "Old Prospector", "dialog": "talk" }
 ]
 ```
 
@@ -586,7 +599,7 @@ A negative `by` lowers it.
     "maxStacks": 2, "bonuses": [ { "skill": "Guns", "by": 5 }, { "ability": "Perception", "by": 1 } ] }
 ],
 "triggers": [
-  { "on": "dialogEnded", "dialog": "my/teacher", "do": [ { "effect": "focused", "turns": 10 } ] }
+  { "on": "dialogEnded", "dialog": "teacher", "do": [ { "effect": "focused", "turns": 10 } ] }
 ]
 ```
 
@@ -600,7 +613,7 @@ A list of songs: each replaces one of the game's songs or adds a new song id.
 | Key | Type | Required | |
 |---|---|---|---|
 | `replace` | text | this or `add` | The game's song id to play your file instead |
-| `add` | text | this or `replace` | A new song id |
+| `add` | text | this or `replace` | A new song id of your mod's (letters, digits, `_`, `-`): the song is `<mod id>/<id>`, lower-cased |
 | `file` | file | yes | An `.ogg` file in the mod's folder |
 
 ```json
@@ -645,7 +658,7 @@ Filters are compared ignoring case.
 | `equipped` | `item` (item code) | The player put an item into a gear or quick slot |
 | `statusApplied` | `status` (status effect code, or one of your [statuses](#statuses) by its id) | A status effect was applied to the player |
 | `characterDied` | `character` (a blueprint path, or a template id, or as a fragile fallback the shown name: [Picking lines and characters](#picking-lines-and-characters)) | A character died |
-| `dialogEnded` | `dialog` (name) | A conversation closed |
+| `dialogEnded` | `dialog` (name: your pack's dialog by its plain name, another's full name, a game dialog's path) | A conversation closed |
 | `combatStarted` | none | A fight started |
 | `combatEnded` | none | The fight ended |
 | `gameLoaded` | none | A save was loaded |

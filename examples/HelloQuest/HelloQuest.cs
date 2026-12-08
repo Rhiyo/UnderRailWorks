@@ -17,7 +17,7 @@ public sealed class HelloQuest : WorksMod
     {
         talkKey = Keybinds.Add(this, "talk", "Talk to nearest", Keys.End);
         favour = Quests.Add(this, "favour", "South Gate Station", "Someone asked me for a small favour. Ask them about it again.", xp: 50, oddityXp: 1);
-        Dialogs.Add(this, "helloquest/talk", d =>
+        var talk = Dialogs.Add(this, "talk", d =>     // "helloquest/talk"
         {
             d.Branch("entry")
                 .If(Condition.Quest(favour, QuestState.Completed), "done")
@@ -41,7 +41,7 @@ public sealed class HelloQuest : WorksMod
             var npc = player == null ? null : World.Visible.Where(c => c.CanTalk && c.Area == player.Area)
                 .OrderBy(c => (c.Position - player.Position).LengthSquared()).FirstOrDefault();
             if (npc == null) { Notify.OverPlayer("Nobody to talk to."); return; }
-            Log.Info("talking to " + npc.Name + ": " + Dialogs.Start(npc, "helloquest/talk") + ", quest " + Quests.State(favour));
+            Log.Info("talking to " + npc.Name + ": " + Dialogs.Start(npc, talk) + ", quest " + Quests.State(favour));
         });
     }
 }

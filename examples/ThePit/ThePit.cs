@@ -48,7 +48,7 @@ public sealed class ThePit : WorksMod
             Variables.Global.Remove(old);
         });
         config = GetConfig<ThePitConfig>();
-        Dialogs.Add(this, "pit/master", d =>
+        var talk = Dialogs.Add(this, "master", d =>     // "thepit/master"
         {
             int best = SaveData.Get("best", 0);
             d.Line("start", "The Pit. You pay, I let the beasts out, you try not to die. Every wave you clear pays better than the last."
@@ -64,7 +64,7 @@ public sealed class ThePit : WorksMod
         World.Place(this, new Placement
         {
             Id = "pit_master", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 12, Y = 26,
-            Blueprint = "creatures\\generichumans\\foundryworker", Name = "Pit Master", Dialog = "pit/master",
+            Blueprint = "creatures\\generichumans\\foundryworker", Name = "Pit Master", Dialog = talk,
         });
         status = HudText.Add(this, "status", "The Pit", HudAnchor.Top, 0, 40);
         status.MinWidth = 0;

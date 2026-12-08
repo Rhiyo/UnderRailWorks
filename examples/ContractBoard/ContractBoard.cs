@@ -42,7 +42,7 @@ public sealed class ContractBoard : WorksMod
         me = this;
         for (int i = 1; i <= Pool; i++) Quests.Add(this, "contract_" + i, "Contracts", "A contract from the gate.", xp: 40, oddityXp: 1);
 
-        Dialogs.Add(this, "contracts/board", d =>
+        var board = Dialogs.Add(this, "board", d =>     // "contractboard/board"
         {
             var line = d.Line("start", "Got work, if you can handle it. Pays in charons.");
             foreach (var job in ActiveJobs())
@@ -65,7 +65,7 @@ public sealed class ContractBoard : WorksMod
         World.Place(this, new Placement
         {
             Id = "contracts_board", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 11, Y = 20,
-            Blueprint = "creatures\\generichumans\\sgsoldier1", Name = "Contractor", Dialog = "contracts/board",
+            Blueprint = "creatures\\generichumans\\sgsoldier1", Name = "Contractor", Dialog = board,
         });
 
         Combat.AttackResolved.Add(this, o =>

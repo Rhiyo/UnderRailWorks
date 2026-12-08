@@ -204,7 +204,7 @@ public sealed partial class Placement
     // Entity blueprint path, e.g. creatures\generichumans\foundryworker (required).
     public string Blueprint { get; set; }         // entity blueprint, e.g. "creatures\\generichumans\\foundryworker"
     public string Name { get; set; }              // shown name (null: the blueprint's)
-    public string Dialog { get; set; }            // Works or game dialog Talk opens (null: the blueprint's)
+    public string Dialog { get; set; }            // dialog Talk opens: a mod's full name (Dialogs.Add's "<mod id>/<name>") or a game dialog's path (null: the blueprint's)
     public bool Friendly { get; set; } = true;     // neutral and passive towards the player (else as the blueprint's faction)
     // Its side, by Character.SetSide's rules, each time it is placed (and put back after a save); null: Friendly decides.
     public Side? Side { get; set; }

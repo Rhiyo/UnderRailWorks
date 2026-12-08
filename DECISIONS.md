@@ -86,6 +86,11 @@ in the same commit as the work it shapes.
 - **Events are `Hook<T>`, never C# events; one argument object per handler; `-ing` runs before and can cancel, `-ed`
   after; a veto sticks** (2026-11-30 to 2026-12-01, the API review). Hooks know each handler's mod (errors, removal on
   reload, 10 failures in a row switch one off); an argument class can grow without breaking mods.
+- **What a mod adds is named after the mod; game data may use the plain name** (the owner, 2026-12-09, pre-release
+  review WD-04). Quests, zones and pack variables are `<mod id>.<name>`, dialogs, songs and sounds `<mod id>/<name>`
+  (the id lower-cased), returned by the member that adds them, so mods never meet the game's names or each other's by
+  accident; replacing a game thing goes through its explicit member (`Dialogs.Override`, `Music.Replace`...). A plain
+  name in the game's data (a campaign's) still finds the mod's thing when it isn't the game's (two mods: the later).
 - **One store for mods' save data: `SaveData` (and `CharacterData`)** (2026-11-14; `WorksMod.Data` removed). Two
   stores answered the same question.
 - **`WorksMod.Load` / `PostLoad` / `Unload` stay public** (2026-11-14): as tModLoader's `Mod.Load` and SMAPI's `Entry`;

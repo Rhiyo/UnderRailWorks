@@ -312,7 +312,8 @@ prefix awq.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the 
 prefix b3g.yb(coh,Boolean) <- CancelHooks.Drop | pass-through: returns true while Items.Dropping has no handler
 prefix b64.aci(TimeSpan,Double) <- PartyHooks.ReactionActing | pass-through: Party.ReactionsCountMembers off
 prefix b64.acj(TimeSpan,Double) <- PartyHooks.ReactionCondition | pass-through: Party.ReactionsCountMembers off: returns true
-prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-through: no remaps: the sound name is untouched
+prefix b6d.ad3(String,Single,Nullable<b1g>,Nullable<bbs>) <- AudioHooks.SongById | pass-through: no mod added a song: returns at once, the song id untouched
+prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-through: no remaps and no mod sounds: the sound name is untouched
 prefix b6o.h(Object,b25) <- HudHooks.DealStarting | pass-through: returns true while Trade.Dealing has no handler
 prefix bdg.c(String) <- CommandHooks.Line | INTENDED: console lines starting "works" are Works' own commands; every other line goes to the game
 prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acting | pass-through: Party.Begin changes nothing for the player or non-members

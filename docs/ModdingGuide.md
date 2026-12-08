@@ -68,8 +68,9 @@ save data are all stored under your mod's id: the names Works writes into saves 
   error names both mods in the log and on your card on the Mods screen, and counts in the main menu's problems. The
   rest of your mod loads.
 - **Game variables** are shared by name: two mods' packs writing the same name is logged as a clash. Name your own
-  `<mod id>.<name>` with the id lower-cased (`mymod.met_bob`), as packs do for you, and start dialog names with your
-  mod's id.
+  `<mod id>.<name>` with the id lower-cased (`mymod.met_bob`), as packs do for you (`Condition.Flag(this, name)` and
+  `Outcome.SetFlag(this, name)` in code). Dialogs, songs and sounds a mod adds are named `<mod id>/<name>` by Works
+  (`Dialogs.Add` and the others return the full name), so they never meet the game's or another mod's.
 
 ## 3. When Works doesn't have what you need
 

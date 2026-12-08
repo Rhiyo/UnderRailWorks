@@ -4,7 +4,7 @@
       "text": "An old prospector at the north gate cut his hand on a rusty pipe. He asked me for a bandage.", "xp": 40, "oddityXp": 1 }
   ],
   "dialogs": {
-    "prospector/talk": {
+    "talk": {
       "start": "entry",
       "nodes": {
         "entry": { "branch": [
@@ -33,7 +33,7 @@
   },
   "placements": [
     { "id": "prospector_npc", "zone": "LU-SouthGateStation-N", "area": "LU-SouthGateStation-N", "x": 13, "y": 24,
-      "blueprint": "creatures\\generichumans\\foundryworker", "name": "Old Prospector", "dialog": "prospector/talk" }
+      "blueprint": "creatures\\generichumans\\foundryworker", "name": "Old Prospector", "dialog": "talk" }
   ],
   "dialogPatches": {
     "characters\\bigbret1": {

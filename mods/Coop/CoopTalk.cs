@@ -275,13 +275,15 @@ public sealed partial class Coop
         return lastSpeaker != null && lastSpeaker.Area != null ? lastSpeaker : null;
     }
 
+    string listenDialog;     // Dialogs.Add's full name for the conversation shown here
+
     void ShowConversation()
     {
         var npc = SpeakerHere();
         if (npc == null || World.Player == null) { ShowTalk(); return; }     // nobody to show it with: the plain window
         if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close();
         var text = talkText; var choices = talkChoices.ToList(); var enabled = talkEnabled.ToList();
-        Dialogs.Add(this, "coop/listen", d =>
+        listenDialog = Dialogs.Add(this, "listen", d =>     // "coop/listen"
         {
             d.Cancellable(false);     // as the host's: no close button (it ends when the host's does)
             var l = d.Line("l", text);
@@ -313,7 +315,7 @@ public sealed partial class Coop
         if (TalkAs.IsShown) return;     // still closing the previous one
         openPending = false;
         bool ok = false;
-        Simulation.Apply(() => ok = Dialogs.Start(npc, "coop/listen"));     // this game is a copy: Works lets Co-op's own conversation through
+        Simulation.Apply(() => ok = Dialogs.Start(npc, listenDialog));     // this game is a copy: Works lets Co-op's own conversation through
         dialogShown = ok;
         if (!ok) { Log.Warn("couldn't show the conversation in the game's window: the plain one"); ShowTalk(); }
     }

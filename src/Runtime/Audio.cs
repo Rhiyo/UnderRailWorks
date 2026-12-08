@@ -8,9 +8,10 @@
 //   "Music" property) and asks dd7.ad3(id, volume, start, end) when it changes. The game has no combat music.
 // - Every sound plays by id: dd7.aeb(id, volume, loop, category).
 // Nothing here is saved (the game's MusicOverride_ world variables are left alone).
-//   Music.Replace(this, "Junkyard", "music/junkyard.ogg");   Music.Add(this, "fight", "music/fight.ogg");
-//   Music.Choosing.Add(this, c => { if (Combat.InCombat) c.Song = "fight"; });
+//   Music.Replace(this, "Junkyard", "music/junkyard.ogg");   var fight = Music.Add(this, "fight", "music/fight.ogg");
+//   Music.Choosing.Add(this, c => { if (Combat.InCombat) c.Song = fight; });     // "mymod/fight"
 //   Sound.Replace(this, "Interface.ButtonClick", "sounds/click.wav");   Sound.Play("Interface.ButtonClick");
+//   var zap = Sound.Add(this, "zap", "sounds/zap.wav");   Sound.Play(zap);     // "mymod/zap"
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -35,8 +36,24 @@ namespace UnderRailWorks
         // the one later in the load order is used, the clash logged, the other's back when that mod goes. Throws
         // ArgumentException for no file or one outside the mod's folder; a missing file is logged.
         public static void Replace(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs.Set(mod.Id, id.ToLowerInvariant(), new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), false)); AudioHooks.Reapply(); }
-        // A new song id (to play from Music.Choosing, or an area's "Music" property set by a mod). Throws as Replace.
-        public static void Add(WorksMod mod, string id, string oggFile) { ModScope.Leaves(mod.Id, "music"); AudioHooks.Songs.Set(mod.Id, id.ToLowerInvariant(), new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), true)); AudioHooks.Reapply(); }
+        // A new song of the mod's: id is the mod's own (letters, digits, '_', '-'). Returns its song id,
+        // "<mod id>/<id>" lower-cased ("mymod/fight"), to play from Music.Choosing; it never replaces a game song or
+        // another mod's (Music.Replace does that). Where the game's data names a song (an area's "Music" property, a
+        // campaign's map through the data overlay), the plain id finds it too while it isn't one of the game's song
+        // ids (two mods with that id: the later in the load order; logged). Throws ArgumentNullException without a
+        // mod, ArgumentException for an id that isn't one, no file or one outside the mod's folder; a missing file is
+        // logged.
+        public static string Add(WorksMod mod, string id, string oggFile)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            ModIds.CheckContentId("song", id);
+            var full = (ModIds.Lower(mod.Id) + "/" + id).ToLowerInvariant();
+            ModScope.Leaves(mod.Id, "music");
+            AudioHooks.Songs.Set(mod.Id, full, new KeyValuePair<string, bool>(ModFiles.Resolve(mod, oggFile, "song " + id), true));
+            AudioHooks.ShortSongs.Set(mod.Id, id.ToLowerInvariant(), full);
+            AudioHooks.Reapply();
+            return full;
+        }
 
         // Every frame, the song to play is chosen: SongChoice.GameChoice is what the game plays (or would), Song what
         // plays (null: the game's choice); set Song to a song id (the game's or Music.Add's) to play that instead, or
@@ -63,8 +80,24 @@ namespace UnderRailWorks
         // is used, the clash logged, the other's back when that mod goes. Throws ArgumentException for no file or one
         // outside the mod's folder; a missing file is logged.
         public static void Replace(WorksMod mod, string id, string wavFile) { ModScope.Leaves(mod.Id, "sounds"); AudioHooks.Sounds.Set(mod.Id, id, ModFiles.Resolve(mod, wavFile, "sound " + id)); AudioHooks.Reapply(); }
-        // A new sound id the game's id-based paths (and Play) can use (the same call as Replace).
-        public static void Add(WorksMod mod, string id, string wavFile) { Replace(mod, id, wavFile); }
+        // A new sound of the mod's: id is the mod's own (letters, digits, '_', '-'). Returns its sound id,
+        // "<mod id>/<id>" with the mod id lower-cased ("mymod/zap"), for Sound.Play, Sound.Start and Sound.Remap; it never
+        // replaces a game sound or another mod's (Sound.Replace does that). Where the game's data names a sound (a
+        // campaign's data through the data overlay), the plain id finds it too while it isn't one of the game's sound
+        // ids (two mods with that id: the later in the load order; logged). Throws ArgumentNullException without a
+        // mod, ArgumentException for an id that isn't one, no file or one outside the mod's folder; a missing file is
+        // logged.
+        public static string Add(WorksMod mod, string id, string wavFile)
+        {
+            if (mod == null) throw new ArgumentNullException("mod");
+            ModIds.CheckContentId("sound", id);
+            var full = ModIds.Lower(mod.Id) + "/" + id;
+            ModScope.Leaves(mod.Id, "sounds");
+            AudioHooks.Sounds.Set(mod.Id, full, ModFiles.Resolve(mod, wavFile, "sound " + id));
+            AudioHooks.ShortSounds.Set(mod.Id, id, full);
+            AudioHooks.Reapply();
+            return full;
+        }
         // Plays a sound by id at volume 0..1 (as an interface sound, once); nothing before the game's audio is up.
         // Intent-level: built on Sound.Start (SoundKind.Interface, not looped), the handle dropped.
         public static void Play(string id, float volume = 1f) { Start(ModScope.Current, id, volume, false, SoundKind.Interface); }
@@ -101,6 +134,7 @@ namespace UnderRailWorks
             AudioHooks.Remaps.Forget(mod);
             // Its songs and sounds: another mod's for the same id comes back (two mods using one id: the later in the
             // load order wins, OwnedStack); the game's own only after a restart (ModScope.Leaves).
+            AudioHooks.ShortSongs.Forget(mod); AudioHooks.ShortSounds.Forget(mod);
             if (AudioHooks.Songs.Forget(mod).Concat(AudioHooks.Sounds.Forget(mod).Select(c => (object)c)).Any()) AudioHooks.Reapply();
         }
     }
@@ -175,6 +209,9 @@ namespace UnderRailWorks.Internal
         internal static readonly OwnedStack<KeyValuePair<string, bool>> Songs = Stacks.Make<KeyValuePair<string, bool>>("song");
         internal static readonly OwnedStack<string> Sounds = Stacks.Make<string>("sound");
         internal static readonly OwnedStack<string> Remaps = Stacks.Make<string>("sound remap");
+        // Mods' added songs and sounds by their plain ids (what the game's data may write) -> their full ids.
+        internal static readonly OwnedStack<string> ShortSongs = Stacks.Make<string>("song short id");
+        internal static readonly OwnedStack<string> ShortSounds = Stacks.Make<string>("sound short id");
         internal static b6d Bank;
         internal static string Playing;
 
@@ -271,8 +308,27 @@ namespace UnderRailWorks.Internal
             return false;
         }
 
-        static void Remap(ref string __0) { try { string to; if (__0 != null && Remaps.Count > 0 && Remaps.TryGet(__0, out to)) __0 = to; } catch (Exception ex_) { PatchGuard.Failed("Audio.Remap", ex_); }
-    }
+        // dd7.aeb(id, ...): a sound played by id. Sound.Remap's remaps, then a plain id that isn't one of the game's
+        // sounds but is a mod sound's own id becomes its full id (Sound.Add). Pass-through while no mod remaps or adds.
+        static void Remap(b6d __instance, ref string __0)
+        { try {
+            if (__0 == null) return;
+            string to;
+            if (Remaps.Count > 0 && Remaps.TryGet(__0, out to)) __0 = to;
+            if (ShortSounds.Count > 0 && __0.IndexOf('/') < 0 && !SoundTable(__instance).ContainsKey(__0) && ShortSounds.TryGet(__0, out to)) __0 = to;
+        } catch (Exception ex_) { PatchGuard.Failed("Audio.Remap", ex_); }
+        }
+
+        // dd7.ad3(id, ...): the song to play (the game's per-frame choice, c4m, with an area's "Music" property; Works'
+        // Music.Choosing). A plain id that isn't one of the game's songs but is a mod song's own id becomes its full id
+        // (Music.Add). Pass-through while no mod adds a song.
+        static void SongById(b6d __instance, ref string __0)
+        { try {
+            string to;
+            if (ShortSongs.Count == 0 || __0 == null || __0.IndexOf('/') >= 0 || SongTable(__instance).ContainsKey(__0.ToLowerInvariant())) return;
+            if (ShortSongs.TryGet(__0.ToLowerInvariant(), out to)) __0 = to;
+        } catch (Exception ex_) { PatchGuard.Failed("Audio.SongById", ex_); }
+        }
 
         internal static void Install(HarmonyLib.Harmony harmony)
         {
@@ -280,6 +336,7 @@ namespace UnderRailWorks.Internal
             harmony.Patch(typeof(b6d).GetMethod("c", Priv, null, Type.EmptyTypes, null), postfix: m("Built"));
             harmony.Patch(typeof(c4m).GetMethod("ai6", BindingFlags.Instance | BindingFlags.Public), prefix: m("Choose"));
             harmony.Patch(typeof(b6d).GetMethod("aeb"), prefix: m("Remap"));
+            harmony.Patch(typeof(b6d).GetMethod("ad3"), prefix: m("SongById"));
             var a = bpo.GetService<dd7>() as b6d;     // already built (Works installs after the game started)
             if (a != null) Built(a);
         }

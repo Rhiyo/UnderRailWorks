@@ -4,12 +4,16 @@
 // and run by the method the game runs it with. Lines start "dq: ".
 //   StartQuestAction (SQA) / T00392 (C33, complete) / T04244 (C34, fail): dialog actions, run by M5 (d5)
 //   T01720 (SQJ0, start) / T00015 (CQJ0, complete) / T02064 (FQJ0, fail): jobs (triggers, usable objects), run by M5 (ym)
-//   WorksTest.DotQuest   a conversation (wt.talk <npc> WorksTest.DotQuest): "[DQ] Start" runs SQA on workstest.dotq,
+//   dotquest             a conversation ("workstest/dotquest"; dialogcraft.sh opens it as wt.talk <npc> dotquest, the
+//                        plain name Works resolves): "[DQ] Start" runs SQA on workstest.dotq,
 //                        the branch after it checks the quest's state (Condition.Quest, as a pack's "quest"
 //                        condition does) and shows "[DQ] Active", whose "[DQ] Complete" runs C33; then "[DQ] Done".
 //   wt.dqjobs            SQJ0 + FQJ0 on workstest.dotq2, SQJ0 + CQJ0 on workstest.dotq3, SQA + C34 on workstest.dotq4;
 //                        SQA and C33 naming "WorksTest.dotq5" (the mod id's own case), then C33 naming workstest.dotq5.
 //   wt.dqstate           the four quests' states and journal texts (after a save and a load too).
+//   wt.names             mods' dialogs, songs and sounds by full name (Dialogs.Add, Music.Add, Sound.Add return
+//                        "<mod id>/<name>"), Dialogs.Exists / Resolve on full, plain, clashing (QuestShort's pack has a
+//                        "dotquest" dialog too) and game names, a sound played by its full and its plain id.
 //   wt.dqshort           plain names (no mod id) in the game's data, resolved by Works to the mod's quest: SQA on
 //                        "dotq6" starts workstest.dotq6, CQJ0 on "DotQ6" (another case) completes it; "dotclash", the
 //                        short id of a quest WorksTest and QuestShort both define, is WorksTest's (later in the load
@@ -42,9 +46,22 @@ public sealed partial class WorksTest
         return line;
     }
 
+    string dotQuestDialog, blip;
+
     void QuestDotTest()
     {
-        Dialogs.Add(this, "WorksTest.DotQuest", d =>
+        blip = Sound.Add(this, "blip", "sounds/blip.wav");
+        Commands.Add(this, "wt.names", "wt.names: (tests) mods' dialogs, songs and sounds named \"<mod id>/<name>\" (QuestDotTest.cs)", a =>
+        {
+            Func<string, string> played = id => { var h = Sound.Start(this, id, 0.01f); if (h == null) return "null"; h.Stop(); return "played"; };
+            var line = "dialog " + dotQuestDialog + " exists " + Dialogs.Exists(dotQuestDialog) + ", plain exists " + Dialogs.Exists("dotquest")
+                + ", resolve dotquest " + Dialogs.Resolve("dotquest") + ", DOTQUEST " + Dialogs.Resolve("DOTQUEST")
+                + ", game " + Dialogs.Resolve("characters\\bigbret1") + ", unknown " + Dialogs.Resolve("nosuchdialog")
+                + "; song " + Music.Songs.FirstOrDefault(s => s.StartsWith("workstest/")) + "; sound " + blip + " " + played(blip) + ", plain " + played("blip");
+            Log.Info("names: " + line);
+            return line;
+        });
+        dotQuestDialog = Dialogs.Add(this, "dotquest", d =>
         {
             d.Branch("top")
                 .If(Condition.Quest("workstest.dotq", QuestState.Completed), "done")

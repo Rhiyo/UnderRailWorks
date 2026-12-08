@@ -75,7 +75,8 @@ namespace UnderRailWorks
     public sealed class DialogStart : Cancellable
     {
         internal DialogStart() { }
-        // The conversation's name, as Dialogs.Start takes it; set it to open another conversation instead.
+        // The conversation's name, as Dialogs.Start takes it (a mod's as its full name, "<mod id>/<name>", once
+        // Dialogs.Resolve found it); set it to open another conversation instead (looked up the same way).
         public string Name { get; set; }
         // The character the player talks to.
         public Character With { get; internal set; }

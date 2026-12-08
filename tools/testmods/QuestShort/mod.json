@@ -1,2 +1,2 @@
 { "id": "QuestShort", "name": "Quest short id (test)", "version": "1.0.0", "author": "UnderRailWorks", "works": "0.0.1-dev",
-  "description": "Test only (tools/smoketest/dialogcraft.sh): a quest whose short id WorksTest uses too." }
+  "description": "Test only (tools/smoketest/dialogcraft.sh): a quest whose short id and a dialog whose plain name WorksTest uses too." }

@@ -212,6 +212,18 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `Dialogs.Override(mod, npc, name)` takes the mod: overrides are kept per mod (the later in the load order wins, the
   other's comes back when it goes), go when the mod is switched off or reloaded, and a null npc does nothing (it
   threw).
+- **Mods' dialogs, songs and sounds are named after the mod**: `Dialogs.Add`, `Music.Add` and `Sound.Add` (and a
+  content pack's `dialogs` and `music` `"add"`) store them as `<mod id>/<name>`, the mod id lower-cased (a song's whole
+  id lower-cased, as songs are), and return that name: use it with `Dialogs.Start`, `Dialogs.Override`,
+  `Placement.Dialog`, `Music.Choosing`'s `Song`, `Sound.Play` / `Start` / `Remap`. The name given is checked like
+  other content ids (letters, digits, `_`, `-`; no `/`). A mod's name never replaces a game dialog, song or sound or
+  another mod's any more (it did when the names were equal); `Dialogs.Override` / `Dialogs.Starting`,
+  `Music.Replace` and `Sound.Replace` are the ways to do that. Where the game's data names one by its plain name (a
+  campaign's dialogs, scripts and maps through the data overlay), the plain name still finds the mod's while it isn't
+  one of the game's; two mods with one plain name: the later in the load order (logged). Packs name their own
+  dialogs by the plain name (a placement's `dialog`, the `dialogEnded` filter), another mod's by its full name, the
+  game's by its path (or `game:<path>`). `Dialogs.Exists` takes the full name; new `Dialogs.Resolve(name)` says which
+  conversation a name opens. `Sound.Add` is no longer the same call as `Sound.Replace`.
 
 ### Removed
 

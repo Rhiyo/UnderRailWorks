@@ -24,7 +24,7 @@ public sealed class NeuralReallocation : WorksMod
     public override void Load()
     {
         config = GetConfig<NeuralReallocationConfig>();
-        Dialogs.Add(this, "neural/technician", d =>
+        var talk = Dialogs.Add(this, "technician", d =>     // "neuralreallocation/technician"
         {
             int skills = SpentSkills(), abilities = SpentAbilities();
             d.Line("start", "Neural reallocation. I unwire what you've learned; you wire it back however you like at your next level-up. Skills: "
@@ -42,7 +42,7 @@ public sealed class NeuralReallocation : WorksMod
         World.Place(this, new Placement
         {
             Id = "neural_technician", Zone = "LU-SouthGateStation-N", Area = "LU-SouthGateStation-N", X = 16, Y = 21,
-            Blueprint = "creatures\\generichumans\\coretechrunner", Name = "Neurotechnician", Dialog = "neural/technician",
+            Blueprint = "creatures\\generichumans\\coretechrunner", Name = "Neurotechnician", Dialog = talk,
         });
     }
 

@@ -123,23 +123,22 @@ public sealed class HousePets : WorksMod
             good.Remove(at);
             if (good.Count == 0) good = free.ToList();
             var number = pet.Number;
+            var dialog = Dialogs.Add(this, "pet" + number, b => Talk(b, number));     // "housepets/pet<n>"
             var placement = new Placement
             {
                 Id = PlacementId(pet), Zone = PlayerHouse.Zone, Area = PlayerHouse.Area, X = at.X, Y = at.Y,
                 Blueprint = pet.Kind == "dog" ? "creatures\\dog" : "creatures\\cat",
-                Name = pet.Name ?? T(pet.Kind), Dialog = DialogOf(number),
+                Name = pet.Name ?? T(pet.Kind), Dialog = dialog,
                 When = Condition.Code(() => PetNumber(number) != null && PlayerHouse.Renovated(HouseFloor.Main) && !withPlayer.Contains(number)),
             };
             placements[number] = placement;
             World.Place(this, placement);
             var placed = World.Placed(placement.Id);
             if (placed != null) active[placed] = number;
-            Dialogs.Add(this, DialogOf(number), b => Talk(b, number));
         }
     }
 
     string PlacementId(Pet pet) { return "housepets_" + pet.Number; }
-    static string DialogOf(int number) { return "housepets_pet" + number; }
     Pet PetNumber(int number) { return Pets.FirstOrDefault(x => x.Number == number); }
 
     void Talk(DialogBuilder b, int number)

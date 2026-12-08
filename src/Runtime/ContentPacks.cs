@@ -2,14 +2,14 @@
 // take most of their mods). Any mod folder may hold content/*.json; a mod needs no DLL for it. Each file can have:
 //   "text":       { "quests/my_quest": "Journal text", "ui/my_key": "..." }
 //   "quests":     [ { "id": "my_quest", "group": "South Gate Station", "text": "...", "xp": 50, "oddityXp": 1 } ]
-//   "dialogs":    { "my/dialog": { "start": "hello", "nodes": {
+//   "dialogs":    { "talk": { "start": "hello", "nodes": {
 //                     "hello":  { "text": "Hi.", "do": [ effects ], "options": [
 //                                   { "text": "Bye.", "goto": null },
 //                                   { "text": "Pay (10)", "goto": "paid", "if": { "money": 10 }, "do": [ { "takeMoney": 10 } ] } ] },
 //                     "paid":   { "text": "Thanks.", "next": null },
 //                     "choose": { "branch": [ { "if": { "flag": "met" }, "goto": "again" }, { "goto": "hello" } ] } } } }
 //   "placements": [ { "id": "my_npc", "zone": "LU-SouthGateStation-N", "area": "LU-SouthGateStation-N", "x": 14, "y": 21,
-//                     "blueprint": "creatures\\generichumans\\foundryworker", "name": "Stranger", "dialog": "my/dialog",
+//                     "blueprint": "creatures\\generichumans\\foundryworker", "name": "Stranger", "dialog": "talk",
 //                     "store": "bigbret", "when": { condition } } ]
 //   "items":      [ { "id", "base": stock path, "name", "description", "value", "weight", "icon": png, "stats": {...} } ]
 //   "itemEdits":  [ { "path", "name", "value", "critChance", "critDamage", "actionPoints", "minStrength", "armorPenalty",
@@ -362,7 +362,7 @@ static class ContentPacks
             var who = new CharacterFilter(t.Args.Text("character"), false, t.Mod.Id + "'s trigger " + (t.Id ?? "characterDied"));
             Combat.Died.Add(t.Mod, e => { if (who.Matches(e.Character)) t.Fire(); });
         });
-        ContentPack.AddTrigger("dialogEnded", t => Dialogs.Ended.Add(t.Mod, e => { if (t.Matches("dialog", e.Name)) t.Fire(); }));
+        ContentPack.AddTrigger("dialogEnded", t => { var dialog = PackDialog(t.Args.Text("dialog"), t.Mod.Id); Dialogs.Ended.Add(t.Mod, e => { if (dialog == null || string.Equals(dialog, e.Name, StringComparison.OrdinalIgnoreCase)) t.Fire(); }); });
         ContentPack.AddTrigger("combatStarted", t => Combat.Started.Add(t.Mod, e => t.Fire()));
         ContentPack.AddTrigger("combatEnded", t => Combat.Ended.Add(t.Mod, e => t.Fire()));
         ContentPack.AddTrigger("gameLoaded", t => GameEvents.GameLoaded.Add(t.Mod, e => t.Fire()));
@@ -464,13 +464,24 @@ static class ContentPacks
     internal const string GameMarker = ModIds.GameMarker;
     internal static string PackName(string name, string mod = null) { return ModIds.PackName(name, mod ?? ModScope.Current); }
 
+    // A dialog as a pack names it (a placement's "dialog", the dialogEnded trigger's filter): "game:<path>" the game's;
+    // a name with '/' or '\\' as written (a game dialog's path, "characters\\bigbret1", or another mod's full name,
+    // "othermod/talk"); a plain name the pack's own mod's dialog ("<mod id>/<name>", Dialogs.Add). Null for null.
+    internal static string PackDialog(string name, string mod)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+        if (name.StartsWith(GameMarker, StringComparison.OrdinalIgnoreCase)) return name.Substring(GameMarker.Length);
+        if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || string.IsNullOrEmpty(mod)) return name;
+        return Dialogs.FullName(mod, name);
+    }
+
     static void LoadPlacement(Dictionary<string, object> p)
     {
         Keys(p, "placement", "id", "zone", "area", "x", "y", "blueprint", "name", "dialog", "store", "friendly", "when");
         World.Place(ModScope.Current, new Placement
         {
             Id = Req(p, "id"), Zone = Req(p, "zone"), Area = Opt(p, "area") ?? Req(p, "zone"), X = Int(p, "x"), Y = Int(p, "y"),
-            Blueprint = Req(p, "blueprint"), Name = Opt(p, "name"), Dialog = Opt(p, "dialog"), Store = Opt(p, "store"),
+            Blueprint = Req(p, "blueprint"), Name = Opt(p, "name"), Dialog = PackDialog(Opt(p, "dialog"), ModScope.Current), Store = Opt(p, "store"),
             Friendly = !p.ContainsKey("friendly") || Bool(p["friendly"]),
             When = p.ContainsKey("when") ? Cond(p["when"]) : null,
         });
