@@ -54,8 +54,8 @@ menus).
 
 **Two mods using the same name: what happens.** Works keeps your names apart from other mods' wherever it can
 (items, recipes, abilities, skills, statuses, feats, quests, zones, icons from `Icons.Add`, keybinds, settings and
-save data are all stored under your mod's id: the names Works writes into saves are in docs/ContentPacks.md, "Names
-in saves"). Where a name is the game's own or global, one rule applies:
+save data are all stored under your mod's id: the names Works writes into saves are in
+[Content packs](ContentPacks.md#ids-and-names)). Where a name is the game's own or global, one rule applies:
 
 - **Replacing the same game thing** (a texture, an icon with `Icons.Replace`, an item's icon name, a game text with
   `Text.Set`, a song, a sound or a sound remap, a stock feat's requirements or description): every mod's
@@ -160,6 +160,8 @@ Works answers XNA's assemblies with them, by reference (your DLL's references to
 name at run time (XNA 4.0's assemblies are loaded as facades that forward every type to FNA, so a search of
 `AppDomain.GetAssemblies()` for `Microsoft.Xna.Framework.Game`, or `Type.GetType` with XNA's full assembly name, finds
 the type the game runs on). [From BepInEx](FromBepInEx.md) has the details.
+
+### Load order, dependencies and versions
 
 Load order and multiplayer, in `mod.json` (every key: [mod.json](ModJson.md)): `requires` / `optional` load those mods first (`"OtherMod >= 1.2"` for a
 minimum version); `sortAfter` / `sortBefore` only order; `incompatible` (`"Rival >= 2.0"`) keeps your mod from loading
