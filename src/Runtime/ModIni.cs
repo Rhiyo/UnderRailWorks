@@ -18,7 +18,8 @@ namespace UnderRailWorks.Internal
         internal static string FormatLine { get { return FormatKey + "=" + Format.ToString(CultureInfo.InvariantCulture); } }
 
         // The mod's keys and values into values (any case); returns the file's format version, 0 when it has none.
-        internal static int Parse(IEnumerable<string> lines, IDictionary<string, string> values)
+        // works: Works' own "@" lines (key with its '@'), when given.
+        internal static int Parse(IEnumerable<string> lines, IDictionary<string, string> values, IDictionary<string, string> works = null)
         {
             int format = 0;
             foreach (string raw in lines)
@@ -31,6 +32,7 @@ namespace UnderRailWorks.Internal
                 {
                     int v;
                     if (key.Equals(FormatKey, StringComparison.OrdinalIgnoreCase) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) format = v;
+                    if (works != null) works[key] = value;
                     continue;     // Works' own line, not a mod's key
                 }
                 values[key] = value;

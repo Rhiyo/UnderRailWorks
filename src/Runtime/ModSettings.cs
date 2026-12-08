@@ -80,7 +80,19 @@ public sealed class ModSettings
     }
     internal static IEnumerable<ModSettings> Every { get { return All.Values.ToList(); } }
 
-    void Parse(IEnumerable<string> lines) { FormatVersion = ModIni.Parse(lines, values); }
+    void Parse(IEnumerable<string> lines) { works.Clear(); FormatVersion = ModIni.Parse(lines, values, works); }
+
+    // Works' own "@" lines in the mod's file (e.g. "@window.<id>": where the player left a mod's Ui.Window): never
+    // among the mod's keys, so they can't meet a key of the mod's. key without the '@'.
+    readonly Dictionary<string, string> works = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    internal string WorksGet(string key) { string v; return works.TryGetValue("@" + key, out v) ? v : null; }
+    internal void WorksSet(string key, string value)
+    {
+        if (ModIni.ValueProblem(value) != null || ModIni.KeyProblem(key) != null) return;
+        if (string.Equals(WorksGet(key), value, StringComparison.Ordinal)) return;
+        works["@" + key] = value;
+        Write(lines => ModIni.Set(lines, "@" + key, value));
+    }
 
     // key's value (any case) as read from the file (trimmed) or as last Set; null when there's no such key. Hand edits
     // to the file while the game runs are seen after works.reload.

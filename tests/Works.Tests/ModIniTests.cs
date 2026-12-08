@@ -26,6 +26,21 @@ public class ModIniTests
     }
 
     [Fact]
+    public void WorksOwnLinesApart()
+    {
+        // "@" lines (a window's place, "@window.<id>") are Works' own: read apart, never among the mod's keys, and
+        // Set writes one without touching the mod's key of the same name.
+        var d = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        var works = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        ModIni.Parse("@version=1\nwindow.ledger=1,2\n@window.ledger=10,20\n".Split('\n'), d, works);
+        Assert.Equal("1,2", d["window.ledger"]);
+        Assert.Equal("10,20", works["@window.ledger"]);
+        Assert.Equal("1", works["@version"]);
+        var lines = ModIni.Set(new[] { "@version=1", "window.ledger=1,2" }, "@window.ledger", "5,6");
+        Assert.Equal(new[] { "@version=1", "window.ledger=1,2", "@window.ledger=5,6" }, lines.ToArray());
+    }
+
+    [Fact]
     public void LastOfTwoWins()
     {
         int format;

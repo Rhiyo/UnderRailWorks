@@ -60,7 +60,7 @@ public static partial class Ui
     // something, use the game's own popups instead: Ui.Ask (text), Ui.AskNumber, Ui.Confirm (yes/no), Ui.Choose
     // (buttons). height counts a 22-high title bar; the real one follows the interface size (place content from Top).
     // It is made at least as wide as its title and as tall as the frame's picture, and opens where the player last
-    // dragged it (kept in the mod's settings).
+    // dragged it (kept in the mod's settings file as Works' own line "@window.<id>", never among ModSettings' keys).
     // Also null when the acting player is on another machine (co-op). Throws ArgumentNullException without a mod.
     public static UiWindow Window(WorksMod mod, string id, string title, int width, int height)
     {
@@ -143,7 +143,8 @@ public static partial class Ui
         game.a((EventHandler<el5>)((sender, e) => w.Close()));     // its own close button
         Add(hud, w, (hud.Width - UnderrailDropdownScroll.W(game.Size)) / 2, overScreen ? Math.Max(10, (hud.Height - UnderrailDropdownScroll.H(game.Size)) / 2) : Math.Max(10, hud.Height / 6));
         { var inside = Ui.KeepInside(w, w.X, w.Y); if (inside.X != w.X || inside.Y != w.Y) Ui.Move(w, inside.X, inside.Y); }     // a tall or wide window: on screen from the start
-        var place = mod == null ? null : mod.Settings.Get("window." + id);
+        // Works' own "@window.<id>" line in the mod's settings file (a dev build kept "window.<id>", among the mod's keys)
+        var place = mod == null ? null : mod.Settings.WorksGet("window." + id) ?? mod.Settings.Get("window." + id);
         if (!string.IsNullOrEmpty(place)) Restore(w, place);
         UiWindows.Open.Add(w);
         return w;
@@ -279,11 +280,14 @@ static class UiWindows
         }
     }
 
-    // Where the player left a window, in its mod's settings (it opens there next time).
+    // Where the player left a window, in its mod's settings file as Works' own line "@window.<id>" (never one of the
+    // mod's keys); it opens there next time. A dev build's "window.<id>" key is taken out.
     internal static void Remember(UiWindow w)
     {
         var place = Ui.Place(w);
-        if (place != null && w.Mod != null) w.Mod.Settings.Set("window." + w.Id, place);
+        if (place == null || w.Mod == null) return;
+        w.Mod.Settings.WorksSet("window." + w.Id, place);
+        w.Mod.Settings.Remove("window." + w.Id);
     }
 
     // The HUD went away: its windows with it.
