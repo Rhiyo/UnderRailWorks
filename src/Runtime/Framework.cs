@@ -28,17 +28,27 @@ namespace UnderRailWorks
     public sealed class SaveData
     {
         readonly string mod;     // the section's key in UnderRailWorks.json: the mod id, or "character:<id>" (CharacterData)
-        SaveData(string mod) { this.mod = mod; }
+        readonly bool readOnly;     // SaveData.Of(string): another mod's section, to read
+        SaveData(string mod, bool readOnly) { this.mod = mod; this.readOnly = readOnly; }
         static readonly Dictionary<string, SaveData> stores = new Dictionary<string, SaveData>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, SaveData> views = new Dictionary<string, SaveData>(StringComparer.OrdinalIgnoreCase);
         // The mod's data for the current game (the same object every call; WorksMod.SaveData is the same).
         public static SaveData Of(WorksMod mod) { return Store(mod.Id); }
-        // Another mod's data for the current game, by its id (installed or not: a save keeps the sections of mods that
-        // aren't here): to read what it saved. Changes made through it are saved as that mod's.
-        public static SaveData Of(string modId) { if (string.IsNullOrEmpty(modId)) throw new ArgumentException("no mod id", "modId"); return Store(modId); }
+        // A mod's data for the current game, by its id (installed or not: a save keeps the sections of mods that aren't
+        // here), read-only: to read what it saved (IsReadOnly; Set, Remove and Clear throw InvalidOperationException).
+        // Only the mod itself writes its section (Of(WorksMod)); ask it through its own API to change something.
+        public static SaveData Of(string modId)
+        {
+            if (string.IsNullOrEmpty(modId)) throw new ArgumentException("no mod id", "modId");
+            SaveData s; if (!views.TryGetValue(modId, out s)) views[modId] = s = new SaveData(modId, true); return s;
+        }
+        // True for a view from SaveData.Of(string): reads only.
+        public bool IsReadOnly { get { return readOnly; } }
+        void Writing() { if (readOnly) throw new InvalidOperationException("SaveData.Of(\"" + mod + "\") is read-only: only the mod writes its own data"); }
         // The mod's data about the player character: saved with the game like SaveData, and carried into an exported
         // character (a side file next to the .char) and back into the game that imports it.
         public static SaveData CharacterOf(WorksMod mod) { return Store(CharacterFiles.Prefix + mod.Id); }
-        static SaveData Store(string key) { SaveData s; if (!stores.TryGetValue(key, out s)) stores[key] = s = new SaveData(key); return s; }
+        static SaveData Store(string key) { SaveData s; if (!stores.TryGetValue(key, out s)) stores[key] = s = new SaveData(key, false); return s; }
 
         Dictionary<string, object> Section
         {
@@ -51,14 +61,49 @@ namespace UnderRailWorks
         }
 
         // A value: string, bool, a number, a List<object> or a Dictionary<string, object> of those (as Json reads them;
-        // numbers come back as double, converted to T where it can). Fallback when the key is missing, null, or can't
-        // be converted to T.
+        // numbers come back as double), converted to T where it can: numbers to any number type, lists to List<X>,
+        // IList<X> or X[], dictionaries to Dictionary<string, X> / IDictionary<string, X>, element by element (so
+        // Get<List<string>>("seen") works after a load as before it). Fallback when the key is missing, null, or it
+        // can't be converted to T (one element that can't is enough).
         public T Get<T>(string key, T fallback = default(T))
         {
             object v;
             if (!Section.TryGetValue(key, out v) || v == null) return fallback;
             if (v is T) return (T)v;
-            try { return (T)Convert.ChangeType(v, typeof(T), CultureInfo.InvariantCulture); } catch { return fallback; }
+            object r;
+            return ConvertTo(v, typeof(T), out r) ? (T)r : fallback;
+        }
+        static bool ConvertTo(object v, Type t, out object result)
+        {
+            result = null;
+            if (v == null) return !t.IsValueType || Nullable.GetUnderlyingType(t) != null;
+            if (t.IsInstanceOfType(v)) { result = v; return true; }
+            var list = v as System.Collections.IList;
+            var dict = v as IDictionary<string, object>;
+            if (list != null && !(v is string))
+            {
+                Type e = t.IsArray ? t.GetElementType()
+                    : t.IsGenericType && (t.GetGenericTypeDefinition() == typeof(List<>) || t.GetGenericTypeDefinition() == typeof(IList<>)
+                        || t.GetGenericTypeDefinition() == typeof(IEnumerable<>) || t.GetGenericTypeDefinition() == typeof(ICollection<>)
+                        || t.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)) ? t.GetGenericArguments()[0] : null;
+                if (e == null) return false;
+                var made = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(e));
+                foreach (var x in list) { object c; if (!ConvertTo(x, e, out c)) return false; made.Add(c); }
+                if (t.IsArray) { var a = Array.CreateInstance(e, made.Count); made.CopyTo(a, 0); result = a; } else result = made;
+                return true;
+            }
+            if (dict != null)
+            {
+                if (!t.IsGenericType) return false;
+                var g = t.GetGenericTypeDefinition();
+                if ((g != typeof(Dictionary<,>) && g != typeof(IDictionary<,>) && g != typeof(IReadOnlyDictionary<,>)) || t.GetGenericArguments()[0] != typeof(string)) return false;
+                var e = t.GetGenericArguments()[1];
+                var made = (System.Collections.IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), e), StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in dict) { object c; if (!ConvertTo(kv.Value, e, out c)) return false; made[kv.Key] = c; }
+                result = made;
+                return true;
+            }
+            try { result = Convert.ChangeType(v, Nullable.GetUnderlyingType(t) ?? t, CultureInfo.InvariantCulture); return true; } catch { return false; }
         }
         // The stored value as it is (double for numbers, List<object>, Dictionary<string, object>...); null: missing.
         public object Get(string key) { object v; return Section.TryGetValue(key, out v) ? v : null; }
@@ -69,6 +114,7 @@ namespace UnderRailWorks
         // own keys in the mod's section: SaveData.IsWorksKey) or any other value (saying where in it the bad part is).
         public void Set(string key, object value)
         {
+            Writing();
             if (key == null) throw new ArgumentNullException("key");
             if (IsWorksKey(key)) throw new ArgumentException("save data: \"" + key + "\" starts with \"works_\" or \"newgame.\": those keys are Works' own (what it keeps for the mod: new-game options, recipes known, abilities' cooldowns, map markers, custom stats); use another name", "key");
             SetOwn(key, value);
@@ -111,12 +157,12 @@ namespace UnderRailWorks
         // The key is stored (even with a null value).
         public bool Has(string key) { return Section.ContainsKey(key); }
         // Removes the key; nothing happens if it isn't there.
-        public void Remove(string key) { Section.Remove(key); }
+        public void Remove(string key) { Writing(); Section.Remove(key); }
         // Every key the mod stored (a copy), without Works' own keys in the section (SaveData.IsWorksKey).
         public IList<string> Keys { get { return Section.Keys.Where(k => !IsWorksKey(k)).ToList(); } }
         // Removes every key the mod stored, e.g. to migrate an older layout. Works' own keys in the section
         // (SaveData.IsWorksKey: new-game options, recipes known, cooldowns, markers, custom stats) stay.
-        public void Clear() { foreach (var k in Section.Keys.Where(k => !IsWorksKey(k)).ToList()) Section.Remove(k); }
+        public void Clear() { Writing(); foreach (var k in Section.Keys.Where(k => !IsWorksKey(k)).ToList()) Section.Remove(k); }
         // Whether key is one Works keeps for the mod in its section ("works_..." or "newgame...", any case): SaveData.Set
         // refuses those, SaveData.Keys and SaveData.Clear leave them out. Get, Has and Remove still take them.
         public static bool IsWorksKey(string key)

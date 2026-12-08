@@ -63,7 +63,7 @@ check "Running cancelled a line"               "console: wt.d2blocked: cancelled
 never "... the cancelled command never ran"    "d2: the blocked command ran"
 check "Running changed a line"                 "d2: echo hi there"
 check "LoadedFrom at GameLoaded"               "d2: GameLoaded, loaded from $SAVE"
-check "in game: switching refused, LoadedFrom, SaveData by id" "d2: in game: off HudLayout: mods are switched on and off from the main menu; apply: mods are switched on and off from the main menu; loaded from $SAVE; by id same True, reads mine"
+check "in game: switching refused, LoadedFrom, SaveData by id" "d2: in game: off HudLayout: mods are switched on and off from the main menu; apply: mods are switched on and off from the main menu; loaded from $SAVE; by id read-only True, reads mine, write refused, typed a\\+b no int\\[\\] x=3"
 check "DataOverlay.Add read back"              "d2: data resolve mine True, served by WorksTest; entry rules.items.works.d2knife.item from folder False; files [1-9][0-9]*, folders [0-9]+; refused"
 check "a data folder's world map merged (after WtBase was switched off and on)" "world map: WtBase: d2.world"
 check "... its zones replaced the game's"      "world map: 0 zone\\(s\\) added, [1-9][0-9]* replaced by mods"

@@ -23,6 +23,18 @@ using UnderRailWorks;
 
 public sealed partial class WorksTest
 {
+    static string Refused(Action write) { try { write(); return "allowed"; } catch (InvalidOperationException) { return "refused"; } }
+    // SaveData.Set keeps a list as its JSON copy (List<object>): Get<T> converts it back.
+    string TypedList()
+    {
+        var d = SaveData.Of(this);
+        d.Set("d2list", new List<string> { "a", "b" });
+        d.Set("d2map", new Dictionary<string, int> { { "x", 3 } });
+        var l = d.Get<List<string>>("d2list"); var arr = d.Get<int[]>("d2list"); var m = d.Get<Dictionary<string, int>>("d2map");
+        d.Remove("d2list"); d.Remove("d2map");
+        return (l == null ? "null" : string.Join("+", l.ToArray())) + " " + (arr == null ? "no int[]" : "int[]?") + " " + (m == null ? "null" : "x=" + m["x"]);
+    }
+
     void PlumbingTest()
     {
         Func<IEnumerable<string>, string> join = l => l == null ? "" : string.Join(",", l.ToArray());
@@ -57,7 +69,7 @@ public sealed partial class WorksTest
         {
             SaveData.Of(this).Set("d2", "mine");
             var other = SaveData.Of("WorksTest");
-            Log.Info("d2: in game: off HudLayout: " + ModLoader.SwitchOff("HudLayout") + "; apply: " + ModLoader.ApplyProfile("wt-d2") + "; loaded from " + (SaveGames.LoadedFrom ?? "null") + "; by id same " + ReferenceEquals(other, SaveData.Of(this)) + ", reads " + other.Get("d2", "?"));
+            Log.Info("d2: in game: off HudLayout: " + ModLoader.SwitchOff("HudLayout") + "; apply: " + ModLoader.ApplyProfile("wt-d2") + "; loaded from " + (SaveGames.LoadedFrom ?? "null") + "; by id read-only " + other.IsReadOnly + ", reads " + other.Get("d2", "?") + ", write " + Refused(() => other.Set("d2", "theirs")) + ", typed " + TypedList());
             return "d2 game";
         });
 

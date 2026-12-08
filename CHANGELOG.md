@@ -146,6 +146,10 @@ or removed in a later release, and each such change is listed here. Nothing is m
   throw `ArgumentNullException` without a mod, give the mod part of `Id` in lower case (as status codes and feat keys;
   saved values keep their key), and return the one added before for the same id instead of adding a second.
   `CustomStats.SkillsAdded` is now `CustomStats.Skills`, beside `Abilities`.
+- `SaveData.Of(string modId)` is read-only (new `SaveData.IsReadOnly`; `Set`, `Remove` and `Clear` throw
+  `InvalidOperationException`): only a mod writes its own section. `SaveData.Get<T>` converts stored lists and
+  dictionaries element by element (`Get<List<string>>`, `Get<int[]>`, `Get<Dictionary<string, int>>`), which before a
+  save was the passed object and after a load always the fallback.
 
 ### Removed
 
