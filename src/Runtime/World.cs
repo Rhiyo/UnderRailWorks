@@ -93,11 +93,21 @@ public sealed partial class Character
     internal efk GameData { get { return Data; } }
     efk Data { get { var c = Entities.Character(Entity); return c == null ? null : c.GetAspect<amc>().aa(); } }
     efk Need { get { var d = Data; if (d == null) throw new InvalidOperationException("not a character"); return d; } }
+    // A read by a name the game doesn't know (Skill("Lockpick")): 0 as before, and one warning per name and kind in the
+    // log, so the typo shows.
+    static readonly HashSet<string> warnedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static int Unknown(string kind, string name)
+    {
+        lock (warnedNames) if (!warnedNames.Add(kind + ":" + name)) return 0;
+        Log.Warn("Character." + kind + ": the game has no " + kind.ToLowerInvariant() + " \"" + name + "\" (read as 0; names are the game's English ones: SkillNames, AbilityNames)");
+        return 0;
+    }
 
     // It has the game's character data (stats, level, health, bag: the player, NPCs, creatures, robots). False: a
-    // placed object wrapped as a Character (World.Placed, World.ByEntityId: a turret's base, a prop), whose members
-    // that read character data (Level, Health, Skill...) throw InvalidOperationException. HasPlayerSheet: a whole
-    // player sheet besides.
+    // placed object wrapped as a Character (World.Placed, World.ByEntityId: a turret's base, a prop). On one, members
+    // that read character data return neutral values (Level, Health, Skill... 0; IsInCombat, HasFeat... false; Faction
+    // null; lists empty) and members that change it (Faction's setter, SetBaseSkill, Kill...) throw
+    // InvalidOperationException. HasPlayerSheet: a whole player sheet besides.
     public bool HasStats { get { return Data != null; } }
     // It can be talked to (has the dialog aspect the game's Talk uses).
     public bool CanTalk { get { var c = Entity as c5x; return c != null && c.GetAspect<j7>() != null && HasStats && !IsDead; } }
@@ -132,18 +142,18 @@ public sealed partial class Character
     // the character data's name and the entity's (the hover label); characters only.
     public string Name { get { var d = Data; return d == null ? Entities.Name(Entity) : d.LocalizedName ?? d.Name; } set { Need.Name = value; ((c5x)Entity).q(value); } }     // the data's name and the entity's (the hover label)
     // Its character level.
-    public int Level { get { return Need.Level; } }
+    public int Level { get { var d = Data; return d == null ? 0 : d.Level; } }
     // Its faction id, which the faction table's attitudes go by; settable.
-    public string Faction { get { return Need.FactionId; } set { Need.FactionId = value; } }
+    public string Faction { get { var d = Data; return d == null ? null : d.FactionId; } set { Need.FactionId = value; } }
     // The game's passive flag (sandy brown outline, not counted as hostile); settable.
-    public bool Passive { get { return Need.Passive; } set { Need.Passive = value; } }
+    public bool Passive { get { var d = Data; return d != null && d.Passive; } set { Need.Passive = value; } }
     // Dead (the character data's Dead flag); false for non-characters.
     public bool IsDead { get { var d = Data; return d != null && d.Dead; } }
     // Its own "in combat" flag (a timer set by hostility, running down per turn). Note: in a fight the whole zone
     // is turn-based and every character with an AI is in the turn order (the fight registers each one when it becomes
     // active), flag or not: for "is there a fight" use Combat.InCombat, for "is it in the fight"
     // Combat.IsFighting(c).
-    public bool IsInCombat { get { return Need.IsInCombat; } }
+    public bool IsInCombat { get { var d = Data; return d != null && d.IsInCombat; } }
     // Kills it now through the game's own death (no attacker). Nothing for one already dead (the game would run
     // its death a second time: loot, scripts, mods' death events).
     public void Kill() { if (!IsDead) Need.a((cwt)null, (cru)null, false); }
@@ -163,7 +173,7 @@ public sealed partial class Character
     }
 
     // How far it sees (tiles): its sheet's SightRange, what its AI's vision uses.
-    public float SightRange { get { return Need.SightRange; } }
+    public float SightRange { get { var d = Data; return d == null ? 0 : d.SightRange; } }
     // Its AI has detected other (the game's own awareness: unaware -> suspicious -> detected). What makes
     // characters join a fight. False for one without an AI.
     public bool HasNoticed(Character other)
@@ -175,9 +185,9 @@ public sealed partial class Character
     }
 
     // Its current hit points. Setting it on a dead character does nothing (it would get hit points and stay dead).
-    public float Health { get { return Need.Defense.q().zo(); } set { if (!IsDead) Need.Defense.q().zp(value); } }
+    public float Health { get { var d = Data; return d == null ? 0 : d.Defense.q().zo(); } set { if (!IsDead) Need.Defense.q().zp(value); } }
     // Its maximum hit points.
-    public float MaxHealth { get { return Need.Defense.q().zm(); } }
+    public float MaxHealth { get { var d = Data; return d == null ? 0 : d.Defense.q().zm(); } }
     // Damage threshold (flat, subtracted first) and resistance (percent) per damage type, as combat uses them (its
     // defense's values per type). Keys: Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio (the names Combat's
     // damage parts use).
@@ -186,28 +196,29 @@ public sealed partial class Character
         get
         {
             var result = new Dictionary<string, Resistance>();
+            if (Data == null) return result;
             foreach (var kv in Need.Defense.af()) result[kv.Key.ToString()] = new Resistance { Threshold = kv.Value.a(), Percent = (int)Math.Round(kv.Value.c() * 100) };
             return result;
         }
     }
     // How well it notices sneaking characters (compared with their Stealth).
-    public int Detection { get { return Need.Detection; } }
+    public int Detection { get { var d = Data; return d == null ? 0 : d.Detection; } }
 
     // A base ability by name (Strength, Dexterity, Agility, Constitution, Perception, Will, Intelligence), with
     // bonuses; 0 for an unknown name.
-    public int Ability(string name) { var s = Need.BaseAbilities.a(name); return s == null ? 0 : s.g(); }
+    public int Ability(string name) { var d = Data; if (d == null) return 0; var s = d.BaseAbilities.a(name); return s == null ? Unknown("Ability", name) : s.g(); }
     // A base ability's own value, without bonuses; 0 for an unknown name.
-    public int BaseAbility(string name) { var s = Need.BaseAbilities.a(name); return s == null ? 0 : s.f(); }
+    public int BaseAbility(string name) { var d = Data; if (d == null) return 0; var s = d.BaseAbilities.a(name); return s == null ? Unknown("Ability", name) : s.f(); }
     // Sets a base ability's own value and works its stats out again. ArgumentException for an unknown name.
     public void SetBaseAbility(string name, int value) { var s = Need.BaseAbilities.a(name); if (s == null) throw new ArgumentException("no ability " + name); s.a(value); Need.bl(); }
     // A skill by name (Guns, Persuasion, Mercantile...), with bonuses; 0 for an unknown name.
-    public int Skill(string name) { var s = Need.Skills.a(name); return s == null ? 0 : s.g(); }
+    public int Skill(string name) { var d = Data; if (d == null) return 0; var s = d.Skills.a(name); return s == null ? Unknown("Skill", name) : s.g(); }
     // A skill's base value, without bonuses; 0 for an unknown name.
-    public int BaseSkill(string name) { var s = Need.Skills.a(name); return s == null ? 0 : s.f(); }
+    public int BaseSkill(string name) { var d = Data; if (d == null) return 0; var s = d.Skills.a(name); return s == null ? Unknown("Skill", name) : s.f(); }
     // Sets a skill's base value and works its stats out again. ArgumentException for an unknown name.
     public void SetBaseSkill(string name, int value) { var s = Need.Skills.a(name); if (s == null) throw new ArgumentException("no skill " + name); ((TimelapseVertigo.Rules.Characters.Stat<int>)s).a(value); Need.bl(); }
     // The names of its skills (as Skill/SetBaseSkill take them).
-    public IList<string> SkillNames { get { return Need.Skills.Select(k => k.Name).ToList(); } }
+    public IList<string> SkillNames { get { var d = Data; return d == null ? new List<string>() : d.Skills.Select(k => k.Name).ToList(); } }
     // Unspent skill points (spent on the game's level-up screen). Player sheets only (the player, or a character from
     // SpawnFromCharacterFile): 0 for others, and setting it does nothing there. Set values below 0 count as 0.
     public int SkillPoints { get { var p = Data as e3q; return p == null ? 0 : p.h(); } set { var p = Data as e3q; if (p != null) p.d(Math.Max(0, value)); } }
@@ -215,8 +226,9 @@ public sealed partial class Character
     public int AbilityPoints { get { var p = Data as e3q; return p == null ? 0 : p.g(); } set { var p = Data as e3q; if (p != null) p.b(Math.Max(0, value)); } }
     // Unspent feat points, as SkillPoints (player sheets only, 0 for others, at least 0).
     public int FeatPoints { get { var p = Data as e3q; return p == null ? 0 : p.j(); } set { var p = Data as e3q; if (p != null) p.f(Math.Max(0, value)); } }
-    // The display names of the feats it has.
-    public IList<string> Feats { get { return Need.Feats.Select(f => f.Name).ToList(); } }
+    // The keys of the feats it has (as Feats.Give, HasFeat and TakeFeat take them; a mod's feat: "<mod id>.<id>"). The
+    // name a player sees: Feats.NameOf(key).
+    public IList<string> Feats { get { var d = Data; return d == null ? new List<string>() : d.Feats.Select(f => ck.a(f.GetType())).ToList(); } }
     // Has the XP for its next level (the game's own check, as the level-up button lights up). Player sheets only.
     public bool CanLevelUp { get { var p = Data as e3q; return p != null && c2h.a(p); } }
     // Takes the next level as the game's level-up screen does when it opens (the level, its ability/skill/feat
@@ -250,9 +262,9 @@ public sealed partial class Character
         return true;
     }
     // The names of its base abilities (as Ability/RaiseAbility take them).
-    public IList<string> AbilityNames { get { return Need.BaseAbilities.Select(a => a.Name).ToList(); } }
+    public IList<string> AbilityNames { get { var d = Data; return d == null ? new List<string>() : d.BaseAbilities.Select(a => a.Name).ToList(); } }
     // It has the feat, by display name or key (the game's internal name, or a mod feat's ModFeat.Key); any case.
-    public bool HasFeat(string name) { return Need.Feats.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase)); }
+    public bool HasFeat(string name) { var d = Data; return d != null && d.Feats.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ck.a(f.GetType()), name, StringComparison.OrdinalIgnoreCase)); }
 
     // The player's XP (0 for others) and the game's way to award it (Intelligence factor, notice, level-up).
     internal e3q PlayerData { get { return Data as e3q; } }
@@ -354,9 +366,9 @@ public sealed partial class Character
     // Its status effects (the game's br5), and the shop it runs (null if it isn't a merchant).
     internal br5 Effects { get { return Need.StatusEffects; } }
     // The status effects on it now (a new list each time).
-    public IList<StatusEffect> StatusEffects { get { var b = Need.StatusEffects; return b.d().Select(e => new StatusEffect(e, b)).ToList(); } }
+    public IList<StatusEffect> StatusEffects { get { if (Data == null) return new List<StatusEffect>(); var b = Need.StatusEffects; return b.d().Select(e => new StatusEffect(e, b)).ToList(); } }
     // It has a status effect with this code (StatusEffect.Code, a ModStatus's Code; any case).
-    public bool HasStatusEffect(string code) { return Need.StatusEffects.d().Any(e => string.Equals(e.Code, code, StringComparison.OrdinalIgnoreCase)); }
+    public bool HasStatusEffect(string code) { var d = Data; return d != null && d.StatusEffects.d().Any(e => string.Equals(e.Code, code, StringComparison.OrdinalIgnoreCase)); }
     // Its shop (the game's merchant aspect: what MakeMerchant gives): the store it runs, its stock and markup. Null:
     // it doesn't trade. A new Merchant each time, reading the character as it is then.
     public Merchant Merchant { get { var c = Entity as c5x; return c != null && c.GetAspect<dvp>() != null ? new Merchant(this) : null; } }

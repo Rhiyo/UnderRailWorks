@@ -160,6 +160,13 @@ namespace UnderRailWorks
             foreach (var kv in mine) { List<StatBonus> l; if (Bonuses.TryGetValue(kv.Key, out l)) { l.Remove(kv.Value); if (l.Count == 0) Bonuses.Remove(kv.Key); } }
         }
 
+        // A feat's shown name (translated if the game has a translation), by key (any case); null: no such feat.
+        public static string NameOf(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            try { var f = ck.a(key); return f == null ? null : f.Name; } catch (Exception) { return null; }
+        }
+
         // Gives a feat (a mod's or the game's, by key) to a character, as the game does (no feat point is spent, no
         // requirement checked: Feats.CanTake), and rebuilds its stats; a ModFeat's Gained runs. The low-level way;
         // Character.TakeFeat is the level-up screen's (a point, the requirements) built on it. False: no such feat, or

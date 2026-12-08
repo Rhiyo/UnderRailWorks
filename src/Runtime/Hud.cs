@@ -672,8 +672,9 @@ public static class Prices
 
 // What StatusEffects.Apply did: Applied; WeakerThanExisting (a stronger one is on: kept); AppliedAtMaxStacks (applied,
 // stacks capped at the effect's maximum); Refused (a dead character, the effect is on already and can't be refreshed,
-// or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, stock or ModStatus, or not a character).
-public enum ApplyResult { Applied = 0, WeakerThanExisting = 1, AppliedAtMaxStacks = 2, Refused = 3, UnknownCode = 4 }
+// or a StatusEffects.Applying handler cancelled it); UnknownCode (no such code, stock or ModStatus); NotACharacter
+// (null, or a Character without stats: Character.HasStats).
+public enum ApplyResult { Applied = 0, WeakerThanExisting = 1, AppliedAtMaxStacks = 2, Refused = 3, UnknownCode = 4, NotACharacter = 5 }
 
 // A status effect on a character: its code, name, stacks and turns left. Stacks and TurnsLeft can be set while it is
 // on (StatusEffects.Ticked hands one over each tick).
@@ -764,11 +765,12 @@ public static class StatusEffects
     // they are, with no check and no cap. code may be a ModStatus's
     // code ("mod:<mod id>:<id>"; ModStatus.Code): turns 0 makes it permanent, its stacks are capped at ModStatus.MaxStacks,
     // and it never reaches the save file (Works keeps it, as for ModStatus.Apply). StatusEffects.Applying can change
-    // or refuse it. UnknownCode: no such code, or not a character. ModStatus.Apply is the intent-level way for a
+    // or refuse it. UnknownCode: no such code; NotACharacter: c is null or has no stats. ModStatus.Apply is the intent-level way for a
     // mod's own status (it replaces the one on instead of stacking).
     public static ApplyResult Apply(Character c, string code, double turns, int stacks, bool refresh = false)
     {
-        if (c == null || !c.HasStats || code == null) return ApplyResult.UnknownCode;
+        if (c == null || !c.HasStats) return ApplyResult.NotACharacter;
+        if (code == null) return ApplyResult.UnknownCode;
         ModStatus mod;
         if (UnderRailWorks.Internal.ModStatusStore.Types.TryGetValue(code, out mod))
             return Result(UnderRailWorks.Internal.ModStatusStore.Apply(mod, c, Math.Max(0, turns) * 5000.0, Math.Max(1, stacks), refresh));

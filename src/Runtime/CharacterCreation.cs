@@ -101,8 +101,8 @@ namespace UnderRailWorks
         public int BaseAbility(string name) { var a = Ability(name); return a == null ? 0 : a.f(); }
         // A skill's base value (points spent), by name (any case); 0: no such skill, or one the page doesn't show.
         public int BaseSkill(string name) { var s = Skill(name); return s == null ? 0 : s.f(); }
-        // The display names of the feats the character has.
-        public IList<string> Feats { get { return Sheet.Feats.Select(f => f.Name).ToList(); } }
+        // The keys of the feats the character has, as Character.Feats (Feats.NameOf: the shown name).
+        public IList<string> Feats { get { return Sheet.Feats.Select(f => ck.a(f.GetType())).ToList(); } }
 
         // One point into an ability, as the row's + would: false without ability points, at the cap (level 1:
         // CharacterRules.AbilityMaxAtCreation; later 99), for an unknown name, or the ability a mutant can't raise.
@@ -125,9 +125,9 @@ namespace UnderRailWorks
         // The highest base a skill can have at this level.
         public int SkillCap { get { return csn.a(Sheet.Level); } }
 
-        // Feats the list would let it take now (display names), and taking one.
-        public IList<string> FeatsAvailable { get { return PointRules.Takeable(Sheet).Select(f => f.Name).OrderBy(n => n).ToList(); } }
-        // Takes a feat from FeatsAvailable (by display name or id, any case), using one feat point. False: no feat
+        // Feats the list would let it take now (keys, as Feats; in the order of their shown names), and taking one.
+        public IList<string> FeatsAvailable { get { return PointRules.Takeable(Sheet).OrderBy(f => f.Name).Select(f => ck.a(f.GetType())).ToList(); } }
+        // Takes a feat from FeatsAvailable (by key or display name, any case), using one feat point. False: no feat
         // points, or the feat isn't available now.
         public bool TakeFeat(string name) { return PointRules.TakeFeat(Sheet, name); }
 

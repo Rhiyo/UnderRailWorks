@@ -57,7 +57,7 @@ namespace UnderRailWorks
         internal void Tick(StatusTick t) { var h = ticked; if (h != null && h.Any) h.Run(x => x(t)); }
 
         // Puts it on a character for turns (5 s each outside combat; 0: no duration, Permanent) with 1 stack; applying
-        // again replaces the one on (one at a time). UnknownCode for a non-character; StatusEffects.Applying can
+        // again replaces the one on (one at a time). NotACharacter for a non-character; StatusEffects.Applying can
         // refuse it (Refused; a refused re-apply leaves the one on as it was).
         public ApplyResult Apply(Character who, int turns) { return Apply(who, turns, 1); }
         // The same with stacks (capped at MaxStacks: AppliedAtMaxStacks). Built on StatusEffects.Apply. When it is on
@@ -66,7 +66,7 @@ namespace UnderRailWorks
         // refresh.
         public ApplyResult Apply(Character who, int turns, int stacks)
         {
-            if (who == null || !who.HasStats) return ApplyResult.UnknownCode;
+            if (who == null || !who.HasStats) return ApplyResult.NotACharacter;
             stacks = Math.Max(1, stacks);
             if (Has(who))
             {

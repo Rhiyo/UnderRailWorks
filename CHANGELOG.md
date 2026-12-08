@@ -134,6 +134,14 @@ or removed in a later release, and each such change is listed here. Nothing is m
   step, fallback, percent)` (was value first); `AddChoice`'s `value` is named `fallback`. `SettingsPage.When`'s
   conditions are optional (`When(key, shown: ...)`), and `SettingsPage.Choice` throws `ArgumentException` when values
   isn't one per text, as `NewGamePage.Choice` does (it threw an index error or dropped values).
+- `Character.Feats`, `CharacterCreation.Feats` and `CharacterCreation.FeatsAvailable` return feat keys (as
+  `Feats.Give`, `HasFeat` and `TakeFeat` take them), not display names, so what a mod stores works in any language and
+  goes straight back into `Feats.Give`. New `Feats.NameOf(key)`: the shown name.
+- A `Character` without stats (a placed object, `HasStats` false) reads as neutral values (`Level`, `Health`,
+  `Skill(...)` 0; `IsInCombat`, `HasFeat` false; `Faction` null; lists empty) instead of throwing
+  `InvalidOperationException`; changing one still throws. `Character.Ability/Skill/BaseAbility/BaseSkill` with a name
+  the game doesn't know still read 0, and now write one warning per name to the log. `StatusEffects.Apply` and
+  `ModStatus.Apply` return the new `ApplyResult.NotACharacter` for such a target (was `UnknownCode`).
 
 ### Removed
 
