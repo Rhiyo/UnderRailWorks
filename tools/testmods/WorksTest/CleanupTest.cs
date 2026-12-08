@@ -28,7 +28,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.logline", "wt.logline <text>: Notify.Log(text) in light blue (CleanupTest.cs)", a =>
         {
-            lastLogLine = a.Length == 0 ? "E-line" : string.Join(" ", a);
+            lastLogLine = a.Count == 0 ? "E-line" : string.Join(" ", a);
             Notify.Log(lastLogLine, new Color(120, 200, 255));
             Log.Info("e: logged " + lastLogLine);
             return "logged " + lastLogLine;
@@ -41,8 +41,8 @@ public sealed partial class WorksTest
             var id = ids.FirstOrDefault(i => i.IndexOf("ambient", StringComparison.OrdinalIgnoreCase) >= 0) ?? ids.FirstOrDefault();
             Func<bool> plays = () => { var h = Sound.Start(this, id, 0.05f); if (h == null) return false; h.Stop(); return true; };
             string r;
-            if (a.Length > 0 && a[0] == "check") r = "remap check: plays " + plays();
-            else if (a.Length > 0 && a[0] == "leave") { Sound.Remap(this, id, "WorksTest.NoSuchSound"); r = "remap leave: plays " + plays(); }
+            if (a.Count > 0 && a[0] == "check") r = "remap check: plays " + plays();
+            else if (a.Count > 0 && a[0] == "leave") { Sound.Remap(this, id, "WorksTest.NoSuchSound"); r = "remap leave: plays " + plays(); }
             else
             {
                 bool before = plays();

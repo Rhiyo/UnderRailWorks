@@ -25,7 +25,7 @@ public sealed partial class WorksTest
     {
         Commands.Add(this, "wt.modreg", "wt.modreg <mod id>: (tests) what that mod registered: content kinds and hooks with its handlers (ExamplesTest.cs)", a =>
         {
-            if (a.Length < 1) return "usage: wt.modreg <mod id>";
+            if (a.Count < 1) return "usage: wt.modreg <mod id>";
             string id = a[0];
             const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
             var scope = typeof(WorksApi).Assembly.GetType("UnderRailWorks.Internal.ModScope");
@@ -73,7 +73,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.fxon", "wt.fxon <status code> <name...>: (tests) a status on that character for 3 turns, then its statuses (ExamplesTest.cs)", a =>
         {
-            if (a.Length < 2) return "usage: wt.fxon <status code> <name...>";
+            if (a.Count < 2) return "usage: wt.fxon <status code> <name...>";
             var name = string.Join(" ", a.Skip(1));
             var c = World.Characters.FirstOrDefault(x => x.Name == name && !x.IsDead);
             if (c == null) return "none";
@@ -84,7 +84,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.queststart", "wt.queststart <quest id>: (tests) Quests.Start, then its state (ExamplesTest.cs)", a =>
         {
-            if (a.Length < 1) return "usage: wt.queststart <quest id>";
+            if (a.Count < 1) return "usage: wt.queststart <quest id>";
             var r = "queststart " + a[0] + ": " + Quests.Start(a[0]) + ", " + Quests.State(a[0]);
             Log.Info(r);
             return r;
@@ -100,7 +100,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.outlines", "wt.outlines [frames]: (tests) creature outlines drawn and Highlight.IsOn over the next frames (ExamplesTest.cs)", a =>
         {
-            int frames = a.Length > 0 ? int.Parse(a[0]) : 30, seen = 0, shown = 0, hidden = 0, on = 0;
+            int frames = a.Count > 0 ? int.Parse(a[0]) : 30, seen = 0, shown = 0, hidden = 0, on = 0;
             Action<WorldStep> count = null;
             count = e =>
             {

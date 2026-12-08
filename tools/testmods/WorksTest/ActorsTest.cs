@@ -48,7 +48,7 @@ public sealed partial class WorksTest
             bool nimble = Feats.CanTake(p, "nimble", out why);
             Log.Info("b2: nimble can take " + nimble + " (" + why + "); no such feat " + Feats.CanTake(p, "noSuchFeat", out why) + " (" + why + ")");
             Log.Info("b2: nimble icon set " + Feats.SetIcon(this, "nimble", "art/feat.png") + ", no such feat " + Feats.SetIcon(this, "noSuchFeat", "art/feat.png"));
-            if (a.Length > 0 && a[0] == "show") Log.Info("b2: nimble given to look at its icon: " + Feats.Give(p, "nimble"));
+            if (a.Count > 0 && a[0] == "show") Log.Info("b2: nimble given to look at its icon: " + Feats.Give(p, "nimble"));
             Commands.CloseConsole();
             return "feat";
         });

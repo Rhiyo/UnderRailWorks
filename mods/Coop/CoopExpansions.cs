@@ -93,7 +93,7 @@ public sealed partial class Coop
         });
         Commands.Add(this, "coop.expansion", "coop.expansion <xpbl|xphw> <on|off>: in a new game's lobby, use that expansion or not", a =>
         {
-            if (lobby != "new" || a.Length < 2) return "coop.expansion <xpbl|xphw> <on|off> (in a new game's lobby)";
+            if (lobby != "new" || a.Count < 2) return "coop.expansion <xpbl|xphw> <on|off> (in a new game's lobby)";
             if (a[1] == "off") unticked.Add(a[0].ToLowerInvariant()); else unticked.Remove(a[0].ToLowerInvariant());
             foreach (var kv in expansionTicks) kv.Value.Checked = Unavailable(kv.Key) == null && !unticked.Contains(kv.Key);
             LobbyChanged();

@@ -21,7 +21,7 @@ public sealed partial class WorksTest
             const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
             Commands.CloseConsole();
             manager.GetMethod("Open", any).Invoke(null, null);     // (already open: kept, only the selection changes)
-            if (a.Length > 0)
+            if (a.Count > 0)
             {
                 var shown = manager.GetField("shown", any).GetValue(null) as System.Collections.IEnumerable;
                 var mod = shown == null ? null : shown.Cast<ModInfo>().FirstOrDefault(m => m.Id.Equals(a[0], StringComparison.OrdinalIgnoreCase) || m.Name.Equals(a[0], StringComparison.OrdinalIgnoreCase));
@@ -33,7 +33,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.pergame", "wt.pergame set|check: (tests) per-game state reset on the main menu and loads", a =>
         {
-            if (a.Length > 0 && a[0] == "set")
+            if (a.Count > 0 && a[0] == "set")
             {
                 if (World.Player == null) return "no game";
                 perGameChar = World.Player;

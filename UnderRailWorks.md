@@ -754,7 +754,7 @@ share a cached definition per path and save only the path; crafted items (and `c
 
 The game has a developer console in the release build (the ` key in game: `ci3.k()` opens `j9`; Enter runs
 `bdg.c(line)`; output `bdg.a(format)` with [cmd] [val] [param] [war] [error] markup). `Commands.Add(mod, name, help,
-args => reply)` is answered in a prefix on `bdg.c(string)` before the game's table; `Commands.Print`,
+run => reply)` (run: the CommandRun, words and line) is answered in a prefix on `bdg.c(string)` before the game's table; `Commands.Print`,
 `Commands.OpenConsole()`. Built in: `works`, `works.give <path> [n]`, `works.spawn <blueprint> [hostile]`,
 `works.var <name> [value]`, `works.mods`, `works.content`. Tested: works.var and works.mods typed in the console.
 

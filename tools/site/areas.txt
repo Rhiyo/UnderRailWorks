@@ -60,7 +60,7 @@ MapObject, MapTile, DrawContext, GameBatch, Outlines, Highlight, TileMarks, Tile
 LayerTint, InterfacePlace, LayerStart, LayerDraw, WorldStep
 
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.
-Assets, Icons, Music, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, ConsoleCommand, ConsoleLine, GameCode, Scripts, ScriptCall
+Assets, Icons, Music, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, CommandRun, ConsoleCommand, ConsoleLine, GameCode, Scripts, ScriptCall
 
 [Multiplayer] What the Co-op mod is built on: sessions, players, mirrored screens and orders (built for Co-op so far).
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind

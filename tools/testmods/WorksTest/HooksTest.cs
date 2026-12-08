@@ -149,7 +149,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.hookfail", "wt.hookfail <name>: (tests) a handler failing: 10 in a row switch it off, a success starts the count again", a =>
         {
-            var name = a.Length > 0 ? a[0] : "Flaky";
+            var name = a.Count > 0 ? a[0] : "Flaky";
             var hook = new Hook<Action<int>>(this, "WorksTest." + name);
             int good = 0;
             hook.Add(this, x => { if (x < 0) throw new InvalidOperationException(name + " fails on purpose"); good++; });

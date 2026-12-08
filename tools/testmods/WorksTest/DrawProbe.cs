@@ -102,7 +102,7 @@ public sealed partial class WorksTest
         // wt.ppmap: WorldPicture.ToPixels in the screen's picture and in the save screenshot's (a quicksave while it runs).
         Commands.Add(this, "wt.ppmap", "wt.ppmap [frames]: logs WorldPicture.ToPixels of the player in the screen's picture and in a save screenshot's", a =>
         {
-            ppLeft = a.Length > 0 ? int.Parse(a[0]) : 600; ppScreen = null;
+            ppLeft = a.Count > 0 ? int.Parse(a[0]) : 600; ppScreen = null;
             Commands.CloseConsole();
             return "ppmap for " + ppLeft + " frames";
         });
@@ -125,7 +125,7 @@ public sealed partial class WorksTest
         composeFill = new TileMarks(this); composeEdge = new TileMarks(this) { Style = TileMarkStyle.Outline };
         Commands.Add(this, "wt.drawcompose", "wt.drawcompose [frames]: tints, tile marks and a layer look alongside Wall Vision, then log a summary", a =>
         {
-            composeLeft = a.Length > 0 ? int.Parse(a[0]) : 120;
+            composeLeft = a.Count > 0 ? int.Parse(a[0]) : 120;
             composeTinted = composeLooks = composeErrors = composeCopies = composeCopiesInSplit = composeHidden = composeLit = 0; composeError = null;
             var at = World.Player.Position;
             int px = (int)Math.Floor(at.X), py = (int)Math.Floor(at.Y);
@@ -213,7 +213,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.drawprobe", "wt.drawprobe [frames]: exercise the drawing API for that many frames, then log a summary", a =>
         {
-            probeFrames = probeLeft = a.Length > 0 ? int.Parse(a[0]) : 120;
+            probeFrames = probeLeft = a.Count > 0 ? int.Parse(a[0]) : 120;
             probeShaderPassLayers = probeOwnersOutlined = probeOverlaps = probeBatchCycles = probeBelow = probeViews = 0;
             probeErrors = probeLayers = probeFlat = probeCharacters = probeOutlined = probeReplaced = probeTiles = probeTilesOwn = probeDone = probePasses = probeOutlines = probeHidden = probeShaderLayers = probeDrawable = 0;
             probeFirstError = null; probeKinds.Clear(); probeIds.Clear(); probeEntities.Clear();
@@ -223,7 +223,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.crowd", "wt.crowd <n> <blueprint> [radius]: n neutral characters on free tiles around the player (some behind scenery)", a =>
         {
-            int n = int.Parse(a[0]), r = a.Length > 2 ? int.Parse(a[2]) : 8, made = 0;
+            int n = int.Parse(a[0]), r = a.Count > 2 ? int.Parse(a[2]) : 8, made = 0;
             var at = World.Player.Position;
             var tiles = World.FreeTilesNear((int)at.X, (int)at.Y, r).Where(t => Math.Abs(t.X - (int)at.X) + Math.Abs(t.Y - (int)at.Y) > 2).ToList();
             var rnd = new Random(7);

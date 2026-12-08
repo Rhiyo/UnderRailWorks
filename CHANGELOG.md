@@ -184,6 +184,11 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `Ui.Window` does: layout mods save the player's place under the id (`HudModPart.Id`; `Key` is `<mod>/<id>`), so a
   renamed or translated label keeps it. The id is checked (letters, digits, `_`, `-`). HUD Layout takes over places
   saved under the old `<mod>/<name>` keys.
+- `Commands.Add` hands its command a `CommandRun` (the words after the name as a read-only list: `run[0]`,
+  `run.Count`, `string.Join(" ", run)`; and `Name`, `Line`) instead of a `string[]`, so it can grow; handlers using
+  `args.Length` read `args.Count`. A name another mod has is refused (an error on the card naming both; the first
+  stays) instead of silently replacing it, as are `works` and `works.*` names and names with spaces; `Add` returns
+  whether it was added. New `Commands.Remove(mod, name)`.
 
 ### Removed
 

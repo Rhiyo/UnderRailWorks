@@ -91,7 +91,7 @@ public sealed partial class WorksTest
             if (hound != default(Point)) h = World.Spawn("creatures\\rathound", p.Area, hound.X, hound.Y, Side.Neutral, 6);
             if (n1 != null) n1.Name = "JNear"; if (n2 != null) n2.Name = "JNear2"; if (f != null) f.Name = "JFar"; if (h != null) h.Name = "JHound";
             // "hostile": a hostile gunner too (facing away; the player at Stealth 250).
-            if (a.Length > 0 && a[0] == "hostile")
+            if (a.Count > 0 && a[0] == "hostile")
             {
                 p.SetBaseSkill("Stealth", 250);
                 Log.Info("j: stealth " + p.Skill("Stealth"));
@@ -126,7 +126,7 @@ public sealed partial class WorksTest
 
         Commands.Add(this, "wt.jnoise", "wt.jnoise [radius]: Stealth.MakeNoise at the tile (NoiseTest.cs)", a =>
         {
-            int radius = a.Length > 0 ? int.Parse(a[0]) : 10;
+            int radius = a.Count > 0 ? int.Parse(a[0]) : 10;
             var sent = Stealth.MakeNoise(jTile, radius);
             Log.Info("j: noise at " + jTile.X + "," + jTile.Y + " radius " + radius + ": sent " + sent.Count + " [" + string.Join(", ", sent.Select(c => c.Name).ToArray()) + "]");
             foreach (var n in names) { var c = named(n); if (c != null) Log.Info("j: " + n + " " + dist(c).ToString("0.0") + " from it, investigating " + where(c)); }
@@ -136,7 +136,7 @@ public sealed partial class WorksTest
 
         Commands.Add(this, "wt.jtrack", "wt.jtrack [seconds]: the J characters' distance to the tile every second (NoiseTest.cs)", a =>
         {
-            jTrackLeft = a.Length > 0 ? double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture) : 20; jTrackTick = 0;
+            jTrackLeft = a.Count > 0 ? double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture) : 20; jTrackTick = 0;
             return "tracking";
         });
         GameEvents.Update.Add(this, e =>
@@ -178,7 +178,7 @@ public sealed partial class WorksTest
             var p = World.Player;
             if (p.Inventory.Count("flare") < 1) p.Inventory.Add("devices\\flare", 1, false);
             var flare = p.Inventory.Items.FirstOrDefault(i => i.Code == "flare");
-            if (a.Length > 0 && a[0] == "live")
+            if (a.Count > 0 && a[0] == "live")
             {
                 var pp = new Vector2(p.Position.X, p.Position.Y);
                 var spot = World.FreeTilesNear((int)pp.X, (int)pp.Y, 4).OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 3)).First();
@@ -264,12 +264,12 @@ public sealed partial class WorksTest
             Log.Info("j: combat throw: AP " + apBefore + " -> " + Combat.ActionPoints(c) + " at once, UseAt " + used + ", count " + before + " -> " + c.Inventory.Count(code));
         });
 
-        Func<string[], int, Point> jAt = (a, i) => { int dx = 0, dy = 0; if (a.Length > i + 1) { int.TryParse(a[i], out dx); int.TryParse(a[i + 1], out dy); } return new Point(jTile.X + dx, jTile.Y + dy); };
+        Func<CommandRun, int, Point> jAt = (a, i) => { int dx = 0, dy = 0; if (a.Count > i + 1) { int.TryParse(a[i], out dx); int.TryParse(a[i + 1], out dy); } return new Point(jTile.X + dx, jTile.Y + dy); };
         Func<Vector3, string> jScreen = v => { var at = World.ToScreen(v); return at == null ? "none" : (int)at.Value.X + " " + (int)at.Value.Y; };
         Func<WorldObject, string> jDescribe = o => o == null ? "null" : o.Name + " at " + o.Position.X.ToString("0.00") + "," + o.Position.Y.ToString("0.00") + "," + o.Position.Z.ToString("0.00");
         Commands.Add(this, "wt.jeffects", "wt.jeffects <text>: the game's visual effect names containing text (NoiseTest.cs)", a =>
         {
-            var t = a.Length > 0 ? a[0] : "";
+            var t = a.Count > 0 ? a[0] : "";
             var all = VisualEffects.Names;
             var found = all.Where(i => i.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             Log.Info("j: effects '" + t + "' " + found.Count + " of " + all.Count + ": " + string.Join(" ", found.ToArray()));
@@ -277,10 +277,10 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.jobject", "wt.jobject <blueprint> [dx dy [blocking]]: World.SpawnObject at the tile (NoiseTest.cs)", a =>
         {
-            if (a.Length < 1) return "blueprint?";
+            if (a.Count < 1) return "blueprint?";
             if (jTile == Point.Zero) { var pp = World.Player.Position; jTile = new Point((int)pp.X + 2, (int)pp.Y + 2); }
             var t = jAt(a, 1);
-            bool blocking = a.Length > 3 && a[3] == "blocking";
+            bool blocking = a.Count > 3 && a[3] == "blocking";
             jObject = blocking ? World.SpawnObject(a[0], World.Player.Area, new Vector3(t.X, t.Y, 0), true) : World.SpawnObject(a[0], t);
             Log.Info("j: object " + a[0] + (blocking ? " (low-level, blocking)" : "") + " on " + t.X + "," + t.Y + ": " + "kind " + World.Player.Area.KindAt(t.X, t.Y, false) + ", " + jDescribe(jObject) + (jObject == null ? "" : ", id " + jObject.EntityId + ", listed " + World.ObjectIds.Contains(jObject.EntityId)) + ", on screen " + jScreen(jObject == null ? new Vector3(t.X + 0.5f, t.Y + 0.5f, 0) : jObject.Position));
             Commands.CloseConsole();
@@ -289,9 +289,9 @@ public sealed partial class WorksTest
         // Walking onto the device's tile: the player or a J character ordered there (Character.MoveTo), then wt.jpos.
         Commands.Add(this, "wt.jwalk", "wt.jwalk <player|name> [dx dy | off]: WalkTo the tile, or off it (NoiseTest.cs)", a =>
         {
-            var c = a.Length < 1 || a[0] == "player" ? World.Player : named(a[0]);
+            var c = a.Count < 1 || a[0] == "player" ? World.Player : named(a[0]);
             if (c == null) return "who?";
-            var t = a.Length > 1 && a[1] == "off"
+            var t = a.Count > 1 && a[1] == "off"
                 ? World.FreeTilesNear(jTile.X, jTile.Y, 4).Where(f => Math.Abs(f.X - jTile.X) + Math.Abs(f.Y - jTile.Y) >= 2).FirstOrDefault()
                 : jAt(a, 1);
             bool ordered = c.WalkTo(t.X, t.Y);
@@ -301,7 +301,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.jpos", "wt.jpos <player|name> [dx dy]: where it stands, and how far from the tile (NoiseTest.cs)", a =>
         {
-            var c = a.Length < 1 || a[0] == "player" ? World.Player : named(a[0]);
+            var c = a.Count < 1 || a[0] == "player" ? World.Player : named(a[0]);
             if (c == null) return "who?";
             var t = jAt(a, 1);
             Log.Info("j: pos " + c.Name + " " + c.Position.X.ToString("0.00") + "," + c.Position.Y.ToString("0.00") + ", " + Vector2.Distance(new Vector2(c.Position.X, c.Position.Y), new Vector2(t.X, t.Y)).ToString("0.00") + " from " + t.X + "," + t.Y + (c.IsWalking ? ", walking" : ""));
@@ -331,7 +331,7 @@ public sealed partial class WorksTest
         Commands.Add(this, "wt.jtarget", "wt.jtarget <landed|player|near|bag|prop|x y>: the tile for jthrow/jwalk/jpos (NoiseTest.cs)", a =>
         {
             var p = World.Player; var pp = new Vector2(p.Position.X, p.Position.Y);
-            var w = a.Length > 0 ? a[0] : "landed";
+            var w = a.Count > 0 ? a[0] : "landed";
             if (w == "landed") jTile = jLanded;
             else if (w == "player") jTile = new Point((int)Math.Round(p.Position.X), (int)Math.Round(p.Position.Y));
             else if (w == "near")
@@ -359,7 +359,7 @@ public sealed partial class WorksTest
                 if (props.Count == 0) return "no prop";
                 jTile = props.OrderBy(t => Math.Abs(Vector2.Distance(new Vector2(t.X, t.Y), pp) - 3)).First();
             }
-            else if (a.Length > 1) jTile = new Point(int.Parse(a[0]), int.Parse(a[1]));
+            else if (a.Count > 1) jTile = new Point(int.Parse(a[0]), int.Parse(a[1]));
             jNearby = onTile(jTile);
             Log.Info("j: target " + w + " " + jTile.X + "," + jTile.Y + " (kind " + p.Area.KindAt(jTile.X, jTile.Y, false) + ", " + Vector2.Distance(new Vector2(jTile.X, jTile.Y), pp).ToString("0.0") + " from the player): on it " + listed(jNearby));
             return "target";
@@ -404,12 +404,12 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.jeffect", "wt.jeffect <name> [dx dy]: VisualEffects.PlayAt at the tile (NoiseTest.cs)", a =>
         {
-            if (a.Length < 1) return "name?";
+            if (a.Count < 1) return "name?";
             if (jTile == Point.Zero) { var pp = World.Player.Position; jTile = new Point((int)pp.X + 2, (int)pp.Y + 2); }
             var t = jAt(a, 1);
             var before = World.ObjectIds;
             double secs = 0;
-            bool played = a.Length > 3 && double.TryParse(a[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out secs) && secs > 0
+            bool played = a.Count > 3 && double.TryParse(a[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out secs) && secs > 0
                 ? VisualEffects.Play(a[0], World.Player.Area, new Vector3(t.X + 0.5f, t.Y + 0.5f, 0), 0, secs)
                 : VisualEffects.PlayAt(a[0], t);
             jEffectIds = World.ObjectIds.Where(i => !before.Contains(i)).ToList();
@@ -447,7 +447,7 @@ public sealed partial class WorksTest
 
         Commands.Add(this, "wt.jsounds", "wt.jsounds <text>: the game's sound ids containing text (NoiseTest.cs)", a =>
         {
-            var t = a.Length > 0 ? a[0] : "";
+            var t = a.Count > 0 ? a[0] : "";
             var ids = Sound.Ids.Where(i => i.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             Log.Info("j: sounds '" + t + "' " + ids.Count + ": " + string.Join(" ", ids.ToArray()));
             return ids.Count + " sounds";

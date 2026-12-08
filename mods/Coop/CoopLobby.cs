@@ -258,13 +258,13 @@ public sealed partial class Coop
         Commands.Add(this, "coop.hostnew", "coop.hostnew <players, you included> [port]: on the main menu, a lobby for a new co-op game", a =>
         {
             int n, port = DefaultPort;
-            if (a.Length < 1 || !int.TryParse(a[0], out n) || (a.Length > 1 && !int.TryParse(a[1], out port))) return "coop.hostnew <players> [port]";
+            if (a.Count < 1 || !int.TryParse(a[0], out n) || (a.Count > 1 && !int.TryParse(a[1], out port))) return "coop.hostnew <players> [port]";
             return OpenLobby("new", null, n - 1, port);
         });
         Commands.Add(this, "coop.hostsave", "coop.hostsave <save> [port]: on the main menu, a lobby for that co-op save's players", a =>
         {
             int port = DefaultPort;
-            if (a.Length < 1 || (a.Length > 1 && !int.TryParse(a[1], out port))) return "coop.hostsave <save> [port]";
+            if (a.Count < 1 || (a.Count > 1 && !int.TryParse(a[1], out port))) return "coop.hostsave <save> [port]";
             return OpenLobby("saved", a[0], 0, port);
         });
         Commands.Add(this, "coop.start", "coop.start: start the lobby's game (a new game: at least one player; a save: every place taken)", a => StartGame());

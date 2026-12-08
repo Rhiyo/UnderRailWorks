@@ -411,17 +411,29 @@ A fight as the HUD shows it (fighters in turn order, whose turn, the round), to 
 - `List<CombatFighter> Fighters` — in turn order
 - `int Round` — Combat.Round
 
+## CommandRun  _(class, Commands.cs)_
+
+A console command as it runs (Commands.Add's run gets it): the words after its name (quotes keep spaces), in order: run[0], run.Count, or as a list (string.Join(" ", run), run.Skip(1)); and the line as typed.
+
+- `int Count { get; }` — How many words follow the name.
+- `string this[int] { get; }` — The word at index after the name (0: the first); IndexOutOfRangeException past Count.
+- `string Line { get; }` — The whole line, name included, as it was run (after Commands.Running's handlers).
+- `string Name { get; }` — The command's name as typed (any case).
+- `IEnumerator<string> GetEnumerator()` — The words after the name, in order (foreach, LINQ).
+- `string[] ToArray()` — The words after the name, a copy.
+
 ## Commands  _(class, Commands.cs)_
 
 The game's developer console: mods' own commands, running a line and printing to it.
 
 - `static readonly Hook<Action<ConsoleLine>> Running` — Before any console line runs (typed in the console, or Commands.Execute): Cancel stops it (nothing runs), and a handler may change Line to run another line instead (a mod's command or the game's own).
 - `static IList<ConsoleCommand> All { get; }` — Every console command Works and the mods added (what the "works" command lists), sorted by name. Not the game's own commands, nor Works' test commands outside a test run (Commands.TestCommandsOn).
-- `static void Add(WorksMod mod, string name, string help, Func<string[], string> run)` — A console command: run gets the words after the name (quotes keep spaces) and returns a line to print (or null). Name it after the mod ("mymod.heal"): mods' commands are tried before the game's, so a plain name could hide one of the game's; a name another mod already uses replaces it (logged). Names ignore case. help is the line the "works" command lists. If run throws, the console shows "<name> failed: ..." and the mod's error is reported.
+- `static bool Add(WorksMod mod, string name, string help, Func<CommandRun, string> run)` — A console command: run gets the CommandRun (the words after the name, the line) and returns a line to print (or null). Name it after the mod ("mymod.heal"): mods' commands are tried before the game's, so a plain name could hide one of the game's. Names ignore case; no spaces. The same name again from the same mod replaces its command. A name another mod has is refused (the first stays; an error on this mod's card naming both: false), as is "works" and any "works." name (Works' own). help is the line the "works" command lists. If run throws, the console shows "<name> failed: ..." and the mod's error is reported. Gone when the mod is switched off or reloaded. Throws ArgumentNullException without a mod, name or run.
 - `static void CloseConsole()` — Closes the game's console (in game only; nothing happens when it isn't open or there's no game).
 - `static void Execute(string line)` — Runs a console line from code: a mod's or Works' command, else the game's own (e.g. "playerGiveXp 100").
 - `static void OpenConsole()` — Opens the game's console (as its ` key does; in game only).
 - `static void Print(string text)` — Prints a line in the console.
+- `static bool Remove(WorksMod mod, string name)` — Takes back mod's command name. False: mod has no command with that name.
 
 ## Condition  _(class, Dialogs.cs)_
 

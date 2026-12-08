@@ -193,9 +193,9 @@ public sealed partial class Coop
         GameEvents.Update.Add(this, e => { if (gotLines.Count == 0) return; foreach (var l in gotLines) { var p = l.Split('\t'); AcquiredLine(p[0], p[1]); } gotLines.Clear(); });
         Commands.Add(this, "coop.give", "coop.give <to> <item code> | coop.give <to> charons <amount>: give a player an item from your bag, or charons", a =>
         {
-            if (a.Length < 2) return "coop.give <to> <item code> | coop.give <to> charons <amount>";
+            if (a.Count < 2) return "coop.give <to> <item code> | coop.give <to> charons <amount>";
             int n = 0;
-            if (a[1].Equals("charons", StringComparison.OrdinalIgnoreCase) && (a.Length < 3 || !int.TryParse(a[2], out n) || n <= 0)) return "coop.give <to> charons <amount>";
+            if (a[1].Equals("charons", StringComparison.OrdinalIgnoreCase) && (a.Count < 3 || !int.TryParse(a[2], out n) || n <= 0)) return "coop.give <to> charons <amount>";
             SendGive(a[0], n > 0 ? null : a[1], n);
             return "giving";
         });

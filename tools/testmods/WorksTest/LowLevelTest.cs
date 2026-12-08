@@ -26,7 +26,7 @@ public sealed partial class WorksTest
         Commands.Add(this, "wt.rebind", "wt.rebind <key>: Keybind.Rebind on WorksTest's gift key; logs whether the key is its alone", a =>
         {
             Keys key; var gift = Gift();
-            if (a.Length == 0 || !Enum.TryParse(a[0], true, out key)) return "usage: wt.rebind <key>";
+            if (a.Count == 0 || !Enum.TryParse(a[0], true, out key)) return "usage: wt.rebind <key>";
             bool alone = gift.Rebind(key);
             var r = "rebind " + key + ": alone " + alone + ", now " + gift.Key + ", saved " + Settings.Get("key.gift");
             Log.Info("lowlevel: " + r);

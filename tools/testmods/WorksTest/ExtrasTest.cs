@@ -30,7 +30,7 @@ public sealed partial class WorksTest
         Commands.Add(this, "wt.d1sound", "wt.d1sound [id]: Sound.Start's handle paused, resumed, its volume changed and stopped; the heard volume per SoundKind", a =>
         {
             var ids = Sound.Ids;
-            var id = a.Length > 0 ? a[0] : ids.FirstOrDefault(i => i.IndexOf("ambient", StringComparison.OrdinalIgnoreCase) >= 0) ?? ids.FirstOrDefault();
+            var id = a.Count > 0 ? a[0] : ids.FirstOrDefault(i => i.IndexOf("ambient", StringComparison.OrdinalIgnoreCase) >= 0) ?? ids.FirstOrDefault();
             var h = Sound.Start(this, id, 0.8f, true, SoundKind.Ambient);
             if (h == null) { Log.Info("d1: sound " + id + ": no handle"); return "no handle"; }
             Func<string> st = () => h.State + " playing " + h.IsPlaying + " paused " + h.IsPaused + " active " + h.Active;
@@ -67,7 +67,7 @@ public sealed partial class WorksTest
         });
         Commands.Add(this, "wt.d1decal", "wt.d1decal [on|off]: a decal (TileMarks.Draw in TileExtrasDrawn) under each other character within 12 tiles", a =>
         {
-            d1DecalOn = a.Length == 0 || a[0] != "off";
+            d1DecalOn = a.Count == 0 || a[0] != "off";
             d1Decals.Clear();
             if (d1DecalOn && World.Player != null)
                 foreach (var c in World.CharactersNear(World.Player.Position, 12f).Where(c => !c.IsPlayer))
@@ -89,7 +89,7 @@ public sealed partial class WorksTest
         Commands.Add(this, "wt.d1glow", "wt.d1glow [on|off]: Lights.Modify lights the nearest other character fully, tinted green", a =>
         {
             d1Glow = null; d1GlowWas = null; d1GlowSeen = d1GlowObjects = 0;
-            if (a.Length > 0 && a[0] == "off") { Commands.CloseConsole(); return "glow off"; }
+            if (a.Count > 0 && a[0] == "off") { Commands.CloseConsole(); return "glow off"; }
             var p = World.Player;
             d1Glow = p == null ? null : World.CharactersNear(p.Position, 12f).FirstOrDefault(c => !c.IsPlayer);
             d1GlowFrames = 60;
@@ -105,7 +105,7 @@ public sealed partial class WorksTest
         ContentPack.AddTrigger(this, "WorksTest.ping", t => d1Pings.Add(t));
         Commands.Add(this, "wt.d1ping", "wt.d1ping <name>: fires the content-pack triggers on \"WorksTest.ping\" whose name matches", a =>
         {
-            var name = a.Length > 0 ? a[0] : "";
+            var name = a.Count > 0 ? a[0] : "";
             int fired = 0;
             foreach (var t in d1Pings) if (t.Matches("name", name)) { t.Fire(); fired++; }
             Log.Info("d1: ping " + name + ": fired " + fired + " of " + d1Pings.Count + " triggers");

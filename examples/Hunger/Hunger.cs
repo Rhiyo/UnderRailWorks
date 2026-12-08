@@ -65,7 +65,7 @@ public sealed class Hunger : WorksMod
         Commands.Add(this, "hunger.set", "hunger.set <percent>: how fed you are now", args =>
         {
             double v;
-            if (args.Length == 0 || !double.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return "fed " + Math.Round(satiety) + "%";
+            if (args.Count == 0 || !double.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return "fed " + Math.Round(satiety) + "%";
             satiety = Math.Max(0, Math.Min(100, v)); Apply(true);
             return "fed " + Math.Round(satiety) + "%";
         });

@@ -617,7 +617,7 @@ public sealed partial class Coop : WorksMod
                 + (orphans.Count > 0 ? "; left behind: " + string.Join(", ", orphans.Select(o => o.Record.Name).ToArray()) : "");
             Log.Info(s); return s;
         });
-        Commands.Add(this, "coop.join", "coop.join <address[:port]> [your name] | coop.join online:<lobby> [your name] | coop.join friend [friend's name] [your name]: join a co-op game (by address, or a friend's Steam lobby)", Join);
+        Commands.Add(this, "coop.join", "coop.join <address[:port]> [your name] | coop.join online:<lobby> [your name] | coop.join friend [friend's name] [your name]: join a co-op game (by address, or a friend's Steam lobby)", run => Join(run.ToArray()));
         Commands.Add(this, "coop.friends", "coop.friends: Steam friends hosting a co-op game (join with coop.join online:<lobby>)", a =>
         {
             if (!Online.Available) return "not signed in to Steam";
@@ -633,20 +633,20 @@ public sealed partial class Coop : WorksMod
         LoadOnline();
         Commands.Add(this, "coop.leave", "coop.leave: leave the co-op game", a => { if (host == null) return "not joined"; Leave(); return "left"; });
         Commands.Add(this, "coop.follow", "coop.follow: your character walks next to the host's", a => Mine("FOLLOW"));
-        Commands.Add(this, "coop.pick", "coop.pick <number>: play that character from the host's list", a => { if (host == null) return "not joined"; host.Send("PICK", a.Length > 0 ? a[0] : ""); return null; });
+        Commands.Add(this, "coop.pick", "coop.pick <number>: play that character from the host's list", a => { if (host == null) return "not joined"; host.Send("PICK", a.Count > 0 ? a[0] : ""); return null; });
         Commands.Add(this, "coop.new", "coop.new <name>: a new character in the host's game", a => { if (host == null) return "not joined"; host.Send("NEW", string.Join(" ", a)); return null; });
         Commands.Add(this, "coop.go", "coop.go x y: your character walks to tile x, y", a => Mine(new[] { "GO" }.Concat(a).ToArray()));
         Commands.Add(this, "coop.attack", "coop.attack <name>: your character attacks the nearest one of that name", a => Mine(new[] { "ATTACK" }.Concat(a).ToArray()));
         Commands.Add(this, "coop.end", "coop.end: ends your character's combat turn", a => Mine("END"));
-        Commands.Add(this, "coop.use", "coop.use <entity id>: your character uses that object, as a click on it would (works.usables lists them)", a => a.Length == 0 ? "use what?" : Mine("USE", a[0]));
-        Commands.Add(this, "coop.door", "coop.door <id start>: your character uses that door (wt.doors lists them)", a => { var d = a.Length == 0 ? null : World.Doors.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return d == null ? "no such door" : Mine("USE", d.EntityId); });
+        Commands.Add(this, "coop.use", "coop.use <entity id>: your character uses that object, as a click on it would (works.usables lists them)", a => a.Count == 0 ? "use what?" : Mine("USE", a[0]));
+        Commands.Add(this, "coop.door", "coop.door <id start>: your character uses that door (wt.doors lists them)", a => { var d = a.Count == 0 ? null : World.Doors.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return d == null ? "no such door" : Mine("USE", d.EntityId); });
         // No importing in co-op (host or joiner): characters come from creation only, never from another game or another
         // mod setup (its items and stats might not exist here).
         GameEvents.Update.Add(this, e => Session.SetCreationImport(this, listener == null && host == null));
         // Tests: open a window by name (layouts are checked by Works: "ui: window ... fits" in the log).
         Commands.Add(this, "coop.ui", "coop.ui <coop|join|hostsave|page|create|hostcreate|hostnew|editrules|give|talk|close>: open a Co-op window (tests)", a2 =>
         {
-            switch (a2.Length == 0 ? "" : a2[0])
+            switch (a2.Count == 0 ? "" : a2[0])
             {
                 case "coop": Build(); return "opened";
                 case "join": AskJoin(); return "opened";
@@ -666,24 +666,24 @@ public sealed partial class Coop : WorksMod
         });
         Commands.Add(this, "coop.suggest", "coop.suggest <answer number>: in the host's conversation, suggest that answer (again: take it back)", a =>
         {
-            int n; if (a.Length < 1 || !int.TryParse(a[0], out n) || n < 1 || n > talkChoices.Count) return "coop.suggest <answer number, 1-" + talkChoices.Count + ">";
+            int n; if (a.Count < 1 || !int.TryParse(a[0], out n) || n < 1 || n > talkChoices.Count) return "coop.suggest <answer number, 1-" + talkChoices.Count + ">";
             SuggestAnswer(talkChoices[n - 1].Key);
             return "suggested " + n;
         });
-        Commands.Add(this, "coop.talk", "coop.talk <name>: your character talks to that character (nearest of that name)", a => { var t = a.Length == 0 || World.Player == null ? null : World.CharactersNear(World.Player.Position, 80).FirstOrDefault(x => x.Name != null && x.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0); return t == null ? "nobody called that" : Mine("TALK", KeyHere(t)); });
-        Commands.Add(this, "coop.lootnear", "coop.lootnear [free|<id start>]: open the nearest container here (as a click on it); free: one nobody owns; or that one", a => { var me = World.Player; var b = me == null ? null : World.Containers.Where(x => a.Length == 0 || (a[0] == "free" ? !x.IsOwned : x.EntityId.StartsWith(a[0]))).OrderBy(x => Math.Abs(x.Position.X - me.Position.X) + Math.Abs(x.Position.Y - me.Position.Y)).FirstOrDefault(); if (b == null) return "none"; host.Send("USE", b.EntityId, (int)Math.Round(b.Position.X), (int)Math.Round(b.Position.Y)); return "opening " + b.Name; });
-        Commands.Add(this, "coop.box", "coop.box <id start>: your character opens that container", a => { var b = a.Length == 0 ? null : World.Containers.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return b == null ? "no such container" : Mine("USE", b.EntityId); });
+        Commands.Add(this, "coop.talk", "coop.talk <name>: your character talks to that character (nearest of that name)", a => { var t = a.Count == 0 || World.Player == null ? null : World.CharactersNear(World.Player.Position, 80).FirstOrDefault(x => x.Name != null && x.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0); return t == null ? "nobody called that" : Mine("TALK", KeyHere(t)); });
+        Commands.Add(this, "coop.lootnear", "coop.lootnear [free|<id start>]: open the nearest container here (as a click on it); free: one nobody owns; or that one", a => { var me = World.Player; var b = me == null ? null : World.Containers.Where(x => a.Count == 0 || (a[0] == "free" ? !x.IsOwned : x.EntityId.StartsWith(a[0]))).OrderBy(x => Math.Abs(x.Position.X - me.Position.X) + Math.Abs(x.Position.Y - me.Position.Y)).FirstOrDefault(); if (b == null) return "none"; host.Send("USE", b.EntityId, (int)Math.Round(b.Position.X), (int)Math.Round(b.Position.Y)); return "opening " + b.Name; });
+        Commands.Add(this, "coop.box", "coop.box <id start>: your character opens that container", a => { var b = a.Count == 0 ? null : World.Containers.FirstOrDefault(x => x.EntityId.StartsWith(a[0])); return b == null ? "no such container" : Mine("USE", b.EntityId); });
         Commands.Add(this, "coop.threats", "coop.threats: for each joined character, the enemies in the fight and who has noticed whom", a =>
         {
             var lines = seats.Values.Concat(orphans).Where(x => x.Character != null).Select(x => x.Character.Name + " at " + (int)x.Character.Position.X + "," + (int)x.Character.Position.Y + (x.Character.IsInCombat ? " (in the fight)" : "") + ": " + string.Join("; ", World.CharactersNear(x.Character.Position, 60).Where(e => e != x.Character && !e.IsDead && !e.Passive && e.AttitudeTo(x.Character) == Attitude.Hostile).Select(e => e.Name + " " + (int)Vector2.Distance(new Vector2(e.Position.X, e.Position.Y), new Vector2(x.Character.Position.X, x.Character.Position.Y)) + " tiles" + ", its sight " + e.SightRange + (Sees(e, x.Character) ? ", sees it" : "") + (Sees(x.Character, e) ? ", seen by it" : "") + (e.HasNoticed(x.Character) ? " (AI knows of it)" : "")).ToArray())).ToArray();
             var t = string.Join(" | ", lines); Log.Info("threats: " + t); return t;
         });
-        Commands.Add(this, "coop.trade", "coop.trade <name>: trade with that merchant (testing)", a => { var t = a.Length == 0 || World.Player == null ? null : World.CharactersNear(World.Player.Position, 200).FirstOrDefault(x => x.Name != null && x.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0 && x.Merchant != null); return t == null ? "no merchant called that" : Mine("TRADEWITH", KeyHere(t)); });
-        Commands.Add(this, "coop.exit", "coop.exit x y: your character takes the exit on that tile", a => a.Length < 2 ? "coop.exit x y" : Mine("EXIT", a[0], a[1]));
+        Commands.Add(this, "coop.trade", "coop.trade <name>: trade with that merchant (testing)", a => { var t = a.Count == 0 || World.Player == null ? null : World.CharactersNear(World.Player.Position, 200).FirstOrDefault(x => x.Name != null && x.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0 && x.Merchant != null); return t == null ? "no merchant called that" : Mine("TRADEWITH", KeyHere(t)); });
+        Commands.Add(this, "coop.exit", "coop.exit x y: your character takes the exit on that tile", a => a.Count < 2 ? "coop.exit x y" : Mine("EXIT", a[0], a[1]));
         Commands.Add(this, "coop.status", "coop.status: your character's state", a => Mine("STATUS"));
         Commands.Add(this, "coop.spawn", "coop.spawn [blueprint]: a local test partner next to you (no network)", a =>
         {
-            var c = SpawnFor(new Record { Name = "Partner", Blueprint = a.Length > 0 ? a[0] : DefaultBlueprint }, false);
+            var c = SpawnFor(new Record { Name = "Partner", Blueprint = a.Count > 0 ? a[0] : DefaultBlueprint }, false);
             if (c == null) return "couldn't spawn";
             partner = c; CharacterControl.Take(this, c);
             return "partner at " + (int)c.Position.X + "," + (int)c.Position.Y;

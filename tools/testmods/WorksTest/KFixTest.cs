@@ -241,7 +241,7 @@ public sealed partial class WorksTest
         // SoundHandle.Stop after the sound finished.
         Commands.Add(this, "wt.kfsound", "wt.kfsound [id]: a short sound; Stop() once it finished (KFixTest.cs)", a =>
         {
-            var id = a.Length > 0 ? a[0] : "ExplosiveTick";
+            var id = a.Count > 0 ? a[0] : "ExplosiveTick";
             kfSound = Sound.Start(this, id, 0.5f);
             kfSoundWatch = kfSound != null;
             var r = "sound " + id + (kfSound == null ? ": no handle" : " started: " + kfSound.State);

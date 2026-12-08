@@ -89,15 +89,15 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.throw", "wt.throw <name> <x> <y>: that character throws its first throwable at a tile", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); var g = c.Inventory.Items.FirstOrDefault(i => i.Code.Contains("frag")); if (g != null) Log.Info("to belt: " + c.Equipment.ToQuickSlot(g)); g = c.Equipment.QuickSlots.FirstOrDefault(i => i != null && i.Code.Contains("frag")) ?? g; var ok = g != null && c.UseAbility(g.AbilityId, g.Id, new Microsoft.Xna.Framework.Point(int.Parse(a[1]), int.Parse(a[2]))); Log.Info("throw " + (g == null ? "none" : g.ToString()) + ": " + ok); return "throw " + ok; });
         Commands.Add(this, "wt.anger", "wt.anger <name>: that character turns hostile", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; c.SetAttitudeToPlayer(Attitude.Hostile); return "hostile " + c.IsHostile; });
         Commands.Add(this, "wt.hostiles", "wt.hostiles: log who is hostile here", a => { Log.Info("hostiles: " + string.Join(", ", World.Characters.Where(x => x.IsHostile).Select(x => x.Name).ToArray())); return "ok"; });
-        Commands.Add(this, "wt.xpto", "wt.xpto <name> <xp>: that character gains XP; logs XP and level", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Length > 1) c.GiveXp(int.Parse(a[1]), "test"); Log.Info("xp " + c.Name + ": " + c.Xp + ", level " + c.Level); return "ok"; });
-        Commands.Add(this, "wt.fx", "wt.fx <name> [code]: apply a status (none: list them)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Length > 1) StatusEffects.Apply(c, a[1], 3); Log.Info("fx " + c.Name + ": " + string.Join(",", c.StatusEffects.Select(e => e.Code).ToArray())); return "ok"; });
+        Commands.Add(this, "wt.xpto", "wt.xpto <name> <xp>: that character gains XP; logs XP and level", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Count > 1) c.GiveXp(int.Parse(a[1]), "test"); Log.Info("xp " + c.Name + ": " + c.Xp + ", level " + c.Level); return "ok"; });
+        Commands.Add(this, "wt.fx", "wt.fx <name> [code]: apply a status (none: list them)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Count > 1) StatusEffects.Apply(c, a[1], 3); Log.Info("fx " + c.Name + ": " + string.Join(",", c.StatusEffects.Select(e => e.Code).ToArray())); return "ok"; });
         Hud.WhenReady(this, root => { var b = Ui.Button("Test gift", () => { var ok = World.Player.Inventory.Add("currency\\StygianCoin", 7); Log.Info("unaware button: " + World.Player.Name + " clicked Test gift: coins " + ok); }); Hud.AddPart(this, "test_gift", "Test gift", b, HudAnchor.TopRight, 70, 62); });
         Commands.Add(this, "wt.belt", "wt.belt: the player's first bag item onto the belt", a => { var p = World.Player; var i = p.Inventory.Items.FirstOrDefault(); var ok = i != null && p.Equipment.ToQuickSlot(i); Log.Info("belt " + (i == null ? "nothing" : i.ToString()) + ": " + ok); return "belt " + ok; });
         Commands.Add(this, "wt.release", "wt.release <name>: release a controlled character (its AI back)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; CharacterControl.Release(c); Log.Info("released " + c.Name); return "ok"; });
         Commands.Add(this, "wt.att", "wt.att <a> <b>: a's attitude to b", a => { var x = World.Characters.FirstOrDefault(c => c.Name == a[0]); var y = World.Characters.FirstOrDefault(c => c.Name == a[1]); Log.Info("att " + a[0] + " -> " + a[1] + ": " + (x == null || y == null ? "?" : x.AttitudeTo(y) + " (factions " + x.Faction + " / " + y.Faction + ", passive " + x.Passive + "/" + y.Passive + ")")); return "ok"; });
         Commands.Add(this, "wt.shoot", "wt.shoot <name>: the player attacks the nearest living character whose name contains <name> (Character.Attack)", a =>
         {
-            var p = World.Player; if (p == null || a.Length == 0) return "usage: wt.shoot <name>";
+            var p = World.Player; if (p == null || a.Count == 0) return "usage: wt.shoot <name>";
             var t = World.Characters.Where(c => !c.IsDead && c != p && c.Name != null && c.Name.IndexOf(a[0], StringComparison.OrdinalIgnoreCase) >= 0)
                 .OrderBy(c => Math.Abs(c.Position.X - p.Position.X) + Math.Abs(c.Position.Y - p.Position.Y)).FirstOrDefault();
             return t == null ? "nobody" : "attack " + t.Name + ": " + p.Attack(t);
@@ -143,7 +143,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.charmof", "wt.charmof <name> [put <item>]: a character's charm slot (a mod slot on someone else)", a =>
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "nobody called " + a[0];
-            if (a.Length > 2 && a[1] == "put")
+            if (a.Count > 2 && a[1] == "put")
             {
                 var item = c.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(a[2], StringComparison.OrdinalIgnoreCase) >= 0);
                 Log.Info("charmof put " + (item == null ? "?" : item.Name) + ": " + (item != null && charm.Put(c, item)));
@@ -155,13 +155,13 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.charm", "wt.charm [put <name>|take|coin]: the player's charm slot (a mod slot)", a =>
         {
             var p = World.Player; if (p == null) return "no player";
-            if (a.Length > 1 && a[0] == "put")
+            if (a.Count > 1 && a[0] == "put")
             {
                 var item = p.Inventory.Items.FirstOrDefault(i => i.Name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0 || i.Code.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0);
                 Log.Info("charm put " + (item == null ? "?" : item.Name) + ": " + (item != null && charm.Put(p, item)));
             }
-            else if (a.Length > 0 && a[0] == "take") Log.Info("charm take: " + charm.Take(p));
-            else if (a.Length > 0 && a[0] == "coin") { var coin = p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency); Log.Info("charm put coin: " + (coin != null && charm.Put(p, coin))); }
+            else if (a.Count > 0 && a[0] == "take") Log.Info("charm take: " + charm.Take(p));
+            else if (a.Count > 0 && a[0] == "coin") { var coin = p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency); Log.Info("charm put coin: " + (coin != null && charm.Put(p, coin))); }
             var now = charm.Get(p);
             Log.Info("charm type: " + charm.Mod + "/" + charm.Id + " \"" + charm.Name + "\", fits a coin " + charm.Fits(p.Inventory.Items.FirstOrDefault(i => i.Kind == ItemKind.Currency))
                 + ", slot types " + EquipmentSlots.All.Count + ", managed mods folder " + ModLoader.Managed + ", off in a manager " + ModLoader.Mods.Count(m => m.ManagedOff) + ", updates known " + Updates.Available.Count);
@@ -198,8 +198,8 @@ public sealed partial class WorksTest : WorksMod
             const string path = "components\\scraps\\fabricscraps";
             var p = World.Player; var code = Items.Code(path);
             if (p == null || code == null) return "no player or item";
-            if (a.Length > 0 && a[0] == "add") { var stack = p.Inventory.Items.FirstOrDefault(i => i.Code == code); if (stack != null) p.Inventory.Take(code, p.Inventory.Count(code), false); return "added " + p.Inventory.Add(path, 10, false); }
-            if (a.Length > 0 && a[0] == "part") return "took " + p.Inventory.Take(code, 4, false);
+            if (a.Count > 0 && a[0] == "add") { var stack = p.Inventory.Items.FirstOrDefault(i => i.Code == code); if (stack != null) p.Inventory.Take(code, p.Inventory.Count(code), false); return "added " + p.Inventory.Add(path, 10, false); }
+            if (a.Count > 0 && a[0] == "part") return "took " + p.Inventory.Take(code, 4, false);
             return "took " + p.Inventory.Take(code, p.Inventory.Count(code), false);
         });
         // The game's screens (menus.sh): each logs that it was built, with its root's width.
@@ -211,7 +211,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.unclone", "wt.unclone: the clone taken out of the world", a => { var ok = clone != null && World.Despawn(clone); Log.Info("unclone " + ok); return "ok"; });
         Commands.Add(this, "wt.sd", "wt.sd [set]: save data and the version that wrote it; Works' own keys refused by Set and left out of Keys", a =>
         {
-            if (a.Length > 0) SaveData.Set("probe", "v" + Info.VersionText);
+            if (a.Count > 0) SaveData.Set("probe", "v" + Info.VersionText);
             Log.Info("savedata probe=" + SaveData.Get<string>("probe") + " writtenBy=" + (SaveData.WrittenBy == null ? "null" : SaveData.WrittenBy.ToString()));
             bool refused = true; foreach (var k in new[] { "works_probe", "NewGame.probe" }) { try { SaveData.Set(k, 1); refused = false; } catch (ArgumentException) { } }
             Log.Info("savedata reserved: Set refused " + refused + ", Keys without Works' " + !SaveData.Keys.Any(SaveData.IsWorksKey) + ", IsWorksKey(newgame.x) " + SaveData.IsWorksKey("newgame.x") + ", IsWorksKey(probe) " + SaveData.IsWorksKey("probe"));
@@ -343,7 +343,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.house", "wt.house: travel to the Core City player house", args => "travel: " + World.Travel("cc_ph", "FromOutside"));
         Commands.Add(this, "wt.leave", "wt.leave: travel out of the house to the residential district", args => "travel: " + World.Travel("cc-res", "FromPlayerHouse"));
-        Commands.Add(this, "wt.house.set", "wt.house.set <element> <value>: set a house element (applies on the next load of the house)", args => "set: " + PlayerHouse.SetElement(args[0], args.Length > 1 ? args[1] : null));
+        Commands.Add(this, "wt.house.set", "wt.house.set <element> <value>: set a house element (applies on the next load of the house)", args => "set: " + PlayerHouse.SetElement(args[0], args.Count > 1 ? args[1] : null));
         Commands.Add(this, "wt.house.info", "wt.house.info: the house's state", args =>
         {
             Log.Info("house: owned " + PlayerHouse.Owned + ", main " + PlayerHouse.Renovated(HouseFloor.Main) + ", upper " + PlayerHouse.Renovated(HouseFloor.Upper) + ", security " + PlayerHouse.SecurityLevel + ", elements " + string.Join(", ", PlayerHouse.Elements.Select(kv => kv.Key + "=" + kv.Value)));
@@ -364,7 +364,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.takefrom", "wt.takefrom <id start>: the player takes the first item from that container (as its loot window would)", args =>
         {
-            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            var box = args.Count < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
             if (box == null || box.Items.Count == 0) return "nothing there";
             var item = box.Items[0];
             if (!box.TakeAs(World.Player, item)) return "not taken";
@@ -373,14 +373,14 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.putin", "wt.putin <id start>: the player puts the first item of their bag into that container (as dragging it in would)", args =>
         {
-            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            var box = args.Count < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
             var item = box == null ? null : World.Player.Inventory.Items.FirstOrDefault();
             if (item == null) return "nothing to put";
             if (!World.Player.Inventory.Remove(item) || !box.Put(item, World.Player)) return "not put";
             return "put " + item + "; items " + box.Items.Count;
         });
-        Commands.Add(this, "wt.addto", "wt.addto <id start> <item path>: a stock item into that container", args => { var box = args.Length < 2 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : box.Add(args[1]) ? "added; items " + box.Items.Count : "not added"; });
-        Commands.Add(this, "wt.boxcount", "wt.boxcount <id start>: how many items that container has here", args => { var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : "items " + box.Items.Count; });
+        Commands.Add(this, "wt.addto", "wt.addto <id start> <item path>: a stock item into that container", args => { var box = args.Count < 2 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : box.Add(args[1]) ? "added; items " + box.Items.Count : "not added"; });
+        Commands.Add(this, "wt.boxcount", "wt.boxcount <id start>: how many items that container has here", args => { var box = args.Count < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0])); return box == null ? "none" : "items " + box.Items.Count; });
         Commands.Add(this, "wt.containers", "wt.containers: the zone's containers, name and place", args =>
         {
             Log.Info("containers: " + string.Join("; ", World.Containers.Select(c => c.EntityId.Substring(0, 8) + " " + c.Name + " (" + c.Items.Count + ")" + (c.IsOwned ? " owned" : "") + " @" + c.Position.X + "," + c.Position.Y + " " + (c.Area == null ? "?" : c.Area.Name))));
@@ -453,7 +453,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.cam", "wt.cam [x y]: log the camera (and move it to x y)", args =>
         {
-            if (args.Length >= 2) Camera.Center = new Microsoft.Xna.Framework.Vector2(float.Parse(args[0]), float.Parse(args[1]));
+            if (args.Count >= 2) Camera.Center = new Microsoft.Xna.Framework.Vector2(float.Parse(args[0]), float.Parse(args[1]));
             Log.Info("camera " + Camera.Center + " zoom " + Camera.Zoom + " tile " + Camera.TileWidth + "x" + Camera.TileHeight + " view " + Camera.ViewSize + "; player " + World.Player.Position + " screen " + World.Player.ScreenBounds);
             return "cam";
         });
@@ -503,8 +503,8 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.petplace", "wt.petplace [dx dy name]: a cat placement near the player (re-applied on every load of this zone)", args =>
         {
             var p = World.Player; if (p == null) return "no player";
-            int dx = args.Length > 0 ? int.Parse(args[0]) : 3, dy = args.Length > 1 ? int.Parse(args[1]) : 0;
-            string name = args.Length > 2 ? args[2] : null;
+            int dx = args.Count > 0 ? int.Parse(args[0]) : 3, dy = args.Count > 1 ? int.Parse(args[1]) : 0;
+            string name = args.Count > 2 ? args[2] : null;
             World.Place(this, new Placement { Id = "wt_pet_" + dx + "_" + dy + "_" + name, Zone = World.ZoneId, Area = p.Area.Name, X = (int)p.Position.X + dx, Y = (int)p.Position.Y + dy, Blueprint = "creatures\\cat", Name = name });
             return "placed";
         });
@@ -587,7 +587,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.walk", "wt.walk: walk the player back", args => { var ok = World.Player.MoveTo(startX, startY); Log.Info("walk " + ok + " from " + World.Player.Position); return "walk"; });
         Commands.Add(this, "wt.track", "wt.track <name> <seconds>: that character's position, walking and frame time every frame, into the log", args =>
         {
-            trackName = args.Length > 0 ? args[0] : null; trackLeft = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5;
+            trackName = args.Count > 0 ? args[0] : null; trackLeft = args.Count > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5;
             return "tracking " + trackName;
         });
         GameEvents.Update.Add(this, e =>
@@ -610,14 +610,14 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.reloadof", "wt.reloadof <name>: that character reloads the weapon in hand from its bag (Character.Reload)", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             return c == null ? "none" : "reload " + c.Name + ": " + c.Reload();
         });
         // A change inside an item (as a shot fired or wear would be): a value kept on the character's primary weapon, else
         // its bag's first item.
         Commands.Add(this, "wt.itemmark", "wt.itemmark <name> <value>: a value kept on that character's primary weapon (else its first bag item)", args =>
         {
-            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             var item = c == null ? null : c.Equipment[EquipSlot.PrimaryWeapon] ?? c.Inventory.Items.FirstOrDefault();
             if (item == null) return "none";
             item.SetValue(this, "wt_mark", args[1]);
@@ -625,20 +625,20 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.itemmarkof", "wt.itemmarkof [name]: the value wt.itemmark kept (any item of the character's)", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             if (c == null) return "none";
             var item = c.Inventory.Items.Concat(c.Equipment.All.Values).FirstOrDefault(i => i.GetValue(this, "wt_mark") != null);
             return "mark " + (item == null ? "(none)" : item.Name + " " + item.GetValue(this, "wt_mark"));
         });
         Commands.Add(this, "wt.ap", "wt.ap <name>: that fighter's AP (as the combat panel shows it)", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             return c == null ? "none" : "ap " + c.Name + " " + Combat.ActionPoints(c);
         });
         // As Co-op's ABILITY does for a joiner's item used on an object: the item's ability, the object by its id.
         Commands.Add(this, "wt.useon", "wt.useon <name> <item code> <entity id start>: that character uses the item's ability on that object (a door...)", args =>
         {
-            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             var item = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code == args[1]);
             if (item == null) return "no such item";
             var id = World.Doors.Select(d => d.EntityId).Concat(World.Containers.Select(b => b.EntityId)).FirstOrDefault(x => x.StartsWith(args[2]));
@@ -648,7 +648,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.skillof", "wt.skillof <name> <skill> <n>: that character's base points in a game skill", args =>
         {
-            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             if (c == null) return "none";
             c.SetBaseSkill(args[1], int.Parse(args[2]));
             return "skill " + c.Name + " " + args[1] + " " + c.Skill(args[1]);
@@ -656,13 +656,13 @@ public sealed partial class WorksTest : WorksMod
         ItemMoves.Moving.Add(this, m => Log.Info("moving " + m.Item.Name + ": " + m.From + " -> " + m.To));
         Commands.Add(this, "wt.places", "wt.places [name]: the places in that character's inventory window (ItemMoves.Places)", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             if (c == null) return "none";
             return "places " + c.Name + ": " + string.Join("; ", ItemMoves.Places(c).Select(kv => kv.Key + (kv.Value == null ? "" : " = " + kv.Value.Name)).ToArray());
         });
         Commands.Add(this, "wt.moveplace", "wt.moveplace <name> <n>: the item in gear or quick slot n to the bag, by the key ItemMoves.Places gives (\"slot:<n> <name>\")", args =>
         {
-            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             if (c == null) return "none";
             var place = ItemMoves.Places(c).FirstOrDefault(p => p.Key.StartsWith("slot:" + args[1] + " "));
             if (place.Key == null) return "no slot " + args[1];
@@ -671,14 +671,14 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.moveas", "wt.moveas <name> <from> <to>: that character moves an item as the player's drag would (ItemMoves.MoveAs)", args =>
         {
-            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             if (c == null) return "none";
             var why = ItemMoves.MoveAs(c, args[1], args[2]);
             return "moveas " + c.Name + " " + args[1] + " -> " + args[2] + ": " + (why ?? "done");
         });
         Commands.Add(this, "wt.statsof", "wt.statsof [name]: level, XP, unspent points, skills with points, feats", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             if (c == null) return "none";
             return "stats " + c.Name + ": level " + c.Level + ", xp " + c.Xp + ", left " + c.AbilityPoints + "/" + c.SkillPoints + "/" + c.FeatPoints
                 + "; skills " + string.Join(",", c.SkillNames.Where(n => c.BaseSkill(n) > 0).Select(n => n + " " + c.BaseSkill(n)).ToArray())
@@ -714,48 +714,48 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.objremove", "wt.objremove <id start>: take an object off the map (as destroyed)", args =>
         {
-            var id = World.ObjectIds.FirstOrDefault(x => args.Length > 0 && x.StartsWith(args[0]));
+            var id = World.ObjectIds.FirstOrDefault(x => args.Count > 0 && x.StartsWith(args[0]));
             var o = id == null ? null : World.ObjectById(id);
             return o == null ? "none" : "removed " + o.Name + ": " + o.Remove();
         });
         Commands.Add(this, "wt.switch", "wt.switch <id start>: flip that object's switch (WorldObject.SetSwitch: the game's own toggle)", args =>
         {
-            var o = World.Objects.FirstOrDefault(x => args.Length > 0 && x.EntityId.StartsWith(args[0]) && x.HasSwitch);
+            var o = World.Objects.FirstOrDefault(x => args.Count > 0 && x.EntityId.StartsWith(args[0]) && x.HasSwitch);
             return o == null ? "none" : "switch " + o.Name + ": " + o.SetSwitch(!o.SwitchOn) + ", now " + (o.SwitchOn ? "on" : "off");
         });
         Commands.Add(this, "wt.objcount", "wt.objcount: how many non-character objects the zone has", args => "objects " + World.ObjectIds.Count);
         // As Co-op's CRAFT on the host: wt.craftas <name> <blueprint id> <slot=item code>... (Crafting.CraftAs).
         Commands.Add(this, "wt.craftas", "wt.craftas <name> <blueprint id> <slot=item code>...: that character crafts as the crafting window would (Crafting.CraftAs)", args =>
         {
-            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             if (c == null) return "none";
             var comps = new System.Collections.Generic.Dictionary<string, string>();
             foreach (var a in args.Skip(2)) { var i = a.IndexOf('='); if (i <= 0) continue; var item = c.Inventory.Items.FirstOrDefault(x => x.Code == a.Substring(i + 1)); if (item != null) comps[a.Substring(0, i).Replace('_', ' ')] = ItemMoves.KeyOf(item); }
             var why = Crafting.CraftAs(c, args[1], comps);
             return "craftas " + c.Name + " " + args[1] + ": " + (why ?? "crafted");
         });
-        Commands.Add(this, "wt.recipes", "wt.recipes [text]: the game's recipe ids and names (containing text)", args => string.Join("; ", Crafting.All.Where(b => args.Length == 0 || b.Name.Contains(args[0]) || b.Id.Contains(args[0])).Take(20).Select(b => b.Id + "=" + b.Name).ToArray()));
+        Commands.Add(this, "wt.recipes", "wt.recipes [text]: the game's recipe ids and names (containing text)", args => string.Join("; ", Crafting.All.Where(b => args.Count == 0 || b.Name.Contains(args[0]) || b.Id.Contains(args[0])).Take(20).Select(b => b.Id + "=" + b.Name).ToArray()));
         Commands.Add(this, "wt.use", "wt.use <name> <id start>: that character uses the object (Character.UseObject: walks there and uses it)", args =>
         {
-            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
-            var id = args.Length > 1 ? World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[1])) : null;
+            var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var id = args.Count > 1 ? World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[1])) : null;
             return c == null || id == null ? "none" : "use " + c.Name + " " + id.Substring(0, 8) + ": " + c.UseObject(id);
         });
         Commands.Add(this, "wt.settrap", "wt.settrap <name> <x> <y>: that character sets its first trap or mine on a tile (UseAbility)", args =>
         {
-            var c = args.Length > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             var t = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code.ToLowerInvariant().Contains("trap") || i.Code.ToLowerInvariant().Contains("mine"));
             if (t == null) return "no trap";
             return "settrap " + c.Name + " " + t.Code + " (" + t.AbilityId + "): " + c.UseAbility(t.AbilityId, t.Id, new Microsoft.Xna.Framework.Point(int.Parse(args[1]), int.Parse(args[2])));
         });
         Commands.Add(this, "wt.objnear", "wt.objnear <x> <y> [r]: objects within r tiles (default 1) with ids", args =>
         {
-            float x = float.Parse(args[0]), y = float.Parse(args[1]), r = args.Length > 2 ? float.Parse(args[2]) : 1f;
+            float x = float.Parse(args[0]), y = float.Parse(args[1]), r = args.Count > 2 ? float.Parse(args[2]) : 1f;
             return string.Join("; ", World.ObjectIds.Select(World.ObjectById).Where(o => o != null && Math.Abs(o.Position.X - x) <= r && Math.Abs(o.Position.Y - y) <= r).Select(o => o.Name + " " + o.EntityId.Substring(0, 8) + " @" + o.Position.X + "," + o.Position.Y).ToArray());
         });
         Commands.Add(this, "wt.toquick", "wt.toquick <name> <item code>: that item onto the character's quick bar", args =>
         {
-            var c = args.Length > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
+            var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
             var i = c == null ? null : c.Inventory.Items.FirstOrDefault(x => x.Code == args[1]);
             return i == null ? "none" : "toquick " + i.Code + ": " + c.Equipment.ToQuickSlot(i);
         });
@@ -765,14 +765,14 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("modoff " + args[0] + ": " + (r ?? "ok") + ", loaded " + ModLoader.IsLoaded(args[0]));
             return "modoff: " + (r ?? "ok");
         });
-        Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Length < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
+        Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Count < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
         GameEvents.ExpansionsChanged.Add(this, e => Log.Info("expansions changed: in use " + string.Join("+", Expansions.Active.ToArray()) + ", Heavy Duty " + Expansions.HeavyDuty));
         Log.Info("expansions at load: Expedition " + Expansions.Expedition + ", Heavy Duty " + Expansions.HeavyDuty + ", installed " + string.Join("+", Expansions.Installed.ToArray()));
         Commands.Add(this, "wt.expoff", "wt.expoff [ids]: switch these expansions off (main menu only; none: all on)", a => "switched: " + Expansions.SwitchOff(a));
         Commands.Add(this, "wt.say", "wt.say <text>: a line in the game's log (Notify.Log)", args => { Notify.Log(string.Join(" ", args), new Microsoft.Xna.Framework.Color(0, 255, 0)); return "said"; });
         Commands.Add(this, "wt.rounds", "wt.rounds [name]: rounds loaded in that character's (or the player's) equipped guns", args =>
         {
-            var c = args.Length > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
+            var c = args.Count > 0 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : World.Player;
             if (c == null) return "none";
             return "rounds " + c.Name + ": " + string.Join(", ", c.Equipment.All.Where(kv => kv.Value.LoadedRounds >= 0).Select(kv => kv.Key + " " + kv.Value.LoadedRounds).ToArray());
         });
@@ -788,7 +788,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.clonefrom", "wt.clonefrom <path>", args => Clone(args[0]));
         Commands.Add(this, "wt.becomeclone", "wt.becomeclone: the clone becomes the player", args => { var ok = Session.MakePlayer(clone); Log.Info("make player: " + ok + "; player is " + World.Player.Name + " hp " + World.Player.Health); return "ok"; });
-        Commands.Add(this, "wt.together", "wt.together zone|talk|use [key]: the party must be together for that", args => { var need = args[0] == "zone" ? PartyNeed.EnterZone : args[0] == "talk" ? PartyNeed.Talk : PartyNeed.Use; Party.NeedTogether(this, need, args.Length > 1 ? args[1] : null); Log.Info("together: " + need + " " + (args.Length > 1 ? args[1] : "*") + "; party " + string.Join(", ", Party.Members.Select(c => c.Name).ToArray())); return "ok"; });
+        Commands.Add(this, "wt.together", "wt.together zone|talk|use [key]: the party must be together for that", args => { var need = args[0] == "zone" ? PartyNeed.EnterZone : args[0] == "talk" ? PartyNeed.Talk : PartyNeed.Use; Party.NeedTogether(this, need, args.Count > 1 ? args[1] : null); Log.Info("together: " + need + " " + (args.Count > 1 ? args[1] : "*") + "; party " + string.Join(", ", Party.Members.Select(c => c.Name).ToArray())); return "ok"; });
         Commands.Add(this, "wt.apart", "wt.apart: drop the together rules", args => { foreach (var n in new[] { PartyNeed.EnterZone, PartyNeed.Talk, PartyNeed.Use }) Party.DontNeedTogether(this, n, null); return "ok"; });
         Commands.Add(this, "wt.exit", "wt.exit x y: the player walks to that exit and takes it", args => { var ok = World.Player.TakeExitAt(int.Parse(args[0]), int.Parse(args[1])); Log.Info("take exit: " + ok); return "exit " + ok; });
         Commands.Add(this, "wt.exitoff", "wt.exitoff x y: that exit is switched off (wt.exiton x y)", args => { Exits.Disable(this, World.ZoneId, int.Parse(args[0]), int.Parse(args[1])); return "off"; });
@@ -843,7 +843,7 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("synergy: Throwing " + before + " -> " + p.Skill("Throwing") + " (Melee base " + p.BaseSkill("Melee") + ")");
             return "syn";
         });
-        Commands.Add(this, "wt.surv", "wt.surv [n]: show / set Survival", args => { if (args.Length > 0) survival.Base = int.Parse(args[0]); Log.Info("survival now " + survival.Base + " [" + survival.Value + "]"); return "surv"; });
+        Commands.Add(this, "wt.surv", "wt.surv [n]: show / set Survival", args => { if (args.Count > 0) survival.Base = int.Parse(args[0]); Log.Info("survival now " + survival.Base + " [" + survival.Value + "]"); return "surv"; });
         Commands.Add(this, "wt.setskill", "wt.setskill <name> <n>: a mod skill's points", args => { var sk = CustomStats.Skills.FirstOrDefault(x => x.Name == args[0]); if (sk == null) return "none"; sk.Base = int.Parse(args[1]); Log.Info(sk.Name + " " + sk.Base + " [" + sk.Value + "], Mechanics " + World.Player.Skill("Mechanics")); return "set"; });
         Commands.Add(this, "wt.weapon", "wt.weapon", args => { Log.Info("weapon set: " + (World.Player.UsingSecondaryWeapon ? "secondary" : "primary")); return "w"; });
         Commands.Add(this, "wt.mech", "wt.mech", args => { Log.Info("mechanics " + World.Player.Skill("Mechanics")); return "mech"; });
@@ -858,7 +858,7 @@ public sealed partial class WorksTest : WorksMod
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == args[0]);
             if (c == null || !c.Inventory.Add(args[1], 1)) return "none";
-            var code = args.Length > 2 ? args[2] : null;     // the item code, if known (else the last item in the bag)
+            var code = args.Count > 2 ? args[2] : null;     // the item code, if known (else the last item in the bag)
             var it = (code == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code == code)) ?? c.Inventory.Items.LastOrDefault();
             var ok = it != null && c.Equipment.Equip(it);
             Log.Info("wear " + c.Name + " " + args[1] + ": " + ok);
@@ -880,7 +880,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.unwear", "wt.unwear <name> <slot>: that character takes off what's in the slot (Armor, Helmet...)", args =>
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == args[0]); EquipSlot slot;
-            if (c == null || args.Length < 2 || !Enum.TryParse(args[1], out slot)) return "wt.unwear <name> <slot>";
+            if (c == null || args.Count < 2 || !Enum.TryParse(args[1], out slot)) return "wt.unwear <name> <slot>";
             var it = c.Equipment.Unequip(slot);
             Log.Info("unwear " + c.Name + " " + slot + ": " + (it == null ? "nothing" : it.Code));
             return it == null ? "nothing" : "off: " + it.Code;
@@ -965,15 +965,15 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.unblock", "wt.unblock: stop refusing", args => { block = false; return "not blocking"; });
         Commands.Add(this, "wt.openbox", "wt.openbox <id start>: the player opens that container (Container.Open)", args =>
         {
-            var box = args.Length < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
+            var box = args.Count < 1 ? null : World.Containers.FirstOrDefault(c => c.EntityId.StartsWith(args[0]));
             return box == null ? "no such container" : "openbox: " + box.Open();
         });
         Commands.Add(this, "wt.despawnplaced", "wt.despawnplaced <placement id>: World.Despawn on that placement's character", args =>
         {
-            var c = args.Length < 1 ? null : World.Placed(args[0]);
+            var c = args.Count < 1 ? null : World.Placed(args[0]);
             return c == null ? "not there" : "despawn: " + World.Despawn(c);
         });
-        Commands.Add(this, "wt.placed", "wt.placed <placement id>: whether that placement's character is in the world", args => "placed " + (args.Length > 0 ? args[0] : "?") + ": " + (args.Length > 0 && World.Placed(args[0]) != null));
+        Commands.Add(this, "wt.placed", "wt.placed <placement id>: whether that placement's character is in the world", args => "placed " + (args.Count > 0 ? args[0] : "?") + ": " + (args.Count > 0 && World.Placed(args[0]) != null));
         Commands.Add(this, "wt.uiclose", "wt.uiclose: the widgets window, then closed", args =>
         {
             var win = Ui.Window(this, "widgets2", "Widgets", 520, 300);
@@ -998,7 +998,7 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.drag", "wt.drag [where]: (tests) a window at 200,150 made draggable by its title bar (Ui.Draggable); where: its place now", args =>
         {
-            if (args.Length > 0) return dragWindow == null ? "no window" : "drag window at " + dragWindow.X + "," + dragWindow.Y;
+            if (args.Count > 0) return dragWindow == null ? "no window" : "drag window at " + dragWindow.X + "," + dragWindow.Y;
             dragWindow = Ui.Window(this, "dragtest", "Drag me", 300, 160);
             Ui.Move(dragWindow, 200, 150);
             var d = Ui.Draggable(dragWindow);
