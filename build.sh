@@ -46,7 +46,7 @@ cat > "$HERE/build/gen/BuildVersion.cs" <<CS
 [assembly: System.Reflection.AssemblyVersion("$WORKS_NUMBERS.0")]
 [assembly: System.Reflection.AssemblyFileVersion("$WORKS_NUMBERS.0")]
 [assembly: System.Reflection.AssemblyInformationalVersion("$WORKS_VERSION")]
-public static partial class FixVersion
+static partial class FixVersion
 {
     // This build's version: "0.0.2" (a release) or "0.0.2-dev.14+g638ab07" (a dev build).
     public const string Value = "$WORKS_VERSION";

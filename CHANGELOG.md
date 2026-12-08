@@ -96,6 +96,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   VaultVox's Ctrl+hover works unchanged.
 - `Items.CodeOf(mod, id)` and `Items.PathOf(mod, id)`: the code and path `Items.Add` gives a mod's item, without the
   game's data (in `Load`, before or after `Items.Add`), so no mod builds `"works." + id` by hand.
+- `WorksApi.Version` (this Works' version, e.g. `0.0.2` or `0.0.2-dev.14+g638ab07`) and `WorksApi.IsDevBuild`.
+  `FixVersion` (left from UnderRailFixes, in the global namespace) is internal now; `FixStartup` stays public and
+  global because the patched game calls it by that name, and is documented as not part of the API.
 
 ### Changed
 

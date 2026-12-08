@@ -3657,11 +3657,13 @@ The game's windows: which are open, opening and closing them.
 
 ## WorksApi  _(class, WorksMod.cs)_
 
-The game's version: the one running and the one this Works was made for. (Works' own version is one number for everything, the download and the API alike: a mod's mod.json "works" names the lowest it needs. docs/Versioning.md.)
+Works' own version, and the game's: the one running and the one this Works was made for. (Works' version is one number for everything, the download and the API alike: a mod's mod.json "works" names the lowest it needs. docs/Versioning.md.)
 
 - `static string GameVersion { get; }` — The game running (e.g. "1.3.1.2"; "?" when it can't be read). After a game update it differs from MadeForGameVersion until Works is updated; most of Works usually still fits, and Unavailable says what doesn't.
+- `static bool IsDevBuild { get; }` — True for a dev build (made between releases; Version has "-dev").
 - `static string MadeForGameVersion { get; }` — The game version this Works was made for (e.g. "1.3.1.2").
 - `static IReadOnlyList<string> Unavailable { get; }` — Parts of Works that couldn't be set up in this game version (e.g. "party and exits"): their events never fire and their calls do nothing. Empty normally. A mod that needs one can say so instead of misbehaving.
+- `static string Version { get; }` — This Works' version: "0.0.2" for a release, "0.0.2-dev.14+g638ab07" for a dev build (major.minor.patch, then what semantic versioning allows). To require a version, use mod.json's "works" rather than comparing this.
 
 ## WorksLog  _(class, WorksLog.cs)_
 

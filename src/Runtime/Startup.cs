@@ -1,5 +1,7 @@
 // Called first thing in the game's Main, before the window exists.
-// Run(string) is the one hook every version of the patch calls, so its signature must never change.
+// Run(string) is the one hook every version of the patch calls, so its signature must never change; that is also why
+// FixStartup is public and stays in the global namespace (a patched game built by an earlier Works calls it by this
+// name). Not part of Works' API: mods never call it.
 using System;
 using System.Runtime.InteropServices;
 using UnderRailWorks;

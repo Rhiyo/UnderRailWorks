@@ -66,10 +66,16 @@ public sealed class ModLog
     public bool IsDebug { get { return WorksLog.IsWritten(LogLevel.Debug); } }
 }
 
-// The game's version: the one running and the one this Works was made for. (Works' own version is one number for
-// everything, the download and the API alike: a mod's mod.json "works" names the lowest it needs. docs/Versioning.md.)
+// Works' own version, and the game's: the one running and the one this Works was made for. (Works' version is one
+// number for everything, the download and the API alike: a mod's mod.json "works" names the lowest it needs.
+// docs/Versioning.md.)
 public static class WorksApi
 {
+    // This Works' version: "0.0.2" for a release, "0.0.2-dev.14+g638ab07" for a dev build (major.minor.patch, then
+    // what semantic versioning allows). To require a version, use mod.json's "works" rather than comparing this.
+    public static string Version { get { return FixVersion.Value; } }
+    // True for a dev build (made between releases; Version has "-dev").
+    public static bool IsDevBuild { get { return FixVersion.Dev; } }
     // The game running (e.g. "1.3.1.2"; "?" when it can't be read). After a game update it differs from
     // MadeForGameVersion until Works is updated; most of Works usually still fits, and Unavailable says what doesn't.
     public static string GameVersion { get { try { return dm9.d == null ? "?" : dm9.d.ToString(); } catch (Exception) { return "?"; } } }
