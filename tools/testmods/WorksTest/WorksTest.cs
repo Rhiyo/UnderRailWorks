@@ -803,8 +803,8 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.mark", "wt.mark: markers near and far", args =>
         {
             var at = World.Player.Position;
-            Markers.Add(this, "near", World.ZoneId, (int)at.X + 3, (int)at.Y + 3, "Near", Microsoft.Xna.Framework.Color.Magenta);
-            Markers.Add(this, "far", World.ZoneId, (int)at.X + 60, (int)at.Y - 40, "Far", Microsoft.Xna.Framework.Color.Lime);
+            Markers.Add(this, "near", World.ZoneId, null, (int)at.X + 3, (int)at.Y + 3, "Near", Microsoft.Xna.Framework.Color.Magenta);
+            Markers.Add(this, "far", World.ZoneId, null, (int)at.X + 60, (int)at.Y - 40, "Far", Microsoft.Xna.Framework.Color.Lime);
             Log.Info("markers here: " + string.Join(", ", Markers.Here.Select(m => m.Label + "@" + m.X + "," + m.Y)));
             return "marked";
         });

@@ -1,6 +1,6 @@
 // UnderRailWorks: map markers from mods (quest targets, notes, caches): a place in a zone with a label and a colour,
 // kept per save in the mod's save data (never in the game's files). Map mods (the Minimap) draw Markers.Here.
-//   Markers.Add(this, "cache", "LU-SouthGateStation-N", 12, 30, "Hidden cache", Color.Gold);
+//   Markers.Add(this, "cache", "LU-SouthGateStation-N", null, 12, 30, "Hidden cache", Color.Gold);
 //   Markers.Remove(this, "cache");
 using System;
 using System.Collections.Generic;
@@ -50,9 +50,10 @@ namespace UnderRailWorks
     public static class Markers
     {
         const string Key = "works_markers";
-        // Adds (or moves) the mod's marker id, kept in the mod's save data for this game. colour: null = a light blue;
-        // area: null = any area of the zone. Raises Changed.
-        public static void Add(WorksMod mod, string id, string zone, int x, int y, string label, Color? color = null, string area = null)
+        // Adds (or moves) the mod's marker id at tile (x, y) of a zone's area, kept in the mod's save data for this
+        // game. area: null = any area of the zone (the parameters in the order Triggers.Add and Zones.AddExit take
+        // them); color: null = a light blue. Raises Changed.
+        public static void Add(WorksMod mod, string id, string zone, string area, int x, int y, string label, Color? color = null)
         {
             var list = Raw(mod);
             list.RemoveAll(o => Field(o, "id") == id);

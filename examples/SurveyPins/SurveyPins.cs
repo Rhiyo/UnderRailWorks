@@ -51,7 +51,7 @@ public sealed class SurveyPins : WorksMod
         var area = player.Area.Name;
         Ui.Ask(this, T("ask"), "", note =>
         {
-            Markers.Add(this, "note:" + zone + ":" + t.X + "," + t.Y, zone, t.X, t.Y, note, NoteColour, area);
+            Markers.Add(this, "note:" + zone + ":" + t.X + "," + t.Y, zone, area, t.X, t.Y, note, NoteColour);
             Notify.OverPlayer(T("pinned"));
         });
     }
@@ -71,7 +71,7 @@ public sealed class SurveyPins : WorksMod
                 if (c.Area.KindAt(x, y) == TileKind.Nothing) continue;     // not discovered yet
                 var id = "lock:" + zone + ":" + x + "," + y;
                 keep.Add(id);
-                if (!Markers.Of(this).Any(m => m.Id == id)) Markers.Add(this, id, zone, x, y, T("locked", c.Name, l.Difficulty), LockColour, c.Area.Name);
+                if (!Markers.Of(this).Any(m => m.Id == id)) Markers.Add(this, id, zone, c.Area.Name, x, y, T("locked", c.Name, l.Difficulty), LockColour);
             }
         foreach (var m in Markers.Of(this).Where(m => m.Id.StartsWith("lock:") && m.Zone == zone && !keep.Contains(m.Id)).ToList()) Markers.Remove(this, m.Id);
     }

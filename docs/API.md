@@ -1914,7 +1914,7 @@ Map markers from mods (quest targets, notes, caches) at tiles of a zone, kept pe
 - `static readonly Hook<Action<MarkerChange>> Changed` — After a mod added, moved or removed one (MarkerChange), and after a load (the loaded game's markers; Mod and Id null).
 - `static IList<MapMarker> All { get; }` — Every loaded mod's markers in this game.
 - `static IList<MapMarker> Here { get; }` — The markers in the current zone (and the player's area, for markers that name one).
-- `static void Add(WorksMod mod, string id, string zone, int x, int y, string label, Color? color = null, string area = null)` — Adds (or moves) the mod's marker id, kept in the mod's save data for this game. colour: null = a light blue; area: null = any area of the zone. Raises Changed.
+- `static void Add(WorksMod mod, string id, string zone, string area, int x, int y, string label, Color? color = null)` — Adds (or moves) the mod's marker id at tile (x, y) of a zone's area, kept in the mod's save data for this game. area: null = any area of the zone (the parameters in the order Triggers.Add and Zones.AddExit take them); color: null = a light blue. Raises Changed.
 - `static IList<MapMarker> Of(WorksMod mod)` — The mod's own markers in this game.
 - `static void Remove(WorksMod mod, string id)` — Removes the mod's marker id (nothing if it has none by that id). Raises Changed when one went.
 

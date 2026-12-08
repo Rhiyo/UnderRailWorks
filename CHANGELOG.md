@@ -222,6 +222,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `Dialogs.Override(mod, npc, name)` takes the mod: overrides are kept per mod (the later in the load order wins, the
   other's comes back when it goes), go when the mod is switched off or reloaded, and a null npc does nothing (it
   threw).
+- `Markers.Add(mod, id, zone, area, x, y, label, color)` takes the area after the zone, as `Triggers.Add` and
+  `Zones.AddExit` do (it was last, after the colour); `null` is still any area of the zone.
 - **Mods' dialogs, songs and sounds are named after the mod**: `Dialogs.Add`, `Music.Add` and `Sound.Add` (and a
   content pack's `dialogs` and `music` `"add"`) store them as `<mod id>/<name>`, the mod id lower-cased (a song's whole
   id lower-cased, as songs are), and return that name: use it with `Dialogs.Start`, `Dialogs.Override`,

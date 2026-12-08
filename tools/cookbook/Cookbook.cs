@@ -343,7 +343,7 @@ public sealed class Cookbook : WorksMod
     #region Map markers: places on the Minimap (per save)
     void MarkersExample()
     {
-        Markers.Add(this, "cache", World.ZoneId, 20, 14, "Hidden cache", Color.Gold);
+        Markers.Add(this, "cache", World.ZoneId, null, 20, 14, "Hidden cache", Color.Gold);
         // Markers.Remove(this, "cache") when found.
     }
     #endregion

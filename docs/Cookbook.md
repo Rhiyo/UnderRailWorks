@@ -397,7 +397,7 @@ Places on the Minimap (per save).
 ```csharp
 void MarkersExample()
 {
-    Markers.Add(this, "cache", World.ZoneId, 20, 14, "Hidden cache", Color.Gold);
+    Markers.Add(this, "cache", World.ZoneId, null, 20, 14, "Hidden cache", Color.Gold);
     // Markers.Remove(this, "cache") when found.
 }
 ```
