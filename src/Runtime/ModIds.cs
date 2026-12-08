@@ -36,11 +36,14 @@ namespace UnderRailWorks.Internal
         // Ids Works uses for itself: "UnderRailWorks..." is Works' own owner name (commands, content-pack keys, update
         // checks, save sections, the load warning's filter), "Works" its settings tab, "profiles" its folder in Mods,
         // "tokens" a line of the patchers' report (patchers.txt). (Mods' Harmony ids are "mod.<id>": no mod id can name
-        // one of Works' own Harmony owners, "UnderRailWorks.*".)
+        // one of Works' own Harmony owners, "UnderRailWorks.*".) Kept free as well, before any mod takes them: names
+        // that mean something else in mod.json, packs, section keys and messages ("game" is the packs' "game:"
+        // marker; the game, its stores, the libraries Works carries, and words a list of mods could mean).
+        static readonly string[] ReservedIds = { "Works", "profiles", "tokens", "game", "underrail", "bepinex", "harmony", "steam", "gog", "galaxy", "fna", "player", "all", "none" };
         internal static bool Reserved(string id)
         {
             if (string.IsNullOrEmpty(id)) return false;
-            return id.StartsWith("UnderRailWorks", StringComparison.OrdinalIgnoreCase) || new[] { "Works", "profiles", "tokens" }.Any(r => r.Equals(id, StringComparison.OrdinalIgnoreCase));
+            return id.StartsWith("UnderRailWorks", StringComparison.OrdinalIgnoreCase) || ReservedIds.Any(r => r.Equals(id, StringComparison.OrdinalIgnoreCase));
         }
         // Why a mod can't have this id (Problem, then Reserved), or null.
         internal static string Refused(string id)
@@ -64,11 +67,35 @@ namespace UnderRailWorks.Internal
             if (s.Length > 0 && s.IndexOf('.') < 0) s += ".0";
             return Version.TryParse(s, out v) ? Norm(v) : null;
         }
+        // Exactly one version as mod.json writes it: an optional 'v', one to four numbers with dots, an optional
+        // "-suffix" of letters, digits, '.' and '-' (ignored when compared: ParseVersion). Nothing else around it.
+        internal static bool VersionText(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            int i = s[0] == 'v' || s[0] == 'V' ? 1 : 0, parts = 0;
+            while (true)
+            {
+                int start = i;
+                while (i < s.Length && s[i] >= '0' && s[i] <= '9') i++;
+                if (i == start) return false;
+                parts++;
+                if (i < s.Length && s[i] == '.' && parts < 4) { i++; continue; }
+                break;
+            }
+            if (i == s.Length) return true;
+            if (s[i] != '-' || i + 1 == s.Length) return false;
+            for (i++; i < s.Length; i++)
+                if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '.' || s[i] == '-')) return false;
+            return true;
+        }
         internal static Version Norm(Version v) { return v == null ? null : new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)); }
 
-        // A "requires" / "optional" / "incompatible" entry: "Other", "Other >= 1.2" or "Other@1.2". Null when it parses
-        // (id, and min: the version, or null for none); else why not ("Other < 2.0": "<" isn't a way to write a version;
-        // an id that isn't a mod id, a version that isn't one). A wrong entry is an error, never taken as another id.
+        // A "requires" / "optional" / "incompatible" entry: "Other", "Other >= 1.2" or "Other@1.2", both meaning at least
+        // 1.2 (the '@' form keeps that meaning: docs/ModJson.md). Null when it parses (id, and min: the version, or null
+        // for none); else why not ("Other < 2.0": "<" isn't a way to write a version; an id that isn't a mod id, a
+        // version that isn't one). A wrong entry is an error, never taken as another id. After ">=" or "@" comes exactly
+        // one version (VersionText): "Other >= 1.2 < 2" or "Other >= 1.2, < 2.0" is refused, never read with the upper
+        // bound dropped (a later Works may add ranges: this one must not half-read them).
         internal static string ParseDependency(string text, out string id, out Version min)
         {
             id = null; min = null;
@@ -79,8 +106,9 @@ namespace UnderRailWorks.Internal
             if (!Valid(name)) return "\"" + text + "\" isn't \"<mod id>\", \"<mod id> >= <version>\" or \"<mod id>@<version>\"";
             if (cut >= 0)
             {
-                min = ParseVersion(t.Substring(cut + skip));
-                if (min == null) return "\"" + text + "\": \"" + t.Substring(cut + skip).Trim() + "\" isn't a version (like 1.2.0)";
+                var after = t.Substring(cut + skip).Trim();
+                min = VersionText(after) ? ParseVersion(after) : null;
+                if (min == null) return "\"" + text + "\": \"" + after + "\" isn't a version (like 1.2.0; one lowest version only, no ranges)";
             }
             id = name;
             return null;

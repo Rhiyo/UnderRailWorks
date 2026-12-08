@@ -498,9 +498,9 @@ public static class ModLoader
                 {
                     var o = File.Exists(manifest + ".old") ? Json.Parse(File.ReadAllText(manifest + ".old")) as Dictionary<string, object> : null;
                     object v;
-                    if (o != null && o.TryGetValue("id", out v) && v != null) m.Id = v.ToString();
-                    if (o != null && o.TryGetValue("name", out v) && v != null) m.Name = v.ToString(); else m.Name = m.Id;
-                    if (o != null && o.TryGetValue("version", out v) && v != null) m.Version = ModInfo.ParseVersion(v.ToString());
+                    if (o != null && o.TryGetValue("id", out v) && v is string) m.Id = (string)v;
+                    if (o != null && o.TryGetValue("name", out v) && v is string) m.Name = (string)v; else m.Name = m.Id;
+                    if (o != null && o.TryGetValue("version", out v) && v is string) m.Version = ModInfo.ParseVersion((string)v);
                 }
                 catch { }
                 m.ManagedOff = true;
@@ -517,50 +517,87 @@ public static class ModLoader
         {
             var o = Json.Parse(File.ReadAllText(manifest)) as Dictionary<string, object>;
             if (o == null) throw new FormatException("not a JSON object");
-            // A key Works doesn't know is most likely a typo ("require" for "requires"): said, so it isn't silently ignored.
-            var unknown = o.Keys.Where(k => !Array.Exists(ManifestKeys, x => x.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList();     // read ignoring case, so checked that way
-            if (unknown.Count > 0) Log.Write("mods: " + Path.GetFileName(folder) + "/mod.json: unknown key" + (unknown.Count > 1 ? "s " : " ") + string.Join(", ", unknown.ToArray())
-                + " (ignored; known: " + string.Join(", ", ManifestKeys) + ")");
-            Func<string, string> str = k => { object v; return o.TryGetValue(k, out v) && v != null ? v.ToString() : null; };
-            Func<string, List<string>> list = k => { object v; return o.TryGetValue(k, out v) && v is List<object> l ? l.Where(x => x != null).Select(x => x.ToString()).ToList() : new List<string>(); };
+            // Each key's value must have its JSON type: a value of another type is an error naming the key, never
+            // silently ignored ("requires": "Other" would load the mod with no requirement). Numbers aren't text: a
+            // version written 1.10 reads as 1.1, so "write it in quotes".
+            Func<string, string> str = k =>
+            {
+                object v;
+                if (!o.TryGetValue(k, out v) || v == null) return null;
+                if (v is string) return (string)v;
+                throw new FormatException("\"" + k + "\" must be text in quotes" + (v is double ? " (\"" + k + "\": \"...\", not a number)" : ""));
+            };
+            Func<string, List<string>> list = k =>
+            {
+                object v;
+                if (!o.TryGetValue(k, out v) || v == null) return new List<string>();
+                var l = v as List<object>;
+                if (l == null) throw new FormatException("\"" + k + "\" must be a list: [\"...\", \"...\"]");
+                if (l.Any(x => !(x is string))) throw new FormatException("\"" + k + "\": every entry must be text in quotes");
+                return l.Cast<string>().ToList();
+            };
+            Func<string, bool> flag = k =>
+            {
+                object v;
+                if (!o.TryGetValue(k, out v) || v == null) return false;
+                if (v is bool) return (bool)v;
+                throw new FormatException("\"" + k + "\" must be true or false (without quotes)");
+            };
             if (string.IsNullOrEmpty(str("id"))) { m.NoId = true; throw new FormatException("no \"id\": every mod needs one (its folder's name changes with how it was installed, so it can't be the id)"); }
             m.Id = str("id").Trim(); idRead = true;
-            m.Name = str("name") ?? m.Id;
-            m.Author = str("author");
-            m.Description = str("description");
-            m.Version = ModInfo.ParseVersion(str("version"));
             // "works" is required and must be a version: it is the only format version mods and content packs have.
             m.Works = str("works") == null ? null : str("works").Trim();
             if (string.IsNullOrEmpty(m.Works)) throw new FormatException("no \"works\": the lowest UnderRailWorks version the mod needs (like \"0.0.1\"; every mod needs one)");
             if (WorksVersion.Parse(m.Works) == null) throw new FormatException("works \"" + m.Works + "\" isn't a version (like 0.0.1 or 0.0.2-dev)");
-            // Every entry naming another mod must parse: one that doesn't is an error, never a mod id of its own.
-            Func<string, List<ModDependency>> deps = k => list(k).Select(x => { try { return ModDependency.Parse(x); } catch (FormatException e) { throw new FormatException(k + ": " + e.Message); } }).ToList();
-            Func<string, List<string>> ids = k => { var l = list(k); var bad = l.FirstOrDefault(x => !ModIds.Valid(x.Trim())); if (bad != null) throw new FormatException(k + ": \"" + bad + "\" isn't a mod id"); return l.Select(x => x.Trim()).ToList(); };
-            m.Requires = deps("requires");
-            m.Optional = deps("optional");
-            m.SortAfter = ids("sortAfter");
-            m.SortBefore = ids("sortBefore");
-            m.Incompatible = deps("incompatible");
-            m.Homepage = str("homepage");
-            m.StartsOff = str("startsOff") != null && str("startsOff").Equals("true", StringComparison.OrdinalIgnoreCase);
-            m.Issues = str("issues");
-            m.License = str("license");
-            var mp = (str("multiplayer") ?? "both").Trim().ToLowerInvariant();
-            if (mp != "both" && mp != "client") Log.Write("mods: " + m.Id + "/mod.json: multiplayer \"" + mp + "\" isn't both or client (taken as both)");
-            m.ClientOnly = mp == "client";
-            m.UpdateKeys = list("updateKeys");
-            m.Expansions = list("expansions").Select(ExpansionId).ToList();
-            foreach (var x in m.Expansions.Where(x => !UnderRailWorks.Expansions.Known.Contains(x))) Log.Write("mods: " + m.Id + "/mod.json: expansion \"" + x + "\" isn't one the game knows (Expedition, Heavy Duty)");
-            m.Game = str("game");     // the game versions it was made for, e.g. "1.3.1.2" (shown, not enforced)
-            m.Entry = string.IsNullOrEmpty(str("entry")) ? null : str("entry").Trim();
-            m.Patcher = string.IsNullOrEmpty(str("patcher")) ? null : str("patcher").Trim();
-            m.IconKey = str("icon");     // the Mods screen's logo (ModIconPath: else icon.png, else the Works logo)
-            if (m.Entry != null && m.Entry.LastIndexOf('.') <= 0) Log.Write("mods: " + m.Id + "/mod.json: entry \"" + m.Entry + "\" isn't Namespace.Type.Method");
-            if (str("version") != null && m.Version == null) Log.Write("mods: " + m.Id + "/mod.json: version \"" + str("version") + "\" isn't a version (like 1.2.0)");
+            // The lowest Works it needs, checked before anything else is read: a mod for a later Works may use mod.json
+            // syntax this one doesn't know, and must say "needs a newer UnderRailWorks", not a parse error. It isn't
+            // loaded (switching it on can't change that: a ReadError); only what the Mods screen shows is read, leniently.
+            m.Error = WorksTooOld(m);
+            if (m.Error != null)
+            {
+                object v;
+                m.Name = o.TryGetValue("name", out v) && v is string ? (string)v : m.Id;
+                if (o.TryGetValue("author", out v) && v is string) m.Author = (string)v;
+                if (o.TryGetValue("description", out v) && v is string) m.Description = (string)v;
+                if (o.TryGetValue("version", out v) && v is string) m.Version = ModInfo.ParseVersion((string)v);
+            }
+            else
+            {
+                // A key Works doesn't know is most likely a typo ("require" for "requires"): said, so it isn't silently ignored.
+                var unknown = o.Keys.Where(k => !Array.Exists(ManifestKeys, x => x.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList();     // read ignoring case, so checked that way
+                if (unknown.Count > 0) Log.Write("mods: " + Path.GetFileName(folder) + "/mod.json: unknown key" + (unknown.Count > 1 ? "s " : " ") + string.Join(", ", unknown.ToArray())
+                    + " (ignored; known: " + string.Join(", ", ManifestKeys) + ")");
+                m.Name = str("name") ?? m.Id;
+                m.Author = str("author");
+                m.Description = str("description");
+                m.Version = ModInfo.ParseVersion(str("version"));
+                // Every entry naming another mod must parse: one that doesn't is an error, never a mod id of its own.
+                Func<string, List<ModDependency>> deps = k => list(k).Select(x => { try { return ModDependency.Parse(x); } catch (FormatException e) { throw new FormatException(k + ": " + e.Message); } }).ToList();
+                Func<string, List<string>> ids = k => { var l = list(k); var bad = l.FirstOrDefault(x => !ModIds.Valid(x.Trim())); if (bad != null) throw new FormatException(k + ": \"" + bad + "\" isn't a mod id"); return l.Select(x => x.Trim()).ToList(); };
+                m.Requires = deps("requires");
+                m.Optional = deps("optional");
+                m.SortAfter = ids("sortAfter");
+                m.SortBefore = ids("sortBefore");
+                m.Incompatible = deps("incompatible");
+                m.Homepage = str("homepage");
+                m.StartsOff = flag("startsOff");
+                m.Issues = str("issues");
+                m.License = str("license");
+                var mp = (str("multiplayer") ?? "both").Trim().ToLowerInvariant();
+                if (mp != "both" && mp != "client") Log.Write("mods: " + m.Id + "/mod.json: multiplayer \"" + mp + "\" isn't both or client (taken as both)");
+                m.ClientOnly = mp == "client";
+                m.UpdateKeys = list("updateKeys");
+                m.Expansions = list("expansions").Select(ExpansionId).ToList();
+                foreach (var x in m.Expansions.Where(x => !UnderRailWorks.Expansions.Known.Contains(x))) Log.Write("mods: " + m.Id + "/mod.json: expansion \"" + x + "\" isn't one the game knows (Expedition, Heavy Duty)");
+                m.Game = str("game");     // the game versions it was made for, e.g. "1.3.1.2" (shown, not enforced)
+                m.Entry = string.IsNullOrEmpty(str("entry")) ? null : str("entry").Trim();
+                m.Patcher = string.IsNullOrEmpty(str("patcher")) ? null : str("patcher").Trim();
+                m.IconKey = str("icon");     // the Mods screen's logo (ModIconPath: else icon.png, else the Works logo)
+                if (m.Entry != null && m.Entry.LastIndexOf('.') <= 0) Log.Write("mods: " + m.Id + "/mod.json: entry \"" + m.Entry + "\" isn't Namespace.Type.Method");
+                if (str("version") != null && m.Version == null) Log.Write("mods: " + m.Id + "/mod.json: version \"" + str("version") + "\" isn't a version (like 1.2.0)");
+            }
         }
         catch (Exception ex) { m.Error = "mod.json: " + ex.Message; if (!idRead && !m.NoId) m.IdUnread = true; }
-        // The lowest Works it needs: on an older one it isn't loaded (switching it on can't change that: a ReadError).
-        if (m.Error == null) m.Error = WorksTooOld(m);
         // No version in mod.json: its DLL's, known before requirements are checked.
         if (m.Version == null)
         {

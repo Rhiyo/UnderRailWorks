@@ -52,6 +52,17 @@ public class ModIdsTests
     [InlineData("TOKENS")]
     [InlineData("UnderRailWorks")]
     [InlineData("underrailworksExtra")]
+    [InlineData("game")]
+    [InlineData("UnderRail")]
+    [InlineData("BepInEx")]
+    [InlineData("Harmony")]
+    [InlineData("steam")]
+    [InlineData("GOG")]
+    [InlineData("galaxy")]
+    [InlineData("FNA")]
+    [InlineData("player")]
+    [InlineData("all")]
+    [InlineData("None")]
     public void Reserved(string id) { Assert.Null(ModIds.Problem(id)); Assert.True(ModIds.Reserved(id)); Assert.Contains("reserved", ModIds.Refused(id)); }
 
     // --- Names written into saves ----------------------------------------------------------------------------------
@@ -125,6 +136,9 @@ public class ModIdsTests
     [InlineData("Other >= 1.2", "Other", "1.2.0.0")]
     [InlineData("Other>=v1.2.3", "Other", "1.2.3.0")]
     [InlineData("Other@1.2.0-beta", "Other", "1.2.0.0")]
+    [InlineData("Other@1.2", "Other", "1.2.0.0")]     // '@' means at least, as ">="
+    [InlineData("Other >= 1.2.3.4", "Other", "1.2.3.4")]
+    [InlineData("Other >= 2-dev.3", "Other", "2.0.0.0")]
     public void Dependencies(string text, string id, string min)
     {
         string got; System.Version v;
@@ -142,6 +156,16 @@ public class ModIdsTests
     [InlineData("")]
     [InlineData(">= 1.0")]
     [InlineData("my.mod")]
+    [InlineData("Other >= 1.2 < 2")]          // a range: refused, never read with the bound dropped
+    [InlineData("Other >= 1.2, < 2.0")]
+    [InlineData("Other >= 1.2 || 2.0")]
+    [InlineData("Other@^1.2")]
+    [InlineData("Other >= 1.2+build")]
+    [InlineData("Other >= 1.2.3.4.5")]
+    [InlineData("Other >= 1.2-")]
+    [InlineData("Other >= 1..2")]
+    [InlineData("Other >= 1.2.")]
+    [InlineData("Other >= 1.2-beta 2")]
     public void DependenciesRefused(string text)
     {
         string id; System.Version v;

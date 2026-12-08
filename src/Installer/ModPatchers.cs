@@ -69,18 +69,21 @@ static partial class Patcher
             try { o = Json.Parse(File.ReadAllText(manifest)) as Dictionary<string, object>; } catch { continue; }
             if (o == null) continue;
             Func<string, object> get = k => o.Where(kv => kv.Key.Equals(k, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Value).FirstOrDefault();
-            Func<string, List<string>> list = k => get(k) is List<object> l ? l.Where(x => x != null).Select(x => x.ToString()).ToList() : new List<string>();
+            // Typed as ModLoader.Read reads them (a value of another type makes the mod an error there): text is text,
+            // never a number turned into text with this PC's culture.
+            Func<string, string> text = k => get(k) as string;
+            Func<string, List<string>> list = k => get(k) is List<object> l ? l.OfType<string>().ToList() : new List<string>();
             Func<string, string> depId = d => { int cut = d.IndexOfAny(new[] { '>', '@' }); return (cut < 0 ? d : d.Substring(0, cut)).Trim(); };
-            string id = get("id") != null ? get("id").ToString().Trim() : null;
+            string id = text("id") != null ? text("id").Trim() : null;
             if (string.IsNullOrEmpty(id)) continue;     // no id: Works refuses the mod (ModLoader.Read)
             if (!seen.Add(id)) continue;     // a second folder with the same id never loads
             if (ModIds.Refused(id) != null) continue;     // malformed, or an id Works keeps for itself: the mod never loads
-            bool startsOff = get("startsOff") != null && get("startsOff").ToString().Equals("true", StringComparison.OrdinalIgnoreCase);
+            bool startsOff = get("startsOff") is bool && (bool)get("startsOff");
             if (off.Contains(id) || (startsOff && !listed.Contains(id))) continue;
-            string type = get("patcher") == null ? null : get("patcher").ToString().Trim();
+            string type = text("patcher") == null ? null : text("patcher").Trim();
             if (string.IsNullOrEmpty(type)) continue;
             // Its "works" (required) against this Works, as ModLoader.WorksTooOld: a patcher for a later Works doesn't run.
-            string why = WorksRefuses(get("works") == null ? null : get("works").ToString().Trim(), works);
+            string why = WorksRefuses(text("works") == null ? null : text("works").Trim(), works);
             if (why != null) { if (LastBuildNotes != null) LastBuildNotes.Add("patcher " + id + " (" + type + "): not run: the mod " + why); continue; }
             var p = new ModPatcher { Id = id, Type = type, Folder = folder };
             string dir = Path.Combine(folder, PatchersFolder);

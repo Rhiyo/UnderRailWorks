@@ -6,7 +6,10 @@ least `id` and `works`: a folder with only a DLL, or a `mod.json` without either
 says why. Anything else in `Mods` isn't a mod, and the Mods screen says what to do with it: a zip not extracted, a DLL
 straight in `Mods`, a folder whose mod is one folder further down (a zip extracted with its own folder). Works' own
 `Mods/profiles` folder and empty folders are left alone. Keys are read ignoring case. A key Works doesn't know is
-logged as most likely a typo ("require" for "requires") and ignored.
+logged as most likely a typo ("require" for "requires") and ignored. Each value must have the type shown below: text
+in quotes (`"version": "1.2"`, not `1.2`: a number would read `1.10` as `1.1`), lists in `[ ]`, `startsOff` `true` or
+`false`; a value of another type is an error naming the key, and the mod isn't loaded. `works` is checked first: a mod
+made for a later Works says which Works it needs even when its mod.json uses something this Works can't read.
 
 ```json
 {
@@ -36,13 +39,13 @@ logged as most likely a typo ("require" for "requires") and ignored.
 
 | Key | What it does |
 |---|---|
-| `id` | **Required.** The mod's id: other mods name it by this, and its settings, save data, the names it writes into saves and log lines use it. There is no fallback to the folder's name (a mod manager installs to `Team-Name`, a GitHub zip extracts to `Name-main`: the same mod would get another id, and lose its saved data, per install method). 1 to 64 ASCII letters, digits, `_` and `-`, starting with a letter or digit; no `.` (names a mod writes into saves are `<id>.<name>`, so a dot would make them ambiguous), and not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`). Compared ignoring case everywhere, and written lower-case into the names it puts in saves (`mymod.met_bob`), so changing only its case changes nothing. Keep it the same once released. With the SDK, the mod's folder and zip are named after it. Works keeps `Works`, `profiles`, `tokens` and anything starting with `UnderRailWorks` for itself. A mod whose id breaks these rules isn't loaded, and the Mods screen says why. The mod's Harmony id is `mod.<id>`. |
+| `id` | **Required.** The mod's id: other mods name it by this, and its settings, save data, the names it writes into saves and log lines use it. There is no fallback to the folder's name (a mod manager installs to `Team-Name`, a GitHub zip extracts to `Name-main`: the same mod would get another id, and lose its saved data, per install method). 1 to 64 ASCII letters, digits, `_` and `-`, starting with a letter or digit; no `.` (names a mod writes into saves are `<id>.<name>`, so a dot would make them ambiguous), and not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`). Compared ignoring case everywhere, and written lower-case into the names it puts in saves (`mymod.met_bob`), so changing only its case changes nothing. Keep it the same once released. With the SDK, the mod's folder and zip are named after it. Works keeps `Works`, `profiles`, `tokens`, `game`, `underrail`, `bepinex`, `harmony`, `steam`, `gog`, `galaxy`, `fna`, `player`, `all`, `none` and anything starting with `UnderRailWorks` for itself. A mod whose id breaks these rules isn't loaded, and the Mods screen says why. The mod's Harmony id is `mod.<id>`. |
 | `name` | The name shown on the Mods screen. Without it, the id. |
 | `version` | Its version, like `1.2.0` (a suffix after `-` or `+` is ignored). Without it, the version of the mod's DLL. Other mods' `requires` compare against it, and update checks use it. |
 | `author`, `description` | Shown on the Mods screen. |
 | `works` | **Required.** The lowest UnderRailWorks version the mod needs, like `0.0.1`; missing or not a version, the mod isn't loaded. It is also the version of every format the mod uses (content packs among them). Enforced: on an older Works the mod isn't loaded, and the Mods screen says which version it needs. A dev build counts as older than the release it leads to (`0.0.2-dev.14` satisfies `0.0.1`, not `0.0.2`); `"0.0.2-dev"` asks for any build on the way to 0.0.2 (write that to run on dev builds before a release, and `"0.0.2"` after it). Then every Works member the mod uses must exist ([Versions & API stability](Versioning.md)). |
 | `game` | The game version it was made for, like `1.3.1.2`. Shown, not enforced. |
-| `requires` | Mods that must be installed, switched on and loadable, each `"Id"`, `"Id >= 1.2"` or `"Id@1.2"` (a lowest version). An entry in any other form (`"Id < 2.0"`) is an error: the mod isn't loaded. They load first. A missing one keeps this mod from loading, and the Mods screen says why. |
+| `requires` | Mods that must be installed, switched on and loadable, each `"Id"`, `"Id >= 1.2"` or `"Id@1.2"` (both: at least 1.2; `@` never means exactly that version). An entry in any other form is an error and the mod isn't loaded: `"Id < 2.0"`, and ranges (`"Id >= 1.2 < 2"`, `"Id >= 1.2, < 2.0"`): there is one lowest version, no upper bound. They load first. A missing one keeps this mod from loading, and the Mods screen says why. |
 | `optional` | Mods loaded before this one when they are there (same syntax). Not needed. |
 | `sortAfter`, `sortBefore` | Ids of mods this one loads after / before when they are there. Load order only. |
 | `incompatible` | While one of these (at least that version, same syntax) is switched on and loadable, this mod isn't loaded. |
