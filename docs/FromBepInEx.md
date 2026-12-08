@@ -1,5 +1,8 @@
 # Coming from BepInEx or a Harmony mod
 
+A BepInEx 6 plugin already runs in Works as it is ([BepInEx plugins in Works](BepInEx.md)). This page is for porting
+one to Works' API, so it stops breaking with game updates and gets settings, hot reload and update checks.
+
 UnderRailWorks isn't BepInEx, but a BepInEx plugin maps onto a Works mod almost line for line. Most of the habits
 carry over; two things change.
 

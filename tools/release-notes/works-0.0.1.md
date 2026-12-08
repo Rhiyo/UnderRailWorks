@@ -13,15 +13,16 @@ too: they join the world map), add buttons to the main menu and the Escape menu,
 readable names for the game's scrambled ones (characters, items, combat, quests, dialogs, stores, crafting, the
 interface, drawing, saves, equipment slots of their own...). A mod is checked against what it uses before it loads,
 so one that doesn't fit is refused by name instead of crashing the game. Mod managers can keep profiles outside the
-game folder (`--mods-path`, `--works-root`).
+game folder (`--mods-path`, `--works-root`). BepInEx 6 plugins and launcher mods (like the Cheat Menu's) made for the
+stock game run unchanged, on a built-in BepInEx stand-in.
 
 **Safe to try.** Works never changes the game's own files: it is three start files beside `underrail.exe` and an
 `UnderRailWorks` folder, and deleting them leaves the original game. Saves and
 settings stay loadable by the unmodded game (checked before every release; a save made inside a zone a mod adds needs
 that mod). After a game update Works can't patch yet, the unmodded game starts, with a message saying so.
 
-Tested mainly on Linux (Steam / Proton). Windows and the GOG version haven't been tried on real systems yet: reports
-welcome. The mod API is experimental: names may still change between releases (each change is in CHANGELOG.md), Works
+Built for Windows and Linux (Proton). Tested under Proton on Linux and with Microsoft's .NET inside Wine; not yet run
+on real Windows, the GOG version or a Steam Deck: reports welcome. The mod API is experimental: names may still change between releases (each change is in CHANGELOG.md), Works
 names the mod that needs an update, and saves are safe.
 
 Behaviour changes: none (first release).

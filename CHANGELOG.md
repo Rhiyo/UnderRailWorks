@@ -18,7 +18,8 @@ or removed in a later release, and each such change is listed here. Nothing is m
 ### Added
 
 - **The game on 64-bit .NET 10 and FNA**, started by three start files beside the game's own, unchanged
-  `underrail.exe` (Windows, Linux / Proton, Steam Deck; Steam and GOG). Saves stay loadable by the unmodded game.
+  `underrail.exe`. Built for Windows and Linux / Proton (Steam and GOG); tested under Proton on Linux and with
+  Microsoft's .NET inside Wine, not yet on real Windows, GOG or a Steam Deck. Saves stay loadable by the unmodded game.
 - **Engine fixes**: any resolution, zoom that looks the same on every screen, interface scale and insets, frame rate,
   DPI awareness, and the window icon under Wayland. Each can be switched off in Options -> Works.
 - **The mod loader**: mods are folders in `Mods` with a `mod.json` (id, version, `"works"` (the lowest Works they
@@ -26,6 +27,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   the main menu, mods switch on and off live, profiles are supported, and mod managers can use `--mods-path` and
   `--works-root`. Each mod is checked against what it uses before it loads (its DLLs and those in its `lib/`; one
   that can't be checked keeps the mod from loading). A preloader patcher whose mod needs a newer Works doesn't run.
+- **Mods made for the stock game run unchanged**: BepInEx 6 plugins (from `BepInEx\plugins` or a folder in `Mods`)
+  on a built-in BepInEx stand-in (adapted from BepInEx, LGPL-2.1), and launcher mods built like the Cheat Menu's
+  (docs/BepInEx.md).
 - **The API** (namespace `UnderRailWorks`) has readable names for the game's code: events and hooks, characters,
   stats and feats, combat and AI, stealth, items and crafting, containers and trade, quests, dialogs and world
   objects, zones and the world map, the interface (windows, HUD, menus, settings pages, keybinds), drawing in the

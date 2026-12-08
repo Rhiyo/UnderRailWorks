@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/social-preview.png" alt="UnderRailWorks: mod framework and engine fixes for UnderRail"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Rhiyo/UnderRailWorks/main/assets/logo/social-preview.png" alt="UnderRailWorks: mod framework and engine fixes for UnderRail"></p>
 
 <p align="center">
 <a href="https://github.com/Rhiyo/UnderRailWorks/releases/latest"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRhiyo%2FUnderRailWorks%2Fbadges%2Fvirustotal-release.json" alt="VirusTotal scan of the latest release"></a>
@@ -9,8 +9,10 @@ UnderRailWorks is a mod loader and engine upgrade for [UnderRail](https://store.
 It runs the game as a modern 64-bit program, fixes how it looks on today's screens, and lets you install, switch and
 configure mods from the main menu.
 
-> **Early release.** Works is new and its mod API may still change between versions. It has been tested on Linux
-> (Steam / Proton); Windows reports are very welcome: see [Testing on Windows](docs/TestingWindows.md).
+> **Early release.** Works is new and its mod API may still change between versions. Built for Windows and Linux
+> (Proton); tested under Proton on Linux and with Microsoft's .NET inside Wine, **not yet on real Windows, the GOG
+> version or a Steam Deck**. Reports are very welcome: see
+> [Testing on Windows](https://rhiyo.github.io/UnderRailWorks/TestingWindows/).
 
 ## Features
 
@@ -26,15 +28,16 @@ configure mods from the main menu.
 
 ## Requirements
 
-- UnderRail 1.3.1 (Steam or GOG), on Windows 10/11 (64-bit) or Linux.
+- UnderRail 1.3.1 (Steam or GOG), on Windows 10/11 (64-bit) or Linux. Not yet run on real Windows, GOG or a Steam
+  Deck (see above).
 
 ## Install
 
-1. Close the game and download the latest `UnderRailWorks-X.Y.Z.zip` from
-   [Releases](https://github.com/Rhiyo/UnderRailWorks/releases).
+1. Close the game and download `UnderRailWorks-X.Y.Z.zip` from the
+   [latest release](https://github.com/Rhiyo/UnderRailWorks/releases/latest).
 2. Open the game folder. Steam: right-click UnderRail -> Manage -> Browse local files. GOG Galaxy: the game's settings
    -> Manage installation -> Show folder.
-3. Extract the zip and copy its contents into the game folder, next to `underrail.exe`: the `UnderRailWorks` folder and
+3. Extract the zip, open the `UnderRailWorks-X.Y.Z` folder inside it and copy its contents into the game folder, next to `underrail.exe`: the `UnderRailWorks` folder and
    the three files `underrail.exe.config`, `UnderRailWorks.Start.dll` and `mscoree.dll`.
 4. Start the game as usual. The main menu now has a **Mods** button.
 
@@ -63,7 +66,8 @@ These mods are made alongside Works and published as their own downloads on this
 - **Works:** copy the new release over the old one. Your settings in `UnderRailWorks\config\` are kept.
 - **Mods:** replace the mod's folder; its settings are kept.
 - **After a game update:** nothing to do. If Works doesn't support the new game version yet, it tells you and starts
-  the game without mods until Works is updated.
+  the unmodded game until Works is updated. Saves you overwrite meanwhile lose their mods' data (see
+  [Versions](https://rhiyo.github.io/UnderRailWorks/Versioning/#game-updates)).
 
 ## Uninstall
 
@@ -74,7 +78,7 @@ Your saves stay loadable without Works. The one exception: a save made inside a 
 
 ## Help
 
-See [Troubleshooting](docs/Troubleshooting.md), or [open an issue](https://github.com/Rhiyo/UnderRailWorks/issues)
+See [Troubleshooting](https://rhiyo.github.io/UnderRailWorks/Troubleshooting/), or [open an issue](https://github.com/Rhiyo/UnderRailWorks/issues)
 with `UnderRailWorks\UnderRailWorks.log` attached.
 
 ## FAQ
@@ -85,7 +89,7 @@ day. Nothing about you or your game is sent. Turn it off with `UpdateChecks=0` i
 
 **Do BepInEx mods work?** Yes: Works is its own loader, but it runs BepInEx 6 plugins made for the normal game
 unchanged (and launcher mods built like the Cheat Menu's). Install them as their page says and start the game as usual
-([details](docs/BepInEx.md)).
+([details](https://rhiyo.github.io/UnderRailWorks/BepInEx/)).
 
 **Will a Works update break my mods?** The API is still experimental, so a mod may occasionally need an update. Works
 then names that mod on the Mods screen instead of crashing, and your saves are safe.
@@ -93,10 +97,10 @@ then names that mod on the Mods screen instead of crashing, and your saves are s
 ## Making mods
 
 Guides, a first-mod walkthrough and the API reference: **https://rhiyo.github.io/UnderRailWorks/**. Building Works
-itself: [CONTRIBUTING.md](CONTRIBUTING.md).
+itself: [CONTRIBUTING.md](https://github.com/Rhiyo/UnderRailWorks/blob/main/CONTRIBUTING.md).
 
 ## Licence
 
-MIT ([LICENSE](LICENSE)), except Works' BepInEx stand-in (`src/BepInEx`, the `bepinex` folder of a release), which is
-adapted from BepInEx and licensed under the LGPL-2.1 ([src/BepInEx/LICENSE](src/BepInEx/LICENSE)). Third-party notices are in the release's `THIRD-PARTY-NOTICES.txt`. UnderRail is made by
+MIT ([LICENSE](https://github.com/Rhiyo/UnderRailWorks/blob/main/LICENSE)), except Works' BepInEx stand-in (`src/BepInEx`, the `bepinex` folder of a release), which is
+adapted from BepInEx and licensed under the LGPL-2.1 ([src/BepInEx/LICENSE](https://github.com/Rhiyo/UnderRailWorks/blob/main/src/BepInEx/LICENSE)). Third-party notices are in the release's `THIRD-PARTY-NOTICES.txt`. UnderRail is made by
 Stygian Software; this project is not affiliated with them.
