@@ -116,6 +116,14 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - The type `Lock` is now `ObjectLock` (.NET 9 and later have `System.Threading.Lock`: a file importing both namespaces
   could not name it). The `Lock` properties (`Container.Lock`, `Door.Lock`, `WorldObject.Lock`, `LockAttempt.Lock`,
   `LockResult.Lock`) keep their names.
+- `GameEvents.GameOver` is now `GameEvents.GameEnding`: it runs before the game ends and can cancel it, so it is named
+  like the other before-events (`-ing`).
+- After-events no longer hand out an argument whose `Cancel()` or setters do nothing: `Combat.Reloaded` gets
+  `ReloadDone` (`Combat.Reloading` gets `ReloadAttempt`, was `Reload`), `StatusEffects.Applied` / `Removed` get a
+  read-only `StatusChange` (`StatusEffects.Applying` gets `StatusApply`), `Items.Used` gets `ItemUsed`, `Trade.Dealt`
+  gets `TradeDealt`, and `Stealing.ModifySuspicion` gets `TheftSuspicion` (so `Theft`, for `Stolen` and `Caught`, has
+  no settable `Suspicion`). Handlers written as lambdas compile unchanged. The build now refuses a hook not named
+  `-ing` or `Modify...` whose argument is a `Cancellable`.
 
 ### Removed
 
@@ -205,6 +213,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
   `<mod id>.met_bob`, its quest `find_crate` is `<mod id>.find_crate`. A name with a `.` is another mod's
   (`OtherMod.met_bob`, whose part before the `.` must be a well-formed mod id); `game:` names the game's own
   (`game:DutyCalls`).
+- **Pack vocabulary a code mod adds is named after it:** `ContentPack.AddCondition` / `AddEffect` / `AddTrigger` /
+  `AddSection` take `"<mod id>.<name>"` (`"MyMod.reputation"`) and throw `ArgumentException` for any other name, so a
+  later built-in of Works (no `.` in its names) or another mod can never take a mod's word.
 - **Content packs are checked at load:** dialogs' links, every condition and effect, unknown keys and unknown trigger
   filters (warnings), damage types (an unknown one is an error). A mistake that left an entry out shows on the mod's
   card and in the main menu's problem count.

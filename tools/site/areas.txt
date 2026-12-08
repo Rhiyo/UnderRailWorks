@@ -21,24 +21,24 @@ Character, Characters, CharacterSpawn, Attitude, Side, Placement, DefenseStats, 
 
 [Stats, progression & effects] Abilities, skills, feats, XP and levels, status effects, special abilities.
 Stats, StatRebuild, StatBonus, Skills, CustomStats, CustomStat, ModBaseAbility, ModSkill, Feats, ModFeat, FeatRequirements
-Progression, XpGain, XpNeeded, LevelPoints, StatusEffects, StatusEffect, StatusChange, StatusTick, ModStatus, ApplyResult
+Progression, XpGain, XpNeeded, LevelPoints, StatusEffects, StatusEffect, StatusApply, StatusChange, StatusTick, ModStatus, ApplyResult
 Abilities, ModAbility, AbilityTarget, AbilityUse, XpGained, LevelUp, CustomStatChange, FeatChange, LevelUpAccept
 
 [Combat & AI] Turns, hit chance, damage, attacks, death, and how NPCs act.
-Combat, AttackKind, AttackOutcome, DamagePart, HitChance, IncomingDamage, TurnPoints, Shot, Reload, WeaponSwitch
+Combat, AttackKind, AttackOutcome, DamagePart, HitChance, IncomingDamage, TurnPoints, Shot, ReloadAttempt, ReloadDone, WeaponSwitch
 DeathAttempt, Death, GameOverAttempt, Ai, NpcAction, NpcFlight, NpcTurn, NpcTarget, TargetCandidate, CombatStart, CombatEnd, RoundEnd, CombatTurn
 
 [Stealth, theft, locks & traps] Being seen, stealing, lockpicking, and traps.
-Stealth, Detection, InstantDetection, Notice, Stealing, Theft, Locks, ObjectLock, LockAttempt, LockResult, LockKind, Traps, Trap
+Stealth, Detection, InstantDetection, Notice, Stealing, Theft, TheftSuspicion, Locks, ObjectLock, LockAttempt, LockResult, LockKind, Traps, Trap
 TrapDisarm, TrapDisarmResult, TrapScore, TrapSpotted, DisarmOutcome
 
 [Items, equipment & crafting] Items and their definitions, the bag, gear and mod slots, crafting.
-Items, Item, ItemCodes, ItemDefinition, ItemKind, DamageRange, ItemUse, Tooltip, Inventory, Equipment, EquipSlot
+Items, Item, ItemCodes, ItemDefinition, ItemKind, DamageRange, ItemUse, ItemUsed, Tooltip, Inventory, Equipment, EquipSlot
 EquipAttempt, EquipChange, EquipmentSlots, ModSlot, ItemMoves, ItemMove, ItemSplit, ItemDrop, Crafting, Recipe
 CraftPlan, CraftAttempt, Crafted, ModRecipe, RecipeSlot, RecipeCraft, ItemAdd, ItemRemove, StackChange
 
 [Containers, loot & trade] Containers, loot, merchants and prices.
-Container, Containers, ContainerOpen, ItemTake, Loot, LootTarget, LootRoll, LootEquip, Merchant, Stores, StoreLoad, StoreShipment, Trade, TradeDeal, TradeStart, Prices
+Container, Containers, ContainerOpen, ItemTake, Loot, LootTarget, LootRoll, LootEquip, Merchant, Stores, StoreLoad, StoreShipment, Trade, TradeDeal, TradeDealt, TradeStart, Prices
 BuyPrice, SellPrice, ContainerOpened, ContainerItem, TradeOpened
 
 [World, zones & map] Zones and areas, exits, triggers, objects and doors, the player house, the map and camera.

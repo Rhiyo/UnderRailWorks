@@ -301,7 +301,7 @@ prefix ahu.i() <- CancelHooks.Craft | pass-through: returns true while Crafting.
 prefix ajk.b(String) <- CharacterFiles.Writing | pass-through: strips only mod statuses and slots (none) from exported characters
 prefix ale.a(ak1,ya) <- PartyHooks.ToExit | pass-through: no exits disabled by mods
 prefix amc.a(cwt,Boolean) <- PartyHooks.ScriptDeath | pass-through: Party.Safeguards off: returns true
-prefix amc.a(cwt,Boolean) <- Saves.Dying | pass-through: returns true at once while Combat.Dying and GameEvents.GameOver have no handler
+prefix amc.a(cwt,Boolean) <- Saves.Dying | pass-through: returns true at once while Combat.Dying and GameEvents.GameEnding have no handler
 prefix amc.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
 prefix amc.a(List<ak1>) <- PartyHooks.ScanStarting | pass-through: Party.TrapsCountMembers is off unless a mod sets it
 prefix amc.a(List<ak1>) <- TrapHooks.Scanning | pass-through: read-only, only while Traps.Detected has a handler
@@ -357,7 +357,7 @@ prefix d6f.arg(String,Boolean,Boolean) <- Saves.SaveStarting | pass-through: rec
 prefix d6f.ari(String,Boolean) <- Saves.Loading | pass-through: reads the save's UnderRailWorks.json if there is one; resets Works' own state
 prefix d6f.b(String,Boolean) <- Saves.GlobalWriting | pass-through: takes only mod quests out of global.dat (none without mods)
 prefix dcu.a(WeaponKey) <- CancelHooks.Switch | pass-through: returns true while Combat.WeaponSwitching has no handler
-prefix dgz.cr(f8) <- DeathHooks.Over | pass-through: returns true while Death.GameOver has no handler
+prefix dgz.cr(f8) <- DeathHooks.Over | pass-through: returns true while GameEvents.GameEnding has no handler
 prefix dka.a(c5x,c7j) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.a(c5x,Object,b14,Int32,Nullable<Point>,String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.a(c5x,wv) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
@@ -377,7 +377,7 @@ prefix e1k.avi() <- AiHooks.Turn | pass-through: returns true while Ai.TakingTur
 prefix e3q.a() <- ProgressionHooks.PointsBefore | pass-through: __state null while Progression.ModifyLevelPoints has no handler
 prefix e3q.c(Int32) <- ProgressionHooks.Gain | pass-through: the amount untouched while Progression.ModifyXp has no handler
 prefix e7c.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
-prefix efk.a(cwt,cru,Boolean) <- DeathHooks.Dies | pass-through: returns true while Death.Dying and GameOver have no handler
+prefix efk.a(cwt,cru,Boolean) <- DeathHooks.Dies | pass-through: returns true while Combat.Dying and GameEvents.GameEnding have no handler
 prefix efk.bl() <- StatHooks.Rebuilding | pass-through: returns while Stats.Modify has no handler
 prefix ejh.a(coh,cne) <- AssetStore.ItemIconOf | pass-through: returns true while no mod item icons are registered
 prefix ejh.b(String,cne) <- AssetStore.IconByName | pass-through: only "works:" names or mod aliases (none)

@@ -426,7 +426,7 @@ ends it).
   it takes the reviver's turn), **Dead for good** (as single player; a joined player chooses or makes another).
 - Measured: every death goes through efk.a(cwt, cru, bool); the game over is dgz.cr(f8), which ends the game for any
   death in the player's faction (a co-op character's death would have ended it). Works: Combat.Dying
-  (cancellable, left at 1 health), GameEvents.GameOver (cancellable), Session.EndGame (dka.y()).
+  (cancellable, left at 1 health), GameEvents.GameEnding (cancellable), Session.EndGame (dka.y()).
 - Tested each: rule 0 Mira downed and back up; rule 1 the host revived her; rule 2 she died, the game went on and the
   joiner got the character list without her; the host downed and back up at 30/90 while the joiner played; both
   down under rule 1: the game's death screen.

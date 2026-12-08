@@ -352,8 +352,8 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static readonly Hook<Action<HitChance>> ModifyHitChance` — Change a hit chance (also what the game's targeting preview shows).
 - `static readonly Hook<Action<IncomingDamage>> ModifyIncomingDamage` — Change damage before the target's shields, threshold and resistances (every damage source). Not raised for a target already dead, nor for damage dealt from inside damage handlers past 3 levels deep.
 - `static readonly Hook<Action<TurnPoints>> ModifyTurnPoints` — Change a fighter's AP and MP for the turn starting (after the game refilled them).
-- `static readonly Hook<Action<Reload>> Reloaded` — A reload went through (the reload step finished; also an unload: Ammo null).
-- `static readonly Hook<Action<Reload>> Reloading` — A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it doesn't; the reload step ends as the game's failed ones do (nothing loaded).
+- `static readonly Hook<Action<ReloadDone>> Reloaded` — A reload went through (the reload step finished; also an unload: Ammo null).
+- `static readonly Hook<Action<ReloadAttempt>> Reloading` — A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it doesn't; the reload step ends as the game's failed ones do (nothing loaded).
 - `static readonly Hook<Action<RoundEnd>> RoundEnded` — A round ended: RoundEnd.Round, the number of the round that ended (Combat.Round is then the next one).
 - `static readonly Hook<Action<CombatStart>> Started` — A fight started (one wasn't going before; not raised again when others join it). CombatStart has no fields yet.
 - `static readonly Hook<Action<CombatTurn>> TurnEnding` — The current fighter's turn is about to end (only when the game really ends it, not for an ignored request). It can't be cancelled: an NPC whose end was refused would ask again every update with nothing left to do. To keep a fighter acting, give it points in Combat.ModifyTurnPoints or act in TurnStarted. CombatTurn.Character: the fighter.
@@ -1002,8 +1002,8 @@ The game's code under stable names (from Works' name map), for mods that need it
 The game as a whole: a new game, a load, zones loaded and left, saving, game time, each update, the game ending. Everything else happening in the game is an event in its own area: Items.Using, Trade.Opened, Combat.Started, Dialogs.Started, StatusEffects.Applied...
 
 - `static readonly Hook<Action<ExpansionChange>> ExpansionsChanged` — The expansions in use changed (Expansions.SwitchOff: co-op switches off one a player lacks, on the main menu): ExpansionChange.Before and Active.
+- `static readonly Hook<Action<GameOverAttempt>> GameEnding` — The game is about to end (a death in the player's faction: GameOverAttempt.Character, the last character seen dying before it; null if none was). Cancel: it goes on. Every handler runs, also after another cancelled: read Cancelled (or add yours at HookOrder.Last) before acting as if the game ends.
 - `static readonly Hook<Action<GameStart>> GameLoaded` — A save was loaded (the game state, the current zone and the player are there): GameStart.Save is its folder name.
-- `static readonly Hook<Action<GameOverAttempt>> GameOver` — The game is about to end (a death in the player's faction: GameOverAttempt.Character, the last character seen dying before it; null if none was). Cancel: it goes on.
 - `static readonly Hook<Action<GameStart>> GameStarted` — Another game is now the current one: after NewGame and after GameLoaded (GameStart.IsNew says which). Reset a mod's per-game state here (one handler instead of the same reset on both; SaveData already belongs to the new game).
 - `static readonly Hook<Action<GameTimeStep>> GameTimeAdvanced` — Game time passed this frame (not while paused): GameTimeStep.Elapsed, the scaled delta.
 - `static readonly Hook<Action<GameStart>> NewGame` — A new game was created (before character creation; GameStart.IsNew true). Not for the game made behind Session.OpenCharacterCreation or Session.ChooseNewGameRules (not a game yet): after OpenCharacterCreation, NewGame comes when its creation is accepted and no CharacterCreation.Accepting handler cancelled the start.
@@ -1015,7 +1015,7 @@ The game as a whole: a new game, a load, zones loaded and left, saving, game tim
 
 ## GameOverAttempt  _(class, Death.cs)_
 
-Arguments of GameEvents.GameOver: the game is about to end. Cancel: the game goes on.
+Arguments of GameEvents.GameEnding: the game is about to end. Cancel: the game goes on.
 
 - `Character Character { get; }` — The character whose death would end the game: the last death Works saw (null: none seen).
 
@@ -1394,7 +1394,7 @@ Item definitions by path (data/Rules/Items/<path>.item, e.g. "consumables\\medic
 
 - `static readonly Hook<Action<ItemDrop>> Dropping` — The player is about to drop an item on the ground (see ItemDrop; Cancel: it goes back).
 - `static readonly Hook<Action<ItemUse>> Landing` — A thrown item has reached the tile it lands on (the projectile's flight is over, it has just been taken off the map), before what it does there: ItemUse.Tile is that tile, Character the thrower, Item the item thrown. Cancel: none of its landing happens (for a flare: no burning flare left on the ground, no light, no landing and burning sounds, no effect on creatures on or around the tile); the throw itself (its AP cost, the animation, the flight, the item used up) has happened either way. So far only the flare's throw (the game's ThrowFlare capability: stock flares and items copied from one with Items.Add) raises it, for any thrower; grenades and other throws don't yet. The player's own quick-slot throw runs the same action (not tested yet). A throw saved and loaded in mid-flight lands without it.
-- `static readonly Hook<Action<ItemUse>> Used` — An item was used, when committed, the stack already taken. Raised for: consumables (medicine, food, drugs). Not raised for: throws, grenades, traps and other item uses (Items.Using still asks for those; Items.Landing for a flare's landing).
+- `static readonly Hook<Action<ItemUsed>> Used` — An item was used, when committed, the stack already taken. Raised for: consumables (medicine, food, drugs). Not raised for: throws, grenades, traps and other item uses (Items.Using still asks for those; Items.Landing for a flare's landing).
 - `static readonly Hook<Action<ItemUse>> Using` — An item is about to be used by any character (Cancel() stops it: nothing is queued). Asked for: every use of an item's capability (consumables, throws, grenades, flares, traps...), Items.Use too. Its "-ed" partner, Items.Used, covers consumables only.
 - `static IList<string> Added { get; }` — Every new item's path the mods defined.
 - `static Item Hovered { get; }` — The item under the mouse in any of the game's windows (an item cell), or null.
@@ -1432,13 +1432,22 @@ Arguments of Containers.ItemTaking: who is about to take which item from which c
 
 ## ItemUse  _(class, Activities.cs)_
 
-Arguments of Items.Using (Cancel() stops the use: nothing happens, no AP spent), Items.Used and Items.Landing (Cancel() stops what the item does where it lands; the throw itself has happened): who uses which item, how, and on what.
+Arguments of Items.Using (Cancel() stops the use: nothing happens, no AP spent) and Items.Landing (Cancel() stops what the item does where it lands; the throw itself has happened): who uses which item, how, and on what. Items.Used gets an ItemUsed.
 
 - `string Action { get; }` — The capability's name ("Use", "Throw", ...).
 - `Character Character { get; }` — Who uses it (any character: the player, NPCs, their AI).
 - `Item Item { get; }` — The item being used.
 - `object Target { get; }` — What it is used on: a Character (the user itself when Items.Use is given no target), an Item (ammo on a weapon...), or null for anything else (a tile: see Tile).
 - `Point? Tile { get; }` — The map tile it is used on (a throw at a spot: a grenade, a flare), in the user's area; null when the target isn't a tile (Target then says what it is). In Items.Landing: the tile it landed on, which can be next to the one aimed at when the throw scattered.
+
+## ItemUsed  _(class, Activities.cs)_
+
+Arguments of Items.Used: who used which item, how, and on what (the use has happened).
+
+- `string Action { get; }` — The capability's name ("Use", ...).
+- `Character Character { get; }` — Who used it (any character: the player, NPCs, their AI).
+- `Item Item { get; }` — The item used (its stack already taken).
+- `object Target { get; }` — What it was used on: a Character (the user itself when it was used on no one else), an Item, or null.
 
 ## Keybind  _(class, Keybinds.cs)_
 
@@ -2626,12 +2635,20 @@ A component slot of a mod recipe: one item code or any of several, the skill it 
 - `RecipeSlot AsOptional()` — Makes the slot optional (the recipe can be crafted with it empty); returns the same slot.
 - `static RecipeSlot Item(string label, string code, int skill = 0, int count = 1)` — A component by item code (Item.Code, e.g. "syringe"), the crafting skill it needs, how many (at least 1).
 
-## Reload  _(class, Reload.cs)_
+## ReloadAttempt  _(class, Reload.cs)_
 
-Arguments of Combat.Reloading (Cancel: no reload) and Reloaded: who reloads which weapon with what ammo.
+Arguments of Combat.Reloading (Cancel: no reload): who reloads which weapon with what ammo.
 
 - `Item Ammo { get; }` — The ammo item loaded from (null: unloading, or not known).
 - `Character Character { get; }` — Who reloads (the player or an NPC).
+- `Item Weapon { get; }` — The weapon: the one in hand, the action's own item, or (unloading) the item targeted; null if it couldn't be told.
+
+## ReloadDone  _(class, Reload.cs)_
+
+Arguments of Combat.Reloaded: who reloaded which weapon with what ammo (the reload has happened).
+
+- `Item Ammo { get; }` — The ammo item loaded from (null: unloading, or not known).
+- `Character Character { get; }` — Who reloaded (the player or an NPC).
 - `Item Weapon { get; }` — The weapon: the one in hand, the action's own item, or (unloading) the item targeted; null if it couldn't be told.
 
 ## ReloadedMod  _(class, Framework.cs)_
@@ -2957,15 +2974,25 @@ How the game computes characters' stats: mods' bonuses during each rebuild (Modi
 - `static readonly Hook<Action<StatRebuild>> Modify` — A character's stats are being rebuilt (as the game does after any change to them): handlers add StatBonuses for it with StatRebuild.Add. Not run again for a rebuild started inside a handler.
 - `static void Refresh(Character c)` — Rebuilds a character's stats now (after a mod's rule changed what its handler would add).
 
-## StatusChange  _(class, Progress.cs)_
+## StatusApply  _(class, Progress.cs)_
 
-Arguments of StatusEffects.Applying (Cancel: not applied), StatusEffects.Applied and StatusEffects.Removed: the effect, its stacks and turns.
+Arguments of StatusEffects.Applying (Cancel: not applied): the effect about to be applied, its stacks and turns (both settable for this application).
 
 - `Character Character { get; }` — The character it is on (null if the effects' owner isn't a character in the world).
 - `string Code { get; }` — The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it).
 - `string Name { get; }` — The effect's shown name (translated if the game has a translation).
 - `int Stacks { get; set; }` — Its stacks. In StatusEffects.Applying: the stacks this application adds (the game caps the total at the effect's maximum).
 - `double Turns { get; set; }` — Its duration in turns (5 s each outside combat; 0: permanent). In StatusEffects.Applying: set it to change how long this application lasts (a longer one already on the character still wins, as in the game).
+
+## StatusChange  _(class, Progress.cs)_
+
+Arguments of StatusEffects.Applied and StatusEffects.Removed: the effect that was applied or taken off, with its stacks and turns at that moment.
+
+- `Character Character { get; }` — The character it is on, or was on (null if the effects' owner isn't a character in the world).
+- `string Code { get; }` — The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it).
+- `string Name { get; }` — The effect's shown name (translated if the game has a translation).
+- `int Stacks { get; }` — Its stacks.
+- `double Turns { get; }` — Its duration in turns (5 s each outside combat; 0: permanent), as it was applied (not the turns left).
 
 ## StatusEffect  _(class, Hud.cs)_
 
@@ -2985,7 +3012,7 @@ A status effect on a character: its code, name, stacks and turns left. Stacks an
 Status effects: every code, mods' own effects, and applying one to a character.
 
 - `static readonly Hook<Action<StatusChange>> Applied` — A status effect was applied (also capped at its maximum stacks); not when refused or kept out by a stronger one.
-- `static readonly Hook<Action<StatusChange>> Applying` — A status effect is about to be applied (the game's own and StatusEffects.Apply). Cancel refuses it (Refused); Turns and Stacks change this application.
+- `static readonly Hook<Action<StatusApply>> Applying` — A status effect is about to be applied (the game's own and StatusEffects.Apply). Cancel refuses it (Refused); Turns and Stacks change this application.
 - `static readonly Hook<Action<StatusChange>> Removed` — A status effect came off a character: removed, expired, or replaced by a new application of it.
 - `static readonly Hook<Action<StatusTick>> Ticked` — A status effect on a character ticked, stock or a ModStatus (whose ModStatus.Ticked runs from Works' handler here): on its owner's combat turn (every effect on it; the game counts its time down first, so a last turn shows 0 left) and, outside combat, each time its own tick period passes (effects without one don't tick there). The game's own per-tick effects (damage, healing) have run. StatusTick.Effect can change its stacks and turns left; removing an effect here (StatusEffect.Remove, ModStatus.Remove) takes it off after the game has ticked them all.
 - `static IList<string> Codes { get; }` — Every status effect code Works can create (built on first use, from the game's effect types), then the codes of the ModStatuses mods added.
@@ -3009,7 +3036,7 @@ Arguments of StatusEffects.Ticked: the effect that ticked, on whom, with its sta
 Pickpocketing: thefts and pickpockets caught (Stolen, Caught), the suspicion a theft adds (ModifySuspicion), and a pickpocket attempt from code.
 
 - `static readonly Hook<Action<Theft>> Caught` — A pickpocket was caught at it: Thief and Victim, no Item.
-- `static readonly Hook<Action<Theft>> ModifySuspicion` — Before a theft adds suspicion: change Theft.Suspicion.
+- `static readonly Hook<Action<TheftSuspicion>> ModifySuspicion` — Before a theft adds suspicion: change Theft.Suspicion.
 - `static readonly Hook<Action<Theft>> Stolen` — A pickpocket took an item: Thief, Victim and Item (caught at it: Stealing.Caught).
 - `static bool Pickpocket(Character thief, Character victim)` — thief tries to pickpocket victim the game's way (its Pickpocket ability: the window opens for the player, with the game's checks: in reach, not in combat, the victim's suspicion). False if the game refuses.
 
@@ -3140,12 +3167,20 @@ Arguments of UiTextBox.Changed: the text the player changed it to.
 
 ## Theft  _(class, Activities.cs)_
 
-Arguments of Stealing.ModifySuspicion, Stealing.Stolen and Stealing.Caught: thief, victim, item and suspicion.
+Arguments of Stealing.Stolen and Stealing.Caught: thief, victim and item.
 
-- `Item Item { get; }` — The item taken, or about to be (null for Stealing.Caught).
-- `double Suspicion { get; set; }` — Stealing.ModifySuspicion: how much suspicion taking it adds (the victim notices at 1.5 in all); below 0 counts as 0. Always 0 in Stolen and Caught.
+- `Item Item { get; }` — The item taken (null for Stealing.Caught).
 - `Character Thief { get; }` — The pickpocket.
 - `Character Victim { get; }` — The character stolen from.
+
+## TheftSuspicion  _(class, Activities.cs)_
+
+Arguments of Stealing.ModifySuspicion: a theft about to add suspicion, and how much.
+
+- `Item Item { get; }` — The item about to be taken.
+- `double Suspicion { get; set; }` — How much suspicion taking it adds (the victim notices at 1.5 in all); set it to change that. Below 0 counts as 0.
+- `Character Thief { get; }` — The pickpocket.
+- `Character Victim { get; }` — The character being stolen from.
 
 ## TileExtras  _(class, WorldDraw.cs)_
 
@@ -3211,7 +3246,7 @@ ModConfig: a setting's description, written above its key when the settings file
 The barter window: whether it is open, its merchant and offers, and the deal events.
 
 - `static readonly Hook<Action<TradeDeal>> Dealing` — The barter window's Trade button, before the deal: what the merchant offers (Buying) and what the player offers (Selling); Cancel(): the deal doesn't happen here (the offers stay as they are). Not raised when the window has no merchant (the game's button does nothing then).
-- `static readonly Hook<Action<TradeDeal>> Dealt` — A deal was made in the barter window (its Trade button: both offers moved): TradeDeal.Merchant, and Buying and Selling as they were before the deal (Cancel does nothing here). The window stays open. Not raised when Trade.Dealing was cancelled or the window has no merchant (no deal).
+- `static readonly Hook<Action<TradeDealt>> Dealt` — A deal was made in the barter window (its Trade button: both offers moved): TradeDealt.Merchant, and Buying and Selling as they were before the deal. The window stays open. Not raised when Trade.Dealing was cancelled or the window has no merchant (no deal).
 - `static readonly Hook<Action<TradeOpened>> Opened` — The barter screen opened (not after a cancelled Opening): TradeOpened.Merchant.
 - `static readonly Hook<Action<TradeStart>> Opening` — The barter screen is about to open with a merchant (Cancel: it doesn't).
 - `static bool IsOpen { get; }` — The barter window is open.
@@ -3225,11 +3260,19 @@ The barter window: whether it is open, its merchant and offers, and the deal eve
 
 ## TradeDeal  _(class, TradeOffer.cs)_
 
-Arguments of Trade.Dealing (the merchant and both sides' offers before the deal; Cancel(): the Trade button does nothing this time: no deal, Trade.Dealt doesn't run, the offers stay) and of Trade.Dealt (the same offers, now moved).
+Arguments of Trade.Dealing: the merchant and both sides' offers before the deal; Cancel(): the Trade button does nothing this time: no deal, Trade.Dealt doesn't run, the offers stay.
 
 - `IList<Item> Buying { get; }` — The merchant's offer (what the player buys).
 - `Character Merchant { get; }` — The merchant in the barter window (Trade.Merchant; null: none found).
 - `IList<Item> Selling { get; }` — The player's offer (what the player sells).
+
+## TradeDealt  _(class, TradeOffer.cs)_
+
+Arguments of Trade.Dealt: a deal made in the barter window, with both offers as they were before it (now moved).
+
+- `IList<Item> Buying { get; }` — What the player bought (the merchant's offer).
+- `Character Merchant { get; }` — The merchant in the barter window.
+- `IList<Item> Selling { get; }` — What the player sold (the player's offer).
 
 ## TradeOpened  _(class, Hud.cs)_
 

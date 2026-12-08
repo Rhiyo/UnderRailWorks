@@ -5,7 +5,7 @@
 //   Dead for good            they die, as in single player; a joined player then watches (no new character mid-game)
 // The host's character follows the same rule. Game over (the game's own) only when every player is down or dead, or
 // when the host is down or dead and nobody else is playing (the last one leaving ends it).
-// Works: Combat.Dying (cancel: left at 1 health), GameEvents.GameOver (cancel: the game goes on), Session.EndGame.
+// Works: Combat.Dying (cancel: left at 1 health), GameEvents.GameEnding (cancel: the game goes on), Session.EndGame.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,7 +46,7 @@ public sealed partial class Coop
             CheckGameOver();
         });
         // The game's game over (a death in the player's faction): only when nobody's left playing.
-        GameEvents.GameOver.Add(this, g => { if (listener != null && !ending && AnyoneStanding()) g.Cancel(); }, HookOrder.First);
+        GameEvents.GameEnding.Add(this, g => { if (listener != null && !ending && AnyoneStanding()) g.Cancel(); }, HookOrder.First);
         Combat.Ended.Add(this, e => { if (listener != null && deathRule == 0 && !ending) foreach (var c in downed.ToList()) Revive(c, null); });
         // Any damage wakes an incapacitated character (the game's rule: a hit clears incapacitation): a downed player
         // hit again (the rest of a burst, a bleed) lies down again at once.

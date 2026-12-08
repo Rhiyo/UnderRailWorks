@@ -716,7 +716,7 @@ public static class StatusEffects
 {
     // A status effect is about to be applied (the game's own and StatusEffects.Apply). Cancel refuses it
     // (Refused); Turns and Stacks change this application.
-    public static readonly Hook<Action<StatusChange>> Applying = new Hook<Action<StatusChange>>("StatusEffects.Applying");
+    public static readonly Hook<Action<StatusApply>> Applying = new Hook<Action<StatusApply>>("StatusEffects.Applying");
     // A status effect was applied (also capped at its maximum stacks); not when refused or kept out by a stronger one.
     public static readonly Hook<Action<StatusChange>> Applied = new Hook<Action<StatusChange>>("StatusEffects.Applied");
     // A status effect came off a character: removed, expired, or replaced by a new application of it.

@@ -15,10 +15,10 @@ using UnderRailWorks.Internal;
 namespace UnderRailWorks
 {
 
-// Arguments of StatusEffects.Applying (Cancel: not applied), StatusEffects.Applied and StatusEffects.Removed: the
-// effect, its stacks and turns.
-public sealed class StatusChange : Cancellable
-{ internal StatusChange() { }
+// Arguments of StatusEffects.Applying (Cancel: not applied): the effect about to be applied, its stacks and turns
+// (both settable for this application).
+public sealed class StatusApply : Cancellable
+{ internal StatusApply() { }
     // The character it is on (null if the effects' owner isn't a character in the world).
     public Character Character { get; internal set; }
     // The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it).
@@ -32,6 +32,22 @@ public sealed class StatusChange : Cancellable
     // maximum).
     public int Stacks { get { return stacks; } set { stacks = Math.Max(1, value); } }
     internal double turns; internal int stacks;
+}
+
+// Arguments of StatusEffects.Applied and StatusEffects.Removed: the effect that was applied or taken off, with its
+// stacks and turns at that moment.
+public sealed class StatusChange
+{ internal StatusChange() { }
+    // The character it is on, or was on (null if the effects' owner isn't a character in the world).
+    public Character Character { get; internal set; }
+    // The effect's code (as StatusEffects.Apply and Character.HasStatusEffect take it).
+    public string Code { get; internal set; }
+    // The effect's shown name (translated if the game has a translation).
+    public string Name { get; internal set; }
+    // Its duration in turns (5 s each outside combat; 0: permanent), as it was applied (not the turns left).
+    public double Turns { get; internal set; }
+    // Its stacks.
+    public int Stacks { get; internal set; }
 }
 
 // Arguments of StatusEffects.Ticked: the effect that ticked, on whom, with its stacks and turns left after the tick.
@@ -117,26 +133,30 @@ static class ProgressHooks
         harmony.Patch(typeof(amm).GetMethods(any).First(x => x.Name == "a" && x.DeclaringType == typeof(amm) && x.GetParameters().Length == 1 && x.GetParameters()[0].ParameterType == typeof(cku)), postfix: m("ScreenClosed"));     // amm: every window's close-with-result
     }
 
-    static StatusChange Change(br5 effects, els e)
+    static StatusApply Change(br5 effects, els e)
     {
-        return new StatusChange { Character = Combat.OfData(Owner.GetValue(effects) as efk), Code = e.Code, Name = e.LocalizedName ?? e.Name, turns = e.Duration / 5000.0, stacks = e.Stacks };
+        return new StatusApply { Character = Combat.OfData(Owner.GetValue(effects) as efk), Code = e.Code, Name = e.LocalizedName ?? e.Name, turns = e.Duration / 5000.0, stacks = e.Stacks };
+    }
+    static StatusChange Changed(br5 effects, els e)
+    {
+        return new StatusChange { Character = Combat.OfData(Owner.GetValue(effects) as efk), Code = e.Code, Name = e.LocalizedName ?? e.Name, Turns = e.Duration / 5000.0, Stacks = e.Stacks };
     }
 
     // ModStatus.Apply's answer from StatusEffects.Applying, asked before it took the one on off (Ask): used for its
     // own application instead of running the handlers a second time.
-    [ThreadStatic] static StatusChange decided;
+    [ThreadStatic] static StatusApply decided;
 
     // StatusEffects.Applying's answer for an application not made yet (ModStatus.Apply, before it takes the one on
     // off, so a refusal leaves that on): null when no handler is there. A change not refused is used by the
     // application that follows (Decided).
-    internal static StatusChange Ask(Character who, string code, string name, double turns, int stacks)
+    internal static StatusApply Ask(Character who, string code, string name, double turns, int stacks)
     {
         if (!StatusEffects.Applying.Any) return null;
-        var c = new StatusChange { Character = who, Code = code, Name = name, turns = Math.Max(0, turns), stacks = Math.Max(1, stacks) };
+        var c = new StatusApply { Character = who, Code = code, Name = name, turns = Math.Max(0, turns), stacks = Math.Max(1, stacks) };
         try { StatusEffects.Applying.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
         return c;
     }
-    internal static void Decided(StatusChange c) { decided = c; }
+    internal static void Decided(StatusApply c) { decided = c; }
 
     static bool Applying(br5 __instance, els __0, ref ea4 __result)
     {
@@ -168,13 +188,13 @@ static class ProgressHooks
         // Only when it was applied (ea4.a applied, ea4.c applied with its stacks capped at the maximum): not refused (d), nor kept out by a stronger one already
         // on (b).
         if (!StatusEffects.Applied.Any || __0 == null || (__result != ea4.a && __result != ea4.c)) return;
-        try { var c = Change(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
+        try { var c = Changed(__instance, __0); StatusEffects.Applied.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
     }
 
     static void Removed(br5 __instance, els __0)
     {
         if (!StatusEffects.Removed.Any || __0 == null) return;
-        try { var c = Change(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
+        try { var c = Changed(__instance, __0); StatusEffects.Removed.Run(h => h(c)); } catch (Exception ex) { Log.Warn("effects: " + ex.Message); }
     }
 
     static void LoopStart() { StatusEdit.Looping++; }

@@ -33,7 +33,7 @@ it's fixed (the build says which ones are).
 ## Events
 
 - **`GameEvents` holds only the game-wide ones (build):** `Update`, `GameTimeAdvanced`, `NewGame`, `GameLoaded`,
-  `GameStarted`, `ZoneLoaded`, `ZoneSettled`, `Saving`, `Saved`, `ExpansionsChanged`, `GameOver`. The
+  `GameStarted`, `ZoneLoaded`, `ZoneSettled`, `Saving`, `Saved`, `ExpansionsChanged`, `GameEnding`. The
   list is `GAME_WIDE` in `tools/apidoc/apidoc.py`. Everything else goes in its area: `Items.Using`, `Trade.Opened`,
   `Combat.Started`, `Containers.Opening`.
 - **A hook's handler takes one argument object (build):** `Hook<Action<T>>` (or `ReplaceHook<Func<T, bool>>`), with T

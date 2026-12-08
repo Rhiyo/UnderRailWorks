@@ -153,9 +153,9 @@ public static partial class Combat
     public static readonly Hook<Action<DeathAttempt>> Dying = new Hook<Action<DeathAttempt>>("Combat.Dying");
     // A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it
     // doesn't; the reload step ends as the game's failed ones do (nothing loaded).
-    public static readonly Hook<Action<Reload>> Reloading = new Hook<Action<Reload>>("Combat.Reloading");
+    public static readonly Hook<Action<ReloadAttempt>> Reloading = new Hook<Action<ReloadAttempt>>("Combat.Reloading");
     // A reload went through (the reload step finished; also an unload: Ammo null).
-    public static readonly Hook<Action<Reload>> Reloaded = new Hook<Action<Reload>>("Combat.Reloaded");
+    public static readonly Hook<Action<ReloadDone>> Reloaded = new Hook<Action<ReloadDone>>("Combat.Reloaded");
     // A character died (any cause, after Combat.Dying, when no handler refused it): Death.Character and Killer. Its
     // status effects are already cleared (the game clears them while it dies: none are left here); to read them,
     // use Combat.Dying with HookOrder.Last and check Cancelled.

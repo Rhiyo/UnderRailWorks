@@ -1,7 +1,7 @@
 // UnderRailWorks: deaths that don't have to happen, and game over on the mod's terms (co-op downed players, a second
 // chance, a respawn).
 //   Combat.Dying.Add(this, d => { if (d.Character.IsPlayer) d.Cancel(); });   // left at 1 health instead
-//   GameEvents.GameOver.Add(this, g => g.Cancel());                          // the game goes on
+//   GameEvents.GameEnding.Add(this, g => g.Cancel());                          // the game goes on
 //   Session.EndGame();                                                            // the game's own game over, now
 // The game's side: every death goes through efk.a(cwt, cru, bool) (blows and scripts: Dead set, the death event, the
 // dying action d3q, a corpse); the game over is dgz.cr(f8), which calls dka.y() for any character of the player's
@@ -31,7 +31,7 @@ namespace UnderRailWorks
         // Who dealt the blow, when known (as DeathAttempt.Killer); null for most scripted deaths.
         public Character Killer { get; internal set; }
     }
-    // Arguments of GameEvents.GameOver: the game is about to end. Cancel: the game goes on.
+    // Arguments of GameEvents.GameEnding: the game is about to end. Cancel: the game goes on.
     public sealed class GameOverAttempt : Cancellable
     {
         internal GameOverAttempt() { }
@@ -42,8 +42,9 @@ namespace UnderRailWorks
     public static partial class GameEvents
     {
         // The game is about to end (a death in the player's faction: GameOverAttempt.Character, the last character seen
-        // dying before it; null if none was). Cancel: it goes on.
-        public static readonly Hook<Action<GameOverAttempt>> GameOver = new Hook<Action<GameOverAttempt>>("GameEvents.GameOver");
+        // dying before it; null if none was). Cancel: it goes on. Every handler runs, also after another cancelled: read
+        // Cancelled (or add yours at HookOrder.Last) before acting as if the game ends.
+        public static readonly Hook<Action<GameOverAttempt>> GameEnding = new Hook<Action<GameOverAttempt>>("GameEvents.GameEnding");
     }
 }
 
@@ -72,7 +73,7 @@ namespace UnderRailWorks.Internal
             if (data == null || data.Dead) return true;     // through efk.a: asked there
             var who = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == data);
             if (who == null) return true;
-            if (!Combat.Dying.Any) { if (GameEvents.GameOver.Any) lastDied = who; return true; }
+            if (!Combat.Dying.Any) { if (GameEvents.GameEnding.Any) lastDied = who; return true; }
             var d = new DeathAttempt { Character = who, Killer = KillerOf(blow) };
             Combat.Dying.Run(h => h(d));
             if (!d.Cancelled) { lastDied = who; return true; }
@@ -83,7 +84,7 @@ namespace UnderRailWorks.Internal
 
         static bool Dies(efk __instance, cwt __0, cru __1)
         {
-            if (!Combat.Dying.Any || __instance.Dead) { if (GameEvents.GameOver.Any && !__instance.Dead) lastDied = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance); return true; }
+            if (!Combat.Dying.Any || __instance.Dead) { if (GameEvents.GameEnding.Any && !__instance.Dead) lastDied = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance); return true; }
             try
             {
                 var who = System.Linq.Enumerable.FirstOrDefault(World.Characters, c => c.GameData == __instance);
@@ -103,11 +104,11 @@ namespace UnderRailWorks.Internal
 
         static bool Over(f8 __0)
         {
-            if (!GameEvents.GameOver.Any) return true;
+            if (!GameEvents.GameEnding.Any) return true;
             try
             {
                 var g = new GameOverAttempt { Character = lastDied };
-                GameEvents.GameOver.Run(h => h(g));
+                GameEvents.GameEnding.Run(h => h(g));
                 return !g.Cancelled;
             }
             catch (Exception ex) { Log.Warn("game over: " + ex.Message); return true; }

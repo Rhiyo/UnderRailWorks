@@ -115,7 +115,7 @@ All hooks run on the game's thread. Add and remove handlers there too.
    there is no mod data and no `Saved`.
 8. **Leaving the zone**: `Zones.Leaving` with `IsPlayer` true (`From`, `To`, `Entry`; cancel it and the player stays), then
    `ZoneLoaded` and `ZoneSettled` again for the new zone.
-9. **The end**: `GameEvents.GameOver` when a death would end the game (cancel it and the game goes on). Back on the
+9. **The end**: `GameEvents.GameEnding` when a death would end the game (cancel it and the game goes on). Back on the
    main menu, `Hud.Destroyed`.
 
 **The HUD.** `Hud.Created` runs each time the in-game screen is built: a new game, a load, and also a change

@@ -482,7 +482,7 @@ static class Saves
     // arrives with Dead not set: Combat.Dying is asked here (DeathHooks.Direct). False: refused, nothing happens.
     static bool Dying(amc __instance, cwt __0)
     {
-        if (!Combat.Dying.Any && !GameEvents.GameOver.Any) return true;
+        if (!Combat.Dying.Any && !GameEvents.GameEnding.Any) return true;
         try { return DeathHooks.Direct(__instance, __0); }
         catch (Exception ex) { Log.Warn("dying: " + ex.Message); return true; }
     }

@@ -454,7 +454,7 @@ open(os.path.join(root, 'docs', 'Console.md'), 'w', encoding='utf-8').write('\n'
 # Things that were already there before a rule are listed in tools/apidoc/exceptions.txt; anything new must keep to it,
 # so build.sh fails (exit 3) on a new break. Fixing an old one: take it off the list (the check says which are fixed).
 GAME_WIDE = {'Update', 'GameTimeAdvanced', 'NewGame', 'GameLoaded', 'GameStarted', 'ZoneLoaded', 'ZoneSettled',
-             'Saving', 'Saved', 'ExpansionsChanged', 'GameOver'}
+             'Saving', 'Saved', 'ExpansionsChanged', 'GameEnding'}
 public_classes = {re.sub(r'<[^>]*>', '', display(n)) for n, t in types.items()
                   if t['kind'] and 'class' in t['kind'] and not t['base'].endswith('MulticastDelegate')}
 found = {'undocumented': set(undocumented), 'loose-events': set(), 'func-hooks': set(), 'entity-args': set(), 'gameevents': set()}
@@ -462,6 +462,8 @@ found = {'undocumented': set(undocumented), 'loose-events': set(), 'func-hooks':
 # delegate type of its own (its parameters, ref/out values and return could never change). T is an argument class:
 # a Works class made for events.
 arg_of = {}         # argument class -> the hooks that take it
+cancellables = {re.sub(r'<[^>]*>', '', display(n)) for n, t in types.items() if t['base'].endswith('UnderRailWorks.Cancellable')}
+found['cancel-after'] = set()
 for path, name, handler, doc in events:
     hook = path + '.' + name
     m = re.match(r'^(Action|Func)<(.*)>$', handler)
@@ -474,6 +476,10 @@ for path, name, handler, doc in events:
     arg_of.setdefault(args[0], []).append(hook)
     if path == 'GameEvents' and name not in GAME_WIDE:
         found['gameevents'].add(hook)
+    # Only a before-event (named -ing, or Modify...) can be vetoed: an after-event's argument can't be a Cancellable (Cancel would
+    # compile, run and do nothing).
+    if not name.endswith('ing') and not name.startswith('Modify') and args[0] in cancellables:
+        found['cancel-after'].add(hook)
 # An argument class is used only as a handler's argument: in Action<T> / Func<T, ...> (a hook's or a callback's), and
 # as a member's type in another argument class. A class the API also hands out or takes elsewhere (Character, Item,
 # UiElement, OpenWindow, a widget, a config...) is an entity, not made for the event: it can't gain fields about it.
@@ -541,6 +547,7 @@ WHY = {'undocumented': 'no description (a // comment above it, saying what it is
        'entity-args': 'a hook whose argument is a class the API also uses elsewhere (an entity such as Character, Item, UiElement: it can\'t gain fields about the event; give the event an argument class of its own)',
        'gameevents': 'in GameEvents but not game-wide (put it in its area\'s class: Items.Using, Trade.Opened...)',
        'unfiled': 'a type in no area of the reference (add it to tools/site/areas.txt)',
+       'cancel-after': 'a hook not named -ing or Modify... (after the fact) whose argument is a Cancellable: Cancel() would do nothing there (give the after-event an argument class of its own, as LockAttempt / LockResult)',
        'implicit-enums': 'a public enum member without its number written out (`Name = 3`; enums are append-only, never renumbered)'}
 bad = False
 for k in found:

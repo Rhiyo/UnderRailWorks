@@ -41,9 +41,9 @@ namespace UnderRailWorks
         static cyt State { get { var g = bpo.GetService<cnk>(); return g == null ? null : g.aqu(); } }
     }
 
-    // Arguments of Items.Using (Cancel() stops the use: nothing happens, no AP spent), Items.Used and Items.Landing
-    // (Cancel() stops what the item does where it lands; the throw itself has happened): who uses which item, how, and
-    // on what.
+    // Arguments of Items.Using (Cancel() stops the use: nothing happens, no AP spent) and Items.Landing (Cancel() stops
+    // what the item does where it lands; the throw itself has happened): who uses which item, how, and on what.
+    // Items.Used gets an ItemUsed.
     public sealed class ItemUse : Cancellable
     { internal ItemUse() { }
         // Who uses it (any character: the player, NPCs, their AI).
@@ -61,6 +61,19 @@ namespace UnderRailWorks
         public Point? Tile { get; internal set; }
     }
 
+    // Arguments of Items.Used: who used which item, how, and on what (the use has happened).
+    public sealed class ItemUsed
+    { internal ItemUsed() { }
+        // Who used it (any character: the player, NPCs, their AI).
+        public Character Character { get; internal set; }
+        // The item used (its stack already taken).
+        public Item Item { get; internal set; }
+        // The capability's name ("Use", ...).
+        public string Action { get; internal set; }
+        // What it was used on: a Character (the user itself when it was used on no one else), an Item, or null.
+        public object Target { get; internal set; }
+    }
+
     public static partial class Items
     {
         // An item is about to be used by any character (Cancel() stops it: nothing is queued). Asked for: every use
@@ -70,7 +83,7 @@ namespace UnderRailWorks
         // An item was used, when committed, the stack already taken. Raised for: consumables (medicine, food, drugs).
         // Not raised for: throws, grenades, traps and other item uses (Items.Using still asks
         // for those; Items.Landing for a flare's landing).
-        public static readonly Hook<Action<ItemUse>> Used = new Hook<Action<ItemUse>>("Items.Used");
+        public static readonly Hook<Action<ItemUsed>> Used = new Hook<Action<ItemUsed>>("Items.Used");
         // A thrown item has reached the tile it lands on (the projectile's flight is over, it has just been taken off
         // the map), before what it does there: ItemUse.Tile is that tile, Character the thrower, Item the item thrown.
         // Cancel: none of its landing happens (for a flare: no burning flare left on the ground, no light, no landing
@@ -274,18 +287,28 @@ namespace UnderRailWorks
         public IList<Item> Items { get; internal set; }
     }
 
-    // Arguments of Stealing.ModifySuspicion, Stealing.Stolen and Stealing.Caught: thief, victim, item and
-    // suspicion.
+    // Arguments of Stealing.Stolen and Stealing.Caught: thief, victim and item.
     public sealed class Theft
     { internal Theft() { }
         // The pickpocket.
         public Character Thief { get; internal set; }
         // The character stolen from.
         public Character Victim { get; internal set; }
-        // The item taken, or about to be (null for Stealing.Caught).
+        // The item taken (null for Stealing.Caught).
         public Item Item { get; internal set; }
-        // Stealing.ModifySuspicion: how much suspicion taking it adds (the victim notices at 1.5 in all); below 0
-        // counts as 0. Always 0 in Stolen and Caught.
+    }
+
+    // Arguments of Stealing.ModifySuspicion: a theft about to add suspicion, and how much.
+    public sealed class TheftSuspicion
+    { internal TheftSuspicion() { }
+        // The pickpocket.
+        public Character Thief { get; internal set; }
+        // The character being stolen from.
+        public Character Victim { get; internal set; }
+        // The item about to be taken.
+        public Item Item { get; internal set; }
+        // How much suspicion taking it adds (the victim notices at 1.5 in all); set it to change that. Below 0 counts
+        // as 0.
         public double Suspicion { get; set; }
     }
 
@@ -312,7 +335,7 @@ namespace UnderRailWorks
         }
 
         // Before a theft adds suspicion: change Theft.Suspicion.
-        public static readonly Hook<Action<Theft>> ModifySuspicion = new Hook<Action<Theft>>("Stealing.ModifySuspicion");
+        public static readonly Hook<Action<TheftSuspicion>> ModifySuspicion = new Hook<Action<TheftSuspicion>>("Stealing.ModifySuspicion");
     }
 
     // Arguments of GameEvents.GameTimeAdvanced: the game time that passed this frame.
@@ -396,7 +419,7 @@ namespace UnderRailWorks.Internal
                 var action = __instance.vg() as a62;     // a consumable's action
                 if (action == null) return;
                 var u = Use(action.e(), action.q(), action.h());
-                if (u != null) Items.Used.Run(h => h(u));
+                if (u != null) { var done = new ItemUsed { Character = u.Character, Item = u.Item, Action = u.Action, Target = u.Target }; Items.Used.Run(h => h(done)); }
             }
             catch (Exception ex) { Log.Warn("items: " + ex.Message); }
         }
@@ -481,7 +504,7 @@ namespace UnderRailWorks.Internal
             if (!Stealing.ModifySuspicion.Any) return;
             try
             {
-                var t = new Theft { Thief = OfData(__0), Victim = OfData(__1), Item = __2 == null ? null : new Item(__2), Suspicion = __result };
+                var t = new TheftSuspicion { Thief = OfData(__0), Victim = OfData(__1), Item = __2 == null ? null : new Item(__2), Suspicion = __result };
                 Stealing.ModifySuspicion.Run(h => h(t));
                 __result = Math.Max(0, t.Suspicion);
             }

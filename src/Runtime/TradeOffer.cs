@@ -43,9 +43,8 @@ namespace UnderRailWorks
         }
     }
 
-    // Arguments of Trade.Dealing (the merchant and both sides' offers before the deal; Cancel(): the Trade button does
-    // nothing this time: no deal, Trade.Dealt doesn't run, the offers stay) and of Trade.Dealt (the same offers, now
-    // moved).
+    // Arguments of Trade.Dealing: the merchant and both sides' offers before the deal; Cancel(): the Trade button does
+    // nothing this time: no deal, Trade.Dealt doesn't run, the offers stay.
     public sealed class TradeDeal : Cancellable
     {
         internal TradeDeal() { }
@@ -54,6 +53,17 @@ namespace UnderRailWorks
         // The merchant's offer (what the player buys).
         public IList<Item> Buying { get; internal set; }
         // The player's offer (what the player sells).
+        public IList<Item> Selling { get; internal set; }
+    }
+
+    // Arguments of Trade.Dealt: a deal made in the barter window, with both offers as they were before it (now moved).
+    public sealed class TradeDealt
+    { internal TradeDealt() { }
+        // The merchant in the barter window.
+        public Character Merchant { get; internal set; }
+        // What the player bought (the merchant's offer).
+        public IList<Item> Buying { get; internal set; }
+        // What the player sold (the player's offer).
         public IList<Item> Selling { get; internal set; }
     }
 
@@ -90,11 +100,11 @@ namespace UnderRailWorks
         // The deal Trade.Dealt gets (read before the offers move).
         static TradeDeal dealt;
 
-        // A deal was made in the barter window (its Trade button: both offers moved): TradeDeal.Merchant, and Buying and
-        // Selling as they were before the deal (Cancel does nothing here). The window stays open. Not raised when
+        // A deal was made in the barter window (its Trade button: both offers moved): TradeDealt.Merchant, and Buying and
+        // Selling as they were before the deal. The window stays open. Not raised when
         // Trade.Dealing was cancelled or the window has no merchant (no deal).
-        public static readonly Hook<Action<TradeDeal>> Dealt = new Hook<Action<TradeDeal>>("Trade.Dealt");
-        internal static void RaiseDealt() { var d = dealt; dealt = null; if (d != null && Dealt.Any) Dealt.Run(h => h(d)); }
+        public static readonly Hook<Action<TradeDealt>> Dealt = new Hook<Action<TradeDealt>>("Trade.Dealt");
+        internal static void RaiseDealt() { var d = dealt; dealt = null; if (d != null && Dealt.Any) { var e = new TradeDealt { Merchant = d.Merchant, Buying = d.Buying, Selling = d.Selling }; Dealt.Run(h => h(e)); } }
 
         // The merchant in the open barter window, or null.
         static readonly FieldInfo MerchantField = typeof(b6o).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).FirstOrDefault(f => f.FieldType != typeof(object) && f.FieldType.IsAssignableFrom(typeof(dvp)));     // declared as the merchant interface (eg)
