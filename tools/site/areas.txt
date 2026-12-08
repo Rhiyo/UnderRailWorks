@@ -29,7 +29,7 @@ Combat, AttackKind, AttackOutcome, DamagePart, HitChance, IncomingDamage, TurnPo
 DeathAttempt, Death, GameOverAttempt, Ai, NpcAction, NpcFlight, NpcTurn, NpcTarget, TargetCandidate, CombatStart, CombatEnd, RoundEnd, CombatTurn
 
 [Stealth, theft, locks & traps] Being seen, stealing, lockpicking, and traps.
-Stealth, Detection, InstantDetection, Notice, Stealing, Theft, Locks, Lock, LockAttempt, LockResult, LockKind, Traps, Trap
+Stealth, Detection, InstantDetection, Notice, Stealing, Theft, Locks, ObjectLock, LockAttempt, LockResult, LockKind, Traps, Trap
 TrapDisarm, TrapDisarmResult, TrapScore, TrapSpotted, DisarmOutcome
 
 [Items, equipment & crafting] Items and their definitions, the bag, gear and mod slots, crafting.

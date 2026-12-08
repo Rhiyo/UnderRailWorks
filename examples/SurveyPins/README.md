@@ -6,7 +6,7 @@ you open them.
 
 - **What it teaches:** markers kept in the save's mod data (`Markers.Add`, `Markers.Of`, `Markers.Remove`), the tile
   under the mouse (`World.HoveredTile`), the game's own popups (`Ui.Ask`, `Ui.Confirm`), containers and locks
-  (`World.Containers`, `Container.Lock`, `Lock.IsLocked` / `Difficulty`) and what's discovered (`Area.KindAt`,
+  (`World.Containers`, `Container.Lock`, `ObjectLock.IsLocked` / `Difficulty`) and what's discovered (`Area.KindAt`,
   `TileKind.Nothing`). It shows how one mod's data appears in another (the Minimap).
 - **Try it:** copy `build/Mods/SurveyPins` and `build/Mods/Minimap` (made by `./build.sh`) into the game's `Mods`
   folder, or build it as in [Your first mod](https://rhiyo.github.io/UnderRailWorks/FirstMod/). Point at a spot and

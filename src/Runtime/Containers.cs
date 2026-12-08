@@ -123,7 +123,7 @@ public sealed class Container
     // who can see the thief; for zone- or faction-wide protection, every protector in the zone (seen or not).
     public IList<Character> Witnesses(Character thief) { return IsOwned && !IsOwner(thief) ? Ownership.Witnesses(Game.a8(), thief) : new List<Character>(); }
     // Its lock (null: none).
-    public Lock Lock { get { var l = Game.a8().GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
+    public ObjectLock Lock { get { var l = Game.a8().GetAspect<d2b>(); return l == null ? null : new ObjectLock(l); } }
 }
 
 // Loot just rolled for a container or a character (once per entity per game). Add or remove stock items.
@@ -147,20 +147,21 @@ public sealed class LootTarget
 // What opens a lock: lockpicking (Mechanical) or hacking (Electronic).
 public enum LockKind { Mechanical = 0, Electronic = 1 }
 
-// A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded.
-public sealed class Lock
+// A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded (Container.Lock,
+// Door.Lock, WorldObject.Lock). Named ObjectLock: .NET 9+ has System.Threading.Lock, which a mod may import too.
+public sealed class ObjectLock
 {
     internal readonly d2b Game;
     // Two wrappers of the same game object are equal (Works makes a new one on each call): fine as dictionary keys.
-    public override bool Equals(object obj) { var o = obj as Lock; return o != null && ReferenceEquals(o.Game, Game); }
+    public override bool Equals(object obj) { var o = obj as ObjectLock; return o != null && ReferenceEquals(o.Game, Game); }
     public override int GetHashCode() { return Game == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Game); }
-    public static bool operator ==(Lock a, Lock b) { return ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && a.Equals(b)); }
-    public static bool operator !=(Lock a, Lock b) { return !(a == b); }
-    internal Lock(d2b l) { Game = l; }
+    public static bool operator ==(ObjectLock a, ObjectLock b) { return ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && a.Equals(b)); }
+    public static bool operator !=(ObjectLock a, ObjectLock b) { return !(a == b); }
+    internal ObjectLock(d2b l) { Game = l; }
     // Locked now (false: open to anyone).
     public bool IsLocked { get { return Game.n(); } }
     // Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
-    public bool SetLocked(bool locked) { if (Simulation.Refuses("Lock.SetLocked")) return false; Game.e(locked); return true; }
+    public bool SetLocked(bool locked) { if (Simulation.Refuses("ObjectLock.SetLocked")) return false; Game.e(locked); return true; }
     // What opens it: lockpicking (Mechanical) or hacking (Electronic).
     public LockKind Kind { get { return Game.j() == LockType.Mechanical ? LockKind.Mechanical : LockKind.Electronic; } }
     // The skill it needs (lockpicking or hacking).
@@ -193,14 +194,14 @@ public sealed class Lock
 public sealed class LockAttempt
 { internal LockAttempt() { }
     // The lock being picked or hacked.
-    public Lock Lock { get; internal set; }
+    public ObjectLock Lock { get; internal set; }
     // Who is trying (null: the game's attempt had no character).
     public Character Character { get; internal set; }
     // Picking (Mechanical) or hacking (Electronic): what is tried, which may not be the lock's own Kind.
     public LockKind Kind { get; internal set; }
     // The character's lockpicking or hacking, with bonuses (Character.Skill; 0 without a character).
     public int Skill { get; internal set; }
-    // The tool's bonus as the game passes it to the check (0 for Lock.TryPick).
+    // The tool's bonus as the game passes it to the check (0 for ObjectLock.TryPick).
     public int ToolBonus { get; internal set; }
     // Added to Skill + ToolBonus for this attempt (the lock itself stays as saved).
     public int Bonus { get; set; }
@@ -214,14 +215,14 @@ public sealed class LockAttempt
 public sealed class LockResult
 { internal LockResult() { }
     // The lock that was picked or hacked.
-    public Lock Lock { get; internal set; }
+    public ObjectLock Lock { get; internal set; }
     // Who tried (null: the game's attempt had no character).
     public Character Character { get; internal set; }
     // Picking (Mechanical) or hacking (Electronic): what was tried.
     public LockKind Kind { get; internal set; }
     // The character's lockpicking or hacking, with bonuses (0 without a character).
     public int Skill { get; internal set; }
-    // The tool's bonus as the game passed it to the check (0 for Lock.TryPick).
+    // The tool's bonus as the game passed it to the check (0 for ObjectLock.TryPick).
     public int ToolBonus { get; internal set; }
     // What the ModifyAttempt handlers added (LockAttempt.Bonus; not applied when Forced decided).
     public int Bonus { get; internal set; }
@@ -472,7 +473,7 @@ static class ContainerHooks
         {
             var who = __0 == null ? null : Character.Of(__0.a8());
             var kind = __1 == LockType.Mechanical ? LockKind.Mechanical : LockKind.Electronic;
-            var a = new LockAttempt { Lock = new Lock(__instance), Character = who, Kind = kind, ToolBonus = __2, Skill = who == null ? 0 : who.Skill(kind == LockKind.Mechanical ? "Lockpicking" : "Hacking") };
+            var a = new LockAttempt { Lock = new ObjectLock(__instance), Character = who, Kind = kind, ToolBonus = __2, Skill = who == null ? 0 : who.Skill(kind == LockKind.Mechanical ? "Lockpicking" : "Hacking") };
             Locks.ModifyAttempt.Run(h => h(a));
             __state = a;
             if (a.Force == false) { __result = c9b.b; return false; }     // "insufficient skill", as the game says

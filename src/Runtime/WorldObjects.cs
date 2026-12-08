@@ -45,7 +45,7 @@ namespace UnderRailWorks
         }
 
         // Its lock (doors and containers), null if none.
-        public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
+        public ObjectLock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new ObjectLock(l); } }
 
         // Takes it off the map (a copy following its original: destroyed or set off there; one from World.SpawnObject
         // for good). False: already off the map, or in a copy of another game outside Simulation.Apply.

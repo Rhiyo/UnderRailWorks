@@ -113,6 +113,9 @@ or removed in a later release, and each such change is listed here. Nothing is m
 - `HookOrder`'s numbers are 1000 apart (`First = 0`, `Early = 1000`, `Normal = 2000`, `Late = 3000`, `Last = 4000`;
   were 0 to 4): they are the sort key and mods compile them in, so a level between two can be added later without
   moving these.
+- The type `Lock` is now `ObjectLock` (.NET 9 and later have `System.Threading.Lock`: a file importing both namespaces
+  could not name it). The `Lock` properties (`Container.Lock`, `Door.Lock`, `WorldObject.Lock`, `LockAttempt.Lock`,
+  `LockResult.Lock`) keep their names.
 
 ### Removed
 

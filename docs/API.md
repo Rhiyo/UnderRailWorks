@@ -467,7 +467,7 @@ A container in the world (crate, locker, corpse, loot bag): its items, lock, nam
 - `bool IsLootBag { get; }` — A bag of items on the ground (a drop, a creature's remains): what the game made as one (its "IsLootbag" property).
 - `bool IsOwned { get; }` — Someone owns it: taking from it (and, for some, opening it) is theft if you aren't an owner (it has owners and a protection mode).
 - `IList<Item> Items { get; }` — A copy of the list of items in it now (empty if it has no item store).
-- `Lock Lock { get; }` — Its lock (null: none).
+- `ObjectLock Lock { get; }` — Its lock (null: none).
 - `string Name { get; }` — Its shown name (the hover label, e.g. "Locker").
 - `Vector3 Position { get; }` — Where it stands on the map (map coordinates, as MapObject.MapPosition).
 - `bool Searched { get; }` — Opened before (the game's Inspected flag).
@@ -772,7 +772,7 @@ A door in the player's area. IsOpen set: opens or closes it at once (passability
 - `string EntityId { get; }` — The game's own id for the door (kept in saves), as Character.UseObject takes it.
 - `bool IsLocked { get; }` — It has a lock and is locked now.
 - `bool IsOpen { get; set; }` — It is open. Setting it opens or closes it at once (passability too), quietly, without its scripts.
-- `Lock Lock { get; }` — Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
+- `ObjectLock Lock { get; }` — Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
 - `Vector3 Position { get; }` — Its map position (tiles).
 - `void Toggle()` — Opens it if closed, closes it if open, as a use of it does (sound, scripts), with no character as the user.
 
@@ -1652,22 +1652,6 @@ Arguments of LoadGameScreen.Created: the Load Game screen just built.
 - `bool InGame { get; }` — True: opened in a game (the Escape menu, the death screen); false: from the main menu.
 - `UiElement Root { get; }` — The screen's top control (the saved-games list and its buttons).
 
-## Lock  _(class, Containers.cs)_
-
-A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded.
-
-- `int Difficulty { get; }` — The skill it needs (lockpicking or hacking).
-- `MapObject Entity { get; }` — The door or container it is on.
-- `bool Guarded { get; }` — Picking or hacking it provokes its owners (its protection mode isn't none and someone owns the door or container); Witnesses: who would turn hostile now.
-- `bool IsLocked { get; }` — Locked now (false: open to anyone).
-- `string KeyCode { get; }` — The code of the key item that opens it (null or empty: no key does).
-- `LockKind Kind { get; }` — What opens it: lockpicking (Mechanical) or hacking (Electronic).
-- `bool Pickable { get; }` — False: only a key opens it.
-- `bool SetLocked(bool locked)` — Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
-- `bool TryPick(Character who)` — A pick (mechanical) or hack (electronic) attempt by a character with its own skill and no tool, through the game's check (Locks.ModifyAttempt applies). True if it opened, or was not locked. The game's XP and messages for picking with a tool are not given; guards who see it may turn hostile, as with a real pick.
-- `IList<Character> Witnesses(Character thief)` — Who would turn hostile if thief picked or hacked it now, by the same rule as Container.Witnesses (empty: not Guarded, or thief is an owner).
-- `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).
-
 ## LockAttempt  _(class, Containers.cs)_
 
 Arguments of Locks.ModifyAttempt: a pick or hack about to be checked (change the odds with Bonus, or decide with Force). Locks.Attempted gets a LockResult instead, which can't be changed.
@@ -1676,9 +1660,9 @@ Arguments of Locks.ModifyAttempt: a pick or hack about to be checked (change the
 - `Character Character { get; }` — Who is trying (null: the game's attempt had no character).
 - `bool? Force { get; set; }` — null: the game decides; true: it passes the skill check (the game's earlier refusals still stand: a lock only a key opens, the other kind of attempt, an electronic lock's own check); false: it fails, as for too little skill.
 - `LockKind Kind { get; }` — Picking (Mechanical) or hacking (Electronic): what is tried, which may not be the lock's own Kind.
-- `Lock Lock { get; }` — The lock being picked or hacked.
+- `ObjectLock Lock { get; }` — The lock being picked or hacked.
 - `int Skill { get; }` — The character's lockpicking or hacking, with bonuses (Character.Skill; 0 without a character).
-- `int ToolBonus { get; }` — The tool's bonus as the game passes it to the check (0 for Lock.TryPick).
+- `int ToolBonus { get; }` — The tool's bonus as the game passes it to the check (0 for ObjectLock.TryPick).
 
 ## LockKind  _(enum, Containers.cs)_
 
@@ -1694,10 +1678,10 @@ Arguments of Locks.Attempted: a pick or hack after the game's check: whether it 
 - `Character Character { get; }` — Who tried (null: the game's attempt had no character).
 - `bool? Forced { get; }` — What the ModifyAttempt handlers decided (LockAttempt.Force): null, the game's check decided.
 - `LockKind Kind { get; }` — Picking (Mechanical) or hacking (Electronic): what was tried.
-- `Lock Lock { get; }` — The lock that was picked or hacked.
+- `ObjectLock Lock { get; }` — The lock that was picked or hacked.
 - `int Skill { get; }` — The character's lockpicking or hacking, with bonuses (0 without a character).
 - `bool Success { get; }` — Whether it opened.
-- `int ToolBonus { get; }` — The tool's bonus as the game passed it to the check (0 for Lock.TryPick).
+- `int ToolBonus { get; }` — The tool's bonus as the game passed it to the check (0 for ObjectLock.TryPick).
 
 ## Locks  _(class, Containers.cs)_
 
@@ -2240,6 +2224,22 @@ One thing's light for Lights.Modify: the thing, whether it's in sight, and the l
 - `Color Color { get; set; }` — The light its layers are multiplied by (the game's, after earlier handlers); set it to change this thing's light.
 - `bool InSight { get; }` — In the player's sight: lit by the game's lighting. False: usually the fog of war's remembered color (Color is then that, not the light).
 - `MapObject Object { get; }` — The thing being lit: a character (Object.Character), a wall piece, a prop, a floor tile.
+
+## ObjectLock  _(class, Containers.cs)_
+
+A lock on a door or container: its kind, difficulty, key and whether it is locked or guarded (Container.Lock, Door.Lock, WorldObject.Lock). Named ObjectLock: .NET 9+ has System.Threading.Lock, which a mod may import too.
+
+- `int Difficulty { get; }` — The skill it needs (lockpicking or hacking).
+- `MapObject Entity { get; }` — The door or container it is on.
+- `bool Guarded { get; }` — Picking or hacking it provokes its owners (its protection mode isn't none and someone owns the door or container); Witnesses: who would turn hostile now.
+- `bool IsLocked { get; }` — Locked now (false: open to anyone).
+- `string KeyCode { get; }` — The code of the key item that opens it (null or empty: no key does).
+- `LockKind Kind { get; }` — What opens it: lockpicking (Mechanical) or hacking (Electronic).
+- `bool Pickable { get; }` — False: only a key opens it.
+- `bool SetLocked(bool locked)` — Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
+- `bool TryPick(Character who)` — A pick (mechanical) or hack (electronic) attempt by a character with its own skill and no tool, through the game's check (Locks.ModifyAttempt applies). True if it opened, or was not locked. The game's XP and messages for picking with a tool are not given; guards who see it may turn hostile, as with a real pick.
+- `IList<Character> Witnesses(Character thief)` — Who would turn hostile if thief picked or hacked it now, by the same rule as Container.Witnesses (empty: not Guarded, or thief is an owner).
+- `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).
 
 ## ObjectUse  _(class, ObjectEvents.cs)_
 
@@ -3696,7 +3696,7 @@ An object on the map that isn't a character (a switch, a door, a monitor): its n
 
 - `string EntityId { get; }` — The game's own id for the object (kept in saves), as World.ObjectById and Character.UseObject take it.
 - `bool HasSwitch { get; }` — It has a switch (light switches, power switches...).
-- `Lock Lock { get; }` — Its lock (doors and containers), null if none.
+- `ObjectLock Lock { get; }` — Its lock (doors and containers), null if none.
 - `string Name { get; set; }` — Its name, as the game holds it for the entity: the label shown when it is hovered (empty for plain scenery such as wall pieces). Set: renames this one object (as a placement's Name does; a game object keeps it in saves; not in a copy of another game outside Simulation.Apply).
 - `Vector3 Position { get; }` — Its map position: the middle of its box (Location + Size / 2: tiles, Z halfway up it).
 - `bool SwitchOn { get; }` — The switch is on (its own setting, whether its grid is powered or not). False without a switch.

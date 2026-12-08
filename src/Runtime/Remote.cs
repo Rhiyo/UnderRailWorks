@@ -177,7 +177,7 @@ namespace UnderRailWorks
         // It has a lock and is locked now.
         public bool IsLocked { get { var l = Entity.GetAspect<d2b>(); return l != null && l.n(); } }
         // Its lock (difficulty, kind, whether picking it provokes owners), null if it has none.
-        public Lock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new Lock(l); } }
+        public ObjectLock Lock { get { var l = Entity.GetAspect<d2b>(); return l == null ? null : new ObjectLock(l); } }
     }
 
     public static partial class World
