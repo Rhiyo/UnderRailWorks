@@ -88,7 +88,7 @@ namespace UnderRailWorks.Internal
                 return list;
             }
             string[] exes; try { exes = Directory.GetFiles(game, "*.exe"); } catch { exes = new string[0]; }
-            foreach (var exe in exes.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
+            foreach (var exe in exes.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe, true); if (m != null) list.Add(m); }
             return list;
         }
 
@@ -100,7 +100,7 @@ namespace UnderRailWorks.Internal
             try
             {
                 foreach (var dll in Directory.GetFiles(folder, "*.dll", SearchOption.AllDirectories).OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadPlugin(dll); if (m != null) list.AddRange(m); }
-                foreach (var exe in Directory.GetFiles(folder, "*.exe").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe); if (m != null) list.Add(m); }
+                foreach (var exe in Directory.GetFiles(folder, "*.exe").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)) { var m = ReadLauncher(exe, false); if (m != null) list.Add(m); }
             }
             catch (Exception ex) { Log.Warn("mods: " + folder + ": " + ex.Message); }
             return list;
@@ -185,7 +185,10 @@ namespace UnderRailWorks.Internal
             catch (Exception ex) { Log.Warn("mods: " + Shown(dll) + " couldn't be read (" + ex.Message + "): not loaded"); return null; }
         }
 
-        static ModInfo ReadLauncher(string exe)
+        // inGameFolder: an exe beside underrail.exe starts switched off (the player switches it on on the Mods screen): any
+        // .NET program there that references the game counts, and the player may have put it there for something else
+        // (a save editor, a tool). One in a folder in Mods was put there as a mod: on, as any mod.
+        static ModInfo ReadLauncher(string exe, bool inGameFolder)
         {
             var name = Path.GetFileNameWithoutExtension(exe);
             if (name.Equals("underrail", StringComparison.OrdinalIgnoreCase) || !Readable(exe)) return null;
@@ -203,6 +206,8 @@ namespace UnderRailWorks.Internal
                         Description = "A launcher mod (" + Path.GetFileName(exe) + "): Works runs it inside the game, so start the game as usual",
                     };
                     m.Foreign = new ForeignMod { Kind = Launcher, File = exe };
+                    m.StartsOff = inGameFolder;
+                    if (inGameFolder) m.Description += " (in the game folder: starts switched off; switch it on here)";
                     return m;
                 }
             }

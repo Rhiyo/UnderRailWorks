@@ -12,6 +12,7 @@
 #   BepTestBad HarmonyX's static Harmony.UnpatchAll(): refused before loading, the member named (ModCheck).
 #   WtLauncher a launcher exe (loads underrail, starts it through Assembly.EntryPoint): its Main runs once, its game
 #              start answered by Works.
+#   WtGameLauncher the same exe beside underrail.exe: starts switched off (any .NET tool there could look like one).
 #   WtTwin     a launcher patching with BepTestA's GUID as its Harmony id: the same mod as that plugin, not run, why said.
 # One start, to the main menu.
 # Usage: tools/smoketest/bepinex.sh   (after ./build.sh)
@@ -41,6 +42,7 @@ gamecopy "$TEST_GAME" || exit 1
 M="$TEST_GAME/Mods"
 mkdir -p "$M/BepTest/plugins" "$M/BepTestBad" "$M/WtLauncher" "$M/WtTwin"
 cp "$B/BepTestA.dll" "$B/BepTestB.dll" "$M/BepTest/plugins/"; cp "$B/BepTestBad.dll" "$M/BepTestBad/"; cp "$B/WtLauncher.exe" "$M/WtLauncher/"; cp "$B/WtTwin.exe" "$M/WtTwin/"
+cp "$B/WtLauncher.exe" "$TEST_GAME/WtGameLauncher.exe"     # beside underrail.exe: starts switched off
 LOG="$TEST_GAME/UnderRailWorks/UnderRailWorks.log"
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
@@ -74,6 +76,7 @@ check "... its game start answered"                 "mods: a launcher mod starte
 [ "$(grep -c "a launcher mod started the game" "$LOG")" = 1 ] && ok || bad "the launcher ran once"
 check "a launcher that is a plugin's twin isn't run" "mods: WtTwin not loaded: the same mod as the BepInEx plugin Bep Test A \\(both patch with Harmony id works.test.bepa\\): only the plugin runs; remove WtTwin.exe"
 [ -f "$TEST_GAME/wttwin.txt" ] && bad "the twin launcher's Main ran" || ok
+check "a launcher in the game folder starts switched off" "mods: WtGameLauncher starts switched off"
 never "no plugin failed"                            "mods: works_test_bep[a-z0-9]* failed"
 if grep -q "helper: InitSteam -> 1" "$LOG"; then bad "connected to Steam (test runs must not)"; else ok; fi
 echo "bepinex test: $pass passed, $fail failed (log: $LOG)"

@@ -6,8 +6,9 @@ Mods made for the normal game run in Works unchanged: no port, no mod.json.
   game as usual from Steam or GOG, not from BepInEx's launcher. Works finds them and runs them on its own built-in
   BepInEx support. Their settings stay in `BepInEx\config\<GUID>.cfg`, the same file BepInEx uses.
 - **Launcher mods** (an exe that starts the game with its patches, such as the Cheat Menu's `UnderrailCheats.exe`):
-  leave the exe in the game folder and start the game as usual. Works runs the mod inside the game. Only launchers
-  built the way the Cheat Menu's is are supported (see below).
+  leave the exe in the game folder, start the game as usual and switch the mod on in the main menu's Mods screen (an
+  exe in the game folder starts switched off: other .NET tools kept there look the same). Works then runs the mod
+  inside the game. Only launchers built the way the Cheat Menu's is are supported (see below).
 - **A mod that comes as both** (the Cheat Menu does): when the exe patches with a Harmony id the plugin also uses,
   Works runs only the plugin and says so on the exe's card. Remove the exe.
 - A plugin or launcher can also go in its own folder in `Mods` (no mod.json needed; the DLL may sit in a subfolder,

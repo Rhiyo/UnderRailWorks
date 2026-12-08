@@ -30,7 +30,7 @@ or removed in a later release, and each such change is listed here. Nothing is m
   versions compare as SemVer: `1.2.0-beta` is lower than `1.2.0` (in `requires`, `incompatible` and the update check).
 - **Mods made for the stock game run unchanged**: BepInEx 6 plugins (from `BepInEx\plugins` or a folder in `Mods`)
   on a built-in BepInEx stand-in (adapted from BepInEx, LGPL-2.1), and launcher mods built like the Cheat Menu's
-  (docs/BepInEx.md).
+  (docs/BepInEx.md; one in the game folder starts switched off).
 - **The API** (namespace `UnderRailWorks`) has readable names for the game's code: events and hooks, characters,
   stats and feats, combat and AI, stealth, items and crafting, containers and trade, quests, dialogs and world
   objects, zones and the world map, the interface (windows, HUD, menus, settings pages, keybinds), drawing in the
