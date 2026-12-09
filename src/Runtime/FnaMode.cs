@@ -57,7 +57,7 @@ public static class FnaMode
             return;
         }
         if (assembly == Fna) assembly = XnaAssembly(type.Namespace, type.Name);
-        if (CoreCompat.Active) { assembly = FrameworkNames.Fix(assembly); typeName = FrameworkNames.Fix(typeName); }
+        if (CoreCompat.Active) { assembly = FrameworkNames.Fix(assembly); typeName = FrameworkNames.Comparer(type, FrameworkNames.Fix(typeName)); }
         if (assembly != null && CoreCompat.Active && assembly == type.Assembly.FullName) assembly = WrittenAssembly(type);
         if (typeName != null && Active && typeName.Contains(Fna)) typeName = FnaName.Replace(typeName, m => m.Groups[1].Value + "." + m.Groups[2].Value + ", " + XnaAssembly(m.Groups[1].Value, m.Groups[2].Value));
     }

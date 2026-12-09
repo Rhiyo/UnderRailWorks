@@ -6,6 +6,7 @@
 //   turns them back into the .NET Framework ones (the types' TypeForwardedFrom, else mscorlib), as FnaMode does
 //   for FNA -> XNA.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -138,7 +139,35 @@ public static class FrameworkNames
     {
         if (name == "System.Collections.Generic.StringEqualityComparer" || (name.StartsWith("System.Collections.Generic.NonRandomizedStringEqualityComparer") && !name.Contains(",")))
             return StringComparerName;
+        // .NET Framework's comparers for enums that aren't int-based, which modern .NET doesn't have: its
+        // ObjectEqualityComparer compares them the same way (no fields are stored).
+        foreach (var kind in FrameworkEnumComparers)
+            if (name.StartsWith(kind, StringComparison.Ordinal)) return ObjectEqualityComparer + name.Substring(kind.Length);
         return name;
+    }
+    static readonly string[] FrameworkEnumComparers = {
+        "System.Collections.Generic.LongEnumEqualityComparer`1", "System.Collections.Generic.ShortEnumEqualityComparer`1",
+        "System.Collections.Generic.SByteEnumEqualityComparer`1" };
+    const string ObjectEqualityComparer = "System.Collections.Generic.ObjectEqualityComparer`1";
+
+    // Writing: the game's binder names generic types itself, which overrides the names modern .NET gives two comparers
+    // for .NET Framework (it has neither): EnumComparer<T> (a sorted collection keyed by an enum) is written as
+    // ObjectComparer<T>, and EnumEqualityComparer<T> of an enum that isn't int-based (a Dictionary or HashSet keyed by
+    // one) as ObjectEqualityComparer<T>. Both compare the same way and store no fields. The game itself saves neither
+    // (a scan of every type it can save, Dec 2026); a mod's data could.
+    static readonly Type EnumComparerDef = typeof(Comparer<>).Assembly.GetType("System.Collections.Generic.EnumComparer`1");
+    static readonly Type EnumEqualityComparerDef = typeof(EqualityComparer<>).Assembly.GetType("System.Collections.Generic.EnumEqualityComparer`1");
+    public static string Comparer(Type type, string typeName)
+    {
+        if (typeName == null || type == null || !type.IsGenericType) return typeName;
+        var def = type.GetGenericTypeDefinition();
+        const string ns = "System.Collections.Generic.";
+        if (def == EnumComparerDef && typeName.StartsWith(ns + "EnumComparer`1", StringComparison.Ordinal))
+            return ns + "ObjectComparer`1" + typeName.Substring((ns + "EnumComparer`1").Length);
+        if (def == EnumEqualityComparerDef && Enum.GetUnderlyingType(type.GetGenericArguments()[0]) != typeof(int)
+            && typeName.StartsWith(ns + "EnumEqualityComparer`1", StringComparison.Ordinal))
+            return ObjectEqualityComparer + typeName.Substring((ns + "EnumEqualityComparer`1").Length);
+        return typeName;
     }
 
     // A name string from elsewhere (the game's binder): each "Type, ModernAssembly, Version=..." pair (no brackets in
