@@ -8,3 +8,5 @@ The first release of UnderRailWorks: UnderRail on 64-bit .NET 10 + FNA, with a m
   back. Saves stay loadable by the unmodded game.
 - Tested under Proton on Linux; not yet on real Windows, GOG or a Steam Deck: reports welcome. The mod API is
   experimental (changes are listed in CHANGELOG.md).
+
+Behaviour changes: none (first release).
