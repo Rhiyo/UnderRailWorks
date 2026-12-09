@@ -41,7 +41,14 @@ run 'wt.d1pack' 'wt.d1ping alpha' 'wt.d1ping beta' 'wt.d1ping gamma' 'wt.d1ping 
 step "works.config WallVision ShowCovered true" "works.config WallVision ShowCoveredPlayer Keyhole" "works.config WallVision ShowCoveredOther Keyhole" \
      "wt.crowd 12 creatures\\rathoundalpha 9" "wait 3" "works.drawstats" "wt.d1decal"; sleep 8
 "$SKILL/shot.sh" "$SHOTS/decal.png" >/dev/null 2>&1
-step "works.drawstats" "works.config WallVision ShowCovered false"; sleep 3
+# Marks reach the keyhole's picture once a creature stands behind scenery (they wander): asked again for up to 30 s, as a
+# fixed wait gave too few frames on a busy machine (a release gate, Dec 2026).
+for i in 1 2 3 4 5 6; do
+    run "works.drawstats"
+    grep "console: works.drawstats -> " "$LOG" | tail -1 | grep -qE "tile marks drawn [1-9][0-9]* \(into a mod's picture [1-9]" && break
+    sleep 5
+done
+step "works.config WallVision ShowCovered false"; sleep 3
 "$SKILL/shot.sh" "$SHOTS/decal-nokeyhole.png" >/dev/null 2>&1
 step "wt.d1decal off"; sleep 2
 "$SKILL/shot.sh" "$SHOTS/glow-off.png" >/dev/null 2>&1
