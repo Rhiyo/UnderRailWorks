@@ -1,4 +1,4 @@
-{ "id": "MovableWindows", "name": "Movable Windows", "version": "0.0.1-dev.1", "author": "UnderRailWorks", "works": "0.0.1-dev", "multiplayer": "client",
+{ "id": "MovableWindows", "name": "Movable Windows", "version": "0.0.1", "author": "UnderRailWorks", "works": "0.0.1", "multiplayer": "client",
   "description": "Drag the game's windows (inventory, notes, crafting, map...) by their title bar; clicking a window brings it to the front. A window you moved stays open when another opens on its side. Right-click a title bar to put it back.",
   "updateKeys": ["GitHub:Rhiyo/UnderRailWorks@MovableWindows"]
 }
