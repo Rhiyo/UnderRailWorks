@@ -53,7 +53,13 @@ step "works.config Lantern On true" "works.config Hologram On true" "wait 2" "wo
 # WorldPicture.ToPixels in a save screenshot's picture (above 2048 pixels: the screen's centre at 1080p).
 step "wt.ppmap 900"; sleep 3
 "$SKILL/inp.sh" focus key 0x74 >/dev/null 2>&1; sleep 6     # F5: the game's quicksave takes its screenshot (wt.save doesn't)
-step "works.drawtrace 5" "wt.drawdebug" "wait 3" "works.drawstats" "works.config Lantern On false" "works.config Hologram On false"; sleep 6
+# Traced again (up to 5 times) until a creature stood behind scenery in the traced frames: they wander, and on a busy
+# machine (a release gate, Dec 2026) the 5 frames once had no keyhole in them.
+for i in 1 2 3 4 5; do
+    step "works.drawtrace 5" "wt.drawdebug" "wait 3"; sleep 6
+    grep -q "split by WallVision" "$TEST_GAME/UnderRailWorks/drawtrace.txt" 2>/dev/null && break
+done
+step "works.drawstats" "works.config Lantern On false" "works.config Hologram On false"; sleep 3
 for fx in Lines Dither Fill Outline; do
     step "works.config WallVision ShowCoveredOther $fx" "wt.drawprobe 60"; sleep 6
     "$SKILL/shot.sh" "$SHOTS/$(echo $fx | tr A-Z a-z).png" >/dev/null 2>&1
