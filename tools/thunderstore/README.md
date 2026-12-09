@@ -5,9 +5,8 @@
   `games/data/underrail.yml` in ecosystem-schema: `r2modman: null`, Steam only, no loader).
 - No mod manager (r2modman, the Thunderstore Mod Manager, Gale) lists UnderRail, and the site's "Install with Mod
   Manager" button can't work for it. Players use **Manual Download**; the package READMEs say so (package.sh).
-- One-click installs need three more changes, prepared in the maintainer's local clones, not pushed anywhere: an edit
-  of the live schema entry, r2modman's support, Gale's support ("The prepared branches"). Anyone else starts from a
-  fresh clone of each upstream repository and makes the changes listed there.
+- One-click installs need three PRs, pushed to Rhiyo's forks as branch `underrailworks` (Dec 9 2026), not yet
+  opened: the schema's loader and UnderRail's r2modman block, r2modman's support, Gale's support ("The PR branches").
 
 **Packages** (team `Rhiyo`; names are permanent, Thunderstore shows `_` as a space; the table is `PACKAGE` in
 package.sh, the only place they're set):
@@ -86,126 +85,30 @@ What Works does with that (all measured in game, tools/smoketest):
   Everything else in `UnderRailWorks/` may be replaced (the cache is rebuilt, the logs are only logs). Both prepared
   branches below still replace the whole folder; the change each needs is listed with it.
 
-## The prepared branches
+## The PR branches
 
-Each is a clone of the upstream repository with one local branch on top of its default branch, in the maintainer's
-local clones only (rebase onto the current default branch before submitting). To submit: fork the repository on
-GitHub, then in the clone `git remote add fork git@github.com:<you>/<repo>.git && git push fork <branch>` and open
-the PR from the fork, with the description below. Without the maintainer's clone: clone the upstream repository, make
-a branch from its default branch, and make the changes each section lists.
+Branch `underrailworks` in <https://github.com/Rhiyo/ecosystem-schema>, <https://github.com/Rhiyo/r2modmanPlus> and
+<https://github.com/Rhiyo/gale>, one squashed change each on the upstream default branch of Dec 9 2026 (rebase before
+opening if upstream moved). Open the schema PR first; the r2modman PR depends on it, Gale's doesn't. Descriptions are
+kept short, like the other loader PRs there (GDWeave, Rivet, MIO).
 
-### 1. ecosystem-schema: an edit of UnderRail's live entry, and the `underrailworks` loader
-
-- Repository: <https://github.com/thunderstore-io/ecosystem-schema>, local branch **`underrail`** (2 commits). It was
-  made before Thunderstore added UnderRail (commit 502907fe, "Add: UnderRail") and now conflicts: rebuild it on the
-  current default branch as an **edit of the live `games/data/underrail.yml`**. Keep its `uuid`
-  (`440e8d33-420f-4854-97c9-b88bed594d22`), label `underrail`, its four assets (`games/assets/underrail/`) and its
-  seven categories; add only what managers need.
-- `games/src/models.ts`, `schema/packageLoaders.ts`, `schema/defaults.ts`: the loader value `underrailworks`
-  (name "UnderRailWorks", no install rules), as MIO's was added. `games/misc/modloader-packages.yml`:
-  `Rhiyo-UnderRailWorks`, root folder `""`.
-- The six differences between the branch and the live entry:
-
-  | | Our branch | Live |
-  |---|---|---|
-  | distributions | `steam` 250520 + `other` (GOG) | `steam` only |
-  | assets | none (`iconUrl: null`) | four, provided by staff (keep) |
-  | manager definition | an `r2modman` block (folder `Underrail`, `underrail.exe`, no data folder) | `r2modman: null` (add ours) |
-  | package loader | `underrailworks` | none (add) |
-  | loader package | `Rhiyo-UnderRailWorks` in modloader-packages.yml | not registered (add) |
-  | categories | the defaults | `mods, modpacks, tools, libraries, misc, audio, ai-generated` (keep) |
-
-- Tested: a Python copy of the schema's zod validator (a local script, not in the repo), on the old branch.
-  Not run: the repo's own `yarn run validate` / `yarn test` (no node where it was prepared).
-
-PR description draft:
-
-> **UnderRail: mod manager support and the UnderRailWorks package loader**
->
-> UnderRail's entry (added in 502907fe) is site-only (`r2modman: null`). This adds the manager definition and the
-> loader its mods run on, UnderRailWorks (https://github.com/Rhiyo/UnderRailWorks), as its own loader value,
-> `underrailworks`, as MIO and BepisLoader did: the manager puts the loader into `<profile>/UnderRailWorks` with its
-> three start files at the profile root (copied into the game folder at launch), mods into
-> `<profile>/mods/<Team-Package>/`, and starts the game with `--works-root`/`--mods-path` (or `--vanilla`).
-> The loader package is registered as `Rhiyo-UnderRailWorks`. The entry's uuid, assets and categories are unchanged.
-> The r2modman and Gale support is ready in PRs of their own.
-
-### 2. r2modman: the loader's installers and launch
-
-- Repository: <https://github.com/ebkr/r2modmanPlus>, local
-  branch **`underrailworks-loader`** (2 commits), modelled on MIO's loader (#2284).
-- `src/installers/UnderRailWorksInstaller.ts`: the loader package into `UnderRailWorks/` plus the start files at the
-  profile root; uninstall removes both. Mods: MIO's mod.json installer (`mods/<Team-Package>/`, `*.old` toggling).
-- `src/r2mm/launching/instructions/instructions/loader/UnderRailWorksGameInstructions.ts`: modded
-  `--works-root <profile>/UnderRailWorks --mods-path <profile>/mods` (`Z:` + real path on Linux), vanilla `--vanilla`.
-- `ModLinker.ts`: `underrailworks` excluded (the profile's UnderRailWorks folder isn't copied into the game).
-- `ecosystemTypes.ts`, `ecosystemJsonSchema.json`, `registry.ts`, `PlatformInterceptorImpl.ts`, `GameInstructions.ts`:
-  the new loader value. UnderRail's game entry comes with the next schema sync, as for other games.
-- Tests added (vitest): `test/vitest/tests/unit/Installers/ModLoader/UnderRailWorks.Tests.spec.ts`, two cases in
-  `GameInstructions/GameInstructionGenerator.ts.spec.ts`, one in `ModLinker/ModLinker.spec.ts`. **Not run**: no node
-  where it was prepared. Before submitting: `pnpm install && pnpm test && pnpm typecheck` (needs node 22 + pnpm, see the
-  repo's mise.toml).
-- Not done: "Copy log to clipboard" for this loader (the log is now in the profile, `UnderRailWorks/UnderRailWorks.log`).
-- **Change still needed (not made in the branch):** in `UnderRailWorksInstaller.ts`, install/update must
-  copy the package's `UnderRailWorks/` into `<profile>/UnderRailWorks` without deleting `<profile>/UnderRailWorks/config/`
-  (remove the old files except `config/` before copying, or copy over), and uninstall must remove the package's files
-  and the start files but leave `<profile>/UnderRailWorks/config/`; add a unit test for each (a `config/x.ini`
-  surviving an update and an uninstall). Mention it in the PR description ("the player's settings in
-  `UnderRailWorks/config/` survive updates and uninstalls").
-- The 2nd commit: the package's layout is the manual install's (start files at its root, an
-  `UnderRailWorks/` folder); the installer copies that folder and puts the start files at the profile root only.
-
-PR description draft:
-
-> **Implement UnderRailWorks modloader installers (UnderRail)**
->
-> Adds the `underrailworks` package loader (ecosystem-schema PR #…) for UnderRail's mod loader UnderRailWorks
-> (https://github.com/Rhiyo/UnderRailWorks), following the MIO loader:
-> - The loader package's `UnderRailWorks` folder goes into `<profile>/UnderRailWorks`; its three start files
->   (`mscoree.dll`, `underrail.exe.config`, `UnderRailWorks.Start.dll`, at the package's root) to the profile root,
->   so ModLinker copies them into the game folder. Under Proton, Wine loads that `mscoree.dll` from the game folder without a DLL override.
-> - Mods are folders with a `mod.json`, installed like MIO's into `mods/<Team-Package>/`; disabling renames to `*.old`,
->   which UnderRailWorks shows as switched off in the mod manager.
-> - Modded: `--works-root <profile>/UnderRailWorks --mods-path <profile>/mods` (Z: paths under Proton). Vanilla:
->   `--vanilla`; the start files left in the game folder then start the unmodded game (also when the game is started
->   from Steam directly).
-> - ModLinker doesn't copy the profile's `UnderRailWorks` folder into the game folder.
->
-> Tests for the installers, the launch arguments and ModLinker are included.
-
-### 3. Gale: the same for Gale
-
-- Repository: <https://github.com/Kesomannen/gale>, local
-  branch **`underrailworks`** (2 commits; the 2nd: the current package layout, log and config paths).
-- `src-tauri/src/profile/install/installers/underrail_works.rs`: `UnderRailWorksInstaller` (package into
-  `UnderRailWorks/`, start files to the profile root, which Gale copies into the game folder before a modded launch)
-  and `UnderRailWorksModInstaller` (the shallowest folder with `mod.json` into `mods/<Team-Package>/`, `*.old`
-  toggling), with unit tests.
-- `src-tauri/src/game/mod_loader.rs`: `ModLoaderKind::UnderRailWorks` (loader package `Rhiyo-UnderRailWorks`, log
-  `UnderRailWorks/UnderRailWorks.log` and config folder `UnderRailWorks/config` in the profile, no proxy DLL). `src-tauri/src/profile/launch/mod_loader.rs`: the arguments
-  (`Z:` paths under Proton, `--vanilla`). `src-tauri/games.json`: UnderRail (Steam 250520). `src/lib/types.ts`,
-  `src/lib/util.ts`: the loader in the frontend (modpacks supported).
-- **Change still needed (not made in the branch):** in `underrail_works.rs`, `UnderRailWorksInstaller`'s
-  install (and so an update) must not delete `<profile>/UnderRailWorks/config/` before it extracts the package, and its
-  uninstall must leave `config/` (remove the package's files and the start files only); add a case to its unit tests
-  (a `config/x.ini` kept through an update and an uninstall). If Gale's config view (the config folder it is told
-  about in `mod_loader.rs`) edits files there, that already points at the right folder.
-- Tested: `cargo test --lib` in `src-tauri`: 61 passed (again after the layout change), 6 of them new (both installers on real zips, the launch
-  arguments with Proton and vanilla, the games.json entry). Needs an empty `build/` folder next to `src-tauri` for
-  Tauri's compile-time check (not committed). Not run: the frontend (`pnpm check`, no node here), a real Gale launch.
-
-PR description draft:
-
-> **Add UnderRail (UnderRailWorks loader)**
->
-> Adds UnderRail (Steam 250520) with its mod loader UnderRailWorks (https://github.com/Rhiyo/UnderRailWorks),
-> Thunderstore community `underrail`:
-> - The loader package (`Rhiyo-UnderRailWorks`) is extracted into `UnderRailWorks/` in the profile, and its three
->   start files also to the profile root, so they're copied into the game folder at launch (Wine loads that
->   `mscoree.dll` from the game folder without a DLL override).
-> - Mods: the folder holding `mod.json` goes into `mods/<Team-Package>/`; toggling renames to `*.old`, which
->   UnderRailWorks shows as switched off in the manager.
-> - Launch: `--works-root <profile>/UnderRailWorks --mods-path <profile>/mods` (Z: paths under Proton), vanilla
->   `--vanilla` (the start files in the game folder then start the unmodded game).
->
-> Unit tests for both installers are included.
+- **ecosystem-schema** (<https://github.com/thunderstore-io/ecosystem-schema>): the `underrailworks` loader
+  (`models.ts`, `defaults.ts`, `packageLoaders.ts`, `Rhiyo-UnderRailWorks` in `modloader-packages.yml`, as MIO's
+  8bf07af) and an `r2modman` block in the live `games/data/underrail.yml` (Steam 250520 + `other`, `underrail.exe`,
+  no data folder). A game's r2modman block for a loader r2modman hasn't shipped gets reverted (MIO: #469, restored in
+  #498), so staff may merge the loader first and the block after r2modman's release. Checked: `yarn run validate`,
+  `yarn lint`, `yarn test`.
+- **r2modman** (<https://github.com/ebkr/r2modmanPlus>), modelled on MIO's loader (#2284):
+  `src/installers/UnderRailWorksInstaller.ts` (the package's `UnderRailWorks/` into the profile item by item, keeping
+  its `config/` through updates and uninstalls; the start files to the profile root), `UnderRailWorksGameInstructions.ts`
+  (`--works-root`/`--mods-path`, `Z:` paths on Linux, `--vanilla`), the loader value in `ecosystemTypes.ts`,
+  `ecosystemJsonSchema.json`, `registry.ts`, `PlatformInterceptorImpl.ts`, `GameInstructions.ts`, `ModLinker.ts`
+  (exclusion), and tests. Checked: `pnpm typecheck`; the UnderRailWorks and GameInstructions tests pass. Upstream's
+  own suite has 36 failing tests on Linux with or without this change; the ModLinker tests are Windows-only. Setup
+  needs `pnpm exec quasar prepare` after `pnpm install`.
+- **Gale** (<https://github.com/Kesomannen/gale>): `src-tauri/src/profile/install/installers/underrail_works.rs`
+  (loader and mod installers; toggle/uninstall leave `UnderRailWorks/config/`), `game/mod_loader.rs`,
+  `profile/launch/mod_loader.rs`, `games.json`, `src/lib/types.ts`, `src/lib/util.ts`. Checked: `cargo test --lib` (62
+  pass; needs an empty `build/` next to `src-tauri`), `pnpm check` (after `pnpm exec paraglide-js compile --outdir
+  src/lib/paraglide`).
+- Not tested: a real r2modman or Gale run installing Works and launching the game.
