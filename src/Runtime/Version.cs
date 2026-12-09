@@ -10,7 +10,7 @@ static partial class FixVersion
     // tag, v<Release>, is on that commit). build.sh makes this build's version from it (build/gen/BuildVersion.cs:
     // Value and Dev): this number on the release's tag, else the next release's with "-dev.<commits since the tag>"
     // and "+g<commit>" (0.0.2-dev.14+g638ab07).
-    internal const string Release = "0.0.0";
+    internal const string Release = "0.0.1";
     // The game version this Works was made and checked for (release.sh checks it against the game exe).
     internal const string ForGame = "1.3.1.2";
     // The version as Works shows it: "0.0.2", or "0.0.2-dev.14+g638ab07 (dev build)".
