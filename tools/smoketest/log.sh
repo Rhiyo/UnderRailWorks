@@ -24,7 +24,14 @@ LOG="$TEST_GAME/UnderRailWorks/UnderRailWorks.log"; OLD="$TEST_GAME/UnderRailWor
 ROOTINI="$TEST_GAME/UnderRailWorks/UnderRailWorks.ini"     # where it was in older builds: moved into config\ once
 waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
 printf 'wait 8\nwt.log\nwait 2\nwt.logseen\n' > "$TEST_GAME/Mods/WorksTest/menurun.txt"
-start() { timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$LOG" "console: wt.logseen ->" 120; sleep 2; }
+# Waits for this start's own log first: the last start's (with its "wt.logseen" line) stays until the game moves it to
+# the old log, and matching it stopped the game before its lines were written (a busy machine, Dec 2026).
+start() {
+    local before; before=$(stat -c %i "$LOG" 2>/dev/null)
+    timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1
+    local n=0; while [ "$(stat -c %i "$LOG" 2>/dev/null)" = "$before" ] && [ $n -lt 120 ]; do sleep 1; n=$((n+1)); done
+    waitfor "$LOG" "console: wt.logseen ->" 120; sleep 2
+}
 
 rm -f "$INI"; printf '[UnderRailWorks]\nSettingsVersion=3\nLog=1\n' > "$ROOTINI"
 start

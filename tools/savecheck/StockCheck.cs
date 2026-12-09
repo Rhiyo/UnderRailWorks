@@ -22,13 +22,22 @@ static class StockCheck
             bpo.RegisterService((ei2)resolver);
             resolver.d();
             typeof(dds).GetField("a").SetValue(null, resolver);
+            // The game's resolver caches types by name alone, and a save's areas name XNA's types (Color, Vector2/3,
+            // Point...) in their member types by the library that wrote them: "WineMono.FNA" from the stock game under
+            // Proton, "FNA" from Works. The game resolves those through that cache, filled from its own data long before
+            // a save is read (resave.sh: the stock game started cold loads such a save). Filled here the same way, for
+            // XNA's value types, so the check isn't stricter than the game.
+            var xna = Type.GetType("Microsoft.Xna.Framework.Color, Microsoft.Xna.Framework, Version=4.0.0.0, Culture=neutral, PublicKeyToken=842cf8be1de50553", true).Assembly;
+            foreach (var t in xna.GetExportedTypes())
+                if (t.IsValueType && !t.IsEnum && t.Namespace == "Microsoft.Xna.Framework") resolver.av3(t.FullName, xna.FullName, false);
             lines.Add("runtime: " + Environment.Version + (Type.GetType("Mono.Runtime") != null ? " (Mono)" : "") + ", game: " + typeof(bk3).Assembly.Location);
             for (int i = 1; i < args.Length; i++)
             {
                 var files = new List<string>();
                 if (Directory.Exists(args[i])) files.AddRange(Directory.GetFiles(args[i], "*.dat"));
                 else files.Add(args[i]);
-                files.Sort(StringComparer.OrdinalIgnoreCase);
+                // In the game's order: global.dat, info.dat, then the areas in chunkN.dat.
+                files.Sort((x, y) => Rank(x) != Rank(y) ? Rank(x) - Rank(y) : StringComparer.OrdinalIgnoreCase.Compare(x, y));
                 foreach (var file in files)
                 foreach (var part in Parts(file))
                 {
@@ -74,6 +83,7 @@ static class StockCheck
             yield return new KeyValuePair<string, string>(tmp, " #" + n);
         }
     }
+    static int Rank(string f) { var n = Path.GetFileName(f).ToLowerInvariant(); return n == "global.dat" ? 0 : n.StartsWith("chunk") ? 2 : 1; }
     static bool IsCompressed(string path) { var b = new byte[27]; using (var f = File.OpenRead(path)) f.Read(b, 0, 27); return Compressed(b); }
 
     // A game data file's segments: each starts with the game's 16-byte file magic (then the 8-byte data model version),
