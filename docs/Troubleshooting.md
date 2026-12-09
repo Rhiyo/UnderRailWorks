@@ -57,7 +57,7 @@ game's lighting wrong, as thin lines or tiles flickering black (FNA3D issue #274
 
 ## A mod didn't load
 
-The main menu's **Mods** button says when something's wrong ("Mods (2 problems)"). The Mods screen shows each mod's
+The main menu's **Mods** button turns red when something's wrong. The Mods screen shows each mod's
 errors: it needs a newer Works, it requires another mod, or it failed while loading. `UnderRailWorks.log` has the
 details. Problems in someone else's mod go to its author.
 

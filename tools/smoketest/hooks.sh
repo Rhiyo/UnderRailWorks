@@ -9,7 +9,7 @@
 #   GameLighting, Loot.Add, Outlines.Request / PickThrough);
 # - failures in a row (wt.hookfail): 9 failures, a success, 9 more: the handler stays; the 10th in a row switches it
 #   off. Its first 3 failures are logged in full, the rest as a count. On the main menu: the Mods button counts it
-#   ("Mods (1 problem)"), the notice names WorksTest (notice.png), its card on the Mods screen says which handler
+#   (the Mods button red), the notice names WorksTest (notice.png), its card on the Mods screen says which handler
 #   (mods-card.png). In a game (a copy of save SAVE): once in the game's log. Lights.GameLighting and
 #   Outlines.Request asks follow the same rule (wt.requestfail, in the game).
 # Usage: tools/smoketest/hooks.sh   (after ./build.sh)
@@ -60,7 +60,7 @@ check "a success starts the count again; the 10th in a row switches it off" "hoo
 check "switched off, logged as an error"            "mods: WorksTest: its WorksTest.Flaky handler failed 10 times in a row and was switched off"
 count "the first 3 failures in full, then a count"  "its WorksTest.Flaky handler failed \\([0-9]+ in a row\\)" 3
 check "... the rest as one count"                   "its WorksTest.Flaky handler failed 15 more time\\(s\\) since"
-check "the Mods button counts it"                   "mods: the main menu's button says \"Mods \\(5 problems\\)\""     # (and WorksTest's 4 content pack mistakes, on purpose)
+check "the Mods button counts it"                   "mods: the main menu's Mods button is red: 5 problems"     # (and WorksTest's 4 content pack mistakes, on purpose)
 check "the notice names WorksTest"                  "mods: told the player: .*Part of it kept failing and was switched off until a restart \\(the rest still runs\\): Works test keys"
 check "its card on the Mods screen"                 "console: wt.modsscreen WorksTest -> mods screen open"
 check "in a game: also switched off"                "hookfail: InGame: after 9 failures, a success and 9 more: present True \\(ran 1 fine\\); after the 10th in a row: present False"

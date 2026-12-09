@@ -51,14 +51,28 @@ static class ModProblems
         lock (m.ContentWarnings) if (!m.ContentWarnings.Contains(what)) m.ContentWarnings.Add(what);
     }
 
-    // The main menu's Mods button: "Mods", or "Mods (1 problem)" / "Mods (3 problems)".
+    // The main menu's Mods button: always "Mods" (a count in words, or a sign, didn't fit the game's button font and
+    // widths); with problems its text is red (Tint). The count is in the log and the notice; the Mods screen lists them.
     internal static string ButtonText()
     {
         int n = 0;
         try { n = Lines().Count; } catch (Exception ex) { Log.Warn("mods: counting problems: " + ex.Message); }
-        var text = n == 0 ? "Mods" : "Mods (" + n + (n == 1 ? " problem)" : " problems)");
-        if (text != lastText) { lastText = text; Log.Write("mods: the main menu's button says \"" + text + "\""); }
-        return text;
+        problems = n > 0;
+        if (n != lastCount) { lastCount = n; Log.Write("mods: the main menu's Mods button " + (n == 0 ? "is plain" : "is red: " + n + (n == 1 ? " problem" : " problems"))); }
+        return "Mods";
+    }
+    static int lastCount = -1;
+    static bool problems;
+    // The button's text colour when not hovered (zt.a, a field that shares its name with methods): red with problems,
+    // else the colour the game gave it.
+    static readonly System.Reflection.FieldInfo TextColour = typeof(zt).GetField("a", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+    static readonly Microsoft.Xna.Framework.Color Warning = new Microsoft.Xna.Framework.Color(230, 60, 40);
+    static zt tinted; static object normal;
+    static void Tint()
+    {
+        if (Button == null || TextColour == null) return;
+        if (tinted != Button) { tinted = Button; normal = TextColour.GetValue(Button); }
+        TextColour.SetValue(Button, problems ? (object)Warning : normal);
     }
     static string lastText = "Mods";
 
@@ -70,7 +84,7 @@ static class ModProblems
     // Something changed (the Mods screen's Accept or Refresh, a mod's problem found): the button's text follows.
     internal static void Changed()
     {
-        try { if (Button != null) Button.Text = ButtonText(); } catch (Exception ex) { Log.Warn("mods: the Mods button: " + ex.Message); }
+        try { if (Button != null) { Button.Text = ButtonText(); Tint(); } } catch (Exception ex) { Log.Warn("mods: the Mods button: " + ex.Message); }
     }
     // The player has seen the Mods screen, which shows every problem: none of those is told again.
     internal static void Seen()

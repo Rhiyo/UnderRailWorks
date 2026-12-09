@@ -189,7 +189,7 @@ namespace UnderRailWorks
             if (hidden.Count > 0) { all = all.Except(hidden).ToList(); Log.Write("main menu: not shown (availableWhen false): " + string.Join(", ", hidden.Select(e => e.Mod + "/" + e.Text).ToArray())); }
             // Works' own first among the buttons it places: the Mods screen (switching mods on and off, their order,
             // profiles). Buttons mods placed after a game button come before Works' ones after the same button.
-            // ("Mods (2 problems)" when mods failed to load or something in Mods isn't a mod: ModProblems.)
+            // ("Mods" in red when mods failed to load or something in Mods isn't a mod: ModProblems.)
             var works = new MenuButton { Mod = "UnderRailWorks", Text = ModProblems.ButtonText(), Click = ModManager.Open, After = (int)GameButton.Credits, ByWorks = true };
             var list = all.Where(e => !e.ByWorks).Concat(new[] { works }).Concat(all.Where(e => e.ByWorks)).ToList();
             try
@@ -218,7 +218,7 @@ namespace UnderRailWorks
                     {
                         var b = MakeButton(menu, buttons[buttons.Count - 1], e.Text, e.Mod, e.Click);
                         panel.aox(b);
-                        if (e == works) ModProblems.Button = b;
+                        if (e == works) { ModProblems.Button = b; ModProblems.Changed(); }     // (red with problems)
                         else
                         {
                             var m = ModLoader.Find(e.Mod);

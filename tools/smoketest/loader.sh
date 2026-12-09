@@ -31,7 +31,7 @@
 #                card is shown; mods-badicon.png), and in the list on the left: logo, name, version right-aligned on a second
 #                line (each file decoded once per open, scaled to the card's and the rows' sizes; UISCALE=150 sets the
 #                interface scale for a second look at another size).
-#   (all)        the main menu's Mods button counts the problems ("Mods (19 problems)" on a dev build: the five refused
+#   (all)        the main menu's Mods button is red; the log counts the problems ("(19 problems)" on a dev build: the five refused
 #                ids, the three wrong mod.json, the two mods needing a newer Works, Unpatcher, the four things that aren't mods and the four
 #                mistakes WorksTest's content packs make on purpose; 18 on a release build) and a notice lists them once (notice.png, then menu.png with the button).
 #   (WorksTest)  wt.pergame: a party colour given in the game is gone once back on the main menu (per-game state, 9.2).
@@ -205,7 +205,7 @@ if grep -qE '^WtGhost' "$INI"; then bad "gone mods' lines left in mods.ini"; els
 grep -qx 'WtOffKept=0' "$INI" && ok || bad "a present mod that is off keeps its line in mods.ini"
 grep -qx '@order=WtOlder,WtOffKept,WtSame' "$INI" && ok || bad "@order without the gone mods, the rest as they were (got: $(grep '^@order' "$INI"))"
 # 2.7: told without opening the Mods screen.
-check "the Mods button counts the problems"         "mods: the main menu's button says \"Mods \\($PROBLEMS problems\\)\""
+check "the Mods button counts the problems"         "mods: the main menu's Mods button is red: $PROBLEMS problems"
 check "a notice lists them once"                    "mods: told the player: Not loaded: [^|]*(UnderRailWorksExtra|Works|WtNewer) \\(test\\)[^|]*\\. \\| Removed UnderRailWorks' own patches .*: Unpatcher \\(test\\)\\. \\| Some of their content couldn't be added \\(the rest runs\\): Works test keys\\. \\| In the Mods folder, but not mods: Deep-1.0, Junk, Loose.dll, Packed.zip\\. \\| The Mods screen says why"
 [ "$(grep -c 'mods: told the player' "$LOG")" = 1 ] && ok || bad "the notice was shown once"
 echo "loader test: $pass passed, $fail failed (log: $LOG, shots: $SHOTS)"

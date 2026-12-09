@@ -197,8 +197,8 @@ phase_works() {
     is "the launcher wasn't started by UnderRailWorks.Start.dll ($(head -1 "$LL" 2>/dev/null))" 'grep -qE "UnderRailWorks [0-9][^ ]*, started by UnderRailWorks.Start.dll" "$LL"'
     local pid; pid=$(game_pid)
     is "underrail.exe (the start) isn't on Microsoft's CLR" 'on_ms_clr "${pid:-0}"'
-    waitfor "$LOG" "mods: the main menu's button says" 120
-    is "no Mods button on the main menu" 'grep -q "ui: hooks in place" "$LOG" && grep -q "mods: the main menu.s button says \"Mods" "$LOG"'
+    waitfor "$LOG" "mods: the main menu.s Mods button is" 120
+    is "no Mods button on the main menu" 'grep -q "ui: hooks in place" "$LOG" && grep -q "mods: the main menu.s Mods button is" "$LOG"'
     waitfor "$LOG" "saves: zone loaded" 180; is "the new game didn't start (works.newgame, works.accept)" '[ "$(zones)" -ge 1 ]'
     sleep 6
     run 'wt.save msnet1'; sleep 4
