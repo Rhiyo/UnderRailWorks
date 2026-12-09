@@ -10,7 +10,7 @@ The section for the next release is "Unreleased". `release.sh` refuses a release
 rename "Unreleased (X.Y.Z)" to "X.Y.Z - <date>" when releasing it. Dev builds (`0.0.2-dev.14`) have no section; they
 are on the way to the next release, so read "Unreleased" for what they contain.
 
-## Unreleased (0.0.1)
+## 0.0.1 - 2026-12-09
 
 The first release. **The whole API is experimental** (docs/Versioning.md): any type or member may be renamed, changed
 or removed in a later release, and each such change is listed here. Nothing is marked stable yet.
