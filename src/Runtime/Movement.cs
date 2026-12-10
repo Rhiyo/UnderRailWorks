@@ -51,8 +51,8 @@ namespace UnderRailWorks
                 }
         }
 
-        // Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes).
-        // False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked
+        // Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes);
+        // what it was doing is called off (a walk, WalkTo's too). False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked
         // for floor.
         public bool TeleportTo(int x, int y)
         {
@@ -60,6 +60,22 @@ namespace UnderRailWorks
             var c = Entity as c5x;
             var area = Area;
             if (c == null || area == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height) return false;
+            lock (Walks) Walks.Remove(this);     // a WalkTo under way would walk it back
+            a0l.a(c, area.Game, new Vector3(x, y, 0), null, true);
+            return true;
+        }
+
+        // As TeleportTo(x, y), into an area of the current zone (World.ZoneAreas; a building's floors are areas): it
+        // leaves its own area and is put on tile x, y of that one, what it was doing called off (as the game's
+        // scripts move a character between a zone's areas). Its own area: the same as TeleportTo(x, y). False: not
+        // on a map, no area, the tile is outside it, or refused on a mirror (Simulation). The tile isn't checked
+        // for floor.
+        public bool TeleportTo(Area area, int x, int y)
+        {
+            if (Simulation.Refuses("TeleportTo")) return false;
+            var c = Entity as c5x;
+            if (c == null || Area == null || area == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height) return false;
+            lock (Walks) Walks.Remove(this);     // a WalkTo under way would walk it back
             a0l.a(c, area.Game, new Vector3(x, y, 0), null, true);
             return true;
         }

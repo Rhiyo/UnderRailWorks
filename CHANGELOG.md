@@ -22,8 +22,18 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - `PartyRule.ObjectDialogsAreThePlayers` (`Party.ObjectDialogsAreThePlayers`): a conversation an object opens for
   whoever uses it (a personal computer, a terminal, a vending machine, an elevator's panel) opens for the player when
   another party member used it.
+- `Party.Teleported` (`PartyTeleport`: Character, From, FromArea): a party member was put somewhere else in the zone
+  at once instead of walking there, by one of the game's scripts (a ladder, a conversation's or cutscene's "place the
+  player at", a script writing its position) or by a mod. Not for exits walked onto, nor zone changes.
+- `Character.TeleportTo(Area, x, y)`: puts a character on a tile of another area of the zone.
+- `CombatStart.Initiator`: who the game started the fight for (`Combat.Started`).
 
 ### Changed
+
+- `Party.NeedTogether(PartyNeed.EnterZone)` is no longer asked of the player sent to a zone by a script (a lift's
+  conversation, a ladder, a cutscene, `World.Travel`): only of whoever steps onto an exit, and of other members.
+  Refusing a script's transfer could stop a scene half way.
+- `Character.TeleportTo` also ends a `Character.WalkTo` under way (the walk was ordered again from the new place).
 
 - `Dialogs.StartOwn` also opens a `Dialogs.Override` conversation for a character with no dialog of its own (one a
   mod placed); it returned false there.

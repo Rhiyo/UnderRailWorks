@@ -299,6 +299,7 @@ public sealed partial class Coop
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
                 else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
                 return;
+            case "JUMP": JumpArrived(w); return;
             case "WALK":
             {
                 if (!inWorld || w.Length < 4) return;

@@ -22,6 +22,16 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Joiners see what the host sees.** A conversation looks the same for everyone (the game's own window on every
   screen, built from the host's line: `CoopTalk.cs`), the camera in a conversation is the host's, and it opens on
   whoever started the conversation (a joiner's click, or a member who set off its trigger).
+- **Forced movement moves all players, wherever they are.** When the game's scripts move the host's character other
+  than by its own walking (a ladder, a lift, a conversation's or cutscene's "place the player at"), every other
+  player's character is brought onto free tiles next to it: downed ones too, dead ones not (`CoopTogether.cs`).
+  Travel is the same rule: a script that sends the host's character to a zone takes everyone, however far apart;
+  only an exit walked onto still needs everyone within 10 tiles.
+- **Gather on combat.** When any fight starts, every player's character farther than 10 tiles (`GatherTiles`) from
+  the player it started on (whoever attacked or was attacked or spotted first; the host's character if it is
+  involved, else that joiner, and then the host's character goes to them) is brought next to that player, on the
+  side away from the enemies. Players within the radius stay where they are. **Not on conversations** (rejected:
+  too annoying).
 - **Nothing moves during a conversation.** The game pauses for one in single player; in co-op joiners' orders are
   refused while it's open (a stray step could start a fight).
 - **Windows fit any resolution and interface size** (Works' UI rules, `docs/UI.md`); every window is checked by Works
@@ -119,6 +129,37 @@ add a rule when the player gives one, fix a line when it stops being true.
   whoever started it, so it stays open on the host and goes on; the leaver's vote goes, their shop window stops
   counting (the shop ends when the rest close theirs), and their own game forgets the host's conversation and shop.
   Anything new a joiner can have open or pending on the host needs its line in those two.
+- **What moves the player without walking** (read in the game; `coop-together.sh` runs 1 through Works' call and 2 through a real elevator):
+  1. The game's "put this character there" (a0l.a with an area and a position; by waypoint name through it): 122
+     classes call a0l.a (this and its other overloads), among them ladders (c2r, c56 "FromLadder"), the map action "teleport" (aby), the dialog action
+     "move the player to a waypoint" (bjw) and the cutscenes' placements. It calls off what the character was doing.
+     Works' `Character.TeleportTo` is the same call.
+  2. The zone change (a0l.a with a zone and an entry; the ChangeZone workflow, which saves, unloads and loads **also
+     when the destination is the zone you are in**): exit triggers walked onto (b0j to another area of the zone,
+     through 1; cdo to another zone), the map's transfer job (be6: lifts, hatches, objects used), a ladder with a
+     zone (c2r), `World.Travel`. Everyone arrives with the host as after any travel; Works asked for the group to be
+     together for all of these (by its code a lift's conversation was refused with a player far away; not run
+     before the change), now only for exits walked onto. Run: Station Alpha's elevator, its answer "Level 1", with
+     Mira 20 tiles from the host's character: both arrive side by side in the other zone.
+  3. Scripts that write a character's position directly (273 places, mostly NPCs and props). No common call:
+     Works' `Party.Teleported` compares each member's place with the update before (more than 3 tiles, or another
+     area), which catches 1 and 3 alike. Not seen in a test (no such script in the test zone).
+  - A move within one area goes to the joiners as JUMP (their copy puts the character there with its walk called
+    off, 14-20 ms after the host's move in the test; their view goes to their own character). A move into another
+    area sends them the world again (a copy shows one area; a JUMP there named tiles the copy's area doesn't have
+    and failed in the game's placement).
+  - A walk ordered with `Character.WalkTo` came back after a teleport (Works orders it again when it stops short):
+    `TeleportTo` ends it now.
+- **When a fight starts** (crp.ahn; `coop-together.sh`): the game rolls the turn order inside the call that starts
+  the fight (each fighter's Initiative + 1..15, plus a bonus for the player's side and, in some states, +100 for the
+  one that started it), before
+  Works' `Combat.Started`, and where anyone stands plays no part in it. The first turn starts after: 1-170 ms later
+  in the test, sometimes in the same frame. Co-op gathers inside `Combat.Started`, so always before the first turn.
+  The game names only who started the fight (`CombatStart.Initiator`: the NPC that noticed someone, or the attacker);
+  for an NPC, who it started on is its target or whoever it has noticed.
+  - **A downed player at a fight's start** stays in the game's turn order (incapacitated, their turns pass, enemies
+    leave them alone) and gets up when the fight ends. Co-op brings them along like anyone: left behind they would
+    get up alone, far from the group. Dead ones aren't moved.
 - **Still open:** see TODO.md.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 - **Test trap:** `wt.put Mira x y` moved nobody from Dec 9 to Dec 10 (a second command of that name, for
@@ -140,4 +181,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat. `coop.ui <window>` opens any Co-op window (tests).

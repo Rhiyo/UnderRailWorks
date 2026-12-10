@@ -62,6 +62,31 @@ removing them, with the commit that did it.
   (pixels 0,0,0) with the host's camera on the computer (28.45, 23.6) and the players drawn (`wt.near` gave their
   screen boxes); 4 s after, and a minute after, the room showed. So there it is black for a few seconds after the
   camera jumps, not for the whole conversation.
+- **Forced movement and gathering, what's left** (both rules work in the test zone: NOTES.md, `coop-together.sh`).
+  Not run, so play-test them:
+  - **The game's own scripts within a zone.** The test moves the host's character with the call those scripts
+    make (`Character.TeleportTo`), not with a script (a lift's conversation to another zone is run for real): a
+    ladder inside a zone, a dialog's "move the player to a waypoint", a cutscene's placement, a lift between two
+    places of one zone, the Deep Caverns ride and its exit lift (the one that removes whoever else is aboard: `Party.Safeguards`, also never
+    run in a scene).
+  - **A script that writes the player's position directly** (seen by Works only as a jump of more than 3 tiles
+    between two updates; a shorter one brings nobody).
+  - **A joiner moved alone by a script** (their own ladder, a trap door): their move reaches every copy, nobody
+    follows them. Into another area of the zone their copy isn't sent the world (only the host's move does that),
+    and a joiner's copy shows the host's area: areas within a zone aren't mirrored in general, also when the host
+    walks through a door between two (not looked into).
+  - **Gathering into a cramped place**: the tiles are free floor connected to the player the fight started on,
+    within 3 tiles; with none free the far player stays where they are (logged).
+  - **An exit walked onto with a player far away** must still be refused (Works now asks `Party.NeedTogether` only
+    when the trigger of the exit stepped onto sends the character; it logs "party: <who> can't EnterZone ..."). By
+    the game's code the exit trigger (cdo) calls the zone change directly, so it should be; not run since the change:
+    Station Alpha level 5 has no exit tile (`wt.exits` listed none). Also a joined player stepping onto an exit.
+  - **More than two players**, a joiner who left (their character is brought along by forced movement, not gathered
+    for a fight), a fight that starts in another area than a player's.
+  - Seen on the joiner's side when their world is sent again while they are in one (also after any travel):
+    "Error occurred while updating behavior ('ezj') of entity ... Security Camera" (the old world's cameras while the
+    new one loads) and "message POS: NullReferenceException" (the host's positions for the new zone before the
+    joiner has it). Both pass; neither looked into.
 - **MYSHEET: the joiner no longer sends it.** With it held back, the whole co-op suite passed once the
   host took a joiner's new level itself (LEVELUP carries the level). The host's MYSHEET handler is left in place, but
   nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here

@@ -153,7 +153,8 @@ mods/Coop/CoopShop.cs                  | coop-shop.sh coop-talkshop.sh | the sha
 mods/Coop/CoopTrade.cs                 | coop-shop.sh coop-items.sh | joiner's own changes, stock
 mods/Coop/CoopGive.cs                  | coop-shop.sh coop-items.sh | gifts, quest items
 mods/Coop/CoopLoot.cs                  | coop-loot.sh coop-locks.sh | looting; a joiner's pick or hack told to them
-mods/Coop/CoopDeath.cs                 | coop-down.sh | downed players
+mods/Coop/CoopDeath.cs                 | coop-down.sh coop-together.sh | downed players (coop-together.sh: a downed player gathered)
+mods/Coop/CoopTogether.cs              | coop-together.sh coop-midfight.sh coop-down.sh | forced movement moves everyone, gather on combat (the fights the other two run)
 mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
 mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh coop-locks.sh | conversations (coop-locks.sh: a terminal's)
 mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP

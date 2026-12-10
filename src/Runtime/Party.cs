@@ -32,6 +32,19 @@ namespace UnderRailWorks
         public Character Old { get; internal set; }
     }
 
+    // Arguments of Party.Teleported: the party member that was moved and where it was.
+    public sealed class PartyTeleport
+    {
+        internal PartyTeleport() { }
+        // The member that was moved (the player or a character added). It is at its new place already
+        // (Character.Position, Character.Area).
+        public Character Character { get; internal set; }
+        // Where it was (map tiles) at the game update before.
+        public Vector3 From { get; internal set; }
+        // The area it was in then (Character.Area unless it was put into another area of the zone).
+        public Area FromArea { get; internal set; }
+    }
+
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
     public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, ObjectDialogsAreThePlayers = 5 }
 
@@ -41,6 +54,16 @@ namespace UnderRailWorks
         // A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character)
         // and Old (the one left behind).
         public static readonly Hook<Action<FollowerArrival>> FollowerArrived = new Hook<Action<FollowerArrival>>("Party.FollowerArrived");
+
+        // A party member was put somewhere else in the zone at once instead of walking there: by one of the game's
+        // scripts (a ladder, a conversation's or a cutscene's "place the player at", a script writing its position),
+        // or by a mod (Character.TeleportTo, PlaceAt). PartyTeleport.Character is the member, at its new place;
+        // From and FromArea where it was. Seen at the game update after the move: the member is more than 3 tiles
+        // from where it was one update before (more than a walk covers in one), or in another area of the zone.
+        // Not raised for a member that stepped onto an exit tile into another area (its own walk: Area.Exits), for
+        // a change of zone (Zones.Leaving, GameEvents.ZoneLoaded: the game's lifts between zones, and its transfers
+        // that load the same zone again), nor in a copy of another game (Simulation.IsMirror).
+        public static readonly Hook<Action<PartyTeleport>> Teleported = new Hook<Action<PartyTeleport>>("Party.Teleported");
 
         sealed class Rule { public string Mod; public PartyNeed Need; public string Key; public float Distance; }
         static readonly List<Rule> rules = new List<Rule>();
@@ -175,7 +198,10 @@ namespace UnderRailWorks
         public static bool Contains(Character c) { if (c == null) return false; if (c.IsPlayer) return true; lock (others) return others.ContainsKey(c); }
 
         // That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one)
-        // needs every party member within distance tiles of the character doing it.
+        // needs every party member within distance tiles of the character doing it. Entering a zone is asked of
+        // whoever steps onto an exit, and of any other member a script sends to a zone; not of the player sent there
+        // by a script (a lift's conversation, a ladder, a cutscene, World.Travel): that isn't the walker's choice,
+        // and refusing it could stop a scene half way.
         public static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)
         {
             lock (rules) { rules.RemoveAll(r => r.Mod == mod.Id && r.Need == need && r.Key == key); rules.Add(new Rule { Mod = mod.Id, Need = need, Key = key, Distance = distance }); }
@@ -201,6 +227,7 @@ namespace UnderRailWorks
             if (rule == null) return true;
             var missing = Missing(who, rule.Distance);
             if (missing.Count == 0) return true;
+            Log.Write("party: " + who.Name + " can't " + need + " " + (key ?? "?") + ": " + string.Join(", ", missing.Select(c => c.Name).ToArray()) + " not within " + rule.Distance + " tiles");
             Combat.Float(who, "Everyone needs to be here (" + string.Join(", ", missing.Select(c => c.Name).ToArray()) + " isn't)", Color.Orange);
             return false;
         }
@@ -306,6 +333,7 @@ namespace UnderRailWorks.Internal
         static bool TriggerStarting(ya __instance, b0b __0, out AsPlayerState __state)
         {
             __state = null;
+            if (__instance is b0j || __instance is cdo) ExitStepped = __0;     // an exit tile's trigger (to another area / zone)
             // A copy of another game (a co-op joiner's): the map's triggers are the real game's to run (they start
             // conversations, cutscenes, quests there); here they'd run a second time, out of step.
             if (Simulation.IsMirror && !Simulation.Applying) { Simulation.Refuses("a map trigger"); return false; }
@@ -335,6 +363,42 @@ namespace UnderRailWorks.Internal
                 catch (Exception ex) { Log.Warn("party: trigger restore: " + ex.Message); }
             }
             return __exception;
+        }
+
+        // --- Party.Teleported ---------------------------------------------------------------------------------------
+        // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
+        // update: what moves it next is its own step onto the exit, not a script. Cleared every update (TeleportTick).
+        internal static b0b ExitStepped;
+        sealed class Stood { public aud Area; public Vector3 At; }
+        static readonly Dictionary<b0b, Stood> stood = new Dictionary<b0b, Stood>();
+        static DateTime stoodZone;
+        const float JumpTiles = 3f, WalkTilesPerSecond = 15f;
+        // After each game update: every member's place against the update before.
+        internal static void TeleportTick(double seconds)
+        {
+            var stepped = ExitStepped; ExitStepped = null;
+            if (!Party.Teleported.Any || Simulation.IsMirror) { if (stood.Count > 0) stood.Clear(); return; }
+            if (stoodZone != World.ZoneLoadedAt) { stoodZone = World.ZoneLoadedAt; stood.Clear(); }     // another zone (or this one loaded again)
+            var members = Party.Members;
+            List<PartyTeleport> moved = null;
+            foreach (var m in members)
+            {
+                var e = m.Entity; var area = e == null ? null : Entities.AreaOf(e);
+                if (area == null) continue;
+                var at = m.Position;
+                Stood was;
+                if (!stood.TryGetValue(e, out was)) { stood[e] = new Stood { Area = area, At = at }; continue; }
+                float dx = at.X - was.At.X, dy = at.Y - was.At.Y;
+                float far = Math.Max(JumpTiles, WalkTilesPerSecond * (float)seconds);
+                if ((was.Area != area || dx * dx + dy * dy > far * far) && !ReferenceEquals(e, stepped))
+                {
+                    if (moved == null) moved = new List<PartyTeleport>();
+                    moved.Add(new PartyTeleport { Character = m, From = was.At, FromArea = Area.Of(was.Area) });
+                }
+                was.Area = area; was.At = at;
+            }
+            if (stood.Count > members.Count) foreach (var gone in stood.Keys.Where(k => !members.Any(m => ReferenceEquals(m.Entity, k))).ToList()) stood.Remove(gone);
+            if (moved != null) foreach (var t in moved) Party.Teleported.Run(h => h(t));
         }
 
         // cb2 / enj ("wearing CAU / Tchortist armor") and e7c ("not wearing the Gray Army uniform"): each member's sheet in

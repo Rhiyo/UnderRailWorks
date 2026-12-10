@@ -294,7 +294,7 @@ postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: no active TalkAs: returns
 postfix zq.n2(el5) <- Saves.DialogClosed | pass-through: Dialogs.Ended handlers only
 postfix zq.n2(el5) <- TalkHooks.Closed | pass-through: clears Works' own field only
 postfix zq.nz() <- TalkHooks.Shown | pass-through: remembers the controller in Works' field; Dialogs.LineShown has no handler
-prefix a0l.a(c5x,c2w,Int32,Nullable<Point>) <- CancelHooks.Leave | pass-through: Party.Allows is true with no added members (the player alone); returns true
+prefix a0l.a(c5x,c2w,Int32,Nullable<Point>) <- CancelHooks.Leave | pass-through: Party.Allows is true with no added members (the player alone), and not asked at all for the player sent by a script; returns true
 prefix a4q.a(b5s) <- AssetStore.Unloading | pass-through: keeps only textures Works replaced (none) from being unloaded
 prefix a96.a(b2h) <- FeedHooks.Adding_ | pass-through: returns while Notify.FeedLineAdded has no handler
 prefix ahu.i() <- CancelHooks.Craft | pass-through: returns true while Crafting.Attempting has no handler
@@ -405,10 +405,10 @@ prefix nw.a(cwt) <- CombatHooks.Incoming | pass-through: Works' depth counter; t
 prefix qv.b(String) <- ContentHooks.TextFirst | pass-through: no mod texts: returns true
 prefix rc.a() <- ActivityHooks.Caught | pass-through: returns while Stealing.Caught has no handler
 prefix tf.lj(bad) <- RemoteHooks.Order | pass-through: returns true while Remote.PlayerOrdering has no handler
-prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
-prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
-prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
-prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
+prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
+prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
+prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
 prefix zq.n1(e89) <- TalkHooks.Opening | pass-through: returns while no TalkAs is pending (only TalkAs.Start sets one)
 prefix zq.n2(el5) <- TalkHooks.Closing | pass-through: no active TalkAs: returns
 

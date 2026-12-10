@@ -273,7 +273,8 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `bool TakeExitAt(int x, int y)` — Walks to the zone exit on tile x, y and takes it (as the player's click on an exit). The game then changes zone: for everyone, as when the player leaves. False: no exit trigger on that tile, a mod switched it off (Exits.Disable), or it can't move. The game's own exit conditions aren't checked here.
 - `bool TakeFeat(string name)` — Spends one feat point on a feat (display name or key) that the level-up list offers it (Feats.CanTake: its requirements met, not taken yet, its DLC owned), given with Feats.Give. Player sheets only. False: no point left, not offered, or refused on a mirror.
 - `bool TalkTo(Character npc)` — Talks to npc as the player's click does (walks there, opens its conversation). For the player: the ordinary conversation window. False: either can't talk (no dialog aspect), or refused on a mirror (Simulation).
-- `bool TeleportTo(int x, int y)` — Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes). False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked for floor.
+- `bool TeleportTo(int x, int y)` — Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes); what it was doing is called off (a walk, WalkTo's too). False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked for floor.
+- `bool TeleportTo(Area area, int x, int y)` — As TeleportTo(x, y), into an area of the current zone (World.ZoneAreas; a building's floors are areas): it leaves its own area and is put on tile x, y of that one, what it was doing called off (as the game's scripts move a character between a zone's areas). Its own area: the same as TeleportTo(x, y). False: not on a map, no area, the tile is outside it, or refused on a mirror (Simulation). The tile isn't checked for floor.
 - `string ToString()` — Its Name, or "?" (none, or no longer readable).
 - `bool UseAbility(string abilityId, string itemId, object target)` — Uses an ability (a psi power, a feat's ability, an item's use: a grenade thrown, a hypo injected; a toggle such as stealth) as this character, as the game's own AI does (walking into range, AP, cooldowns, the character's own skills). abilityId: PlayerOrder.AbilityId (the capability's type); itemId: the item in its bag or gear (PlayerOrder.ItemId; matched by id, else by the same kind of item), null for none; target: a Character (an object too: World.ByEntityId gives a door or container as one, for a lockpick), a Point (a tile), an Item of its own bag or gear (an ability aimed at an item: a fusion cell's "recharge item"; PlayerOrder.TargetItemId), or null (itself). False: no such ability or item, or not usable now. Ability ids are the game's scrambled type names, which can change with a game update.
 - `bool UseObject(string entityId)` — Walks to the object with that EntityId (a door, lever, container, computer...) and uses it, as the player's click does. False: no such object here, or it can't be used.
@@ -377,7 +378,7 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static readonly Hook<Action<ReloadDone>> Reloaded` — A reload went through (the reload step finished; also an unload: Ammo null).
 - `static readonly Hook<Action<ReloadAttempt>> Reloading` — A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it doesn't; the reload step ends as the game's failed ones do (nothing loaded).
 - `static readonly Hook<Action<RoundEnd>> RoundEnded` — A round ended: RoundEnd.Round, the number of the round that ended (Combat.Round is then the next one).
-- `static readonly Hook<Action<CombatStart>> Started` — A fight started (one wasn't going before; not raised again when others join it). CombatStart has no fields yet.
+- `static readonly Hook<Action<CombatStart>> Started` — A fight started (one wasn't going before; not raised again when others join it): CombatStart.Initiator, who started it. Raised as the game starts the fight: the turn order is already rolled (initiative doesn't look at where anyone stands), nobody's first turn has begun.
 - `static readonly Hook<Action<CombatTurn>> TurnEnding` — The current fighter's turn is about to end (only when the game really ends it, not for an ignored request). It can't be cancelled: an NPC whose end was refused would ask again every update with nothing left to do. To keep a fighter acting, give it points in Combat.ModifyTurnPoints or act in TurnStarted. CombatTurn.Character: the fighter.
 - `static readonly Hook<Action<CombatTurn>> TurnStarted` — A fighter's turn started (the player's or an NPC's): CombatTurn.Character, whose turn it is now (Combat.Current).
 - `static readonly Hook<Action<WeaponSwitch>> WeaponSwitching` — A character (the player or an NPC's AI) is about to switch weapon sets (Cancel: it doesn't).
@@ -414,8 +415,9 @@ One fighter in a CombatView: who it is and its AP and MP.
 
 ## CombatStart  _(class, Combat.cs)_
 
-Arguments of Combat.Started: none yet (a class, so fields can be added without breaking handlers).
+Arguments of Combat.Started: who started the fight.
 
+- `Character Initiator { get; }` — Who the game started the fight for: the first of the two who turned on each other (an NPC that noticed or attacked someone, a character whose attack made an enemy: the game names only this one; an NPC's other side is usually Ai.CurrentTarget), the player for the player's own combat key, the character given to Combat.Join. Null: the game named nobody, or it isn't in the zone.
 
 ## CombatTurn  _(class, Combat.cs)_
 
@@ -2520,6 +2522,7 @@ Arguments of UiDraggable.Moved: where the player dragged the element from and to
 The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
 
 - `static readonly Hook<Action<FollowerArrival>> FollowerArrived` — A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character) and Old (the one left behind).
+- `static readonly Hook<Action<PartyTeleport>> Teleported` — A party member was put somewhere else in the zone at once instead of walking there: by one of the game's scripts (a ladder, a conversation's or a cutscene's "place the player at", a script writing its position), or by a mod (Character.TeleportTo, PlaceAt). PartyTeleport.Character is the member, at its new place; From and FromArea where it was. Seen at the game update after the move: the member is more than 3 tiles from where it was one update before (more than a walk covers in one), or in another area of the zone. Not raised for a member that stepped onto an exit tile into another area (its own walk: Area.Exits), for a change of zone (Zones.Leaving, GameEvents.ZoneLoaded: the game's lifts between zones, and its transfers that load the same zone again), nor in a copy of another game (Simulation.IsMirror).
 - `static Character Acting { get; }` — The party member whose action is running (Party.As): World.Player is that character meanwhile, so mods written for one player do for whoever acted what they'd do for the player. Null: the player's own.
 - `static bool FactionArmorCountsAnyMember { get; }` — The game's faction-armour conditions (map data: "wearing CAU armor", "wearing Tchortist armor", "not wearing the Gray Army uniform"; they read the player's gear) count the whole party: "wearing" if any member wears it, "not wearing" only if none does. One disguised member is enough for the group (and members can split factions).
 - `static IList<Character> Members { get; }` — The player and the characters added (living, in this zone).
@@ -2535,7 +2538,7 @@ The party: the player and the characters others play (a co-op mod adds them), an
 - `static bool Contains(Character c)` — c is the player or a character added with Add (also when dead or in another zone, unlike Members).
 - `static void DontNeedTogether(WorksMod mod, PartyNeed need, string key)` — Takes back the mod's NeedTogether rule for that need and key (the same key; null only removes a null-key rule).
 - `static IList<Character> Missing(Character who, float distance)` — The members farther than distance from who (empty: everyone's there).
-- `static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)` — That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one) needs every party member within distance tiles of the character doing it.
+- `static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)` — That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one) needs every party member within distance tiles of the character doing it. Entering a zone is asked of whoever steps onto an exit, and of any other member a script sends to a zone; not of the player sent there by a script (a lift's conversation, a ladder, a cutscene, World.Travel): that isn't the walker's choice, and refusing it could stop a scene half way.
 - `static void RaiseLevelUp(Character who, int level)` — Raises Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile), for a multiplayer mod whose player levelled up on another machine. It changes nothing itself: the level is already in who's sheet.
 - `static void Remove(Character c)` — Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
 - `static void SetColor(WorksMod mod, Character c, Color? color)` — Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without a mod.
@@ -2552,6 +2555,14 @@ Values: `EnterZone, Talk, Use`
 The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
 
 Values: `TriggersCountMembers, FactionArmorCountsAnyMember, ReactionsCountMembers, TrapsCountMembers, Safeguards, ObjectDialogsAreThePlayers`
+
+## PartyTeleport  _(class, Party.cs)_
+
+Arguments of Party.Teleported: the party member that was moved and where it was.
+
+- `Character Character { get; }` — The member that was moved (the player or a character added). It is at its new place already (Character.Position, Character.Area).
+- `Vector3 From { get; }` — Where it was (map tiles) at the game update before.
+- `Area FromArea { get; }` — The area it was in then (Character.Area unless it was put into another area of the zone).
 
 ## PassPicture  _(class, LayerRoute.cs)_
 

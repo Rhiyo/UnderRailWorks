@@ -169,9 +169,10 @@ public sealed partial class WorksTest : WorksMod
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
         });
-        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself; wt.put <name> x y: teleport that character to a tile", a =>
+        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself; wt.put <name> x y [area]: teleport that character to a tile (of that area of the zone)", a =>
         {
             // (One name, two uses: a second registration of "wt.put" was never reached, and the co-op scripts' "wt.put Mira x y" moved nobody.)
+            if (a.Count >= 4) { var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); var area = World.ZoneAreas.FirstOrDefault(x => x.Name == a[3]); return who == null || area == null ? "none" : "put: " + who.TeleportTo(area, int.Parse(a[1]), int.Parse(a[2])) + " in " + area.Name; }
             if (a.Count >= 3) { var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); return who == null ? "none" : "put: " + who.TeleportTo(int.Parse(a[1]), int.Parse(a[2])); }
             var p = World.Player; if (p == null) return "no player";
             p.Inventory.Add("consumables\\medicine\\bandage", 2, false);
@@ -181,6 +182,23 @@ public sealed partial class WorksTest : WorksMod
             bool inBag = merged != null && p.Inventory.Items.Contains(merged), passedInBag = p.Inventory.Items.Contains(b);
             var whole = merged != null && p.Inventory.Remove(merged) ? p.Inventory.Put(merged, false) : null;
             var line = "put: merged held in bag " + inBag + ", the passed item in bag " + passedInBag + "; unmerged is the same item " + (whole != null && whole == merged) + ", in bag " + (whole != null && p.Inventory.Items.Contains(whole));
+            Log.Info(line); return line;
+        });
+        Commands.Add(this, "wt.farwalk", "wt.farwalk <name>: (tests) that character walks (Character.WalkTo) to the farthest free tile it can reach within 8 tiles, through free floor", a =>
+        {
+            var who = a.Count < 1 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]);
+            if (who == null || who.Area == null) return "none";
+            var at = new Microsoft.Xna.Framework.Point((int)Math.Round(who.Position.X), (int)Math.Round(who.Position.Y));
+            var free = new System.Collections.Generic.HashSet<Microsoft.Xna.Framework.Point>(World.FreeTilesNear(who.Area, at.X, at.Y, 8));
+            var steps = new System.Collections.Generic.Dictionary<Microsoft.Xna.Framework.Point, int> { { at, 0 } }; var queue = new System.Collections.Generic.Queue<Microsoft.Xna.Framework.Point>(); queue.Enqueue(at);
+            while (queue.Count > 0)
+            {
+                var p = queue.Dequeue();
+                foreach (var q in new[] { new Microsoft.Xna.Framework.Point(p.X + 1, p.Y), new Microsoft.Xna.Framework.Point(p.X - 1, p.Y), new Microsoft.Xna.Framework.Point(p.X, p.Y + 1), new Microsoft.Xna.Framework.Point(p.X, p.Y - 1) })
+                    if (!steps.ContainsKey(q) && free.Contains(q)) { steps[q] = steps[p] + 1; queue.Enqueue(q); }
+            }
+            var far = steps.OrderByDescending(kv => kv.Value).First();
+            var line = "farwalk: " + who.Name + " from " + at.X + "," + at.Y + " to " + far.Key.X + "," + far.Key.Y + " (" + far.Value + " steps): " + (far.Value > 0 && who.WalkTo(far.Key.X, far.Key.Y));
             Log.Info(line); return line;
         });
         Commands.Add(this, "wt.useitem", "wt.useitem <name>: the player uses a bag item whose name contains <name> (Items.Use), then lists its status effects", a =>
@@ -1241,7 +1259,16 @@ public sealed partial class WorksTest : WorksMod
         Dialogs.Ended.Add(this, e => Log.Info("dialog ended " + e.Name));
         Inventory.ItemAdded.Add(this, e => Log.Info("item added " + e.Item + " (" + e.Item.Code + ")"));
         Progression.XpGained.Add(this, e => Log.Info("XP +" + e.Amount));
-        Combat.Started.Add(this, e => Log.Info("combat started"));
+        // The fight's start as Works reports it: who started it and the turn order the game has rolled by then
+        // (Combat.Started, CombatStart.Initiator); the first "turn:" line comes after it.
+        Combat.Started.Add(this, e =>
+        {
+            var v = Combat.View();
+            Log.Info("combat started by " + (e.Initiator == null ? "nobody named" : e.Initiator.Name) + "; order: " + (v == null ? "?" : string.Join(", ", v.Fighters.Select(f => f.Character == null ? "?" : f.Character.Name + " " + f.Character.Initiative).ToArray()))
+                + "; first: " + (Combat.Current == null ? "nobody" : Combat.Current.Name));
+        });
+        // Party members put somewhere at once (Party.Teleported).
+        Party.Teleported.Add(this, e => Log.Info("teleported: " + e.Character.Name + " from " + (int)Math.Round(e.From.X) + "," + (int)Math.Round(e.From.Y) + " (" + (e.FromArea == null ? "?" : e.FromArea.Name) + ") to " + (int)Math.Round(e.Character.Position.X) + "," + (int)Math.Round(e.Character.Position.Y) + " (" + (e.Character.Area == null ? "?" : e.Character.Area.Name) + ")"));
         Combat.Ended.Add(this, e => Log.Info("combat ended in round " + e.Round + ", in combat " + Combat.InCombat));
         Combat.Died.Add(this, d => Log.Info("died: " + (d.Character == null ? "?" : d.Character.Name + " statuses [" + string.Join(", ", d.Character.StatusEffects.Select(s => s.Code)) + "]")));
         Combat.Dying.Add(this, d => Log.Info("dying: " + d.Character.Name + " killed by " + (d.Killer == null ? "?" : d.Killer.Name) + " statuses [" + string.Join(", ", d.Character.StatusEffects.Select(s => s.Code)) + "]"), HookOrder.Last);

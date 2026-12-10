@@ -72,6 +72,7 @@ those (the works-test skill: drafts, budget, release gate).
 | `coop-fightgear.sh` | AP for gear changes in a fight, a joiner's move on their turn | host + joiner | 2:24 | when changed |
 | `coop-down.sh` | downed players and game over; loading a save brings the joiner back | host + joiner | 1:50 | when changed |
 | `coop-locks.sh` | a joiner's lockpicking and hacking with real input on their own screen (the tool right-clicked, the lock clicked: done by the host as their character; the game's refusals told to them; a fusion cell recharging the Haxxor), and a real computer object opening its terminal for everyone (for the host's character; the joiner votes by click) | host + joiner | 4:30 *est.* | when changed |
+| `coop-together.sh` | the group kept together: the host's character put somewhere at once brings the joiner's (her walk called off, at once on her screen; into another area of the zone the world is sent again); a fight brings the far player to the one it started on (the joiner's fight, an enemy's, everyone near, a downed player); the zone's elevator (its conversation's transfer) with the joiner 20 tiles away takes everyone | host + joiner | 3:30 *est.* | when changed |
 | `coop-objects.sh` | the host's map changes (lock, light switch, removed object, a monitor's view) on the joiner's copy | host + joiner | 1:50 | when changed |
 | `coop-expansions.sh` | expansions in co-op: greyed when a joiner lacks one, switched off on both | 4 | 3:36 | when changed |
 

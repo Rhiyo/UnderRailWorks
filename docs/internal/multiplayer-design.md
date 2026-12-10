@@ -83,7 +83,8 @@ character arriving mid-fight), so for the first release players join only in a l
 - The host loading another game while hosting: only one with exactly the players' co-op characters (reloading after a
   defeat, an earlier save of this game); any other ends the session.
 - Fixed rules in 0.0.1: the group travels together (every player near the exit, 10 tiles), and everyone gets all the XP
-  anyone earns (no Shared XP option).
+  anyone earns (no Shared XP option). (Since Dec 10: "near the exit" is asked only of exits walked onto; a script's
+  transfer takes everyone. See "Forced movement and gathering on combat" below.)
 - **Different mods:** a joiner whose mods (those not "multiplayer": "client") differ is refused, and gets the host's
   list with each mod's homepage. **Match host** (Co-op window, `coop.match`) switches their installed mods to the
   host's set at once (Works' `Mods.Match`; "client" mods untouched; their own set kept as the profile "Before co-op")
@@ -178,6 +179,22 @@ character arriving mid-fight), so for the first release players join only in a l
   computer a joined character uses opens its conversation for the host's character
   (`PartyRule.ObjectDialogsAreThePlayers`): one protagonist for terminals as for people. What's left:
   mods/Coop/TODO.md.
+- **Forced movement and gathering on combat (Dec 10):** two general rules instead of special cases per quest
+  (`mods/Coop/CoopTogether.cs`, `tools/smoketest/coop-together.sh`; what was measured: mods/Coop/NOTES.md).
+  - Whenever the game's scripts move the host's character within the zone other than by its walking, every other
+    player's character is brought onto free tiles next to it (Works' `Party.Teleported`, seen by comparing each
+    member's place between game updates: the game has one placement call for ladders, waypoints and dialog or
+    cutscene teleports, but scripts also write positions directly). The joiners' copies are told at once (JUMP); a
+    move into another area of the zone sends them the world again.
+  - Scripts that go through the game's zone change (lift conversations, transfer jobs, also to another place of
+    the same zone: the game reloads the zone for those) were already travel for everyone, but were refused while
+    a player was far away: `Party.NeedTogether` is now asked only of exits walked onto (and of members other than
+    the player), so "everyone near the exit" can't stop a scene.
+  - When a fight starts, players farther than 10 tiles from the player it started on are brought to that player,
+    on the side away from the enemies (`Combat.Started`, `CombatStart.Initiator`), before the first turn. Downed
+    players are brought too; dead ones not. Not on conversations.
+  - Safeguards: the tiles are free floor connected to the anchor's tile (not the far side of a wall); Co-op's own
+    moves aren't taken for a script's (a host brought to a joiner's fight doesn't pull the joiner again).
 - Later, to make it more dynamic: rejoining your own character after a disconnect, joining between zones.
 - Console (tests): `coop.hostnew <players> [port]`, `coop.hostsave <save> [new players] [port]`, `coop.start`;
   Works: `SaveGames.Names`, `SaveGames.ModData` (a save's co-op characters without loading it).

@@ -28,7 +28,7 @@ public sealed partial class Coop : WorksMod
     // What host and joiner compare when connecting: the release version and the message protocol. The protocol goes up
     // whenever the messages change, also between releases (dev builds with different protocols can't play together;
     // the release version itself only changes at a GitHub release).
-    const int Protocol = 27;
+    const int Protocol = 28;
     string Handshake { get { return Info.VersionText + "/" + Protocol; } }
 
     const int DefaultPort = 27650;
@@ -619,6 +619,7 @@ public sealed partial class Coop : WorksMod
         LoadListening(); LoadConversationView(); LoadColors();
         LoadScreens();
         LoadDeath();
+        LoadTogether();
         LoadUi();
         LoadMirror();
         LoadLoot();

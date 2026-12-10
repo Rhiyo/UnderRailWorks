@@ -543,7 +543,7 @@ static class Saves
 
     static void CombatBefore(crp __instance, out bool __state) { try { __state = __instance.ahg(); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatBefore", ex_); __state = default(bool); }
     }
-    static void CombatStartedHook(crp __instance, bool __state) { try { if (!__state && __instance.ahg() && Combat.Started.Any) { var e = new CombatStart(); Combat.Started.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatStartedHook", ex_); }
+    static void CombatStartedHook(crp __instance, amc __0, bool __state) { try { if (!__state && __instance.ahg() && Combat.Started.Any) { var e = new CombatStart { Initiator = __0 == null || __0.a8() == null ? null : Character.Of(__0.a8()) }; Combat.Started.Run(h => h(e)); } } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatStartedHook", ex_); }
     }
     // crp.ahr ends the fight: whether one was going (prefix), then Combat.Ended once it has ended (postfix).
     static void CombatEnding(crp __instance, out bool __state) { try { __state = __instance.ahg(); } catch (Exception ex_) { PatchGuard.Failed("Saves.CombatEnding", ex_); __state = false; }
