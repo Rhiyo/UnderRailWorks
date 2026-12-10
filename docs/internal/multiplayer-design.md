@@ -218,7 +218,10 @@ character arriving mid-fight), so for the first release players join only in a l
   party members, and a joiner's pickpocketing is refused (the game's window is the player's) (`Party.Safeguards`); a
   joiner looting an owned container runs its theft check with them as the taker (`Container.TakeAs`). Not fixed:
   crafting is the player's window (joiners craft on their own machine; their sheet reaches the host). There's no
-  resting or time skip in the game. Untested in a scene: traps, lifts, pickpocketing, theft.
+  resting or time skip in the game. Untested in a scene: traps, pickpocketing, theft. The Deep Caverns exit lift
+  was run (Dec 10, `coop-lift.sh`, World.PlayScene): the safeguard had never fired (Combat.Dying's prefix ran first
+  and Co-op downed the joiner); it now runs first. Open: a library script's plain removal of every entity on three
+  tiles (mods/Coop/TODO.md).
 - **Locks and terminals from a joiner's screen (Dec 10):** measured with real input on the joiner's game
   (`tools/smoketest/coop-locks.sh`, 33 checks, passed). The lockpick or Haxxor armed and a lock clicked goes to the host as an
   ability on that object and is run as the joined character; the outcome comes back (`Locks.Attempted`,

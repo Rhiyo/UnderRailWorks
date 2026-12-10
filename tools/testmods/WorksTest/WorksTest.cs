@@ -839,6 +839,15 @@ public sealed partial class WorksTest : WorksMod
             return "modoff: " + (r ?? "ok");
         });
         Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Count < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
+        Commands.Add(this, "wt.scene", "wt.scene <name>: World.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends)", args => { Commands.CloseConsole(); return args.Count < 1 ? "usage" : "scene " + args[0] + ": " + World.PlayScene(args[0]); });
+        Commands.Add(this, "wt.neutral", "wt.neutral x y <blueprint>: a neutral character at a tile (World.Spawn)", args =>
+        {
+            var c = args.Count < 3 ? null : World.Spawn(args[2], int.Parse(args[0]), int.Parse(args[1]), Side.Neutral);
+            Log.Info("neutral at " + (args.Count > 1 ? args[0] + "," + args[1] : "?") + ": " + (c == null ? "none" : c.Name));
+            return c == null ? "none" : c.Name;
+        });
+        Commands.Add(this, "wt.alive", "wt.alive <name>,<name>...: whether each character is in the zone and alive, with its place", args =>
+            "alive: " + string.Join("; ", string.Join(" ", args.ToArray()).Split(',').Select(n => n.Trim()).Select(n => { var c = World.Characters.FirstOrDefault(x => x.Name == n); return n + " " + (c == null ? "gone" : c.IsDead ? "dead" : "alive at " + c.Position.X + "," + c.Position.Y + " in " + (c.Area == null ? "?" : c.Area.Name) + " of " + World.ZoneId); }).ToArray()));
         GameEvents.ExpansionsChanged.Add(this, e => Log.Info("expansions changed: in use " + string.Join("+", Expansions.Active.ToArray()) + ", Heavy Duty " + Expansions.HeavyDuty));
         Log.Info("expansions at load: Expedition " + Expansions.Expedition + ", Heavy Duty " + Expansions.HeavyDuty + ", installed " + string.Join("+", Expansions.Installed.ToArray()));
         Commands.Add(this, "wt.expoff", "wt.expoff [ids]: switch these expansions off (main menu only; none: all on)", a => "switched: " + Expansions.SwitchOff(this, a));

@@ -61,6 +61,18 @@ add a rule when the player gives one, fix a line when it stops being true.
   protection mode), for the player too.
 - **Any hit wakes an incapacitated character** (the game clears incapacitation on damage): a downed player gets the
   status again after each hit (`CoopDeath.cs`).
+- **Scripts that clear a place of characters** (Party.Safeguards). The lift rides (Deep Caverns exit lift
+  "Dc_ElevatorAscends", "Cv_ElevatorDescends", "Tch_ElevatorDescends") kill every non-player character on their platform
+  with the game's script death (no attacker) and remove the objects there, then travel. Other map scripts kill every
+  character in a region (or of a faction) the same way: zones tch-lib, tch-ww1, tch-ww4, tch-util1, rkl1-a, a vault's
+  rolling rock and a few more map jobs; the same call, so the same safeguard. Measured Dec 10 (`coop-lift.sh`: World.PlayScene runs the exit lift's scene in
+  dc-cve with host, joiner and a neutral worker on the platform): the worker died, the joiner arrived in cv-dc next to
+  the host. But the safeguard never ran: Works' Combat.Dying prefix on the same game method ran first, Co-op's downed
+  rule cancelled the death and the joiner went down instead (up 6 s after arriving). Fixed in Works: the safeguard's
+  prefix runs first and a spared member is never put to Combat.Dying; now "a script would have killed Mira ...
+  spared", no down. Not covered: one region in the Tchortist library script also removes every entity on 3 tiles
+  (x 2, y 22..24 of its area) from the map without killing, characters included and the player too (no player check);
+  a joiner standing there would vanish from the host's world. Not run (zone not reached in a test).
 - **Lasting damage on a downed player** (poison, bleeding, burning; gas clouds deal plain hits each turn). Measured Dec
   10 (`coop-down.sh`, a probe with the game's own poison, bleed and burn): each tick is a hit through the game's
   damage, every 5 s outside a fight and at the start of the owner's turn in one; on a downed player its death is

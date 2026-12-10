@@ -527,8 +527,9 @@ static class Saves
     // amc.a(cwt, bool): the character's death itself. Through efk.a (a blow, most scripts) Dead is already set and
     // Combat.Dying was asked there; a script calling it directly (about 28 of the game's, e.g. dialog jobs that kill)
     // arrives with Dead not set: Combat.Dying is asked here (DeathHooks.Direct). False: refused, nothing happens.
-    static bool Dying(amc __instance, cwt __0)
+    static bool Dying(amc __instance, cwt __0, bool __runOriginal)
     {
+        if (!__runOriginal) return false;     // refused already (Party.Safeguards' prefix runs first): nobody is asked
         if (!Combat.Dying.Any && !GameEvents.GameEnding.Any) return true;
         try { return DeathHooks.Direct(__instance, __0); }
         catch (Exception ex) { Log.Warn("dying: " + ex.Message); return true; }

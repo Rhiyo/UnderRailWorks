@@ -130,7 +130,8 @@ namespace UnderRailWorks
         // the scan or the disarm the member counts as the player (as for triggers).
         public static bool TrapsCountMembers { get { return RuleHolds[(int)PartyRule.TrapsCountMembers].On; } }
         // Safeguards for members the game doesn't expect: scripts that remove every non-player character in a place
-        // (the lift cutscenes kill whoever rides along) spare them, and a member's pickpocketing is refused (the game's
+        // (the lift cutscenes kill whoever rides along) spare them, before Combat.Dying is asked (no handler sees such a
+        // death of a member: it isn't one), and a member's pickpocketing is refused (the game's
         // window for it opens for the player, with the player's bag).
         public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
 
@@ -612,7 +613,10 @@ namespace UnderRailWorks.Internal
             var disarm = typeof(ds).GetMethod("fr", all, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null);
             if (disarm != null) harmony.Patch(disarm, prefix: hm("DisarmStarting"), finalizer: hm("TriggerDone")); else Log.Write("party: the disarm action wasn't found");
             var death = typeof(amc).GetMethod("a", all, null, new[] { typeof(cwt), typeof(bool) }, null);
-            if (death != null) harmony.Patch(death, prefix: hm("ScriptDeath"));
+            // First among this method's prefixes: a member spared is never asked about through Combat.Dying (Saves.Dying
+            // runs after it; measured: with the default order the lift's kill went to Combat.Dying, and Co-op downed
+            // the joiner instead of sparing them).
+            if (death != null) { var sd = hm("ScriptDeath"); sd.priority = HarmonyLib.Priority.First; harmony.Patch(death, prefix: sd); }
             var pick = typeof(dka).GetMethod("am8", all, null, new[] { typeof(b0b), typeof(object), typeof(csy) }, null);
             if (pick != null) harmony.Patch(pick, prefix: hm("Pickpocket"));
             if (Condition != null && SheetBody != null && PlayerSheet != null)

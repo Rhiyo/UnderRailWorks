@@ -112,6 +112,34 @@ namespace UnderRailWorks
             return true;
         }
 
+        // Low-level: starts one of the game's scripted scenes by name, as its map jobs and scripts do: its cutscenes and
+        // scripted sequences, e.g. "GenericFadeTransition", or a lift's ride such as "Dc_ElevatorAscends"
+        // (the Deep Caverns exit lift). The scene does what it was written for, in whatever zone the player is in: its
+        // moves, removals, variables and travel; one written for a zone expects that zone's objects (played elsewhere,
+        // the game's code fails part-way). Open game windows close first, as the game does. False: no game, an
+        // unknown name (the game's compiled scenes only), or in a copy of another game (Simulation.IsMirror) outside
+        // Simulation.Apply.
+        public static bool PlayScene(string name)
+        {
+            if (Simulation.Refuses("World.PlayScene")) return false;
+            var screen = bpo.GetService<ps>();
+            var game = bpo.GetService<cnk>();
+            if (screen == null || game == null || game.aqu() == null || string.IsNullOrEmpty(name) || !SceneNames.Contains(name)) return false;
+            screen.am3(name);
+            return true;
+        }
+        // The game's compiled scene names (b06's table, filled from the [e79] classes when it starts).
+        static ICollection<string> SceneNames
+        {
+            get
+            {
+                var reg = bpo.GetService<bjk>();
+                var f = reg == null ? null : reg.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(x => x.FieldType == typeof(Dictionary<string, Type>));
+                var d = f == null ? null : f.GetValue(reg) as Dictionary<string, Type>;
+                return d == null ? (ICollection<string>)new string[0] : d.Keys;
+            }
+        }
+
         // A character uses a placed object (as clicking it does, without walking there or the game's checks); its
         // Placement.OnUse runs if it has one. False: no such placement here, it has no use, user is null, or in a copy
         // of another game (Simulation.IsMirror) outside Simulation.Apply.

@@ -38,13 +38,17 @@ removing them, with the commit that did it.
   terminal's conversation open, the host gave the joiner's character an item (`wt.giveto`); their character arrived
   again ("the player is now Mira": the HUD is rebuilt) and their conversation window was gone while the host's went
   on. Their keys did nothing until the host ended it.
+- **A map script that removes every entity on some tiles** (the Tchortist library's, zone tch-lib: x 2, y 22..24 of
+  its area, no player check) would take a joiner standing there off the host's map; Party.Safeguards covers only the
+  script death. Not reached in a test; a fix would spare members in that removal without touching the game's own
+  moves between areas (the same call).
 - **Forced movement and gathering, what's left** (both rules work in the test zone: NOTES.md, `coop-together.sh`).
   Not run, so play-test them:
   - **The game's own scripts within a zone.** The test moves the host's character with the call those scripts
     make (`Character.TeleportTo`), not with a script (a lift's conversation to another zone is run for real): a
     ladder inside a zone, a dialog's "move the player to a waypoint", a cutscene's placement, a lift between two
-    places of one zone, the Deep Caverns ride and its exit lift (the one that removes whoever else is aboard: `Party.Safeguards`, also never
-    run in a scene).
+    places of one zone, the Deep Caverns ride (its exit lift is run in `coop-lift.sh`: World.PlayScene in the real
+    zone, the joiner spared by `Party.Safeguards` and arriving with the host).
   - **A script that writes the player's position directly** (seen by Works only as a jump of more than 3 tiles
     between two updates; a shorter one brings nobody).
   - **A joiner moved alone by a script** (their own ladder, a trap door): their move reaches every copy, nobody

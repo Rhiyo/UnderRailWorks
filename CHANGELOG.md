@@ -14,6 +14,8 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Added
 
+- `World.PlayScene(name)`: starts one of the game's scripted scenes by name, as its map jobs do (a cutscene, a lift's
+  ride such as the Deep Caverns exit lift "Dc_ElevatorAscends"); false for an unknown name.
 - `World.FogOfWar` can be set: false draws the whole map, places the player hasn't discovered too, as the game's own
   cutscenes do while their camera is away from the player (a co-op conversation out of the host's sight); true puts
   the shroud back. `Character.InSight`: the player's side sees that character now (the game's line of sight, which
@@ -53,6 +55,12 @@ are on the way to the next release, so read "Unreleased" for what they contain.
   actions for "the lock's state changed" no longer run there (they ran in the real game).
 - `Dialogs.Start` with an object as the other side (a computer, a machine: `World.ByEntityId`): its lines show under
   the object's name without a portrait, as the game's terminals do. They showed as the player's.
+
+### Fixed
+
+- `Party.Safeguards` spares a party member a script kills (the lift rides that clear their platform) before
+  `Combat.Dying` is asked: a Dying handler that cancelled the death (Co-op's downed rule) ran first and the spare
+  never happened.
 
 ## 0.0.1 - 2026-12-09
 
