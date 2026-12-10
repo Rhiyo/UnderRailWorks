@@ -154,7 +154,8 @@ mods/Coop/CoopShop.cs                  | coop-shop.sh coop-talkshop.sh | the sha
 mods/Coop/CoopTrade.cs                 | coop-shop.sh coop-items.sh | joiner's own changes, stock
 mods/Coop/CoopGive.cs                  | coop-shop.sh coop-items.sh | gifts, quest items
 mods/Coop/CoopLoot.cs                  | coop-loot.sh coop-locks.sh | looting; a joiner's pick or hack told to them
-src/Runtime/Party.cs                   | coop-lift.sh | Party.Safeguards: a lift scene spares a party member (in addition to the API map)
+src/Runtime/Party.cs                   | coop-lift.sh coop-traps.sh | Party.Safeguards: a lift scene spares a party member; members setting off traps (TriggersCountMembers) (in addition to the API map)
+src/Runtime/Traps.cs                   | coop-traps.sh | a joined character's mine is its own when it goes off (in addition to the API map)
 mods/Coop/CoopDeath.cs                 | coop-down.sh coop-together.sh | downed players (coop-together.sh: a downed player gathered)
 mods/Coop/CoopTogether.cs              | coop-together.sh coop-midfight.sh coop-down.sh | forced movement moves everyone, gather on combat (the fights the other two run)
 mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
@@ -171,7 +172,7 @@ mods/Coop/CoopColors.cs                | coop.sh | players' colours
 mods/Coop/CoopHost.cs                  | coop.sh coop-down.sh | host options, Co-op's API
 mods/Coop/CoopUi.cs                    | coop.sh | the Co-op window
 mods/Coop/Net.cs                       | coop.sh coop-online.sh | the network layer
-mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-fightgear.sh coop-locks.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed)
+mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-traps.sh coop-fightgear.sh coop-locks.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed; coop-traps.sh: traps set off, their copies gone)
 mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh | Co-op's core
 mods/Coop/*                            | coop.sh | Co-op (mod.json...)
 

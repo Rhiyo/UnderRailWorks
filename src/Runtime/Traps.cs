@@ -271,9 +271,34 @@ namespace UnderRailWorks.Internal
             catch (Exception ex) { Log.Warn("traps: " + ex.Message); }
         }
 
+        // e5y(amc owner, object item): a mine's explosion source, made when the mine goes off (uo.kr). For an owner with a
+        // player sheet (e3q) the game refers to "the player" (dsx: the current game's player sheet), not to the owner:
+        // in a game with one player sheet that is the same. A character built from a .char file (World.SpawnFromCharacterFile,
+        // a co-op joiner's) has one too, so its mine hurt, provoked and was told as the player's (measured Dec 10: a joined
+        // character's frag mine "asd's frag mine hits ...", the attacker the host's character). Such an owner is
+        // referred to as itself, as any other character is.
+        static readonly FieldInfo MineSource = typeof(e5y).GetField("a", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly),
+            MineItem = typeof(e5y).GetField("b", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        static void MineSourceMade(e5y __instance, amc __0, object __1)
+        {
+            try
+            {
+                if (__0 == null || !(__0.aa() is e3q) || MineSource == null) return;
+                var game = bpo.GetService<cnk>(); var state = game == null ? null : game.aqu();
+                if (state == null || ReferenceEquals(state.v(), __0.aa())) return;     // the player's own: the game's reference is right
+                var owner = new eru(new Ouroboros.Playfield.References.EntityAspectReference<amc, amc>(__0));
+                MineSource.SetValue(__instance, owner);
+                var item = __1 as coh;
+                if (item != null && MineItem != null) MineItem.SetValue(__instance, new cuj(owner, item));
+            }
+            catch (Exception ex) { Log.Warn("traps: mine source: " + ex.Message); }
+        }
+
         internal static void Install(HarmonyLib.Harmony harmony)
         {
             Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(TrapHooks).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
+            var mineSource = typeof(e5y).GetConstructor(BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(amc), typeof(object) }, null);
+            if (mineSource != null) harmony.Patch(mineSource, postfix: m("MineSourceMade")); else Log.Write("traps: the mine source wasn't found: a mine of a character with a player sheet counts as the player's");
             // The score first: a caller's replacement compiled before it is patched could inline it.
             harmony.Patch(ScoreMethod, postfix: m("Scored"));
             harmony.Patch(typeof(ds).GetMethod("fr", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null), prefix: m("Disarming"), finalizer: m("Disarmed"));

@@ -376,6 +376,8 @@ public sealed partial class WorksTest : WorksMod
         });
         // A hostile gunner next to the player, who takes no damage while wt_god is set: end turns until it reloads.
         Combat.ModifyIncomingDamage.Add(this, d => { if (d.Target.IsPlayer && Variables.Global.Get("wt_god", false)) d.Scale(0); });
+        // wt_soft: a tenth of all damage to anyone (a test standing on mines survives them; they still hurt).
+        Combat.ModifyIncomingDamage.Add(this, d => { if (Variables.Global.Get("wt_soft", false)) d.Scale(0.1f); });
         Commands.Add(this, "wt.gunner", "wt.gunner: a hostile Ironhead gunner next to the player (player takes no damage)", args =>
         {
             var p = World.Player; if (p == null) return "no player";
@@ -784,10 +786,11 @@ public sealed partial class WorksTest : WorksMod
             var id = args.Count > 1 ? World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[1])) : null;
             return c == null || id == null ? "none" : "use " + c.Name + " " + id.Substring(0, 8) + ": " + c.UseObject(id);
         });
-        Commands.Add(this, "wt.settrap", "wt.settrap <name> <x> <y>: that character sets its first trap or mine on a tile (UseAbility)", args =>
+        Commands.Add(this, "wt.settrap", "wt.settrap <name> <x> <y> [code part]: that character sets its first trap or mine (or the first whose item code contains the part) on a tile (UseAbility)", args =>
         {
             var c = args.Count > 2 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
-            var t = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code.ToLowerInvariant().Contains("trap") || i.Code.ToLowerInvariant().Contains("mine"));
+            var part = args.Count > 3 ? args[3].ToLowerInvariant() : null;
+            var t = c == null ? null : c.Inventory.Items.FirstOrDefault(i => i.Code != null && (part != null ? i.Code.ToLowerInvariant().Contains(part) : i.Code.ToLowerInvariant().Contains("trap") || i.Code.ToLowerInvariant().Contains("mine")));
             if (t == null) return "no trap";
             return "settrap " + c.Name + " " + t.Code + " (" + t.AbilityId + "): " + c.UseAbility(t.AbilityId, t.Id, new Microsoft.Xna.Framework.Point(int.Parse(args[1]), int.Parse(args[2])));
         });
@@ -840,9 +843,10 @@ public sealed partial class WorksTest : WorksMod
         });
         Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Count < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
         Commands.Add(this, "wt.scene", "wt.scene <name>: World.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends)", args => { Commands.CloseConsole(); return args.Count < 1 ? "usage" : "scene " + args[0] + ": " + World.PlayScene(args[0]); });
-        Commands.Add(this, "wt.neutral", "wt.neutral x y <blueprint>: a neutral character at a tile (World.Spawn)", args =>
+        Commands.Add(this, "wt.neutral", "wt.neutral x y <blueprint> [name]: a neutral character at a tile (World.Spawn), named so if a name is given", args =>
         {
             var c = args.Count < 3 ? null : World.Spawn(args[2], int.Parse(args[0]), int.Parse(args[1]), Side.Neutral);
+            if (c != null && args.Count > 3) c.Name = args[3];
             Log.Info("neutral at " + (args.Count > 1 ? args[0] + "," + args[1] : "?") + ": " + (c == null ? "none" : c.Name));
             return c == null ? "none" : c.Name;
         });

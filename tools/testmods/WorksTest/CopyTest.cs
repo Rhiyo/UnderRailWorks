@@ -127,6 +127,18 @@ public sealed partial class WorksTest
             Log.Info(line);
             return line;
         });
+        Commands.Add(this, "wt.hp", "wt.hp [heal] <name>,<name>...: each character's health, attitude, faction, place and whether it is in combat or dead; heal: full health first (CopyTest.cs)", a =>
+        {
+            bool heal = a.Count > 0 && a[0] == "heal";
+            var line = "hp: " + string.Join("; ", string.Join(" ", a.Skip(heal ? 1 : 0).ToArray()).Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).Select(n =>
+            {
+                var c = World.Characters.FirstOrDefault(x => x.Name == n);
+                if (c != null && heal && !c.IsDead) c.Health = c.MaxHealth;
+                return c == null ? n + " gone" : n + " " + (int)c.Health + "/" + (int)c.MaxHealth + " " + c.Attitude + " f=" + c.Faction + (c.IsInCombat ? " combat" : "") + (c.IsDead ? " dead" : "") + " @" + c.Position.X.ToString("0.0") + "," + c.Position.Y.ToString("0.0");
+            }).ToArray()) + (Combat.InCombat ? " [in combat]" : "");
+            Log.Info(line);
+            return line;
+        });
         Commands.Add(this, "wt.trapobjs", "wt.trapobjs [names]: the zone's traps: id, name, place, discovered, known to each character named (CopyTest.cs)", a =>
         {
             var line = "traps: " + string.Join("; ", World.AllObjects.Where(o => o.Trap != null).Select(o =>

@@ -126,6 +126,20 @@ add a rule when the player gives one, fix a line when it stops being true.
   joined character's trap was hidden on the host's screen, and so on the copy). The host shows a trap that any joined
   character knows (laid it, spotted it) to the host's character too (`Trap.Reveal`), and passes on which traps are
   shown (OBJTRAP). An enemy's trap nobody has spotted stays hidden everywhere, as in single player.
+- **Traps and mines set off by walking** (`coop-traps.sh`; read in the game: cos.a and its kr per trap kind). The
+  game's trap trigger doesn't ask who laid the trap: anyone who steps on it sets it off (only flying creatures, and
+  the coil spiders' web for their own faction, are left out); the layer is the attacker. Who knows a trap or shares
+  its faction only steers walking around it (the path cost; an NPC treats its own faction's trap as a wall), and a
+  click on a trap the player sees is a disarm. Measured in single player: the player's own bear trap and frag mine go
+  off on the player (bear trap 36 + bleeding, trapped 15 s; a frag mine killed the player at 90 HP and hurt Waylon,
+  who turned hostile), an NPC's on the player, the player's on a neutral NPC (it stayed neutral). In co-op every
+  case behaves the same: a joined character walking (their own order, or a real click on a hidden trap's tile) onto
+  the host's, their own or an NPC's trap or mine, the host onto a joined character's mine, an NPC onto a joined
+  character's trap. On the joiner's screen the copy goes (OBJGONE), the hit is told ("... hit you for N", the
+  combat feed) and health follows. One difference was found and fixed in Works: a mine's explosion names "the player"
+  for any owner with a player sheet (e5y), so a joined character's mine was the host's ("asd's frag mine", the host
+  the attacker); now it is theirs. An explosion's short-lived effect objects (about 50 per frag mine) reach the
+  joiner as OBJNEW copies and go with OBJGONE within a second: not looked at on screen.
 - **Scenery the map's scripts change in place** (gates, rubble, barriers, a group shown or hidden): the game's jobs
   change an object's tile formation codes (what it blocks: bcy "STFM", a42, a8q, al6), its opacity (an6 "SGV2" and
   others), its frame or its place. The host compares every object's `WorldObject.SceneryState` twice a second
@@ -242,4 +256,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat, `coop-objects.sh` objects' state, traps laid during play and scripted scenery. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat, `coop-objects.sh` objects' state, traps laid during play and scripted scenery, `coop-traps.sh` traps and mines set off by walking onto them. `coop.ui <window>` opens any Co-op window (tests).

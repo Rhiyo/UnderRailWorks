@@ -235,6 +235,7 @@ postfix e3q.a() <- ProgressionHooks.PointsAfter | pass-through: __state null: re
 postfix e3q.b() <- CharacterRuleHooks.Created | pass-through: every rule at the game's value: no change written
 postfix e3q.c(Int32) <- Saves.XpHook | pass-through: XP event handlers only
 postfix e44.a(e3q) <- CharacterRuleHooks.RowsBuilt | pass-through: the creation minimum is the game's: returns
+postfix e5y..ctor(amc,Object) <- TrapHooks.MineSourceMade | pass-through: changes the mine's source only for an owner with a player sheet that is not the game's player sheet (a character from a .char file; none without mods): returns
 postfix e5n.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
 postfix e70.fi() <- StatHooks.AbilityBonuses | pass-through: no mod ability bonuses (Skills.SetAbilities): __result untouched
 postfix e70.fj() <- StatHooks.SkillSynergies | pass-through: no mod synergies: __result untouched

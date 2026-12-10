@@ -7,9 +7,9 @@ removing them, with the commit that did it.
 
 - **Things made during play and scripted scenery, what's left** (traps laid by either side, scenery a map job changes
   and a map character taken away reach the copy: NOTES.md, `coop-objects.sh`). Not run, so play-test them:
-  - A trap set off by an enemy walking onto it, and mines (only bear traps were laid; a sprung trap leaves the map as a
-    disarmed one does, so OBJGONE should take the copy). A joiner clicking a copied trap to disarm it (the copy has the
-    host's id, so the order should reach the host's trap).
+  - A joiner clicking a copied trap the players see, to disarm it (the copy has the host's id, so the order should
+    reach the host's trap). Setting traps and mines off by walking is run (`coop-traps.sh`), with a neutral NPC as
+    the walker: a hostile one in a fight (its AI walks around traps it knows) not.
   - Real scripted scenes in the campaign (the test runs the game's own "set tile formation modifiers" job by hand and
     sets opacity through Works): the GMS vault's split gates, Tchort's gate leaves, Cornell's gate, rubble, the
     wormhole rock barriers, the forger door (from the Junction report), and NPCs scripts park (Gorsky's crew, Newton,

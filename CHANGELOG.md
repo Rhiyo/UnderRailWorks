@@ -61,6 +61,9 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - `Party.Safeguards` spares a party member a script kills (the lift rides that clear their platform) before
   `Combat.Dying` is asked: a Dying handler that cancelled the death (Co-op's downed rule) ran first and the spare
   never happened.
+- A mine laid by a character built from a .char file (`World.SpawnFromCharacterFile`, a co-op joiner's) is that
+  character's when it goes off: the game took any player sheet's mine for the player's (its damage, who it provokes,
+  the combat log's "<player>'s frag mine").
 
 ## 0.0.1 - 2026-12-09
 
