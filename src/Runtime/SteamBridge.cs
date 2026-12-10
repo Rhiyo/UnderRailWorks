@@ -134,7 +134,13 @@ public static class SteamBridge
         }
     }
 
-    public static bool InitSteam() { return Native ? SteamHelper_InitSteam() : !NoSteam && Bool("InitSteam"); }
+    // The game has called InitSteam (at its start, then every 5 minutes while it fails): Online asks for the player after it.
+    internal static bool InitAsked;
+    public static bool InitSteam()
+    {
+        try { return Native ? SteamHelper_InitSteam() : !NoSteam && Bool("InitSteam"); }
+        finally { InitAsked = true; }
+    }
     public static void ShutdownSteam()
     {
         if (Native) { SteamHelper_ShutdownSteam(); return; }

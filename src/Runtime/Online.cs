@@ -121,6 +121,9 @@ namespace UnderRailWorks
         {
             used = true;
             if (service != null || askTimer > 0) return;
+            // Not before the game started its store client: the helper answers "none" until then, and the store
+            // would only show up on the next try, 10 s later.
+            if (!Store.Started) return;
             askTimer = 10;
             var r = Store.Call("NetInfo");
             var p = (r ?? "").Split(' ');
@@ -161,7 +164,8 @@ namespace UnderRailWorks
         }
 
         // Sends a message to one player (store id): reliable, in order, any length (in parts of 256 KB). False: not in
-        // a lobby, no id, null data, or the helper refused a part (parts before it may have gone).
+        // a lobby, no id, null data, or the helper refused a part (parts before it may have gone: the receiver drops them
+        // when the next message starts).
         public static bool Send(string to, byte[] data)
         {
             if (Lobby == null || string.IsNullOrEmpty(to) || data == null) return false;
@@ -170,7 +174,8 @@ namespace UnderRailWorks
             {
                 int n = Math.Min(Part, data.Length - at);
                 var packet = new byte[n + 1];
-                packet[0] = (byte)(at + n >= data.Length ? 1 : 0);     // 1: the message's last part
+                // 1: the message's last part; 2: its first (the receiver drops what an unfinished message left).
+                packet[0] = (byte)((at + n >= data.Length ? 1 : 0) | (at == 0 ? 2 : 0));
                 Buffer.BlockCopy(data, at, packet, 1, n);
                 if (Store.Call("NetSend " + to + " " + Convert.ToBase64String(packet)) != "1") return false;
                 at += n;
@@ -275,9 +280,11 @@ namespace UnderRailWorks
                     var bytes = Convert.FromBase64String(p[2]);
                     if (bytes.Length == 0) return;
                     MemoryStream m;
-                    if (!partial.TryGetValue(p[1], out m)) partial[p[1]] = m = new MemoryStream();
+                    // A first part starts afresh: a message whose later part was refused never ended, and its parts
+                    // would otherwise go in front of this one.
+                    if ((bytes[0] & 2) != 0 || !partial.TryGetValue(p[1], out m)) partial[p[1]] = m = new MemoryStream();
                     m.Write(bytes, 1, bytes.Length - 1);
-                    if (bytes[0] != 1) return;
+                    if ((bytes[0] & 1) == 0) return;
                     partial.Remove(p[1]);
                     var data = m.ToArray();
                     if (Received.Any) { var e = new OnlineMessage { From = p[1], Data = data }; Received.Run(h => h(e)); }
@@ -298,6 +305,8 @@ namespace UnderRailWorks
     {
         static readonly string folder = Environment.GetEnvironmentVariable("UNDERRAILWORKS_TEST_STORE");
         internal static string Call(string command) { return string.IsNullOrEmpty(folder) ? SteamBridge.Call(command) : TestStore.Call(folder, command); }
+        // The game has asked the store's client to start (the test store needs no start).
+        internal static bool Started { get { return !string.IsNullOrEmpty(folder) || SteamBridge.InitAsked; } }
     }
 
     static class TestStore

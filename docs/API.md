@@ -2366,7 +2366,7 @@ Playing together through Steam: friends-only lobbies, hosting, joining and messa
 - `static IList<OnlinePlayer> Members()` — The lobby's members, this player included (their Lobby is null); empty when not in a lobby.
 - `static bool OpenFriends()` — The store's overlay with the player's friends (Steam: Join Game on a friend there). False: no store, or it couldn't (the overlay may not run in this game, e.g. under Proton: nothing shows then either).
 - `static bool OpenInviteDialog()` — The store's overlay invite dialog for our lobby (if the overlay runs in this game). False: not in a lobby, or the store couldn't.
-- `static bool Send(string to, byte[] data)` — Sends a message to one player (store id): reliable, in order, any length (in parts of 256 KB). False: not in a lobby, no id, null data, or the helper refused a part (parts before it may have gone).
+- `static bool Send(string to, byte[] data)` — Sends a message to one player (store id): reliable, in order, any length (in parts of 256 KB). False: not in a lobby, no id, null data, or the helper refused a part (parts before it may have gone: the receiver drops them when the next message starts).
 
 ## OnlineFailure  _(class, Online.cs)_
 

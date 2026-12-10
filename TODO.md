@@ -24,9 +24,6 @@ listed in CHANGELOG.md.
 
 Each needs a decision or a test in game.
 
-- [ ] Co-op plumbing: `Online.Send` splits a message into parts; a refused middle part leaves the receiver's buffer with
-  the earlier parts, corrupting the next message.
-
 ## Tests
 
 - [ ] Work down `build/api-coverage.txt` (counts only test-mod code a test run reaches, and only console commands a
@@ -106,8 +103,6 @@ Each needs a decision or a test in game.
 
 Co-op: design, results and open questions in docs/internal/multiplayer-design.md; its rules in mods/Coop/NOTES.md.
 
-- [ ] Co-op asks the Steam helper for network info (`NetInfo`) before the game's own `InitSteam`, so with Steam the
-  store only shows up on the 10 s retry (seen in the helper's log). Ask after InitSteam instead.
 - [ ] **Owner: the gaps in play.** Barter started from a joiner's conversation opens on the host
   (should be the joiner's); leaving mid-conversation (check it's handled, else close it with TalkAs.Close); trading
   items between players (not built).
