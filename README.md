@@ -53,13 +53,17 @@ configure mods from the main menu.
 ### Mods from the Works developer
 
 These mods are made alongside Works and published as their own downloads on this repository's
-[Releases](https://github.com/Rhiyo/UnderRailWorks/releases) page:
+[Releases](https://github.com/Rhiyo/UnderRailWorks/releases) page and on
+[Thunderstore](https://thunderstore.io/c/underrail/):
 
-| Mod | What it does |
-|---|---|
-| **Wall Vision** | See and select characters hidden behind walls and scenery. |
-| **HUD Layout** | Move the HUD's parts where you want them. |
-| **Movable Windows** | Drag the game's windows (inventory, notes, map...) by their title bar. |
+| Mod | What it does | Thunderstore |
+|---|---|---|
+| **Wall Vision** | See and select characters hidden behind walls and scenery. | [Wall Vision](https://thunderstore.io/c/underrail/p/Rhiyo/Wall_Vision/) |
+| **HUD Layout** | Move the HUD's parts where you want them. | [HUD Layout](https://thunderstore.io/c/underrail/p/Rhiyo/HUD_Layout/) |
+| **Movable Windows** | Drag the game's windows (inventory, notes, map...) by their title bar. | [Movable Windows](https://thunderstore.io/c/underrail/p/Rhiyo/Movable_Windows/) |
+
+Works itself is on Thunderstore too: [UnderRailWorks](https://thunderstore.io/c/underrail/p/Rhiyo/UnderRailWorks/)
+(use Manual Download there: no mod manager supports UnderRail yet).
 
 ## Updating
 
