@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Co-op test: barter from a conversation a joiner started
+# Co-op test: barter from a conversation a joiner started, and a joiner leaving or dropping in the middle of things
 # (as coop-shop.sh: two game copies, headless, without Steam; the host and the joiner, Mira, in a co-op save).
-# The host spawns a trader (wt.merchant) who talks as Big Bret (wt.dialogof Trader characters\bigbret1: the game's
-# own dialog, whose "Barter" answer runs the game's start-bartering action; Dialogs.Override, Dialogs.StartOwn). The
-# joiner starts the conversation (coop.talk); the host answers until the Barter answer and picks it: the
-# conversation ends for everyone and the shop opens for everyone; the joiner trades from their own bag.
+# 1. The host spawns a trader (wt.merchant) who talks as Big Bret (wt.dialogof Trader characters\bigbret1: the game's
+#    own dialog, whose "Barter" answer runs the game's start-bartering action; Dialogs.Override, Dialogs.StartOwn). The
+#    joiner starts the conversation (coop.talk); the host answers until the Barter answer and picks it: the
+#    conversation ends for everyone and the shop opens for everyone; the joiner trades from their own bag.
+# 2. The joiner's game is killed with the shop open (a drop): their window no longer counts, the shop is over when the
+#    host closes theirs. The same player comes back.
+# 3. The joiner starts a conversation, suggests an answer and leaves (coop.leave): the conversation stays with the
+#    host, the vote is gone, the host answers and it ends; the leaver's own views are closed. They join again from
+#    their main menu and their orders go through (nothing left "in a conversation").
 #   tools/smoketest/coop-talkshop.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -55,7 +60,26 @@ shot 3-shop
 printf 'works.tradebuy *\nworks.tradeoffer currency.sc 100\nwait 1\nworks.tradeaccept\n' > "$JA"; waitfor "$HL" "tester traded with Trader" 20; sleep 3
 printf 'wt.bagof Mira\n' > "$HA"; waitfor "$HL" "bagof Mira" 10
 
+# --- 2. The joiner drops with the shop open ---
 cp "$JL" "$WORK/join-first.log"
+j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; waitfor "$HL" "Coop: tester left " 30; sleep 1
+printf 'wt.closetrade\n' > "$HA"; waitfor "$HL" "Coop: the shop is over" 15
+printf 'wait 8\ncoop.join 127.0.0.1:%s tester\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
+j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitcount "$HL" "tester is in the world" 2 90; sleep 5
+j "$SKILL/inp.sh" focus move 640 300 >/dev/null 2>&1
+
+# --- 3. The joiner leaves in the middle of a conversation they started ---
+n=$(grep -c "tester suggests answer 1" "$HL")
+printf 'coop.talk Waylon\nwait 5\ncoop.suggest 1\n' > "$JA"; waitcount "$HL" "tester suggests answer 1" $((n + 1)) 30; sleep 2
+shot 4-vote
+printf 'coop.leave\n' > "$JA"; waitfor "$HL" "tester left during the conversation" 20; sleep 3
+shot 5-left
+h timeout 20 "$SKILL/inp.sh" focus key 0x31 >/dev/null 2>&1; waitfor "$HL" "dialog ended workstest/choices" 15; sleep 2     # the host answers: it ends
+shot 6-ended
+# The leaver joins again from their main menu (the same game process); their order goes through.
+printf 'coop.join 127.0.0.1:%s tester\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
+waitcount "$HL" "tester is in the world" 3 90; sleep 5
+printf 'coop.go 32 23\n' > "$JA"; waitfor "$HL" "Mira: go 32,23" 15; sleep 2
 printf 'works.health\n' > "$HA"; waitfor "$HL" "console: works.health" 10
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
@@ -74,6 +98,17 @@ inorder "... the joiner who started it gets their shop window" "$WORK/join-first
 check "... and trades from their own bag (the deal goes to the host)" "$WORK/join-first.log" "Coop: deal sent to the host: buying .+; selling currency.sc\\|[0-9]+\\|100"
 check "... the host makes that deal"               "$HL" "Coop: tester traded with Trader: bought .+ x[0-9]+; gave .+ x100"
 check "... Mira paid 100"                          "$HL" "bagof Mira: .*currency.sc x400"
+check "a joiner dropping with the shop open: closed for them" "$HL" "Coop: tester left with the shop open: closed for them"
+inorder "... the shop is over once the host closes theirs" "$HL" "Coop: tester left with the shop open" "Coop: the shop is over .0 joiners' windows closed with it"
+check "... and the player comes back to Mira"      "$HL" "Coop: tester is back, playing Mira"
+never "... with no shop opening by itself"         "$JL" "Coop: shop (open|updated)"
+check "a joiner's conversation with Waylon"        "$HL" "Coop: tester started a conversation with Waylon \\(the host answers\\)"
+check "the joiner leaves in the middle: it stays with the host, the vote goes" "$HL" "Coop: tester left during the conversation: it stays with the host \\(their suggestion is gone\\)"
+inorder "... the host answers after that and it ends" "$HL" "Coop: tester left during the conversation" "WorksTest: dialog ended workstest/choices"
+check "... the leaver's own views are closed"      "$JL" "Coop: left: the host's conversation and shop are closed here"
+[ "$(grep -c "Coop: tester is back, playing Mira" "$HL")" -ge 2 ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the leaver joins again"; }
+inorder "... and their order goes through (no conversation left going)" "$HL" "WorksTest: dialog ended workstest/choices" "Mira: go 32,23"
+never "... not refused for a conversation"          "$JL" "wait: a conversation is going"
 check "nothing failed to start (host)"             "$HL" "parts that didn't start: none"
 never "no patch failed (host)"                      "$HL" "UnderRailWorks: patch .* failed"
 never "no patch failed (joiner)"                    "$JL" "UnderRailWorks: patch .* failed"

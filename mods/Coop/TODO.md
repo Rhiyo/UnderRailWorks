@@ -43,6 +43,13 @@ removing them, with the commit that did it.
   games followed). Its entrance area has only a key-only door, unlocked lockers and monitors. Its north exit
   (`wt.exit 16 0`) didn't load the next zone in a test. Easiest: a save that already stands near a computer and a
   mechanical lock (passed as `SAVE=<folder>`).
+- **The host's view is black in a conversation with someone out of sight.** Seen, not looked into: a joiner in
+  the start room starts Waylon's conversation (he is in another room): the host's screen shows the conversation over
+  a black world, and so does the joiner's (it follows the host's camera). The log says "conversation: the view on
+  Mira, who started it". coop.sh's `host-conversation.png` has shown this since at least Dec 8; with host and joiner
+  standing by the NPC the room shows. In coop-talkshop.sh's screenshots (`SHOTS=<folder>`, `6-ended-host.png`) the
+  world was still dark after the conversation ended. Measure where the camera is (Camera.Position against the
+  starter's and the NPC's place) before changing anything.
 - **MYSHEET: the joiner no longer sends it.** With it held back, the whole co-op suite passed once the
   host took a joiner's new level itself (LEVELUP carries the level). The host's MYSHEET handler is left in place, but
   nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here

@@ -143,7 +143,7 @@ public sealed partial class Coop
         if (!Trade.IsOpen && shopSeen.Count == 0) EndShop();
     }
 
-    void EndShop() { shopKey = null; shopSign = null; foreach (var s in shopSeen.ToList()) if (s.Peer != null) s.Peer.Send("SHOPEND"); shopSeen.Clear(); }
+    void EndShop() { Log.Info("the shop is over (" + shopSeen.Count + " joiners' windows closed with it)"); shopKey = null; shopSign = null; foreach (var s in shopSeen.ToList()) if (s.Peer != null) s.Peer.Send("SHOPEND"); shopSeen.Clear(); }
 
     // --- Joiner -------------------------------------------------------------------------------------------------
     string shopOpen;     // the shop's key while this player's window is (or should be) open

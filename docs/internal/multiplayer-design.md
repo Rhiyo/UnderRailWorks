@@ -135,13 +135,20 @@ character arriving mid-fight), so for the first release players join only in a l
   broken), then sends the joiner their character and every shop the new stock. An item another player got first: the
   deal is refused, nothing moves. The host's own deals reach every shop through `Trade.Dealt`. Tested: the host buys,
   the joiner's shop updates; the joiner buys and pays through the host; a stale offer refused.
-- **Barter from a conversation (Dec 10):** measured, then tested (`coop-talkshop.sh`).
+- **Barter from a conversation, leaving in the middle (Dec 10):** measured, then tested (`coop-talkshop.sh`).
   - A conversation's Barter answer runs the game's start-bartering action (SBA -> `ps.amw`, the same opening
     `Trade.Open` uses) and the conversation ends there. So when a joiner starts a merchant's conversation and the host
     picks Barter, the conversation closes on every screen and the shared shop opens on every screen; the joiner who
     started it trades from their own bag like anyone. Measured with the game's Big Bret dialog on a spawned trader
     (`wt.dialogof`): nothing in Co-op needed changing. (`Dialogs.StartOwn` did: it refused a character with an
     override but no dialog of its own.)
+  - A joiner who leaves or drops while a conversation is open (also one they started): it is the host's
+    conversation, so it stays open on the host and goes on; orders are free again when it ends. Measured before the
+    fix: that already held, but the leaver's vote stayed on the host's window. Now the vote goes (every window shows
+    it gone), the leaver's seat no longer counts as having the shop open (before, the shop never ended on the host,
+    and a rejoining player's seat still counted), and the leaver's own game forgets the host's conversation and shop
+    (before, "a conversation is going" stayed set there: it kept that machine's own sheet from going out if it hosted
+    next, and old votes could mark its own conversations' answers).
 - **Sheet versions (Nov 23):** a joined character changes on both machines; each host copy has a version raised with
   every sheet sent or taken, and a joiner's sheet made from an older version, or while the host's copy has an unsent
   change, is refused (the host's copy goes back). Nothing is lost or doubled; a joiner's simultaneous change can be
@@ -248,6 +255,7 @@ character placed by the mod and controlled by those commands instead of by the A
 
 1. Leaving mid-combat: the character stays and passes its turns (orphan); someone can pick it up again.
 2. Leaving mid-conversation: not handled yet (the conversation stays open on the host; TalkAs.Close would end it).
+   (Dec 10: it stays with the host and goes on; see "Barter from a conversation, leaving in the middle" above.)
 3. Conversations: the one who clicked talks, with their own sheet answering the checks; only they see it; one at a
    time (the game's limit).
 4. Experience: not shared yet; kills give XP to the host's player only (the game's rule). Undecided.

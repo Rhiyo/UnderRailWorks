@@ -133,6 +133,7 @@ public sealed partial class Coop : WorksMod
                 if (seat == null) return;
                 if (talking == seat) { TalkAs.Close(); talking = null; }     // left mid-conversation: it ends
                 seats.Remove(p);
+                SeatLeftViews(seat, p.Name);     // their vote in the host's conversation, their shop window
                 if (seat.Character == null) LeftLobby(seat);
                 if (Api != null) Api.RaiseLeft(p.Name);
                 CheckGameOver();

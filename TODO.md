@@ -103,7 +103,6 @@ Each needs a decision or a test in game.
 
 Co-op: design, results and open questions in docs/internal/multiplayer-design.md; its rules in mods/Coop/NOTES.md.
 
-- [ ] **Owner: the gaps in play.** Leaving mid-conversation (check it's handled, else close it with TalkAs.Close);
-  trading items between players (not built).
+- [ ] **Owner: the gaps in play.** Trading items between players (not built).
 - [ ] Owner: a real two-person game over Steam (joining, messages, friends list, Invite friends under Proton).
 - [ ] Owner: hand play-testing of traps, lifts, pickpocketing, theft, stealth with two players, a long session with saves.

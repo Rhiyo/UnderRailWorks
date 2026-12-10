@@ -72,6 +72,35 @@ public sealed partial class Coop
         return "";
     }
 
+    // A joiner left or dropped (their seat is already out of seats). The conversation is the host's whoever started
+    // it, so it stays open and goes on: only the leaver's vote goes (the host's window and every joiner's show it
+    // gone). Their shop window is closed for the shop's count, so the shop ends when the others close theirs.
+    void SeatLeftViews(Seat seat, string name)
+    {
+        if (hostTalking)
+        {
+            bool voted = suggested.Remove(name);
+            if (voted) { TalkAs.RefreshAnswers(); SendSuggestions(); }
+            Log.Info(name + " left during the conversation: it stays with the host" + (voted ? " (their suggestion is gone)" : ""));
+        }
+        if (shopSeen.Remove(seat)) Log.Info(name + " left with the shop open: closed for them");
+    }
+
+    // This machine left the host's game (or lost it): what it showed of the host's conversation and shop goes, so
+    // nothing of it marks a later game (talkActive kept this machine's own sheet from going out when it hosts; the
+    // votes would mark its own conversations' answers).
+    void ForgetHostViews()
+    {
+        bool had = talkActive || openPending || shopOpen != null;
+        if (talkActive && TalkAs.IsShown) TalkAs.CloseShown();
+        if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close();
+        talkWindow = null; talkActive = false; openPending = false; dialogShown = false; waitLogged = false; mySuggestion = -1;
+        talkChoices.Clear(); talkEnabled.Clear(); talkSuggested.Clear(); talkSpeakerKey = null; lastSpeaker = null; hostCamera = null;
+        if (shopOpen != null && Trade.IsOpen) Trade.Close();
+        shopOpen = null; shopReopening = false;
+        if (had) Log.Info("left: the host's conversation and shop are closed here");
+    }
+
     void SendSuggestions()
     {
         var words = new List<object> { "DLGSUGG" };

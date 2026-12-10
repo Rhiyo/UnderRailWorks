@@ -93,6 +93,10 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Barter from a conversation** is the game's start-bartering action on the Barter answer: the conversation ends
   there and the shop opens through the same opening as any shop, so the shared shop covers it (for everyone, the
   joiner who started the conversation included). Measured with Big Bret's dialog (`coop-talkshop.sh`).
+- **A joiner leaving or dropping** (`SeatLeftViews`, `ForgetHostViews` in CoopTalk.cs): a conversation is the host's
+  whoever started it, so it stays open on the host and goes on; the leaver's vote goes, their shop window stops
+  counting (the shop ends when the rest close theirs), and their own game forgets the host's conversation and shop.
+  Anything new a joiner can have open or pending on the host needs its line in those two.
 - **Still open:** see TODO.md.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 

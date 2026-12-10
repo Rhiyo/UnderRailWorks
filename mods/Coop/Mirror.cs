@@ -547,6 +547,7 @@ public sealed partial class Coop
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         receiving = loading = inWorld = false;
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
+        ForgetHostViews();
         if (hadWorld && World.Player != null)
         {
             Simulation.SetFrozen(this, true);
