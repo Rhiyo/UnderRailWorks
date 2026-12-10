@@ -135,6 +135,13 @@ character arriving mid-fight), so for the first release players join only in a l
   broken), then sends the joiner their character and every shop the new stock. An item another player got first: the
   deal is refused, nothing moves. The host's own deals reach every shop through `Trade.Dealt`. Tested: the host buys,
   the joiner's shop updates; the joiner buys and pays through the host; a stale offer refused.
+- **Barter from a conversation (Dec 10):** measured, then tested (`coop-talkshop.sh`).
+  - A conversation's Barter answer runs the game's start-bartering action (SBA -> `ps.amw`, the same opening
+    `Trade.Open` uses) and the conversation ends there. So when a joiner starts a merchant's conversation and the host
+    picks Barter, the conversation closes on every screen and the shared shop opens on every screen; the joiner who
+    started it trades from their own bag like anyone. Measured with the game's Big Bret dialog on a spawned trader
+    (`wt.dialogof`): nothing in Co-op needed changing. (`Dialogs.StartOwn` did: it refused a character with an
+    override but no dialog of its own.)
 - **Sheet versions (Nov 23):** a joined character changes on both machines; each host copy has a version raised with
   every sheet sent or taken, and a joiner's sheet made from an older version, or while the host's copy has an unsent
   change, is refused (the host's copy goes back). Nothing is lost or doubled; a joiner's simultaneous change can be
@@ -344,6 +351,7 @@ joiner makes theirs (they only enter once it's done); conversations don't interr
   the conversation with the joiner's sheet answering the checks (Works' TalkAs), hidden on the host, the host not
   paused; lines and answers go to the joiner's Conversation window. Tested with Jyles (cc-res): his greeting, five
   answers, an answer and his reply. Barter from a conversation would open on the host: not handled yet.
+  (Since the shared shop: it opens for everyone, the starter included; tested Dec 10.)
 - **Looting:** opening a container sends its contents (the host's loot window cancelled); the joiner's Loot window
   takes one or all into their own bag. Tested: SGS Credits x200 from a desk reached the joiner's bag.
 - **Combat:** the game brings the player's whole side into a fight; a joined character with no enemy in the fight

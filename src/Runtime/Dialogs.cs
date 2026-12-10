@@ -310,13 +310,15 @@ public static partial class Dialogs
     }
 
     // The character's own conversation with the player, now and from where they stand (no walking over first, unlike a
-    // click): its dialog as the game's Talk action takes it, Works' overrides included. False: it has none, or
-    // the game refuses (combat, hostile, one already open).
+    // click): its dialog as the game's Talk action takes it, Works' overrides included (also for a character with no
+    // dialog of its own, such as one a mod placed). False: it has none and no override, or the game refuses (combat,
+    // hostile, one already open).
     public static bool StartOwn(Character npc)
     {
         var e = npc == null ? null : npc.Entity as c5x;
         var talker = e == null ? null : e.GetAspect<j7>();
         var name = talker == null ? null : talker.fd();
+        if (string.IsNullOrEmpty(name) && talker != null) name = OverrideOf(e);     // none of its own: the override's name (the hook would only swap a name that got that far)
         return !string.IsNullOrEmpty(name) && Start(npc, name);
     }
 

@@ -885,7 +885,24 @@ public sealed partial class WorksTest : WorksMod
             Dialogs.Override(this, c, choices);
             return "choices for " + c.Name;
         });
-        Commands.Add(this, "wt.opentrade", "wt.opentrade <name>: the player trades with that merchant (Trade.Open)", args =>
+        // From then on every line shown is logged with its answers as the window numbers them ("line: ... answers: 1:... | 2:..."),
+        // so a script can find the key for an answer by its text.
+        bool logLines = false;
+        Dialogs.LineShown.Add(this, l =>
+        {
+            if (!logLines) return;
+            Log.Info("line: \"" + (l.Text ?? "").Replace("\r", "").Replace("\n", "/") + "\" answers: " + string.Join(" | ", l.Options.Select((o, n) => (n + 1) + ":" + o.Text + (o.Enabled ? "" : " (greyed)"))));
+        });
+        Commands.Add(this, "wt.dialogof", "wt.dialogof <name> <dialog>: talking to that character opens that conversation (a game dialog's path, e.g. characters\\bigbret1, or a mod's full name); shown lines are logged with their answers", args =>
+        {
+            var c = args.Count < 2 ? null : World.Characters.FirstOrDefault(x => x.Name == args[0]);
+            if (c == null) return "none";
+            logLines = true;
+            Dialogs.Override(this, c, args[1]);
+            Log.Info("dialogof: " + c.Name + " -> " + args[1]);
+            return "dialog of " + c.Name + ": " + args[1];
+        });
+        Commands.Add(this, "wt.opentrade","wt.opentrade <name>: the player trades with that merchant (Trade.Open)", args =>
         {
             var c = World.Characters.FirstOrDefault(x => x.Name == string.Join(" ", args));
             return c != null && Trade.Open(c) ? "trading with " + c.Name : "can't trade";

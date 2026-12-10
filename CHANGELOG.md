@@ -10,6 +10,13 @@ The section for the next release is "Unreleased". `release.sh` refuses a release
 rename "Unreleased (X.Y.Z)" to "X.Y.Z - <date>" when releasing it. Dev builds (`0.0.2-dev.14`) have no section; they
 are on the way to the next release, so read "Unreleased" for what they contain.
 
+## Unreleased
+
+### Changed
+
+- `Dialogs.StartOwn` also opens a `Dialogs.Override` conversation for a character with no dialog of its own (one a
+  mod placed); it returned false there.
+
 ## 0.0.1 - 2026-12-09
 
 The first release. **The whole API is experimental** (docs/Versioning.md): any type or member may be renamed, changed

@@ -149,13 +149,13 @@ mods/WallVision/*                      | drawing.sh extras.sh examples.sh | Wall
 mods/HudLayout/*                       | examples.sh | a HUD part dragged with the arrange key, kept in config\HudLayout.ini and after the HUD is rebuilt
 mods/MovableWindows/*                  | examples.sh | the inventory dragged by its title bar, StaysOpen beside other windows
 mods/DevTools/*                        | examples.sh | loaded in every run; examples.sh checks it loads and registers
-mods/Coop/CoopShop.cs                  | coop-shop.sh | the shared shop
+mods/Coop/CoopShop.cs                  | coop-shop.sh coop-talkshop.sh | the shared shop
 mods/Coop/CoopTrade.cs                 | coop-shop.sh coop-items.sh | joiner's own changes, stock
 mods/Coop/CoopGive.cs                  | coop-shop.sh coop-items.sh | gifts, quest items
 mods/Coop/CoopLoot.cs                  | coop-loot.sh | looting
 mods/Coop/CoopDeath.cs                 | coop-down.sh | downed players
 mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
-mods/Coop/CoopTalk.cs                  | coop-intro.sh | conversations
+mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh | conversations
 mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP
 mods/Coop/CoopScreens.cs               | coop-levelup.sh | player screens on the joiner
 mods/Coop/CoopMatch.cs                 | coop.sh | mod mismatches

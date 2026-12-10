@@ -90,6 +90,9 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Lockpicking:** lockpicks open mechanical locks only (the test save's zone has only electronic doors: hacking, Haxxor); in game
   you right-click the lockpick, then click the door. Works' UseAbility(lockpick, container) works for the player and
   for a joined character on the host. A guarded lock's owners turn hostile.
+- **Barter from a conversation** is the game's start-bartering action on the Barter answer: the conversation ends
+  there and the shop opens through the same opening as any shop, so the shared shop covers it (for everyone, the
+  joiner who started the conversation included). Measured with Big Bret's dialog (`coop-talkshop.sh`).
 - **Still open:** see TODO.md.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 
