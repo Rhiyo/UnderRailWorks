@@ -12,10 +12,18 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ## Unreleased
 
+### Added
+
+- `LockResult.Outcome` (`LockOutcome`: Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower,
+  NoCharacter): how the game's check of a pick or hack ended, for `Locks.Attempted` (the game tells only its own
+  player why an attempt failed).
+
 ### Changed
 
 - `Dialogs.StartOwn` also opens a `Dialogs.Override` conversation for a character with no dialog of its own (one a
   mod placed); it returned false there.
+- `ObjectLock.SetLocked` in a copy of another game (`Simulation.IsMirror`) sets the lock's state only: the map's
+  actions for "the lock's state changed" no longer run there (they ran in the real game).
 
 ## 0.0.1 - 2026-12-09
 

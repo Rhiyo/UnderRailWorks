@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using UnderRailWorks;
 
 public sealed partial class Coop
@@ -43,6 +44,18 @@ public sealed partial class Coop
             if (host == null || !inWorld || e.Character == null || e.Character != World.Player) return;
             e.Cancel();
             host.Send("MOVE", e.From, e.To);
+        });
+        // A joined character's pick or hack: the game tells only its own player how it went (a line in the log, a
+        // few words over the lock), so the host passes the outcome on and that player's game says it in the game's
+        // words (LOCK <object> <kind> <outcome>). The lock itself reaches every copy with the objects' state (OBJ).
+        Locks.Attempted.Add(this, e =>
+        {
+            if (listener == null || e.Character == null) return;
+            var seat = seats.Values.FirstOrDefault(s => s.Character == e.Character && s.InWorld && s.Peer != null);
+            if (seat == null) return;
+            var on = World.Objects.FirstOrDefault(o => o.Lock == e.Lock);
+            Log.Info(e.Character.Name + (e.Kind == LockKind.Mechanical ? " picks " : " hacks ") + (on == null ? "a lock" : on.Name) + " (skill " + (e.Skill + e.ToolBonus + e.Bonus) + ", lock " + e.Lock.Difficulty + "): " + e.Outcome + ", told to " + seat.Peer.Name);
+            seat.Peer.Send("LOCK", on == null ? "" : on.EntityId, e.Kind.ToString(), e.Outcome.ToString());
         });
         // Objects that show their user something: a joined character watching a monitor's camera (the game shows its
         // view only to the player): their player sees it (VIEW <monitor> <1/0>).
@@ -262,6 +275,7 @@ public sealed partial class Coop
     {
         if (w[0] == "ITEMS") { if (w.Length > 2) SetItems(w[1], w[2]); return true; }
         if (w[0] == "CRAFTED") { Simulation.Apply(Crafting.ClearSlots); return true; }
+        if (w[0] == "LOCK") { if (w.Length > 3 && inWorld) LockTold(w[1], w[2], w[3]); return true; }
         if (w[0] == "VIEW")
         {
             if (w.Length > 2 && inWorld) Simulation.Apply(() => { if (w[2] == "1") { var m = World.ObjectById(w[1]); Log.Info("view: " + (m == null ? "no such monitor" : m.Name + " " + Monitors.Show(m))); } else Monitors.Close(); });
@@ -290,5 +304,33 @@ public sealed partial class Coop
         // may still be moving: the game puts an item in before taking it out of the bag).
         lootPending++;
         host.Send(kind, lootId, LootKey(item), mySheetVersion);
+    }
+
+    // Joiner: how this player's pick or hack went on the host, said as the game says it to its own player: the line in
+    // the log and the words over the lock (the game's own texts for each outcome).
+    void LockTold(string id, string kind, string outcome)
+    {
+        bool pick = kind == "Mechanical";
+        string line = null, over = null;
+        switch (outcome)
+        {
+            case "Opened": line = "Lock disabled successfully."; over = "Lock disabled"; break;
+            case "TooDifficult": line = "Insufficient skill."; over = "Insufficient skill"; break;
+            case "WrongKind": line = "The lock cannot be disabled in this way because it's not " + (pick ? "a mechanical" : "an electronic") + " lock."; over = "Impossible"; break;
+            case "NotPickable": line = "This lock cannot be disabled."; over = "Impossible"; break;
+            case "NotLocked": line = "It's already unlocked."; break;
+            case "NoPower": over = "No power"; break;
+        }
+        var at = id.Length == 0 ? null : World.ByEntityId(id);
+        Log.Info("lock: " + (pick ? "pick" : "hack") + " " + outcome + (at == null ? "" : " on " + at.Name) + (line != null ? ": \"" + line + "\"" : "") + (over != null ? ", over it \"" + over + "\"" : ""));
+        // As the game files and colours them: the line in the Chat and Combat feeds in dark orange; over the lock,
+        // dark orange for "Lock disabled", light coral for a failure, red for "No power".
+        if (line != null)
+        {
+            var feed = new FeedLine { Feeds = new[] { "Chat", "Combat" } };
+            feed.Rows.Add(new List<FeedRun> { new FeedRun(line, Color.DarkOrange) });
+            Notify.AddFeedLine(feed);
+        }
+        if (over != null && at != null) Notify.Over(at, over, outcome == "Opened" ? Color.DarkOrange : outcome == "NoPower" ? Color.Red : Color.LightCoral);
     }
 }

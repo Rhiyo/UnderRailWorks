@@ -1759,6 +1759,12 @@ What opens a lock: lockpicking (Mechanical) or hacking (Electronic).
 
 Values: `Mechanical, Electronic`
 
+## LockOutcome  _(enum, Containers.cs)_
+
+How a pick or hack ended (LockResult.Outcome), in the order the game checks: the wrong tool for the lock, an electronic lock without power, not locked, a lock only a key opens, then the skill check.
+
+Values: `Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower, NoCharacter`
+
 ## LockResult  _(class, Containers.cs)_
 
 Arguments of Locks.Attempted: a pick or hack after the game's check: whether it opened, and what went into it (as the ModifyAttempt handlers left it). Read-only: the attempt is over.
@@ -1768,6 +1774,7 @@ Arguments of Locks.Attempted: a pick or hack after the game's check: whether it 
 - `bool? Forced { get; }` — What the ModifyAttempt handlers decided (LockAttempt.Force): null, the game's check decided.
 - `LockKind Kind { get; }` — Picking (Mechanical) or hacking (Electronic): what was tried.
 - `ObjectLock Lock { get; }` — The lock that was picked or hacked.
+- `LockOutcome Outcome { get; }` — How the game's check ended: opened, or why not (the game tells the player each in its own words: "Insufficient skill.", "This lock cannot be disabled."...). Success is Outcome == LockOutcome.Opened.
 - `int Skill { get; }` — The character's lockpicking or hacking, with bonuses (0 without a character).
 - `bool Success { get; }` — Whether it opened.
 - `int ToolBonus { get; }` — The tool's bonus as the game passed it to the check (0 for ObjectLock.TryPick).
@@ -2325,7 +2332,7 @@ A lock on a door or container: its kind, difficulty, key and whether it is locke
 - `string KeyCode { get; }` — The code of the key item that opens it (null or empty: no key does).
 - `LockKind Kind { get; }` — What opens it: lockpicking (Mechanical) or hacking (Electronic).
 - `bool Pickable { get; }` — False: only a key opens it.
-- `bool SetLocked(bool locked)` — Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
+- `bool SetLocked(bool locked)` — Locks or unlocks it as it is, without a key or a pick: no sound, no owners asked, none of the map's actions for a key's lock or unlock or for a pick; the map's actions for "the lock's state changed" run, as they do whenever the game changes it. In a copy of another game (Simulation.IsMirror, inside Simulation.Apply: the copy following its original) only the state is set and no action runs: they ran in the real game, and what they changed there reaches the copy as everything else does. False: refused in a copy outside Simulation.Apply.
 - `bool TryPick(Character who)` — A pick (mechanical) or hack (electronic) attempt by a character with its own skill and no tool, through the game's check (Locks.ModifyAttempt applies). True if it opened, or was not locked. The game's XP and messages for picking with a tool are not given; guards who see it may turn hostile, as with a real pick.
 - `IList<Character> Witnesses(Character thief)` — Who would turn hostile if thief picked or hacked it now, by the same rule as Container.Witnesses (empty: not Guarded, or thief is an owner).
 - `==`, `!=`, `Equals`: two handles of the same game thing are equal (Works makes a new handle each time you ask).

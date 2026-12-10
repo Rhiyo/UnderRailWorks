@@ -169,8 +169,10 @@ public sealed partial class WorksTest : WorksMod
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
         });
-        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself", a =>
+        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself; wt.put <name> x y: teleport that character to a tile", a =>
         {
+            // (One name, two uses: a second registration of "wt.put" was never reached, and the co-op scripts' "wt.put Mira x y" moved nobody.)
+            if (a.Count >= 3) { var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); return who == null ? "none" : "put: " + who.TeleportTo(int.Parse(a[1]), int.Parse(a[2])); }
             var p = World.Player; if (p == null) return "no player";
             p.Inventory.Add("consumables\\medicine\\bandage", 2, false);
             var b = p.Inventory.Items.FirstOrDefault(i => i.Code == "med.bandage");
@@ -400,7 +402,6 @@ public sealed partial class WorksTest : WorksMod
             return "containers";
         });
         Commands.Add(this, "wt.goto", "wt.goto x y: teleport the player to a tile", args => "goto: " + World.Player.TeleportTo(int.Parse(args[0]), int.Parse(args[1])));
-        Commands.Add(this, "wt.put", "wt.put <name> x y: teleport that character to a tile", args => { var c = World.Characters.FirstOrDefault(x => x.Name == args[0]); return c == null ? "none" : "put: " + c.TeleportTo(int.Parse(args[1]), int.Parse(args[2])); });
         Commands.Add(this, "wt.tiles", "wt.tiles x y r: a map of free floor tiles around x,y (log)", args =>
         {
             int x = int.Parse(args[0]), y = int.Parse(args[1]), r = int.Parse(args[2]);
@@ -766,6 +767,36 @@ public sealed partial class WorksTest : WorksMod
             float x = float.Parse(args[0]), y = float.Parse(args[1]), r = args.Count > 2 ? float.Parse(args[2]) : 1f;
             return string.Join("; ", World.ObjectIds.Select(World.ObjectById).Where(o => o != null && Math.Abs(o.Position.X - x) <= r && Math.Abs(o.Position.Y - y) <= r).Select(o => o.Name + " " + o.EntityId.Substring(0, 8) + " @" + o.Position.X + "," + o.Position.Y).ToArray());
         });
+        Commands.Add(this, "wt.objscreen", "wt.objscreen <id start>: where that object is on screen, in pixels (a click there hits it), with its name and lock", args =>
+        {
+            var id = args.Count == 0 ? null : World.ObjectIds.FirstOrDefault(x => x.StartsWith(args[0]));
+            var o = id == null ? null : World.ObjectById(id);
+            if (o == null) return "none";
+            // Where it was drawn last frame (the middle of its picture), else its map position on screen.
+            var drawn = World.ByEntityId(id) == null ? null : World.ByEntityId(id).ScreenBounds;
+            var at = World.ToScreen(o.Position);
+            var px = drawn != null ? Interface.ToPixels(drawn.Value) : at == null ? (Microsoft.Xna.Framework.Rectangle?)null : Interface.ToPixels(new Microsoft.Xna.Framework.Rectangle((int)at.Value.X, (int)at.Value.Y, 0, 0));
+            var l = o.Lock;
+            var r = "objscreen " + id.Substring(0, 8) + " " + o.Name + " @" + o.Position.X + "," + o.Position.Y + (l == null ? "" : " " + l.Kind + " " + l.Difficulty + (l.IsLocked ? " locked" : " open")) + ": " + (px == null ? "off screen" : (px.Value.X + px.Value.Width / 2) + " " + (px.Value.Y + px.Value.Height / 2) + (drawn != null ? " (drawn " + px.Value.Width + "x" + px.Value.Height + ")" : " (not drawn: its map position)"));
+            Log.Info(r);
+            return r;
+        });
+        Commands.Add(this, "wt.lockjobs", "wt.lockjobs: (a count read from the game's data) how many of the zone's locks have map actions for \"the lock's state changed\", and which", args =>
+        {
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            int locks = 0; var with = new System.Collections.Generic.List<string>();
+            foreach (var o in World.Objects)
+            {
+                var l = o.Lock; if (l == null) continue;
+                locks++;
+                var game = l.GetType().GetField("Game", any).GetValue(l);
+                var jobs = game.GetType().GetMethod("l", any, null, Type.EmptyTypes, null).Invoke(game, null) as System.Collections.IList;
+                if (jobs != null && jobs.Count > 0) with.Add(o.EntityId.Substring(0, 8) + " " + o.Name + ": " + string.Join(",", jobs.Cast<object>().Select(j => j == null ? "null" : j.GetType().Name).ToArray()));
+            }
+            var r = "lockjobs: " + locks + " locks, " + with.Count + " with state-changed actions" + (with.Count > 0 ? ": " + string.Join("; ", with.ToArray()) : "");
+            Log.Info(r);
+            return r;
+        });
         Commands.Add(this, "wt.toquick", "wt.toquick <name> <item code>: that item onto the character's quick bar", args =>
         {
             var c = args.Count > 1 ? World.Characters.FirstOrDefault(x => x.Name == args[0]) : null;
@@ -1085,7 +1116,7 @@ public sealed partial class WorksTest : WorksMod
         Containers.ItemTaken.Add(this, e => Log.Info("taken " + e.Item + " by " + (e.Character == null ? "?" : e.Character.Name)));
         Loot.Generated.Add(this, t => { Log.Info("loot rolled for " + (t.Character != null ? t.Character.Name : "a container") + ": " + string.Join(", ", t.Added.Select(i => i.ToString()))); if (t.Container != null) t.Add("currency\\StygianCoin", 7); });
         Locks.ModifyAttempt.Add(this, a => { Log.Info("lock attempt " + a.Kind + " skill " + a.Skill + "+" + a.ToolBonus + " vs " + a.Lock.Difficulty); a.Bonus += 50; });
-        Locks.Attempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed")));
+        Locks.Attempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed") + " (" + a.Outcome + (a.Character == null ? "" : ", by " + a.Character.Name) + ")"));
         Dialogs.Patch(this, "characters\\bigbret1", p =>
         {
             // By the node's GUID (works.dialog characters\bigbret1); the text fallback would be p.AddOption("passed all the tests", ...).

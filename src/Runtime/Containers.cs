@@ -163,8 +163,28 @@ public sealed class ObjectLock
     internal ObjectLock(d2b l) { Game = l; }
     // Locked now (false: open to anyone).
     public bool IsLocked { get { return Game.n(); } }
-    // Locks or unlocks it as it is, without a key or a pick (a copy following its original: Simulation.Apply).
-    public bool SetLocked(bool locked) { if (Simulation.Refuses("ObjectLock.SetLocked")) return false; Game.e(locked); return true; }
+    // Locks or unlocks it as it is, without a key or a pick: no sound, no owners asked, none of the map's actions for a
+    // key's lock or unlock or for a pick; the map's actions for "the lock's state changed" run, as they do whenever
+    // the game changes it. In a copy of another game (Simulation.IsMirror, inside
+    // Simulation.Apply: the copy following its original) only the state is set and no action runs: they ran in the
+    // real game, and what they changed there reaches the copy as everything else does. False: refused in a copy
+    // outside Simulation.Apply.
+    public bool SetLocked(bool locked)
+    {
+        if (Simulation.Refuses("ObjectLock.SetLocked")) return false;
+        if (Simulation.IsMirror && LockedField != null) LockedField.SetValue(Game, locked);
+        else Game.e(locked);
+        return true;
+    }
+    // d2b's "locked" (its setter e(bool) also runs the lock's state-changed actions, LEA:LPCJ).
+    static readonly System.Reflection.FieldInfo LockedField = FindLocked();
+    static System.Reflection.FieldInfo FindLocked()
+    {
+        var f = typeof(d2b).GetField("a", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly);
+        if (f != null && f.FieldType == typeof(bool)) return f;
+        Log.Write("locks: the lock's state field wasn't found: a copy's locks are set with the game's setter (its state-changed actions run there too)");
+        return null;
+    }
     // What opens it: lockpicking (Mechanical) or hacking (Electronic).
     public LockKind Kind { get { return Game.j() == LockType.Mechanical ? LockKind.Mechanical : LockKind.Electronic; } }
     // The skill it needs (lockpicking or hacking).
@@ -233,6 +253,29 @@ public sealed class LockResult
     public bool? Forced { get; internal set; }
     // Whether it opened.
     public bool Success { get; internal set; }
+    // How the game's check ended: opened, or why not (the game tells the player each in its own words: "Insufficient
+    // skill.", "This lock cannot be disabled."...). Success is Outcome == LockOutcome.Opened.
+    public LockOutcome Outcome { get; internal set; }
+}
+
+// How a pick or hack ended (LockResult.Outcome), in the order the game checks: the wrong tool for the lock, an
+// electronic lock without power, not locked, a lock only a key opens, then the skill check.
+public enum LockOutcome
+{
+    // It opened: the skill (with the tool's bonus) was enough.
+    Opened = 0,
+    // Too little skill for the lock's difficulty (the game's "Insufficient skill.").
+    TooDifficult = 1,
+    // A lock only a key opens (ObjectLock.Pickable false; the game's "This lock cannot be disabled.").
+    NotPickable = 2,
+    // It wasn't locked (the game's "It's already unlocked.").
+    NotLocked = 3,
+    // A pick on an electronic lock, or a hack on a mechanical one (LockResult.Kind isn't the lock's Kind).
+    WrongKind = 4,
+    // An electronic lock whose door or container isn't powered (the game's "No power").
+    NoPower = 5,
+    // The game's attempt had no character with a sheet (LockResult.Character may be null).
+    NoCharacter = 6,
 }
 
 // Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt, Attempted reports it.
@@ -487,11 +530,19 @@ static class ContainerHooks
         return true;
     }
 
+    // The game's result of a lock attempt (c9b: a opened, b skill, c not pickable, d not locked, e the other kind of
+    // lock, g no power, h no character; f is the key's "the door is open", never an attempt's).
+    static LockOutcome OutcomeOf(c9b r)
+    {
+        return r == c9b.a ? LockOutcome.Opened : r == c9b.c ? LockOutcome.NotPickable : r == c9b.d ? LockOutcome.NotLocked : r == c9b.e ? LockOutcome.WrongKind
+            : r == c9b.g ? LockOutcome.NoPower : r == c9b.h ? LockOutcome.NoCharacter : LockOutcome.TooDifficult;
+    }
+
     static void LockAfter(c9b __result, LockAttempt __state)
     {
         if (__state == null || !Locks.Attempted.Any) return;
         var a = __state;
-        var r = new LockResult { Lock = a.Lock, Character = a.Character, Kind = a.Kind, Skill = a.Skill, ToolBonus = a.ToolBonus, Bonus = a.Bonus, Forced = a.Force, Success = __result == c9b.a };
+        var r = new LockResult { Lock = a.Lock, Character = a.Character, Kind = a.Kind, Skill = a.Skill, ToolBonus = a.ToolBonus, Bonus = a.Bonus, Forced = a.Force, Success = __result == c9b.a, Outcome = OutcomeOf(__result) };
         try { Locks.Attempted.Run(h => h(r)); } catch (Exception ex) { Log.Warn("locks: " + ex.Message); }
     }
 }
