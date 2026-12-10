@@ -47,7 +47,7 @@ removing them, with the commit that did it.
   - **The game's own scripts within a zone.** The test moves the host's character with the call those scripts
     make (`Character.TeleportTo`), not with a script (a lift's conversation to another zone is run for real): a
     ladder inside a zone, a dialog's "move the player to a waypoint", a cutscene's placement, a lift between two
-    places of one zone, the Deep Caverns ride (its exit lift is run in `coop-lift.sh`: World.PlayScene in the real
+    places of one zone, the Deep Caverns ride (its exit lift is run in `coop-lift.sh`: `coop.scene` in the real
     zone, the joiner spared by `Party.Safeguards` and arriving with the host).
   - **A script that writes the player's position directly** (seen by Works only as a jump of more than 3 tiles
     between two updates; a shorter one brings nobody).

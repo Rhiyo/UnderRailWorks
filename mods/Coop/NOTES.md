@@ -6,6 +6,15 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 ## Rules from the player
 
+- **Co-op may hold game internals; multiplayer plumbing lives here, not in Works** (Dec 11 2026). The owner: "Co-op
+  would have to have some internal code, it makes sense. It can override Works APIs too to make them function better
+  in co-op so if other mods use those APIs they get working in co-op. I can imagine we might find some new APIs that
+  might work well for Works, let's keep it all to Co-op now and promote it later if it's good." So Co-op (only Co-op:
+  other mods keep to Works' API) uses the game's scrambled names, Harmony patches and direct game calls where it needs
+  them (`CoopGame.cs`, `CoopCopies.cs`: internal, not an API for other mods; its own Harmony id "mod.Coop"; it builds
+  against the game, `GAME_MODS` in tools/modbuild.sh). It may also override Works' APIs so other mods using them work
+  in co-op (not built yet). New multiplayer plumbing goes here; a piece moves to Works only by a deliberate promotion
+  (the works-api-change skill), once it has proved itself. docs/internal/multiplayer-design.md, "Co-op's own game code".
 - **The host is the protagonist.** One world, the host's. Conversations, skill checks, the shared bag and the story go
   through the host's character; joiners suggest (vote), the host decides. Leniency only where it can never block
   content.
@@ -65,7 +74,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   "Dc_ElevatorAscends", "Cv_ElevatorDescends", "Tch_ElevatorDescends") kill every non-player character on their platform
   with the game's script death (no attacker) and remove the objects there, then travel. Other map scripts kill every
   character in a region (or of a faction) the same way: zones tch-lib, tch-ww1, tch-ww4, tch-util1, rkl1-a, a vault's
-  rolling rock and a few more map jobs; the same call, so the same safeguard. Measured Dec 10 (`coop-lift.sh`: World.PlayScene runs the exit lift's scene in
+  rolling rock and a few more map jobs; the same call, so the same safeguard. Measured Dec 10 (`coop-lift.sh`: `coop.scene` (CoopGame.PlayScene) runs the exit lift's scene in
   dc-cve with host, joiner and a neutral worker on the platform): the worker died, the joiner arrived in cv-dc next to
   the host. But the safeguard never ran: Works' Combat.Dying prefix on the same game method ran first, Co-op's downed
   rule cancelled the death and the joiner went down instead (up 6 s after arriving). Fixed in Works: the safeguard's
@@ -115,8 +124,8 @@ add a rule when the player gives one, fix a line when it stops being true.
   host that moved on doesn't empty the zone a joiner is still in; that bug took the intro's elevator and triggers).
 - **Things made during play** (`coop-objects.sh`): a trap or mine laid on the host (by the host's character, a
   joined one, or an NPC), an object a script or a mod adds: the host sends every object that isn't in the save the
-  joiner loaded (OBJNEW, its zone, Works' `WorldObject.Snapshot`) and the joiner's game makes a passive copy with the
-  same id (`World.SpawnCopy`): drawn as on the host (a bear trap's copy and its original gave the same picture), no
+  joiner loaded (OBJNEW, its zone, `CoopObject.Snapshot`) and the joiner's game makes a passive copy with the
+  same id (`CoopCopies.SpawnCopy`): drawn as on the host (a bear trap's copy and its original gave the same picture), no
   trigger, so it never goes off there; when the host's goes (sprung, disarmed, picked up) OBJGONE finds the copy by
   that id. Loot bags stay BAG's. Packing the entity with the game's serializer had failed (its events reach the live
   map); the copy is built from the entity's plain values (sprites, place, blocking codes, a trap's difficulties).
@@ -142,7 +151,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   joiner as OBJNEW copies and go with OBJGONE within a second: not looked at on screen.
 - **Scenery the map's scripts change in place** (gates, rubble, barriers, a group shown or hidden): the game's jobs
   change an object's tile formation codes (what it blocks: bcy "STFM", a42, a8q, al6), its opacity (an6 "SGV2" and
-  others), its frame or its place. The host compares every object's `WorldObject.SceneryState` twice a second
+  others), its frame or its place. The host compares every object's `CoopObject.SceneryState` twice a second
   (1778 objects in Station Alpha level 5: 2 ms; none changed in 10 s of standing) and sends changes (OBJSTATE), set on
   the copy with `SetSceneryState`. Chosen over sending the world again after scripted scenes: a world sent again cost
   1.5-1.9 s (a save on the host, 800-950 KB, a load on the joiner that closes their windows) in the co-op tests' logs,
@@ -161,7 +170,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   character out of sight isn't drawn either. Measured: around Waylon 0 of 145 entities discovered, the screen's world
   part 0,0,0 on both screens for the whole conversation, and the host's camera stayed there after it (black again).
   The game's own cutscenes switch the shroud off while their camera is away and back on after (the Deep Caverns
-  lifts do). Co-op does the same: a speaker out of the host's sight (Works' `Character.InSight`; for
+  lifts do). Co-op does the same: a speaker out of the host's sight (`CoopGame.InSight`; for
   an object's conversation, an undiscovered tile under whoever started it) turns `World.FogOfWar` off until the
   conversation ends, on the host and on every joiner (FOG); after it the host's view goes back to their character
   when the conversation left it more than 10 tiles away. A conversation in sight is untouched (as single player).
@@ -186,13 +195,13 @@ add a rule when the player gives one, fix a line when it stops being true.
   - **The Haxxor comes empty**, and a fusion cell recharges it by the cell's "recharge item" use aimed at the
     Haxxor in the bag (right-click the cell, the right one of its three uses, then the Haxxor). An ability aimed at
     an item had no target on the host (it ran "on Mira" and used the cell up for nothing): it goes as
-    `item:<id>:<code>` now (Works' PlayerOrder.TargetItemId). Dragging the cell onto the Haxxor only swaps their
+    `item:<id>:<code>` now (`CoopGame.OrderTargetItemId`, used by `CoopGame.UseAbilityOnItem`). Dragging the cell onto the Haxxor only swaps their
     places, in single player too.
   - **A copy's locks are set without the map's actions** for "the lock's state changed" (Works' ObjectLock.SetLocked
     in a copy): they ran on the host. None of the test zone's 19 locks has any (`wt.lockjobs`).
 - **Terminals** (`coop-locks.sh`): a joiner's click on a computer is a use like any other (USE: their character
   walks there and uses it), and the conversation it opens is the host's, as every conversation: Works opens it for
-  the host's character in the joined character's place (`PartyRule.ObjectDialogsAreThePlayers`; the personal
+  the host's character in the joined character's place (`CoopGame.ObjectDialogsAreThePlayers`; the personal
   computer says "Security Scope: asd", with the host's messages), shown to everyone, joiners vote. Before, it opened
   on the host with the joined character as its talker (their messages, their access level, and the dialog's "player"
   not the protagonist). On the joiner's screen it shows under the computer's name, as on the host's (Works'
@@ -217,7 +226,7 @@ add a rule when the player gives one, fix a line when it stops being true.
      before the change), now only for exits walked onto. Run: Station Alpha's elevator, its answer "Level 1", with
      Mira 20 tiles from the host's character: both arrive side by side in the other zone.
   3. Scripts that write a character's position directly (273 places, mostly NPCs and props). No common call:
-     Works' `Party.Teleported` compares each member's place with the update before (more than 3 tiles, or another
+     `CoopGame.Teleported` compares each member's place with the update before (more than 3 tiles, or another
      area), which catches 1 and 3 alike. Not seen in a test (no such script in the test zone).
   - A move within one area goes to the joiners as JUMP (their copy puts the character there with its walk called
     off, 14-20 ms after the host's move in the test; their view goes to their own character). A move into another
@@ -230,7 +239,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   one that started it), before
   Works' `Combat.Started`, and where anyone stands plays no part in it. The first turn starts after: 1-170 ms later
   in the test, sometimes in the same frame. Co-op gathers inside `Combat.Started`, so always before the first turn.
-  The game names only who started the fight (`CombatStart.Initiator`: the NPC that noticed someone, or the attacker);
+  The game names only who started the fight (`CoopGame.CombatInitiator`: the NPC that noticed someone, or the attacker);
   for an NPC, who it started on is its target or whoever it has noticed.
   - **A downed player at a fight's start** stays in the game's turn order (incapacitated, their turns pass, enemies
     leave them alone) and gets up when the fight ends. Co-op brings them along like anyone: left behind they would

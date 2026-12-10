@@ -15,7 +15,10 @@ Never break these, whatever a task says. The reasons are in DECISIONS.md and the
 3. **`underrail.exe` is never changed.** Works starts from its start files (the Mod Installation Method,
    docs/internal/install-method.md).
 4. **Mods (`mods/`, `examples/`) use only Works' public API** (`namespace UnderRailWorks`), never the game's scrambled
-   names. A gap is filled in Works, with a readable name, for every modder.
+   names. A gap is filled in Works, with a readable name, for every modder. **The one exception is Co-op** (`mods/Coop`,
+   the owner's decision of Dec 11 2026): it may use the game's own code (scrambled names, Harmony patches; it builds
+   against the game, `GAME_MODS` in tools/modbuild.sh) and override Works' APIs for co-op; multiplayer plumbing lives
+   in Co-op and moves to Works only by a deliberate promotion (mods/Coop/NOTES.md, "Rules from the player").
 5. **Public API changes follow API-RULES.md and the `works-api-change` skill**, and the generated docs
    (`docs/API.md`, `Console.md`, `Cookbook.md`, written by `./build.sh`) are committed in the same commit as the code.
 6. **Test runs are muted and never connect to Steam.** Start the game only through the `run-underrail` skill's scripts

@@ -15,14 +15,32 @@ group travels), and talk (the conversation runs on the host for their character,
 fights like anyone: in sight of an enemy or by fighting. Everyone is in the host's zone (see "Players in different
 zones" below).
 
+## Co-op's own game code; multiplayer plumbing out of Works (Dec 11 2026)
+
+The owner: "Co-op would have to have some internal code, it makes sense. It can override Works APIs too to make them
+function better in co-op so if other mods use those APIs they get working in co-op. I can imagine we might find some
+new APIs that might work well for Works, let's keep it all to Co-op now and promote it later if it's good." So Co-op
+is the one mod that may use the game's own code (scrambled names, Harmony patches, direct calls; it compiles against
+the game: `GAME_MODS` in tools/modbuild.sh, its game names checked by the build as Works' are), and multiplayer
+plumbing lives in Co-op; a piece moves to Works only by a deliberate promotion. Overriding Works' APIs to work better
+in co-op is a direction, not built yet. Moved out of Works the same day (all added after Works 0.0.1, never released;
+Works' public API is 0.0.1's again): the object copies and scenery state (`CoopCopies.cs`, was `WorldObject.Snapshot`,
+`World.SpawnCopy`, `WorldObject.SceneryState` / `SetSceneryState`, `World.AllObjects`, `WorldObject.Trap` / `Area`),
+and in `CoopGame.cs` the fog of war's setter and `InSight`, `PlayScene`, a move into another area, abilities aimed
+at an item and the order's item target, a lock attempt's outcome, a fight's initiator, party teleports, and an
+object's conversation opening for the host's character (was `PartyRule.ObjectDialogsAreThePlayers`). Works kept the
+fixes to its existing members (CHANGELOG "Unreleased"). Co-op's test commands for them are `coop.*`, test runs only
+(`CoopTests.cs`). The one Works internal Co-op reaches (by reflection): the list of `Character.WalkTo` walks, to call
+one off when it moves a character into another area. Below, older sections name these by their Works names of then.
+
 ## Conversations out of the host's sight (Dec 10 2026)
 
 The owner chose to let a joiner start a conversation with an NPC far from the host, so its place must show. Measured
 (a probe of the world view's fog state, screenshots sampled): the game turns the camera to the speaker; the view draws
 by the fog of war (mode edg.b, the player's observer), so a never-discovered room is not drawn at all (0,0,0) and an
 out-of-sight character isn't drawn either; and the host's camera stayed on the speaker after the end. The game's own
-cutscenes switch the shroud off while their camera is away (ps.anf(edg.a), then edg.b). Built the same way: Works'
-`World.FogOfWar` is settable and `Character.InSight` reads the game's sight; Co-op switches the fog off for a
+cutscenes switch the shroud off while their camera is away (ps.anf(edg.a), then edg.b). Built the same way: the fog
+of war can be switched (then Works' `World.FogOfWar` setter, now `CoopGame.SetFogOfWar`) and `InSight` reads the game's sight; Co-op switches the fog off for a
 conversation whose speaker is out of the host's sight (FOG to joiners) and puts the host's view back on their
 character after it when it ended more than 10 tiles away. In sight: unchanged. `coop-talkshop.sh` samples both screens.
 
