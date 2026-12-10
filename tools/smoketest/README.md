@@ -67,7 +67,7 @@ those (the works-test skill: drafts, budget, release gate).
 | `coop-items.sh` | a joiner's gear, use, drops and bags done by the host | host + joiner | 4:30 | when changed |
 | `coop-loot.sh` | a joiner looting a container in the host's world | host + joiner | 2:07 | when changed |
 | `coop-shop.sh` | a shared shop; a race between the host's gift and the joiner's own change | host + joiner | 2:55 | when changed |
-| `coop-talkshop.sh` | barter from a conversation a joiner started (the game's Big Bret dialog on a spawned trader: the shop opens for everyone); a joiner dropping with the shop open; a joiner leaving mid-conversation (it stays with the host) and joining again | host + joiner (the joiner twice) | 4:00 *est.* | when changed |
+| `coop-talkshop.sh` | barter from a conversation a joiner started (the game's Big Bret dialog on a spawned trader: the shop opens for everyone); a joiner dropping with the shop open; a joiner leaving mid-conversation (it stays with the host) and joining again; a conversation out of the host's sight drawn on both screens (sampled pixels), the host's view back after it | host + joiner (the joiner twice) | 4:00 *est.* | when changed |
 | `coop-levelup.sh` | a joiner's level-up spent on the host by the screen's rules | host + joiner | 1:35 | when changed |
 | `coop-fightgear.sh` | AP for gear changes in a fight, a joiner's move on their turn | host + joiner | 2:24 | when changed |
 | `coop-down.sh` | downed players and game over; loading a save brings the joiner back | host + joiner | 1:50 | when changed |

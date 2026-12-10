@@ -4,7 +4,7 @@
 // the conversation in their Conversation window and can suggest an answer (click it; click it again to take it back):
 // the host's window shows "[Mira]" after that answer (Works' TalkAs.AnswerText), and so does every player's window.
 // Messages, host to joiner: DLGW <talker> <speaker> <text>, DLGOPT <index> <1|0 enabled> <text>..., DLGSHOW, DLGEND,
-// DLGSUGG <index>=<name,name>... (the suggestions now). Joiner to host: TALK <key>, DLGSUGGEST <index>.
+// DLGSUGG <index>=<name,name>... (the suggestions now), FOG <0|1> (0: the fog of war off while it's open), CAM <x y z>. Joiner to host: TALK <key>, DLGSUGGEST <index>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +24,17 @@ public sealed partial class Coop
     Character convoFocus;     // who started the next conversation (the view goes to them)
     bool wasTalking;
     Vector3? lastCam;     // the host's camera as last sent in a conversation
+    Character talkStarter;     // who started the open conversation (null: the host's character, or nobody's click)
+    bool fogLifted;     // the open conversation is out of the host's sight: the fog of war is off until it ends
+
+    // A conversation's place the host's screen can't show under the fog of war: its speaker out of the host's sight, or,
+    // for an object's conversation (no speaking character), the tile of whoever started it never discovered.
+    static bool OutOfSight(Character speaker, Character starter)
+    {
+        if (speaker != null && speaker.IsInWorld) return !speaker.InSight;
+        if (starter == null || !starter.IsInWorld) return false;
+        return starter.Area.KindAt((int)Math.Floor(starter.Position.X), (int)Math.Floor(starter.Position.Y)) == TileKind.Nothing;
+    }
 
     // In a conversation: the host's camera to the joiners when it moves (everyone sees the same spot).
     void SendCamera()
@@ -96,6 +107,7 @@ public sealed partial class Coop
         if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close();
         talkWindow = null; talkActive = false; openPending = false; dialogShown = false; waitLogged = false; mySuggestion = -1;
         talkChoices.Clear(); talkEnabled.Clear(); talkSuggested.Clear(); talkSpeakerKey = null; lastSpeaker = null; hostCamera = null;
+        if (fogOff) { fogOff = false; World.FogOfWar = true; }
         if (shopOpen != null && Trade.IsOpen) Trade.Close();
         shopOpen = null; shopReopening = false;
         if (had) Log.Info("left: the host's conversation and shop are closed here");
@@ -123,8 +135,16 @@ public sealed partial class Coop
             var talker = line.Talker == null ? "?" : line.Talker.Name;
             // The conversation's first line: the view on whoever started it (a joiner who clicked, or a member who set
             // off its trigger), for everyone (the host's camera goes to the joiners while it's open).
-            if (!wasTalking && convoFocus != null && convoFocus.Area != null) { Camera.CenterOn(convoFocus); Log.Info("conversation: the view on " + convoFocus.Name + ", who started it"); }
+            if (!wasTalking) { talkStarter = convoFocus; if (convoFocus != null && convoFocus.Area != null) { Camera.CenterOn(convoFocus); Log.Info("conversation: the view on " + convoFocus.Name + ", who started it"); } }
             convoFocus = null; wasTalking = true;
+            // The game's conversation turns the camera to whoever speaks. A speaker out of the host's sight, or a place
+            // never discovered, is drawn black under the fog of war (on every screen: the joiners have the host's
+            // camera): the whole map is drawn while the conversation is open, as the game's cutscenes do.
+            if (!fogLifted && World.FogOfWar && OutOfSight(line.SpeakerCharacter, talkStarter))
+            {
+                World.FogOfWar = false; fogLifted = true;
+                Log.Info("conversation: " + (line.SpeakerCharacter != null ? line.SpeakerCharacter.Name : "its place") + " is out of the host's sight: the whole map is shown while it's open");
+            }
             lastLine.Clear();
             // A line without text of its own (a computer's menu after its screen of text): the game's window shows the
             // text it built up (zq.nx: the lines since the last answer), so do the joiners'.
@@ -132,6 +152,7 @@ public sealed partial class Coop
             var by = line.Speaker;
             lastLine.Add(new object[] { "DLGW", talker, by, Lines(said), line.SpeakerCharacter == null ? "" : KeyOf(line.SpeakerCharacter) });
             foreach (var o in line.Options) lastLine.Add(new object[] { "DLGOPT", o.Index, o.Enabled ? 1 : 0, Lines(o.Text) });
+            lastLine.Add(new object[] { "FOG", fogLifted ? 0 : 1 });
             lastLine.Add(new object[] { "DLGSHOW" });
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) foreach (var l in lastLine) s.Peer.Send(l);
         });
@@ -141,6 +162,13 @@ public sealed partial class Coop
         {
             if (listener == null) return;
             hostTalking = false; suggested.Clear(); hostChoices.Clear(); hostChoiceTexts.Clear(); lastLine.Clear(); wasTalking = false; lastCam = null;
+            if (fogLifted) { fogLifted = false; World.FogOfWar = true; }
+            // The view back on the host's character when the conversation took it away (a joiner's, or one a member set
+            // off, elsewhere). In single player the speaker stands by the player, so the view ends where it started.
+            var me = World.Player; var cam = Camera.Center;
+            if (me != null && me.Area != null && cam.HasValue && Vector2.Distance(cam.Value, new Vector2(me.Position.X, me.Position.Y)) > GatherTiles)
+                { Camera.CenterOn(me); Log.Info("conversation over: the view back on " + me.Name); }
+            talkStarter = null;
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("DLGEND");
         });
         // The host's window: who suggested each answer, after it.
@@ -209,7 +237,13 @@ public sealed partial class Coop
                 openPending = false;
                 if (TalkAs.IsShown) TalkAs.CloseShown();
                 hostCamera = null;
+                if (fogOff) { fogOff = false; World.FogOfWar = true; }
                 if (World.Player != null) { Camera.Follow(World.Player); Camera.CenterOn(World.Player); }     // back to your own character
+                return true;
+            case "FOG":
+                // The host's conversation shows a place out of its sight: the whole map here too while it's open.
+                fogOff = w.Length > 1 && w[1] == "0";
+                if (fogOff && World.FogOfWar) { World.FogOfWar = false; Log.Info("conversation: the whole map shown (the host's view)"); }
                 return true;
             case "CAM":
             {
@@ -293,6 +327,7 @@ public sealed partial class Coop
     // on every player's window (TalkAs.AnswerText). The host's answer moves everyone on. The camera is the host's.
     string talkSpeakerKey;
     Vector3? hostCamera;     // the host's camera in the conversation: kept here every frame (this window's own opening moves it)
+    bool fogOff;     // the host's conversation is out of its sight: the fog of war off here too (FOG), kept off every frame
     bool dialogShown, openPending, waitLogged;
     Character lastSpeaker;
 
@@ -357,6 +392,7 @@ public sealed partial class Coop
             if (listener != null) return;
             if (openPending) OpenConversation();     // the next line, once the window is free
             if (talkActive && hostCamera != null) { var at = Camera.Position; if (at == null || Vector3.Distance(at.Value, hostCamera.Value) > 0.01f) Camera.Position = hostCamera; }
+            if (talkActive && fogOff && World.FogOfWar) World.FogOfWar = false;     // (a HUD built again starts with the shroud)
         });
     }
 }

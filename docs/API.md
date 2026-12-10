@@ -210,6 +210,7 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `float Health { get; set; }` — Its current hit points. Setting it on a dead character does nothing (it would get hit points and stay dead).
 - `string Id { get; }` — The game's template id (null for a placed object, empty for a character spawned from a blueprint).
 - `int Initiative { get; }` — Its initiative (what StatBonus.Initiative changes).
+- `bool InSight { get; }` — The player's side sees it now (the game's line of sight for the world view's observer, which the fog of war draws by: a character out of sight isn't drawn while World.FogOfWar is on). Unlike World.Visible, read from the game's sight state now, not from the last frame's drawing (no tracking to start), and for any character. False when not in the world.
 - `Inventory Inventory { get; }` — Its bag: the items it carries (not what it wears; that's Equipment).
 - `bool IsDead { get; }` — Dead (the character data's Dead flag); false for non-characters.
 - `bool IsFollowing { get; }` — It follows someone through Follow (not the game's own companions' following).
@@ -3816,7 +3817,7 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static IList<Container> Containers { get; }` — Every container in the current zone (crates, lockers, corpses...).
 - `static IList<Door> Doors { get; }` — The doors in the player's area (empty without a player).
 - `static IList<Point> ExitTiles { get; }` — The tiles of the player's area with an exit, to another area or another zone (what the player clicks to leave; Character.TakeExitAt). Empty without a player.
-- `static bool FogOfWar { get; }` — The game's fog of war is on: undiscovered parts are hidden under the shroud.
+- `static bool FogOfWar { get; set; }` — The game's fog of war is on: undiscovered parts are hidden under the shroud (false without a world view). Setting it false draws the whole map, the parts the player hasn't discovered too, as the game's own cutscenes do while their camera shows a place away from the player (ps.anf); true puts the shroud back (the game's normal view). Only how this machine's world view draws: nothing is discovered by it, and nothing saved. A world view built again (a new HUD) starts with the shroud on. Nothing without a world view.
 - `static Character Hovered { get; }` — The character under the mouse in the world (null: none, or not a character): the one the game outlines white.
 - `static Point? HoveredTile { get; }` — The map tile under the mouse (null: the mouse is over the interface, or no world): what a click would walk to.
 - `static ICollection<string> ObjectIds { get; }` — Every object of the current zone that isn't a character, by id (to notice ones that went away).

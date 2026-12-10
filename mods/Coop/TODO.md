@@ -38,17 +38,6 @@ removing them, with the commit that did it.
   terminal's conversation open, the host gave the joiner's character an item (`wt.giveto`); their character arrived
   again ("the player is now Mira": the HUD is rebuilt) and their conversation window was gone while the host's went
   on. Their keys did nothing until the host ended it.
-- **The host's view is black in a conversation with someone out of sight.** Seen, not looked into: a joiner in
-  the start room starts Waylon's conversation (he is in another room): the host's screen shows the conversation over
-  a black world, and so does the joiner's (it follows the host's camera). The log says "conversation: the view on
-  Mira, who started it". coop.sh's `host-conversation.png` has shown this since at least Dec 8; with host and joiner
-  standing by the NPC the room shows. In coop-talkshop.sh's screenshots (`SHOTS=<folder>`, `6-ended-host.png`) the
-  world was still dark after the conversation ended. Measure where the camera is (Camera.Position against the
-  starter's and the NPC's place) before changing anything. Measured since with a terminal's conversation
-  (`coop-locks.sh`; host, joiner and computer in one room): 2 s after it opened the world was black on both screens
-  (pixels 0,0,0) with the host's camera on the computer (28.45, 23.6) and the players drawn (`wt.near` gave their
-  screen boxes); 4 s after, and a minute after, the room showed. So there it is black for a few seconds after the
-  camera jumps, not for the whole conversation.
 - **Forced movement and gathering, what's left** (both rules work in the test zone: NOTES.md, `coop-together.sh`).
   Not run, so play-test them:
   - **The game's own scripts within a zone.** The test moves the host's character with the call those scripts

@@ -55,7 +55,9 @@ hrun 'works.var wt_god true'; hrun 'wt.lockjobs'; hrun 'wt.linelog'; jrun 'wt.li
 # --- 1. A terminal: the joiner clicks the personal computer (28,23, by the players' start) ---
 jrun 'wt.cam 31 22'; sleep 1
 ji focus click 436 270
-waitfor "$JL" "Coop: conversation: Personal Computer: ::Security Scope" 20; sleep 4
+waitfor "$JL" "Coop: conversation: Personal Computer: ::Security Scope" 20
+# The world behind the conversation, both screens, four times from its opening (about 2 s apart) (sampled below: drawn, not black).
+for t in 0 1 2 3; do h "$SKILL/shot.sh" "$WORK/view-terminal-$t-host.png" >/dev/null 2>&1; j "$SKILL/shot.sh" "$WORK/view-terminal-$t-join.png" >/dev/null 2>&1; sleep 0.6; done
 shot 1-terminal
 ji focus click 460 648; waitfor "$HL" "tester suggests answer 1" 10     # the joiner clicks "1. Personal Messages": a vote
 shot 2-vote
@@ -97,6 +99,21 @@ j1=$(grep 'objs:' "$JL" | head -1); jN=$(grep 'objs:' "$JL" | tail -1); hN=$(gre
 check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
 check "the zone's locks were read (how many have state-changed actions)" "$HL" "lockjobs: [0-9]+ locks, [0-9]+ with state-changed actions"
 # 1. the terminal
+# lit <png>: the share of the world's part of the screen (above the conversation window) that isn't black, in percent.
+lit() { python3 -I - "$1" <<'PY' 2>/dev/null || echo 0
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB"); w, h = im.size
+px = [im.getpixel((x, y)) for x in range(0, w, 16) for y in range(int(h * 0.06), int(h * 0.62), 16)]
+print(int(100 * sum(1 for p in px if sum(p) > 30) / len(px)))
+PY
+}
+views=""; for t in 0 1 2 3; do views="$views shot $t: host $(lit "$WORK/view-terminal-$t-host.png")%, joiner $(lit "$WORK/view-terminal-$t-join.png")%;"; done
+echo "the world behind the terminal's conversation (pixels not black):$views"
+for v in 3-host 3-join; do
+    n=$(lit "$WORK/view-terminal-$v.png")
+    if [ "${n:-0}" -ge 10 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: the world is drawn behind the terminal's conversation ($v: ${n:-0}% not black, expected >= 10)"; fi
+done
 check "the joiner's click on the computer is a use of it" "$HL" "Coop: Mira: use f7193da6-[0-9a-f-]+: going"
 check "... which opens its conversation for the host's character" "$HL" "party: Mira used Personal Computer, which opens a conversation: opened for asd"
 check "... the host's window has it, under the computer's name" "$HL" "WorksTest: line speaker: \"Personal Computer\".*, held by asd"

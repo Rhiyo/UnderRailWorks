@@ -121,6 +121,19 @@ add a rule when the player gives one, fix a line when it stops being true.
   handled: the host's own character there (the game's own case, as in single player), and a fight (no free move then).
   A joiner standing where the map is changing can still cause oddities a script didn't plan for (a scene's walk
   blocked by their body, a gate shutting on them): note it when play-testing.
+- **A conversation out of the host's sight** (`coop-talkshop.sh`, Waylon in another room): the game turns the camera
+  to whoever speaks (the host's went from the joiner who started it to Waylon, 19.5,1.5, in 5 s). The world view draws
+  by the fog of war (the in-game view's shroud mode, by the player's line of sight): an entity never discovered isn't drawn, and a
+  character out of sight isn't drawn either. Measured: around Waylon 0 of 145 entities discovered, the screen's world
+  part 0,0,0 on both screens for the whole conversation, and the host's camera stayed there after it (black again).
+  The game's own cutscenes switch the shroud off while their camera is away and back on after (the Deep Caverns
+  lifts do). Co-op does the same: a speaker out of the host's sight (Works' `Character.InSight`; for
+  an object's conversation, an undiscovered tile under whoever started it) turns `World.FogOfWar` off until the
+  conversation ends, on the host and on every joiner (FOG); after it the host's view goes back to their character
+  when the conversation left it more than 10 tiles away. A conversation in sight is untouched (as single player).
+- **Test trap:** in the co-op tests both games' cameras were at map x 0 (y the character's) a few seconds after the
+  joiner arrived, before any command: the world is black there (nothing discovered) until something centres the view.
+  Likely edge scrolling while the mouse still sat in the screen's corner (see the trap below); not looked into further.
 - **Monitors:** the game shows a monitor's camera view only to the player (bx4.cr). A joined character's
   use goes to its player (VIEW; Works' Monitors.ViewChanged, Monitors.Show/Close), like conversations go to all.
 - **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game

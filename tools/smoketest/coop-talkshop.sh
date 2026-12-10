@@ -9,7 +9,9 @@
 #    host closes theirs. The same player comes back.
 # 3. The joiner starts a conversation, suggests an answer and leaves (coop.leave): the conversation stays with the
 #    host, the vote is gone, the host answers and it ends; the leaver's own views are closed. They join again from
-#    their main menu and their orders go through (nothing left "in a conversation").
+#    their main menu and their orders go through (nothing left "in a conversation"). Waylon is in another room, out
+#    of the host's sight: the world is drawn on both screens in the conversation (World.FogOfWar off; its pixels
+#    sampled), and after it the host's view is back on their character (Character.InSight, Camera.CenterOn).
 #   tools/smoketest/coop-talkshop.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -72,10 +74,13 @@ j "$SKILL/inp.sh" focus move 640 300 >/dev/null 2>&1
 n=$(grep -c "tester suggests answer 1" "$HL")
 printf 'coop.talk Waylon\nwait 5\ncoop.suggest 1\n' > "$JA"; waitcount "$HL" "tester suggests answer 1" $((n + 1)) 30; sleep 2
 shot 4-vote
+# The conversation's place (Waylon, in another room) out of the host's sight: drawn on both screens, not black.
+h "$SKILL/shot.sh" "$WORK/view-talk-host.png" >/dev/null 2>&1; j "$SKILL/shot.sh" "$WORK/view-talk-join.png" >/dev/null 2>&1
 printf 'coop.leave\n' > "$JA"; waitfor "$HL" "tester left during the conversation" 20; sleep 3
 shot 5-left
 h timeout 20 "$SKILL/inp.sh" focus key 0x31 >/dev/null 2>&1; waitfor "$HL" "dialog ended workstest/choices" 15; sleep 2     # the host answers: it ends
 shot 6-ended
+h "$SKILL/shot.sh" "$WORK/view-ended-host.png" >/dev/null 2>&1
 # The leaver joins again from their main menu (the same game process); their order goes through.
 printf 'coop.join 127.0.0.1:%s tester\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
 waitcount "$HL" "tester is in the world" 3 90; sleep 5
@@ -109,6 +114,23 @@ check "... the leaver's own views are closed"      "$JL" "Coop: left: the host's
 [ "$(grep -c "Coop: tester is back, playing Mira" "$HL")" -ge 2 ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: the leaver joins again"; }
 inorder "... and their order goes through (no conversation left going)" "$HL" "WorksTest: dialog ended workstest/choices" "Mira: go 32,23"
 never "... not refused for a conversation"          "$JL" "wait: a conversation is going"
+# lit <png>: the share of the world's part of the screen (above the conversation window, HUD rows left out) that isn't
+# black, in percent (the shroud draws nothing at all: 0,0,0).
+lit() { python3 -I - "$1" <<'PY' 2>/dev/null || echo 0
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB"); w, h = im.size
+px = [im.getpixel((x, y)) for x in range(0, w, 16) for y in range(int(h * 0.06), int(h * 0.62), 16)]
+print(int(100 * sum(1 for p in px if sum(p) > 30) / len(px)))
+PY
+}
+check "a conversation out of the host's sight: the whole map is shown" "$HL" "Coop: conversation: Waylon is out of the host's sight: the whole map is shown"
+check "... on the joiner's screen too"            "$JL" "Coop: conversation: the whole map shown \\(the host's view\\)"
+for v in talk-host talk-join ended-host; do
+    n=$(lit "$WORK/view-$v.png")
+    if [ "${n:-0}" -ge 10 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: the world is drawn ($v: ${n:-0}% of the world's pixels not black, expected >= 10; $WORK/view-$v.png)"; fi
+done
+check "... after it, the host's view back on their character" "$HL" "Coop: conversation over: the view back on asd"
 check "nothing failed to start (host)"             "$HL" "parts that didn't start: none"
 never "no patch failed (host)"                      "$HL" "UnderRailWorks: patch .* failed"
 never "no patch failed (joiner)"                    "$JL" "UnderRailWorks: patch .* failed"

@@ -14,6 +14,10 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Added
 
+- `World.FogOfWar` can be set: false draws the whole map, places the player hasn't discovered too, as the game's own
+  cutscenes do while their camera is away from the player (a co-op conversation out of the host's sight); true puts
+  the shroud back. `Character.InSight`: the player's side sees that character now (the game's line of sight, which
+  the fog of war draws by).
 - `WorldObject.Snapshot()` and `World.SpawnCopy(snapshot)`: a passive copy of an object in another game of the same
   build, with the original's id (a co-op joiner's copy of a trap or mine laid on the host, or of scenery a script added
   there): drawn and blocking as the original, hidden until spotted as it was, doing nothing (no trigger, no map

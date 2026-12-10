@@ -15,6 +15,17 @@ group travels), and talk (the conversation runs on the host for their character,
 fights like anyone: in sight of an enemy or by fighting. Everyone is in the host's zone (see "Players in different
 zones" below).
 
+## Conversations out of the host's sight (Dec 10 2026)
+
+The owner chose to let a joiner start a conversation with an NPC far from the host, so its place must show. Measured
+(a probe of the world view's fog state, screenshots sampled): the game turns the camera to the speaker; the view draws
+by the fog of war (mode edg.b, the player's observer), so a never-discovered room is not drawn at all (0,0,0) and an
+out-of-sight character isn't drawn either; and the host's camera stayed on the speaker after the end. The game's own
+cutscenes switch the shroud off while their camera is away (ps.anf(edg.a), then edg.b). Built the same way: Works'
+`World.FogOfWar` is settable and `Character.InSight` reads the game's sight; Co-op switches the fog off for a
+conversation whose speaker is out of the host's sight (FOG to joiners) and puts the host's view back on their
+character after it when it ended more than 10 tiles away. In sight: unchanged. `coop-talkshop.sh` samples both screens.
+
 ## Things made during play, scripted scenery (Dec 10 2026)
 
 The owner: objects made mid-zone (traps, mines, a script's additions) and scripted map changes must reach joiners;
