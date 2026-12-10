@@ -323,7 +323,9 @@ public static partial class Dialogs
     }
 
     // Opens the named conversation (a mod's full name from Dialogs.Add, or a game dialog's path; looked up as
-    // Dialogs.Resolve) between the player and npc now. False: no game, the game
+    // Dialogs.Resolve) between the player and npc now. npc may be an object (World.ByEntityId gives a computer or a
+    // machine as a Character): it has no talker of its own, so its lines show under its name without a portrait, as
+    // the game's terminals do. False: no game, the game
     // refuses (combat, hostile, one already open), a Party rule or Dialogs.Starting stops it, or a mod's dialog fails
     // to build (logged).
     public static bool Start(Character npc, string name)
@@ -345,13 +347,22 @@ public static partial class Dialogs
             var actor = c == null ? null : c.GetAspect<j7>();
             if (actor != null && !list.Contains(actor)) list.Add(actor);
         }
+        // An object (no talker of its own: a computer, a machine): it speaks under its name, without a portrait, as
+        // the game's own terminals do (their "interface" actor); without one the game shows its lines as the player's.
+        var thing = target as c5x;
+        if (thing != null && thing.GetAspect<j7>() == null)
+        {
+            var actor = new x4();
+            actor.a(target); actor.a("interface"); actor.c(thing.y8());
+            list.Add(actor);
+        }
         if (target.Area != null) foreach (var a in a37.a(target.Area)) if (!list.Contains(a)) list.Add(a);
         return list;
     }
 
     // --- The hook: start of the game's "start dialog by name" (dka.amu) ---------------------------------------------
 
-    internal static bool Prefix(dka screen, ref string name, b0b initiator, b0b target, List<ble> actors, bool ignoreCombat, bool barkMode, bool face,
+    internal static bool Prefix(dka screen, ref string name, ref b0b initiator, b0b target, List<ble> actors, bool ignoreCombat, bool barkMode, bool face,
         PropertyCollection temp, bool a8, bool ignoreHostility, ref bool result)
     {
         // A copy of another game: conversations are the real game's (Co-op shows the host's in its own window).
@@ -360,6 +371,7 @@ public static partial class Dialogs
         if (over != null) name = over;
         name = Resolve(name);
         if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
+        if (!barkMode) initiator = PartyHooks.TalkerFor(initiator, actors);     // Party.ObjectDialogsAreThePlayers
         if (Dialogs.Starting.Any && name != null && !barkMode)
         {
             var e = new DialogStart { Name = name, With = target == null ? null : Character.Of(target) };
@@ -370,7 +382,7 @@ public static partial class Dialogs
         Action<DialogBuilder> build;
         if (name == null || !defined.TryGetValue(name, out build)) return true;     // the game's own dialog
         azm model;
-        try { model = Build(name, build, ActorId(target), ActorId(initiator)); }
+        try { model = Build(name, build, ActorId(target, actors), ActorId(initiator)); }
         catch (Exception ex) { Log.Warn("dialogs: " + name + " failed to build: " + ex); result = false; return false; }
         result = screen.amv(model, initiator, target, actors, ignoreCombat, barkMode, face, temp, a8, ignoreHostility);
         return false;
@@ -381,6 +393,18 @@ public static partial class Dialogs
         var c = e as c5x;
         var actor = c == null ? null : c.GetAspect<j7>();
         return actor == null ? "player" : actor.e9();
+    }
+    // The other side's actor id: its own talker's, else the actor the conversation was given for it (an object's
+    // "interface" actor: Actors, or the game's own for an object's use), else as ActorId(e).
+    static string ActorId(b0b e, List<ble> actors)
+    {
+        var c = e as c5x;
+        if (c != null && c.GetAspect<j7>() == null && actors != null)
+        {
+            var given = actors.FirstOrDefault(a => a != null && ReferenceEquals(a.ActorEntity, e) && !string.IsNullOrEmpty(a.ActorId));
+            if (given != null) return given.ActorId;
+        }
+        return ActorId(e);
     }
 
     // A fresh model each time (the game changes models after loading them).

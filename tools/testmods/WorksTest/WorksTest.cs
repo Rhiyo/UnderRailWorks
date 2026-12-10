@@ -923,7 +923,9 @@ public sealed partial class WorksTest : WorksMod
         {
             if (!logLines) return;
             Log.Info("line: \"" + (l.Text ?? "").Replace("\r", "").Replace("\n", "/") + "\" answers: " + string.Join(" | ", l.Options.Select((o, n) => (n + 1) + ":" + o.Text + (o.Enabled ? "" : " (greyed)"))));
+            Log.Info("line speaker: \"" + l.Speaker + "\"" + (l.SpeakerCharacter == null ? "" : " (" + l.SpeakerCharacter.Name + ")") + ", held by " + (l.Talker == null ? "?" : l.Talker.Name));
         });
+        Commands.Add(this, "wt.linelog", "wt.linelog: from now on every conversation line shown is logged with its answers and its speaker's name (as wt.dialogof switches on)", args => { logLines = true; return "lines logged"; });
         Commands.Add(this, "wt.dialogof", "wt.dialogof <name> <dialog>: talking to that character opens that conversation (a game dialog's path, e.g. characters\\bigbret1, or a mod's full name); shown lines are logged with their answers", args =>
         {
             var c = args.Count < 2 ? null : World.Characters.FirstOrDefault(x => x.Name == args[0]);

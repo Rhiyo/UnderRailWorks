@@ -136,11 +136,25 @@ namespace UnderRailWorks.Internal
     static class UseHooks
     {
         // bim.a(user, variant, skipCheck, skipDelay): an object is used.
-        static bool Using(bim __instance, c5x __0, ref bool __result)
+        static bool Using(bim __instance, c5x __0, string __1, ref bool __result)
         {
             try
             {
                 if (__0 != null && __instance.a8() != null && !Party.Allows(PartyNeed.Use, __instance.a8().qe().ToString(), Character.Of(__0))) { __result = false; return false; }
+                // Party.ObjectDialogsAreThePlayers: an object that opens a conversation of its own, used by a party
+                // member: the player's use instead (these build the conversation from their user's sheet: its
+                // messages, its access level, its money), without the walk or the checks the member's use passed.
+                if (!asPlayer && Party.ObjectDialogsAreThePlayers && OpensOwnDialog(__instance) && PartyHooks.IsMember(__0))
+                {
+                    var player = World.RealPlayer; var body = player == null ? null : player.Entity as c5x;
+                    if (body != null && body != __0)
+                    {
+                        Log.Write("party: " + Character.Of(__0).Name + " used " + __instance.a8().y8() + ", which opens a conversation: opened for " + player.Name);
+                        asPlayer = true;
+                        try { __result = __instance.a(body, __1, true, true); } finally { asPlayer = false; }
+                        return false;
+                    }
+                }
                 var p = World.PlacementOf(__instance.a8());
                 if (p == null || p.OnUse == null) return true;
                 var who = __0 == null ? null : Character.Of(__0);
@@ -153,6 +167,13 @@ namespace UnderRailWorks.Internal
             }
             catch (Exception ex) { Log.Warn("objects: use failed: " + ex.Message); return true; }
         }
+
+        [ThreadStatic] static bool asPlayer;     // Using's own call of the use for the player
+        // The game's objects whose use opens a conversation they build themselves for their user (bim.mz calling
+        // dka.amv): the power station console (ai9), the personal computer (cc4), a corpse with a conversation (ddh),
+        // the terminal with access levels (yf), the vending machine (en8). Objects that start a conversation by name
+        // from their map actions go through Dialogs.Prefix (PartyHooks.TalkerFor).
+        static bool OpensOwnDialog(bim use) { return use is ai9 || use is cc4 || use is ddh || use is yf || use is en8; }
 
         // A party member using something: mods' handlers during the use (OnUse, Containers.Opening,
         // Containers.ItemTaking...) see that member as World.Player. Runs before Using (priority) and ends after the

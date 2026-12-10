@@ -31,25 +31,37 @@ removing them, with the commit that did it.
       new GUID: map host id -> copy id for OBJGONE.
   - Test tools: `wt.settrap <name> <x> <y>` (UseAbility; the tile must be next to the setter and trappable),
     `wt.toquick`, `wt.objnear <x> <y> [r]`; giving `traps\beartrap`.
-- **A joiner's lockpicking through the real UI.** In game you right-click the lockpick, then click the door. As the
-  joined character on the host it works (Works' UseAbility(lockpick, container)). Nobody has driven it from a joiner's
-  screen end to end yet. Needs a mechanical lock: the test save's zone has only electronic doors (Haxxor).
-- **Terminals opened by a real object.** Computer dialogs (ai9, cc4, yf -> ps.amv -> the same zq window as
-  conversations) were tested only by opening the dialog directly (`wt.talk Mira interfacing\sgs_medicalcomputer`).
-  Using an actual computer object as a joiner hasn't been tested: the test zone has none.
-- **Hacking (Haxxor) by a joiner:** not tested at all.
-- **Test content for the three items above:** the test save's zone has no mechanical lock and no computer
-  object. `wt.travelto lu-southgatestation elevatorEntrance` takes a co-op test game to South Gate Station (both
-  games followed). Its entrance area has only a key-only door, unlocked lockers and monitors. Its north exit
-  (`wt.exit 16 0`) didn't load the next zone in a test. Easiest: a save that already stands near a computer and a
-  mechanical lock (passed as `SAVE=<folder>`).
+- **Locks, what's left** (a joiner's picking and hacking from their own screen work: NOTES.md, "Lockpicking and
+  hacking"; `coop-locks.sh`). Measured or not run:
+  - **A plain click on a locked container tells the joiner nothing.** The game says "Locked (lockpicking 90)." in
+    the log and over the lock, to its own player only; the joined character walks there and that's all. (A locked
+    door: Co-op answers "that door is locked" at once, in its own words, without the walk and without trying a key.)
+  - **The words over the lock go early**: the host's answer to a joiner's ability is their whole character, which
+    rebuilds their HUD about 2 s later and takes the floating text with it (the log line stays).
+  - **Not run:** XP for a lock (the test save is Oddity XP: the game gives none; Classic gives it to the picker,
+    through CoopXp's rule); a hack that fails for skill on a real lock (the same check and message as a pick's; the
+    zone's hard electronic lock, the box at 1,2, isn't clickable on screen); a guarded lock from a joiner's screen
+    (its owners turning hostile was only seen with the host's own commands); the game's pick and hack sounds on the
+    joiner's machine (the game plays them for its own player only; the host passes on the outcome, no sound).
+- **Terminals, what's left** (a real computer opens for everyone, for the host's character: NOTES.md, "Terminals").
+  Only the personal computer was run. Not run: the laptop with access levels at 17,17 and the elevator's panel at
+  25,0 in the test zone (the panel starts its conversation by name: Works' other path for the rule), a vending
+  machine (it then sells to the host's character, for the host's charons: is that wanted?).
+- **A joiner's conversation window doesn't come back after their character is sent again.** Seen once: with the
+  terminal's conversation open, the host gave the joiner's character an item (`wt.giveto`); their character arrived
+  again ("the player is now Mira": the HUD is rebuilt) and their conversation window was gone while the host's went
+  on. Their keys did nothing until the host ended it.
 - **The host's view is black in a conversation with someone out of sight.** Seen, not looked into: a joiner in
   the start room starts Waylon's conversation (he is in another room): the host's screen shows the conversation over
   a black world, and so does the joiner's (it follows the host's camera). The log says "conversation: the view on
   Mira, who started it". coop.sh's `host-conversation.png` has shown this since at least Dec 8; with host and joiner
   standing by the NPC the room shows. In coop-talkshop.sh's screenshots (`SHOTS=<folder>`, `6-ended-host.png`) the
   world was still dark after the conversation ended. Measure where the camera is (Camera.Position against the
-  starter's and the NPC's place) before changing anything.
+  starter's and the NPC's place) before changing anything. Measured since with a terminal's conversation
+  (`coop-locks.sh`; host, joiner and computer in one room): 2 s after it opened the world was black on both screens
+  (pixels 0,0,0) with the host's camera on the computer (28.45, 23.6) and the players drawn (`wt.near` gave their
+  screen boxes); 4 s after, and a minute after, the room showed. So there it is black for a few seconds after the
+  camera jumps, not for the whole conversation.
 - **MYSHEET: the joiner no longer sends it.** With it held back, the whole co-op suite passed once the
   host took a joiner's new level itself (LEVELUP carries the level). The host's MYSHEET handler is left in place, but
   nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here

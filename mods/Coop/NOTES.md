@@ -87,9 +87,31 @@ add a rule when the player gives one, fix a line when it stops being true.
   use goes to its player (VIEW; Works' Monitors.ViewChanged, Monitors.Show/Close), like conversations go to all.
 - **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game
   window open and no conversation: exporting the player closes the game's windows; it broke a deal in the shop test).
-- **Lockpicking:** lockpicks open mechanical locks only (the test save's zone has only electronic doors: hacking, Haxxor); in game
-  you right-click the lockpick, then click the door. Works' UseAbility(lockpick, container) works for the player and
-  for a joined character on the host. A guarded lock's owners turn hostile.
+- **Lockpicking and hacking** (`coop-locks.sh`): in game you right-click the lockpick or the Haxxor (it becomes
+  the cursor), then click the door or container. On a joiner's screen that click is an ability order with the object
+  as its target (ABILITY, not USE; a click on something it can't open drops the tool again, as in the game); the host
+  runs it as their character (Works' UseAbility: the walk, the 5 s, their skill, the tool's bonus, a lockpick used up,
+  5 energy from the Haxxor) and the lock reaches every copy with the objects' state (OBJ). The game tells only its
+  own player how an attempt went, so the host passes the outcome on (LOCK; Works' Locks.Attempted and
+  LockResult.Outcome) and the joiner's game says it in the game's words and colours: the line in the Chat and Combat
+  feeds, the words over the lock. A guarded lock's owners turn hostile.
+  - The test save's zone (Station Alpha, level 5) has all of it: mechanical locks (the safe at 11,23: 90; the locker
+    at 10,8: 40), electronic ones (the door at 27,19: 50, unguarded), a personal computer at 28,23, a laptop at 17,17,
+    the elevator at 25,0. `wt.locks` lists the locks. WorksTest adds 50 to every attempt.
+  - **The Haxxor comes empty**, and a fusion cell recharges it by the cell's "recharge item" use aimed at the
+    Haxxor in the bag (right-click the cell, the right one of its three uses, then the Haxxor). An ability aimed at
+    an item had no target on the host (it ran "on Mira" and used the cell up for nothing): it goes as
+    `item:<id>:<code>` now (Works' PlayerOrder.TargetItemId). Dragging the cell onto the Haxxor only swaps their
+    places, in single player too.
+  - **A copy's locks are set without the map's actions** for "the lock's state changed" (Works' ObjectLock.SetLocked
+    in a copy): they ran on the host. None of the test zone's 19 locks has any (`wt.lockjobs`).
+- **Terminals** (`coop-locks.sh`): a joiner's click on a computer is a use like any other (USE: their character
+  walks there and uses it), and the conversation it opens is the host's, as every conversation: Works opens it for
+  the host's character in the joined character's place (`PartyRule.ObjectDialogsAreThePlayers`; the personal
+  computer says "Security Scope: asd", with the host's messages), shown to everyone, joiners vote. Before, it opened
+  on the host with the joined character as its talker (their messages, their access level, and the dialog's "player"
+  not the protagonist). On the joiner's screen it shows under the computer's name, as on the host's (Works'
+  Dialogs.Start gives an object its own "interface" actor; it showed as the joiner's character speaking).
 - **Barter from a conversation** is the game's start-bartering action on the Barter answer: the conversation ends
   there and the shop opens through the same opening as any shop, so the shared shop covers it (for everyone, the
   joiner who started the conversation included). Measured with Big Bret's dialog (`coop-talkshop.sh`).
@@ -99,6 +121,11 @@ add a rule when the player gives one, fix a line when it stops being true.
   Anything new a joiner can have open or pending on the host needs its line in those two.
 - **Still open:** see TODO.md.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
+- **Test trap:** `wt.put Mira x y` moved nobody from Dec 9 to Dec 10 (a second command of that name, for
+  Inventory.Put, was the one that ran; the scripts didn't check the answer). One command does both now.
+- **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
+  map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
+  with a tool armed (a crossed circle: not a target).
 
 ## Testing
 
@@ -113,4 +140,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks. `coop.ui <window>` opens any Co-op window (tests).

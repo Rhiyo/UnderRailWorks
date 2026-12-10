@@ -33,7 +33,7 @@ namespace UnderRailWorks
     }
 
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
-    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4 }
+    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, ObjectDialogsAreThePlayers = 5 }
 
     // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
     public static class Party
@@ -110,6 +110,15 @@ namespace UnderRailWorks
         // (the lift cutscenes kill whoever rides along) spare them, and a member's pickpocketing is refused (the game's
         // window for it opens for the player, with the player's bag).
         public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
+
+        // A conversation an object opens for whoever uses it (a personal computer, a terminal, a vending machine, an
+        // elevator's panel) is the player's when one of the party's other members used it: the member walks there and
+        // uses it as the game has it, and the conversation then opens with the player in the member's place (the
+        // player's messages, access level, money and skill checks; Party.Acting is the member meanwhile). The objects
+        // that build their conversation from their user are used again as the player for that, without the walk or
+        // the game's checks; a conversation an object starts by name gets the player as the one who started it.
+        // Without the rule such a conversation opens on this machine with the member as its talker.
+        public static bool ObjectDialogsAreThePlayers { get { return RuleHolds[(int)PartyRule.ObjectDialogsAreThePlayers].On; } }
 
         // Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's
         // go when it is switched off or reloaded. The rules' properties above say what each does. Throws
@@ -467,7 +476,27 @@ namespace UnderRailWorks.Internal
         }
 
         // --- Traps and safeguards -----------------------------------------------------------------------------------
-        static bool IsMember(c5x body) { if (body == null || body.IsPlayer) return false; var c = Character.Of(body); return c != null && Party.Contains(c); }
+        // Party.ObjectDialogsAreThePlayers: a conversation started by name with the acting party member as the one
+        // who started it (its use of an object whose map actions start one): the player in its place, also among the
+        // conversation's actors. Otherwise initiator as it was.
+        static bool loggedTalker;
+        internal static b0b TalkerFor(b0b initiator, List<ble> actors)
+        {
+            var acting = Party.Acting;
+            if (!Party.ObjectDialogsAreThePlayers || acting == null || initiator == null || !ReferenceEquals(acting.Entity, initiator)) return initiator;
+            var player = World.RealPlayer; var body = player == null ? null : player.Entity as c5x; var member = initiator as c5x;
+            if (body == null || member == null || body == member) return initiator;
+            var mine = member.GetAspect<j7>(); var theirs = body.GetAspect<j7>();
+            if (actors != null && mine != null)
+            {
+                int i = actors.IndexOf(mine);
+                if (i >= 0) { if (theirs != null && !actors.Contains(theirs)) actors[i] = theirs; else actors.RemoveAt(i); }
+            }
+            if (!loggedTalker) { loggedTalker = true; Log.Write("party: a conversation " + acting.Name + " started by using something opens for " + player.Name + " (logged once)"); }
+            return body;
+        }
+
+        internal static bool IsMember(c5x body) { if (body == null || body.IsPlayer) return false; var c = Character.Of(body); return c != null && Party.Contains(c); }
         static AsPlayerState AsPlayer(c5x body)
         {
             var aspect = body.GetAspect<amc>();

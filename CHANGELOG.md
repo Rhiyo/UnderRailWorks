@@ -19,6 +19,9 @@ are on the way to the next release, so read "Unreleased" for what they contain.
   player why an attempt failed).
 - `PlayerOrder.TargetItemId`, and `Character.UseAbility` with an `Item` as its target: abilities aimed at an item of
   the user's own (a fusion cell's "recharge item" on a device). Such an order had no target before.
+- `PartyRule.ObjectDialogsAreThePlayers` (`Party.ObjectDialogsAreThePlayers`): a conversation an object opens for
+  whoever uses it (a personal computer, a terminal, a vending machine, an elevator's panel) opens for the player when
+  another party member used it.
 
 ### Changed
 
@@ -26,6 +29,8 @@ are on the way to the next release, so read "Unreleased" for what they contain.
   mod placed); it returned false there.
 - `ObjectLock.SetLocked` in a copy of another game (`Simulation.IsMirror`) sets the lock's state only: the map's
   actions for "the lock's state changed" no longer run there (they ran in the real game).
+- `Dialogs.Start` with an object as the other side (a computer, a machine: `World.ByEntityId`): its lines show under
+  the object's name without a portrait, as the game's terminals do. They showed as the player's.
 
 ## 0.0.1 - 2026-12-09
 

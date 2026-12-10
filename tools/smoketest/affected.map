@@ -152,10 +152,10 @@ mods/DevTools/*                        | examples.sh | loaded in every run; exam
 mods/Coop/CoopShop.cs                  | coop-shop.sh coop-talkshop.sh | the shared shop
 mods/Coop/CoopTrade.cs                 | coop-shop.sh coop-items.sh | joiner's own changes, stock
 mods/Coop/CoopGive.cs                  | coop-shop.sh coop-items.sh | gifts, quest items
-mods/Coop/CoopLoot.cs                  | coop-loot.sh | looting
+mods/Coop/CoopLoot.cs                  | coop-loot.sh coop-locks.sh | looting; a joiner's pick or hack told to them
 mods/Coop/CoopDeath.cs                 | coop-down.sh | downed players
 mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
-mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh | conversations
+mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh coop-locks.sh | conversations (coop-locks.sh: a terminal's)
 mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP
 mods/Coop/CoopScreens.cs               | coop-levelup.sh | player screens on the joiner
 mods/Coop/CoopMatch.cs                 | coop.sh | mod mismatches
@@ -168,7 +168,7 @@ mods/Coop/CoopColors.cs                | coop.sh | players' colours
 mods/Coop/CoopHost.cs                  | coop.sh coop-down.sh | host options, Co-op's API
 mods/Coop/CoopUi.cs                    | coop.sh | the Co-op window
 mods/Coop/Net.cs                       | coop.sh coop-online.sh | the network layer
-mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-fightgear.sh | the joiner in the host's world
+mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-fightgear.sh coop-locks.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed)
 mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh | Co-op's core
 mods/Coop/*                            | coop.sh | Co-op (mod.json...)
 

@@ -97,6 +97,9 @@ public sealed partial class Coop : WorksMod
         // Traps work for every player; the game's scripts and windows that only know one player don't hurt the others.
         Party.SetRule(this, PartyRule.TrapsCountMembers, true);
         Party.SetRule(this, PartyRule.Safeguards, true);
+        // A terminal, a vending machine or an elevator's panel a joined character uses opens for the host's character,
+        // as every conversation does (CoopTalk.cs).
+        Party.SetRule(this, PartyRule.ObjectDialogsAreThePlayers, true);
         Log.Info("hosting on port " + port);
         Notify.Log("Co-op: hosting on port " + port + ". Others join with Co-op, Join a Game and your address" + (port == DefaultPort ? "" : ":" + port), Say);
         return null;
@@ -119,6 +122,7 @@ public sealed partial class Coop : WorksMod
         Party.SetRule(this, PartyRule.ReactionsCountMembers, false);
         Party.SetRule(this, PartyRule.TrapsCountMembers, false);
         Party.SetRule(this, PartyRule.Safeguards, false);
+        Party.SetRule(this, PartyRule.ObjectDialogsAreThePlayers, false);
         Log.Info("stopped hosting");
         Changed();
     }

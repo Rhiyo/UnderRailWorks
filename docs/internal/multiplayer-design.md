@@ -170,6 +170,14 @@ character arriving mid-fight), so for the first release players join only in a l
   joiner looting an owned container runs its theft check with them as the taker (`Container.TakeAs`). Not fixed:
   crafting is the player's window (joiners craft on their own machine; their sheet reaches the host). There's no
   resting or time skip in the game. Untested in a scene: traps, lifts, pickpocketing, theft.
+- **Locks and terminals from a joiner's screen (Dec 10):** measured with real input on the joiner's game
+  (`tools/smoketest/coop-locks.sh`, 33 checks, passed). The lockpick or Haxxor armed and a lock clicked goes to the host as an
+  ability on that object and is run as the joined character; the outcome comes back (`Locks.Attempted`,
+  `LockResult.Outcome`) and is said on the joiner's screen in the game's words. A fusion cell's recharge of the
+  Haxxor needed the ability's item target (`PlayerOrder.TargetItemId`, `Character.UseAbility` with an `Item`). A
+  computer a joined character uses opens its conversation for the host's character
+  (`PartyRule.ObjectDialogsAreThePlayers`): one protagonist for terminals as for people. What's left:
+  mods/Coop/TODO.md.
 - Later, to make it more dynamic: rejoining your own character after a disconnect, joining between zones.
 - Console (tests): `coop.hostnew <players> [port]`, `coop.hostsave <save> [new players] [port]`, `coop.start`;
   Works: `SaveGames.Names`, `SaveGames.ModData` (a save's co-op characters without loading it).
