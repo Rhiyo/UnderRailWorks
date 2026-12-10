@@ -15,6 +15,30 @@ group travels), and talk (the conversation runs on the host for their character,
 fights like anyone: in sight of an enemy or by fighting. Everyone is in the host's zone (see "Players in different
 zones" below).
 
+## Things made during play, scripted scenery (Dec 10 2026)
+
+The owner: objects made mid-zone (traps, mines, a script's additions) and scripted map changes must reach joiners;
+"note that a joiner location could cause issues if it's where the map is changing."
+
+- **Objects made during play:** the host keeps, per joiner, the ids the save it sent held (taken right after the save)
+  and sends every other non-character object as OBJNEW with Works' `WorldObject.Snapshot`; the joiner builds a passive
+  copy with the same id (`World.SpawnCopy`). Built from plain values (place, size, draw order, blocking codes, the look's
+  sprite records, a hidden entity's / trap's fields), not the game's serializer, which fails on an entity (its events
+  reach the live map: TODO's measurement). A trap's trigger is a separate entity on the tile (cos) and isn't copied,
+  so the copy never goes off. Measured in one game: snapshot, remove, copy: the same snapshot back, the same picture
+  (75 pixels differ: the blinking light). Junction's report suggested this shape ("a bare entity with the host's id");
+  written from our own reading of c11.a, b4h, ed2.
+- **Visibility:** the game shows a trap when its discovered flag is set (the player laid it, or spotted it); a joined
+  character's trap wasn't discovered on the host. The host now shows traps any joined character knows, and passes on
+  which are shown (OBJTRAP); hidden enemy traps stay hidden on every screen.
+- **Scenery:** the map's jobs change formation codes, opacity, frames or place in place. Compared twice a second for
+  every object (`WorldObject.SceneryState`, 1778 objects: 2 ms, no changes while standing), sent as OBJSTATE. A world
+  sent again after scenes was the alternative: 1.5-1.9 s per send in the tests' logs, a save on the host, a load that
+  closes the joiner's windows, and blind to changes between scenes, so not done.
+- **A joined character on a tile made solid:** the walk order is taken but nothing moves; Co-op walks it from the
+  nearest free tile when its walk hasn't started a second after the order (out of fights). `coop-objects.sh` covers
+  all of it.
+
 ## Sessions: players join only before the game starts (Nov 20 2026, Co-op 0.0.1)
 
 Joining a game under way caused the hardest problems (a world that moved on: fights, conversations, other zones, a

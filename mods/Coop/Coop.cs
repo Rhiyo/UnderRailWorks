@@ -71,7 +71,7 @@ public sealed partial class Coop : WorksMod
     string WriteSheet(string name, string base64) { var path = SheetPath(name); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllBytes(path, Convert.FromBase64String(base64)); return path; }
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public int SheetVersion, LootFrom = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
+    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public HashSet<string> SavedIds, Copied; public Dictionary<string, string> SavedScenery, Scenery; public HashSet<string> SavedTraps, TrapsShown; public string SavedZone; public int SheetVersion, LootFrom = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(); }
     Listener listener;
     static float Dist(Character a, Character b) { return Vector2.Distance(new Vector2(a.Position.X, a.Position.Y), new Vector2(b.Position.X, b.Position.Y)); }
     static bool Sees(Character who, Character other) { return who.CanSee(other) && Dist(who, other) <= who.SightRange; }
@@ -450,6 +450,41 @@ public sealed partial class Coop : WorksMod
         Notify.Log("Co-op: " + line, Say);
     }
 
+    // A walk ordered for a joined character that hasn't started a second later: the game took the order but the
+    // character stays put (measured in coop-objects.sh: on a tile a script made solid under it, "walking" and still
+    // there 6 s later; off it, the same walk went). Then from the nearest free tile (Unstick). Out of a fight only.
+    sealed class Go { public int X, Y; public Vector3 From; public double Wait; }
+    readonly Dictionary<Character, Go> goes = new Dictionary<Character, Go>();
+    void CheckGoes(double dt)
+    {
+        if (goes.Count == 0) return;
+        foreach (var kv in goes.ToList())
+        {
+            var c = kv.Key; var g = kv.Value;
+            if ((g.Wait -= dt) > 0) continue;
+            goes.Remove(c);
+            if (c.IsDead || c.Area == null || Combat.InCombat || c.IsWalking) continue;
+            var at = c.Position;
+            if (Vector3.Distance(at, g.From) > 0.1f || (Math.Abs(at.X - g.X) < 0.6f && Math.Abs(at.Y - g.Y) < 0.6f)) continue;
+            if (!Unstick(c, g.X, g.Y)) Log.Info(c.Name + " can't walk from " + (int)Math.Round(at.X) + "," + (int)Math.Round(at.Y) + " to " + g.X + "," + g.Y + ", nor from a free tile next to it");
+        }
+    }
+
+    // A walk the game refused from where c stands: tried again from the free tiles next to it (nearest first); the
+    // first that walks keeps the character there, else it goes back where it was.
+    bool Unstick(Character c, int x, int y)
+    {
+        var at = c.Position; int facing = c.Facing;
+        int cx = (int)Math.Round(at.X), cy = (int)Math.Round(at.Y);
+        foreach (var t in World.FreeTilesNear(c.Area, cx, cy, 2).Where(t => t.X != cx || t.Y != cy).Take(4).ToList())
+        {
+            if (!c.TeleportTo(t.X, t.Y)) break;
+            if (c.WalkTo(x, y)) { Log.Info(c.Name + " couldn't walk from " + cx + "," + cy + ": walks from " + t.X + "," + t.Y); return true; }
+        }
+        c.PlaceAt(at, facing);
+        return false;
+    }
+
     // --- Acting for a character (host side; also the local test partner) ----------------------------------------
     string Act(Character c, string[] w)
     {
@@ -460,6 +495,10 @@ public sealed partial class Coop : WorksMod
                 int x, y;
                 if (w.Length < 3 || !int.TryParse(w[1], out x) || !int.TryParse(w[2], out y)) return "coop.go x y";
                 bool ok = c.WalkTo(x, y);
+                // Standing where the map has since turned solid (a script closed a gate or put a barrier on the
+                // character's tile: the game finds no way out of it): out of a fight, from the nearest free tile.
+                if (!ok && !Combat.InCombat && c.Area != null && c.Area.KindAt(x, y, false) == TileKind.Floor) ok = Unstick(c, x, y);
+                if (ok && !Combat.InCombat) goes[c] = new Go { X = x, Y = y, From = c.Position, Wait = 1 };
                 Log.Info(c.Name + ": go " + x + "," + y + ": " + (ok ? "walking" : "refused") + Points(c));
                 return ok ? "walking to " + x + "," + y : "can't walk there now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
             }
@@ -625,6 +664,14 @@ public sealed partial class Coop : WorksMod
         LoadLoot();
         LoadTrade();
         Commands.Add(this, "coop.stop", "coop.stop: stop hosting (joined characters stay, back to their AI)", a => { if (listener == null) return "not hosting"; StopHosting(); return "stopped"; });
+        Commands.Add(this, "coop.sendworld", "coop.sendworld <player>: (host, tests) the world sent to that player again, as when they arrive", a =>
+        {
+            if (listener == null || a.Count < 1) return "not hosting";
+            var s = seats.Values.FirstOrDefault(x => x.Peer.Name == a[0] && x.Character != null);
+            if (s == null) return "no such player in the world";
+            SendWorld(s);
+            return "sending the world to " + a[0];
+        });
         Commands.Add(this, "coop.who", "coop.who: who is connected and what they play", a =>
         {
             if (listener == null) return "not hosting";

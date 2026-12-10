@@ -13,6 +13,10 @@
 - **A joiner's game is a copy** of the host's, kept in step from the host. On a copy, Works' calls that change the
   world (`World.Spawn`, `World.Place`, items in and out of bags and containers, experience, travel...) do nothing,
   so a mod can't make something only one player sees. `Simulation.IsMirror` says whether this game is such a copy.
+- **Things made or changed during play reach the copies.** Objects the host's game makes in a zone (a trap or mine
+  laid, an object a script or your mod adds with `World.SpawnObject`) appear on the joiners' copies as passive copies
+  with the same id (`World.SpawnCopy`), and scenery a map script changes in place (a gate opened, a barrier hidden:
+  `WorldObject.SceneryState`) follows there. Co-op sends them; your mod only changes the host's world.
 - **"The player" is whoever acts.** While a party member does something (uses an object, takes an item, gains XP,
   talks), `World.Player` is that member for your handlers (`Party.Acting` says who), so a mod written for one player
   does for them what it would do for the player. Outside an action `World.Player` is this machine's own player: right

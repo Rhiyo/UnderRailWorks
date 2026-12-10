@@ -460,6 +460,19 @@ public static partial class World
         placed[id] = e;
     }
 
+    // An object made in code (World.SpawnCopy) treated as a SpawnObject: taken out around saves, forgotten with the zone,
+    // WorldObject.Remove takes it for good. Its placement is never re-created (no blueprint: When never holds).
+    internal static void AdoptObject(c5x e)
+    {
+        var zone = ZoneId; var area = e == null ? null : e.Area;
+        if (zone == null || area == null) return;
+        var id = "copy:" + (++spawned);
+        var p = new Placement { Id = id, Zone = zone, Area = area.y8(), X = (int)e.Location.X, Y = (int)e.Location.Y, Blueprint = "copy", Temporary = true, Friendly = false };
+        p.When = Condition.Code(() => false);
+        lock (placements) placements.Add(p);
+        placed[id] = e;
+    }
+
     // --- Followers -----------------------------------------------------------------------------------------------
     // Out of combat, a follower that falls more than distance tiles behind is sent (the game's own move order, as its
     // AI moves: ale.a(tile)) to a free tile near its leader; in combat its AI fights as it would. Spawned characters

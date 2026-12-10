@@ -140,6 +140,7 @@ src/Runtime/WorldDrawHooks.cs          | drawing.sh extras.sh | the world drawin
 src/Runtime/LayerRoute.cs              | drawing.sh extras.sh | layer routing
 src/Runtime/PostProcess.cs             | drawing.sh | post-processing
 src/Runtime/Hooks.cs                   | hooks.sh | the hooks' contract
+src/Runtime/ObjectCopies.cs            | coop-objects.sh | copies of objects made during play, scenery a script changes (WorldObject.Snapshot, World.SpawnCopy, SceneryState)
 src/Runtime/Commands.cs                | plumbing.sh hooks.sh | console commands, Commands.Running
 src/Runtime/Options.cs                 | layout.sh sdk.sh | the Works tab in Options
 src/Runtime/ModOptions.cs              | layout.sh sdk.sh | the Works tab in Options

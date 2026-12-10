@@ -5,32 +5,19 @@ removing them, with the commit that did it.
 
 ## Open
 
-- **Placed objects aren't copied.** Mines, traps and other things a player puts down during play exist only in the
-  game where they were placed. A joiner's copy doesn't get them. The map's existing objects are synced (switches,
-  locks, removals: OBJ/OBJGONE, per zone). **Measured, so don't redo it:**
-  - Setting a trap (c11, e.g. bear trap ability blb, target type TrappableSpot) builds a new c5x in code: look
-    (alv/cd0), the trap (ed2: owner, damage from the setter's Traps skill), a container aspect (bim). It is added
-    with `Area.a(entity)`, plus a trigger (cos) with `Area.b(trigger)` that sets it off. Map triggers are already
-    refused on a joiner's copy, so the copy would only need the entity.
-  - **Packing the entity with the game's serializer (eoq, dds binder, eh9.c) fails** under Works: "Failed to retrieve
-    method element name for method 'Void a(System.Object, a8f)' declared in type 'dlx'". dlx is the field-of-vision
-    system, subscribed to the **tiles'** (ak1) events. The entity's data reaches the map tiles it stands on, so one
-    entity drags in pieces of the live map. It isn't standalone, and retrying for 10 s doesn't help. The game's own
-    save of the zone with the trap works (checked), so the zone save goes another way.
-  - Ways left:
-    - (a) Extract the entity from a stored copy of the zone (Zones.Export, deserialize, find it by id). Its tile
-      references then point at copies: untested.
-    - (b) Run the same placement on the joiner's copy (the setter's copy, the item, the tile) under
-      Simulation.Apply, and map the host's entity id to the copy's, so OBJGONE still finds it.
-    - (c) Send only what's needed to draw it (sprite, tile), as a marker.
-    - (b) looks the most robust. Its details: the placement is `c11.a(ak1 tile, coh item, out c5x made, bool
-      scripted = false, int difficulty = 1, string extra = null)`. With scripted = true it places without a setter
-      (no "(player)" suffix, no owner, no skill maths, no hostile check), from given values: the ed2's d and f. But c11
-      derives from a6k : dvv (the action that runs, with its context vg()), not from the ability definition (blb : dg1 :
-      c0r : ehl). So the joiner needs the right c11 subclass for the trap kind and its context. The copy also gets a
-      new GUID: map host id -> copy id for OBJGONE.
-  - Test tools: `wt.settrap <name> <x> <y>` (UseAbility; the tile must be next to the setter and trappable),
-    `wt.toquick`, `wt.objnear <x> <y> [r]`; giving `traps\beartrap`.
+- **Things made during play and scripted scenery, what's left** (traps laid by either side, scenery a map job changes
+  and a map character taken away reach the copy: NOTES.md, `coop-objects.sh`). Not run, so play-test them:
+  - A trap set off by an enemy walking onto it, and mines (only bear traps were laid; a sprung trap leaves the map as a
+    disarmed one does, so OBJGONE should take the copy). A joiner clicking a copied trap to disarm it (the copy has the
+    host's id, so the order should reach the host's trap).
+  - Real scripted scenes in the campaign (the test runs the game's own "set tile formation modifiers" job by hand and
+    sets opacity through Works): the GMS vault's split gates, Tchort's gate leaves, Cornell's gate, rubble, the
+    wormhole rock barriers, the forger door (from the Junction report), and NPCs scripts park (Gorsky's crew, Newton,
+    Cornell, Silas).
+  - Effects a fight makes as entities (gas clouds, fire, electrocution) would be copied too, as still pictures with
+    their own animation left out: not looked at; and changes scripts make that aren't place, blocking, opacity or a
+    frame (lights, a door's own state is DOOR's) aren't sent.
+  - A joined character stuck on a tile made solid in a fight (no move is made for them then).
 - **Locks, what's left** (a joiner's picking and hacking from their own screen work: NOTES.md, "Lockpicking and
   hacking"; `coop-locks.sh`). Measured or not run:
   - **A plain click on a locked container tells the joiner nothing.** The game says "Locked (lockpicking 90)." in

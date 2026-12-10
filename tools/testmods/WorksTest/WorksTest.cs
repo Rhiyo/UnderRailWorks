@@ -270,6 +270,7 @@ public sealed partial class WorksTest : WorksMod
         QuestDotTest();
         LogTest();
         LowLevelTest();
+        CopyTest();
         ResaveTest();
         CleanupTest();
         StatusEffects.Applying.Add(this, c => { Log.Info("status applying " + c.Code + " on " + (c.Character == null ? "?" : c.Character.Name)); if (c.Code == "Hidden" && SaveData.Get("noHide", false)) c.Cancel(); });

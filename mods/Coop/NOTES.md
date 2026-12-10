@@ -93,6 +93,34 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Object state:** the host sends each object's state every 0.5 s (OBJ: switch on/off with the game's own
   toggle, so lights follow; lock locked/open) and objects gone (OBJGONE), per zone (the zone id goes with them: a
   host that moved on doesn't empty the zone a joiner is still in; that bug took the intro's elevator and triggers).
+- **Things made during play** (`coop-objects.sh`): a trap or mine laid on the host (by the host's character, a
+  joined one, or an NPC), an object a script or a mod adds: the host sends every object that isn't in the save the
+  joiner loaded (OBJNEW, its zone, Works' `WorldObject.Snapshot`) and the joiner's game makes a passive copy with the
+  same id (`World.SpawnCopy`): drawn as on the host (a bear trap's copy and its original gave the same picture), no
+  trigger, so it never goes off there; when the host's goes (sprung, disarmed, picked up) OBJGONE finds the copy by
+  that id. Loot bags stay BAG's. Packing the entity with the game's serializer had failed (its events reach the live
+  map); the copy is built from the entity's plain values (sprites, place, blocking codes, a trap's difficulties).
+  A joiner arriving later gets the traps with the host's save (the game saves them) and nothing twice: the baseline is
+  what the save held (`coop.sendworld` in the test).
+- **Traps are shown to everyone a player knows them for:** the game marks a trap discovered only for its own player (a
+  joined character's trap was hidden on the host's screen, and so on the copy). The host shows a trap that any joined
+  character knows (laid it, spotted it) to the host's character too (`Trap.Reveal`), and passes on which traps are
+  shown (OBJTRAP). An enemy's trap nobody has spotted stays hidden everywhere, as in single player.
+- **Scenery the map's scripts change in place** (gates, rubble, barriers, a group shown or hidden): the game's jobs
+  change an object's tile formation codes (what it blocks: bcy "STFM", a42, a8q, al6), its opacity (an6 "SGV2" and
+  others), its frame or its place. The host compares every object's `WorldObject.SceneryState` twice a second
+  (1778 objects in Station Alpha level 5: 2 ms; none changed in 10 s of standing) and sends changes (OBJSTATE), set on
+  the copy with `SetSceneryState`. Chosen over sending the world again after scripted scenes: a world sent again cost
+  1.5-1.9 s (a save on the host, 800-950 KB, a load on the joiner that closes their windows) in the co-op tests' logs,
+  and would still miss changes between scenes. A map character a script takes away goes on the copy too (GONE with the
+  zone id; before, only Co-op's own spawns were removed there).
+- **A joined character on a tile a script makes solid** (measured, `coop-objects.sh`: a bucket under Mira given the
+  codes a gate gets, 0,1,2): the game takes the walk order ("walking") but the character doesn't move (still there 6 s
+  later); off the tile the same walk went. The host now notices a joined character's walk that hasn't started a second
+  after the order and walks it from the nearest free tile next to it (put there first; out of a fight only). Not
+  handled: the host's own character there (the game's own case, as in single player), and a fight (no free move then).
+  A joiner standing where the map is changing can still cause oddities a script didn't plan for (a scene's walk
+  blocked by their body, a gate shutting on them): note it when play-testing.
 - **Monitors:** the game shows a monitor's camera view only to the player (bx4.cr). A joined character's
   use goes to its player (VIEW; Works' Monitors.ViewChanged, Monitors.Show/Close), like conversations go to all.
 - **The host's own character** goes to joiners when it changes (HOSTSHEET, every 5 s, out of combat, only with no game
@@ -181,4 +209,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat, `coop-objects.sh` objects' state, traps laid during play and scripted scenery. `coop.ui <window>` opens any Co-op window (tests).

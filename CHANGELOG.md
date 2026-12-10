@@ -14,6 +14,14 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Added
 
+- `WorldObject.Snapshot()` and `World.SpawnCopy(snapshot)`: a passive copy of an object in another game of the same
+  build, with the original's id (a co-op joiner's copy of a trap or mine laid on the host, or of scenery a script added
+  there): drawn and blocking as the original, hidden until spotted as it was, doing nothing (no trigger, no map
+  actions), never saved.
+- `WorldObject.SceneryState` and `WorldObject.SetSceneryState`: what the game's map scripts change in place (place,
+  what it blocks, opacity, sprite frames: a gate opened, rubble cleared, a barrier hidden), to compare between updates
+  and to set on a copy.
+- `World.AllObjects` (every non-character object of the zone in one pass), `WorldObject.Area`, `WorldObject.Trap`.
 - `LockResult.Outcome` (`LockOutcome`: Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower,
   NoCharacter): how the game's check of a pick or hack ended, for `Locks.Attempted` (the game tells only its own
   player why an attempt failed).

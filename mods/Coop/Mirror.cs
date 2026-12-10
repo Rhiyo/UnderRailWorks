@@ -8,7 +8,9 @@
 // aren't in the save: they go by "c:<name>" and the joiner's game spawns its own copy.
 // Messages, host to joiner: WORLD, FILE <path> <base64>..., WORLDEND, YOU <key>,
 // POS <key> <x> <y> <z> <facing> <health> <dead>, WALK <key> <x> <y> (walking there: the joiner's copy walks too),
-// DOOR <id> <0|1>, DEAD <key>, GONE <key>, SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
+// DOOR <id> <0|1>, DEAD <key>, GONE <key> <zone> (a map character gone here too), OBJNEW <id> <zone> <snapshot> (an object
+// made during play: a passive copy), OBJSTATE <id> <zone> <scenery> (scenery a script changed), OBJTRAP <id> <zone> (a
+// trap shown), SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
 // it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
 // Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y).
 using System;
@@ -63,6 +65,11 @@ public sealed partial class Coop
             if (Combat.InCombat) { if (!seat.WorldPending) seat.Peer.Send("SAID", "you'll see the world after this fight"); seat.WorldPending = true; return; }
             seat.Peer.Send("SAID", "the host couldn't save the game to send it"); Log.Warn("couldn't save " + HostSave); return;
         }
+        // What the joiner's copy will have of the map's objects: as the save has them (HostObjects sends what changes
+        // after this, also what changed while the save travelled and loaded).
+        seat.SavedZone = World.ZoneId; seat.SavedIds = new HashSet<string>(World.ObjectIds);
+        seat.SavedScenery = new Dictionary<string, string>(); seat.SavedTraps = new HashSet<string>();
+        foreach (var o in World.AllObjects) { seat.SavedScenery[o.EntityId] = o.SceneryState; var t = o.Trap; if (t != null && t.IsDiscovered) seat.SavedTraps.Add(o.EntityId); }
         var folder = SaveGames.Folder(HostSave);
         var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => new KeyValuePair<string, byte[]>(f.Substring(folder.Length).TrimStart('\\', '/').Replace('\\', '/'), File.ReadAllBytes(f))).ToList();
         // Only for sending: gone from the host's saves (Load Game) once read.
@@ -135,12 +142,63 @@ public sealed partial class Coop
         }
         var ids = World.ObjectIds; var zone = World.ZoneId;
         if (zone == null || ids.Count == 0) return;
+        // Every object's scenery (what the map's scripts change in place: place, what it blocks, opacity, frames), and
+        // traps: one a joined character knows (laid it, spotted it) is shown to the host's character too, as one the
+        // host's character spotted (Party.TrapsCountMembers does that for members' scans, not for traps they lay).
+        var all = World.AllObjects;
+        var scenery = new Dictionary<string, string>(all.Count);
+        var traps = new HashSet<string>();
+        var players = seats.Values.Concat(orphans).Select(x => x.Character).Where(c => c != null && !c.IsDead).ToList();
+        foreach (var o in all)
+        {
+            scenery[o.EntityId] = o.SceneryState;
+            var t = o.Trap;
+            if (t == null) continue;
+            if (!t.IsDiscovered && World.Player != null && players.Any(t.KnownTo)) { t.Reveal(World.Player); Log.Info(o.Name + " at " + (int)o.Position.X + "," + (int)o.Position.Y + ": shown to everyone (a joined character knows it)"); }
+            if (t.IsDiscovered) traps.Add(o.EntityId);
+        }
+        var bags = new HashSet<string>(World.Containers.Where(b => b.IsLootBag).Select(b => b.EntityId));     // BAG's
+        var byId = all.ToDictionary(o => o.EntityId);
         foreach (var s in watching)
         {
             // Another zone (the host moved on, the joiner may still be in the last one): a new baseline; objects of the
             // zone left aren't "gone".
-            if (s.ObjectsZone != zone) { s.ObjectsZone = zone; s.Objects.Clear(); s.ObjectIds = null; }
-            bool first = s.ObjectIds == null;
+            bool first = false;     // OBJ: the copy's switches and locks are what they are now
+            if (s.ObjectsZone != zone)
+            {
+                first = true;
+                s.ObjectsZone = zone; s.Objects.Clear(); s.ObjectIds = null;
+                // The world the joiner was sent is this zone's: what it holds is the save's (anything since is sent);
+                // otherwise (not sent this zone yet) what there is now.
+                bool saved = s.SavedZone == zone && s.SavedIds != null;
+                s.ObjectIds = saved ? new HashSet<string>(s.SavedIds) : null;
+                s.Copied = new HashSet<string>(saved ? s.SavedIds : ids);
+                s.Scenery = saved ? new Dictionary<string, string>(s.SavedScenery) : new Dictionary<string, string>(scenery);
+                s.TrapsShown = saved ? new HashSet<string>(s.SavedTraps) : new HashSet<string>(traps);
+            }
+            // Objects made since (a trap or mine laid, scenery a script added): a passive copy with the same id on the
+            // joiner's (Works' SpawnCopy: no trigger, the host decides when it goes off). Loot bags go as BAG.
+            foreach (var id in ids)
+            {
+                if (s.Copied.Contains(id) || bags.Contains(id)) continue;
+                s.Copied.Add(id);
+                WorldObject o; if (!byId.TryGetValue(id, out o)) continue;
+                var snap = o.Snapshot();
+                if (snap == null) continue;
+                s.Peer.Send("OBJNEW", id, zone, snap);
+                string st; if (scenery.TryGetValue(id, out st)) s.Scenery[id] = st;
+                if (traps.Contains(id)) s.TrapsShown.Add(id);
+                Log.Info("object made here, sent to " + s.Peer.Name + ": " + o.Name + " at " + o.Position.X + "," + o.Position.Y);
+            }
+            foreach (var kv in scenery)
+            {
+                string had;
+                if (s.Scenery.TryGetValue(kv.Key, out had) && had == kv.Value) continue;
+                bool known = had != null;
+                s.Scenery[kv.Key] = kv.Value;
+                if (known) s.Peer.Send("OBJSTATE", kv.Key, zone, kv.Value);
+            }
+            foreach (var id in traps) if (s.TrapsShown.Add(id)) s.Peer.Send("OBJTRAP", id, zone);
             foreach (var kv in states)
             {
                 string had;
@@ -150,7 +208,7 @@ public sealed partial class Coop
                 var p = kv.Value.Split(' ');
                 s.Peer.Send("OBJ", kv.Key, p[0], p[1], zone);
             }
-            if (!first) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Peer.Send("OBJGONE", id, zone); }
+            if (s.ObjectIds != null) foreach (var id in s.ObjectIds.Where(x => !ids.Contains(x)).ToList()) { s.ObjectIds.Remove(id); s.Objects.Remove(id); s.Scenery.Remove(id); s.Peer.Send("OBJGONE", id, zone); }
             s.ObjectIds = new HashSet<string>(ids);
         }
     }
@@ -233,7 +291,7 @@ public sealed partial class Coop
             foreach (var key in s.Sent.Keys.Where(k => !who.ContainsKey(k)).ToList())
             {
                 Character was; known.TryGetValue(key, out was);
-                s.Peer.Send(was != null && was.IsDead ? "DEAD" : "GONE", key);
+                s.Peer.Send(was != null && was.IsDead ? "DEAD" : "GONE", key, World.ZoneId);
                 s.Sent.Remove(key); s.Walks.Remove(key);
             }
         foreach (var kv in who) known[kv.Key] = kv.Value;
@@ -257,7 +315,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -336,6 +394,9 @@ public sealed partial class Coop
                 if (c == null) return;
                 if (w[0] == "DEAD") { if (!c.IsDead) c.Kill(); }
                 else if (ours) { World.Despawn(c); spawned.Remove(w[1]); }
+                // One of the map's own characters a script took away on the host (sent off, parked): gone here too, in
+                // the host's zone only.
+                else if (w.Length > 2 && w[2] == World.ZoneId && !c.IsPlayer) { bool gone = false; Simulation.Apply(() => gone = World.Despawn(c)); Log.Info("mirror: " + c.Name + " gone (as on the host): " + gone); }
                 return;
             }
             case "BAG":
@@ -369,6 +430,44 @@ public sealed partial class Coop
             {
                 if (!inWorld || w.Length < 3 || w[2] != World.ZoneId) return;
                 Simulation.Apply(() => { var o = World.ObjectById(w[1]); if (o != null) { Log.Info("mirror: " + o.Name + " gone (as on the host)"); o.Remove(); } });
+                return;
+            }
+            case "OBJNEW":
+            {
+                // Something the host's game made during play (a trap or mine laid, scenery a script added): a passive copy
+                // here with the host's id (it does nothing: a trap never goes off here; the host's goes off and its
+                // OBJGONE takes this one).
+                if (!inWorld || w.Length < 4 || w[2] != World.ZoneId) return;
+                Simulation.Apply(() =>
+                {
+                    var o = World.SpawnCopy(w[3]);
+                    Log.Info("mirror: " + (o == null ? "couldn't copy " + w[1] : o.Name + " made at " + o.Position.X + "," + o.Position.Y + " (as on the host)"));
+                });
+                return;
+            }
+            case "OBJSTATE":
+            {
+                // A scripted change of scenery on the host (a gate opened, rubble cleared, a barrier gone: what it
+                // blocks, its opacity, its frame, its place): the same here.
+                if (!inWorld || w.Length < 4 || w[2] != World.ZoneId) return;
+                Simulation.Apply(() =>
+                {
+                    var o = World.ObjectById(w[1]);
+                    if (o == null) return;
+                    var was = o.SceneryState;
+                    if (o.SetSceneryState(w[3])) Log.Info("mirror: " + (o.Name.Length > 0 ? o.Name : "scenery") + " " + w[1].Substring(0, 8) + " changed as on the host: " + was + " -> " + o.SceneryState);
+                });
+                return;
+            }
+            case "OBJTRAP":
+            {
+                // A trap shown on the host (spotted, or laid by a player): shown here too.
+                if (!inWorld || w.Length < 3 || w[2] != World.ZoneId) return;
+                Simulation.Apply(() =>
+                {
+                    var o = World.ObjectById(w[1]); var t = o == null ? null : o.Trap;
+                    if (t != null && World.Player != null && t.Reveal(World.Player)) Log.Info("mirror: " + o.Name + " shown (as on the host)");
+                });
                 return;
             }
             case "BAGGONE":
@@ -612,7 +711,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); } else if (centreOn != null) AfterPlayerChange(); });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else if (centreOn != null) AfterPlayerChange(); });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the
