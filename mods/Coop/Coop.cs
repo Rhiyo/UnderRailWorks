@@ -872,7 +872,7 @@ public sealed partial class Coop : WorksMod
             // A loaded game plays with the settings it was saved with (a new game: the lobby's).
             var savedOptions = SaveData.Of(this).Get("options");
             if (savedOptions != null) RestoreOptions(savedOptions);
-            reloaded = true; downed.Clear(); ending = false;
+            reloaded = true; downed.Clear(); hurtAt.Clear(); hurtWhileDown.Clear(); toldHurt.Clear(); ending = false;
             if (talking != null) talking = null;
             foreach (var s in seats.Values) { s.Character = null; s.InWorld = false; s.Sent.Clear(); s.Walks.Clear(); s.Doors.Clear(); s.Bags.Clear(); s.Objects.Clear(); s.ObjectIds = null; s.LastSign = null; s.Peer.Send("SAID", (World.Player == null ? "the host" : World.Player.Name) + " loaded a game: you'll be back in a moment"); }
             orphans.Clear();

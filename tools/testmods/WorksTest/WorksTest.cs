@@ -283,6 +283,16 @@ public sealed partial class WorksTest : WorksMod
         Stores.AddOnce(this, "bigbret", "armor\\jkktacticalvest", 1);
         Loot.Add(this, r => r.Character != null && r.Character.Name.Contains("Rathound"), "components\\scraps\\fabricscraps", 1.0, 7);
         glow = StatusEffects.Add(this, "glow", "Works Glow", "A test status from a mod: +1 to a counter each turn.", "Status.PsiBoost", StatBonus.Dodge(15), StatBonus.Ability("Agility", 1));
+        // Lasting damage, as a poison's: each tick (its owner's turn in a fight, every 5 s outside) 5 Bio damage the
+        // game's way (Combat.Damage, as its traps and scripts deal it). The game's own poisons, bleeds and burns need the
+        // game's types; this ticks and hurts on the same schedule (coop-down.sh).
+        var sting = StatusEffects.Add(this, "sting", "Works Sting", "A test status: 5 Bio damage each tick.", "Status.Poison");
+        sting.Ticked.Add(this, t => { if (t.Character != null && !t.Character.IsDead) { var before = t.Character.Health; Combat.Damage(t.Character, 5, "Bio", null, false); Log.Info("sting " + t.Character.Name + ": " + before + " -> " + t.Character.Health + ", " + t.TurnsLeft + " turns left"); } });
+        Commands.Add(this, "wt.sting", "wt.sting <name> <turns>: the test status Works Sting (5 Bio damage each tick) on that character", a =>
+        {
+            var c = a.Count < 2 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]);
+            return c == null ? "none" : "sting " + c.Name + ": " + sting.Apply(c, int.Parse(a[1]));
+        });
         // A neutral NPC lays a bear trap next to the player (someone else's trap: the player can spot and disarm it).
         Commands.Add(this, "wt.npctrap", "wt.npctrap: a neutral NPC lays a bear trap near the player", args =>
         {

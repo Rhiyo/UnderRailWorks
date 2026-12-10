@@ -26,6 +26,19 @@ cutscenes switch the shroud off while their camera is away (ps.anf(edg.a), then 
 conversation whose speaker is out of the host's sight (FOG to joiners) and puts the host's view back on their
 character after it when it ended more than 10 tiles away. In sight: unchanged. `coop-talkshop.sh` samples both screens.
 
+## A downed player under lasting damage (Dec 10 2026)
+
+Measured: a poison's, bleed's or burn's tick is a hit (Defense with no attacker) every 5 s outside a fight and at the
+start of its owner's turn in one; on a downed player Combat.Dying refuses the death (1 health) and the game's
+incapacitation, cleared by the hit, is put back in the same frame. The turn still passes at once. The flaw was getting
+up: out of a fight 3 s after the down, or at the fight's end, at a third of the health, with the effect still ticking:
+downed again at the next tick, over and over (an effect that outlasts the fight heals the player back each time).
+Decided (no soft-lock, no exploit, close to single player): the effects run as they would; damage while down never
+kills (as before); a downed player something hurt gets up only once nothing has hurt them for 6 s, out of a fight or
+after one (Combat.AttackResolved notes the hit; the blow that downed them doesn't count). Nothing can keep them down
+for good: every lasting effect runs out, and a gas cloud or fire they lie in has its own end (by the game's code; not run). Only Co-op code:
+no new Works members (WorksTest's "Works Sting" test status does the ticks in `coop-down.sh`).
+
 ## Things made during play, scripted scenery (Dec 10 2026)
 
 The owner: objects made mid-zone (traps, mines, a script's additions) and scripted map changes must reach joiners;

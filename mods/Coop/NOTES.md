@@ -61,6 +61,14 @@ add a rule when the player gives one, fix a line when it stops being true.
   protection mode), for the player too.
 - **Any hit wakes an incapacitated character** (the game clears incapacitation on damage): a downed player gets the
   status again after each hit (`CoopDeath.cs`).
+- **Lasting damage on a downed player** (poison, bleeding, burning; gas clouds deal plain hits each turn). Measured Dec
+  10 (`coop-down.sh`, a probe with the game's own poison, bleed and burn): each tick is a hit through the game's
+  damage, every 5 s outside a fight and at the start of the owner's turn in one; on a downed player its death is
+  refused (1 health) and the incapacitation it clears is back in the same frame. Effects run out as in single player.
+  Before: out of a fight the player got up 3 s after going down, at a third of their health, and the next tick downed
+  them again (seen: 18 s later), over and over until it ran out; at a fight's end the same. Now a downed player
+  something hurt gets up only once nothing has for 6 s (longer than the 5 s tick), out of a fight or after it: never
+  killed, no repeated downs, no early heal. Getting up out of a fight with nothing on now takes 6 s (was 3).
 - **An end-turn from TurnStarted is undone by the game** (it clears "turn ended" after starting the turn); Works makes it
   once the start is over. And the death screen only comes once no action is under way, so `Session.EndGame` ends the
   fight first.
