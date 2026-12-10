@@ -169,10 +169,9 @@ public sealed partial class WorksTest : WorksMod
                 + ", bag " + p.Inventory.Items.Count;
             Log.Info(line); return line;
         });
-        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself; wt.put <name> x y [area]: teleport that character to a tile (of that area of the zone)", a =>
+        Commands.Add(this, "wt.put", "wt.put: (tests) Inventory.Put returns the bag's item holding it: a merged stack, or with merge false the item itself; wt.put <name> x y: teleport that character to a tile", a =>
         {
             // (One name, two uses: a second registration of "wt.put" was never reached, and the co-op scripts' "wt.put Mira x y" moved nobody.)
-            if (a.Count >= 4) { var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); var area = World.ZoneAreas.FirstOrDefault(x => x.Name == a[3]); return who == null || area == null ? "none" : "put: " + who.TeleportTo(area, int.Parse(a[1]), int.Parse(a[2])) + " in " + area.Name; }
             if (a.Count >= 3) { var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); return who == null ? "none" : "put: " + who.TeleportTo(int.Parse(a[1]), int.Parse(a[2])); }
             var p = World.Player; if (p == null) return "no player";
             p.Inventory.Add("consumables\\medicine\\bandage", 2, false);
@@ -842,7 +841,6 @@ public sealed partial class WorksTest : WorksMod
             return "modoff: " + (r ?? "ok");
         });
         Commands.Add(this, "wt.travelto", "wt.travelto <zone> <entry>: World.Travel there (e.g. lu-southgatestation elevatorEntrance)", args => args.Count < 2 ? "usage" : "travel: " + World.Travel(args[0], args[1]));
-        Commands.Add(this, "wt.scene", "wt.scene <name>: World.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends)", args => { Commands.CloseConsole(); return args.Count < 1 ? "usage" : "scene " + args[0] + ": " + World.PlayScene(args[0]); });
         Commands.Add(this, "wt.neutral", "wt.neutral x y <blueprint> [name]: a neutral character at a tile (World.Spawn), named so if a name is given", args =>
         {
             var c = args.Count < 3 ? null : World.Spawn(args[2], int.Parse(args[0]), int.Parse(args[1]), Side.Neutral);
@@ -1160,7 +1158,7 @@ public sealed partial class WorksTest : WorksMod
         Containers.ItemTaken.Add(this, e => Log.Info("taken " + e.Item + " by " + (e.Character == null ? "?" : e.Character.Name)));
         Loot.Generated.Add(this, t => { Log.Info("loot rolled for " + (t.Character != null ? t.Character.Name : "a container") + ": " + string.Join(", ", t.Added.Select(i => i.ToString()))); if (t.Container != null) t.Add("currency\\StygianCoin", 7); });
         Locks.ModifyAttempt.Add(this, a => { Log.Info("lock attempt " + a.Kind + " skill " + a.Skill + "+" + a.ToolBonus + " vs " + a.Lock.Difficulty); a.Bonus += 50; });
-        Locks.Attempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed") + " (" + a.Outcome + (a.Character == null ? "" : ", by " + a.Character.Name) + ")"));
+        Locks.Attempted.Add(this, a => Log.Info("lock attempt " + (a.Success ? "opened" : "failed") + (a.Character == null ? "" : " (by " + a.Character.Name + ")")));
         Dialogs.Patch(this, "characters\\bigbret1", p =>
         {
             // By the node's GUID (works.dialog characters\bigbret1); the text fallback would be p.AddOption("passed all the tests", ...).
@@ -1283,16 +1281,14 @@ public sealed partial class WorksTest : WorksMod
         Dialogs.Ended.Add(this, e => Log.Info("dialog ended " + e.Name));
         Inventory.ItemAdded.Add(this, e => Log.Info("item added " + e.Item + " (" + e.Item.Code + ")"));
         Progression.XpGained.Add(this, e => Log.Info("XP +" + e.Amount));
-        // The fight's start as Works reports it: who started it and the turn order the game has rolled by then
-        // (Combat.Started, CombatStart.Initiator); the first "turn:" line comes after it.
+        // The fight's start as Works reports it: the turn order the game has rolled by then (Combat.Started); the first
+        // "turn:" line comes after it. (Who started it: Co-op's test line "combat started by", mods/Coop/CoopTests.cs.)
         Combat.Started.Add(this, e =>
         {
             var v = Combat.View();
-            Log.Info("combat started by " + (e.Initiator == null ? "nobody named" : e.Initiator.Name) + "; order: " + (v == null ? "?" : string.Join(", ", v.Fighters.Select(f => f.Character == null ? "?" : f.Character.Name + " " + f.Character.Initiative).ToArray()))
+            Log.Info("combat started; order: " + (v == null ? "?" : string.Join(", ", v.Fighters.Select(f => f.Character == null ? "?" : f.Character.Name + " " + f.Character.Initiative).ToArray()))
                 + "; first: " + (Combat.Current == null ? "nobody" : Combat.Current.Name));
         });
-        // Party members put somewhere at once (Party.Teleported).
-        Party.Teleported.Add(this, e => Log.Info("teleported: " + e.Character.Name + " from " + (int)Math.Round(e.From.X) + "," + (int)Math.Round(e.From.Y) + " (" + (e.FromArea == null ? "?" : e.FromArea.Name) + ") to " + (int)Math.Round(e.Character.Position.X) + "," + (int)Math.Round(e.Character.Position.Y) + " (" + (e.Character.Area == null ? "?" : e.Character.Area.Name) + ")"));
         Combat.Ended.Add(this, e => Log.Info("combat ended in round " + e.Round + ", in combat " + Combat.InCombat));
         Combat.Died.Add(this, d => Log.Info("died: " + (d.Character == null ? "?" : d.Character.Name + " statuses [" + string.Join(", ", d.Character.StatusEffects.Select(s => s.Code)) + "]")));
         Combat.Dying.Add(this, d => Log.Info("dying: " + d.Character.Name + " killed by " + (d.Killer == null ? "?" : d.Killer.Name) + " statuses [" + string.Join(", ", d.Character.StatusEffects.Select(s => s.Code)) + "]"), HookOrder.Last);

@@ -113,15 +113,10 @@ public sealed class TurnPoints
     public int MovementPoints { get; set; }
 }
 
-// Arguments of Combat.Started: who started the fight.
+// Arguments of Combat.Started: none yet (a class, so fields can be added without breaking handlers).
 public sealed class CombatStart
 {
     internal CombatStart() { }
-    // Who the game started the fight for: the first of the two who turned on each other (an NPC that noticed or
-    // attacked someone, a character whose attack made an enemy: the game names only this one; an NPC's other side is
-    // usually Ai.CurrentTarget), the player for the player's own combat key, the character given to Combat.Join.
-    // Null: the game named nobody, or it isn't in the zone.
-    public Character Initiator { get; internal set; }
 }
 // Arguments of Combat.Ended: the fight that is ending.
 public sealed class CombatEnd
@@ -165,9 +160,8 @@ public static partial class Combat
     // status effects are already cleared (the game clears them while it dies: none are left here); to read them,
     // use Combat.Dying with HookOrder.Last and check Cancelled.
     public static readonly Hook<Action<Death>> Died = new Hook<Action<Death>>("Combat.Died");
-    // A fight started (one wasn't going before; not raised again when others join it): CombatStart.Initiator, who
-    // started it. Raised as the game starts the fight: the turn order is already rolled (initiative doesn't look at
-    // where anyone stands), nobody's first turn has begun.
+    // A fight started (one wasn't going before; not raised again when others join it). CombatStart
+    // has no fields yet.
     public static readonly Hook<Action<CombatStart>> Started = new Hook<Action<CombatStart>>("Combat.Started");
     // The fight ended (after the game ended it: Combat.InCombat is false, the fighters' turn state is reset):
     // CombatEnd.Round, the round it ended in.

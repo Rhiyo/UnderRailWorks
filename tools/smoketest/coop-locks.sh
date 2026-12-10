@@ -3,14 +3,14 @@
 # the host as their character (two game copies, headless, without Steam; the host and the joiner, Mira, in a co-op
 # save in Station Alpha's level 5: its personal computer, the safe (mechanical, 90) and an electronic door (50)).
 # 1. A terminal: the joiner clicks the personal computer. Mira walks there and uses it; the conversation opens for the
-#    host's character (Party.ObjectDialogsAreThePlayers: "Security Scope: asd") on every screen, under the computer's
+#    host's character (CoopGame.ObjectDialogsAreThePlayers: "Security Scope: asd") on every screen, under the computer's
 #    name on the joiner's too (Dialogs.Start with an object); the joiner votes by clicking an answer; the host answers.
 # 2. Lockpicking: the joiner right-clicks the lockpick in their inventory and clicks the safe (PlayerOrder as an
 #    ability on the object, Character.UseAbility on the host). With too little skill the game's "Insufficient skill."
-#    reaches the joiner (Locks.Attempted, LockResult.Outcome); with enough the safe opens for everyone
+#    reaches the joiner (Locks.Attempted, CoopGame.LastLockOutcome); with enough the safe opens for everyone
 #    (ObjectLock.SetLocked on the copy) and a lockpick is used up. A pick on an electronic door: the game's refusal.
 # 3. Hacking: the joiner recharges the Haxxor with a fusion cell (an ability aimed at an item:
-#    PlayerOrder.TargetItemId, UseAbility with an Item), right-clicks the Haxxor and clicks the electronic door: it
+#    CoopGame.OrderTargetItemId, CoopGame.UseAbilityOnItem), right-clicks the Haxxor and clicks the electronic door: it
 #    opens for everyone.
 # WorksTest adds 50 to every lock attempt (its Locks.ModifyAttempt handler): the numbers below count on it.
 # Screen positions are for 1280x720 with the camera put where the script puts it (wt.cam).

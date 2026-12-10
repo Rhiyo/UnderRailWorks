@@ -17,7 +17,7 @@ EnabledIfAttribute, EnabledIfModAttribute, ShowIfAttribute, ShowIfModAttribute
 Session, SaveData, SaveGames, Variables, GameClock, NewGameRules, NewCharacter, CharacterCreation, CharacterRules, GameStart, SaveWrite, CharacterExport, CharacterImport, CreationOpened
 
 [Characters & party] Characters in the world: the player, NPCs, attitudes, placing them, the party.
-Character, Characters, CharacterSpawn, Attitude, Side, Placement, DefenseStats, Resistance, Party, PartyNeed, PartyRule, CharacterControl, FollowerArrival, PartyTeleport
+Character, Characters, CharacterSpawn, Attitude, Side, Placement, DefenseStats, Resistance, Party, PartyNeed, PartyRule, CharacterControl, FollowerArrival
 
 [Stats, progression & effects] Abilities, skills, feats, XP and levels, status effects, special abilities.
 Stats, StatRebuild, StatBonus, Skills, AbilityNames, SkillNames, CustomStats, CustomStat, ModBaseAbility, ModSkill, Feats, ModFeat, FeatRequirements
@@ -29,7 +29,7 @@ Combat, AttackKind, AttackOutcome, DamageTypes, DamagePart, HitChance, IncomingD
 DeathAttempt, Death, GameOverAttempt, Ai, NpcAction, NpcFlight, NpcTurn, NpcTarget, TargetCandidate, CombatStart, CombatEnd, RoundEnd, CombatTurn
 
 [Stealth, theft, locks & traps] Being seen, stealing, lockpicking, and traps.
-Stealth, Detection, InstantDetection, Notice, Stealing, Theft, TheftSuspicion, Locks, ObjectLock, LockAttempt, LockResult, LockKind, LockOutcome, Traps, Trap
+Stealth, Detection, InstantDetection, Notice, Stealing, Theft, TheftSuspicion, Locks, ObjectLock, LockAttempt, LockResult, LockKind, Traps, Trap
 TrapDisarm, TrapDisarmResult, TrapScore, TrapSpotted, DisarmOutcome
 
 [Items, equipment & crafting] Items and their definitions, the bag, gear and mod slots, crafting.

@@ -362,7 +362,7 @@ public static partial class Dialogs
 
     // --- The hook: start of the game's "start dialog by name" (dka.amu) ---------------------------------------------
 
-    internal static bool Prefix(dka screen, ref string name, ref b0b initiator, b0b target, List<ble> actors, bool ignoreCombat, bool barkMode, bool face,
+    internal static bool Prefix(dka screen, ref string name, b0b initiator, b0b target, List<ble> actors, bool ignoreCombat, bool barkMode, bool face,
         PropertyCollection temp, bool a8, bool ignoreHostility, ref bool result)
     {
         // A copy of another game: conversations are the real game's (Co-op shows the host's in its own window).
@@ -371,7 +371,6 @@ public static partial class Dialogs
         if (over != null) name = over;
         name = Resolve(name);
         if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
-        if (!barkMode) initiator = PartyHooks.TalkerFor(initiator, actors);     // Party.ObjectDialogsAreThePlayers
         if (Dialogs.Starting.Any && name != null && !barkMode)
         {
             var e = new DialogStart { Name = name, With = target == null ? null : Character.Of(target) };

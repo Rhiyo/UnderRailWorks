@@ -31,7 +31,7 @@ public sealed partial class Coop
     // for an object's conversation (no speaking character), the tile of whoever started it never discovered.
     static bool OutOfSight(Character speaker, Character starter)
     {
-        if (speaker != null && speaker.IsInWorld) return !speaker.InSight;
+        if (speaker != null && speaker.IsInWorld) return !CoopGame.InSight(speaker);
         if (starter == null || !starter.IsInWorld) return false;
         return starter.Area.KindAt((int)Math.Floor(starter.Position.X), (int)Math.Floor(starter.Position.Y)) == TileKind.Nothing;
     }
@@ -107,7 +107,7 @@ public sealed partial class Coop
         if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close();
         talkWindow = null; talkActive = false; openPending = false; dialogShown = false; waitLogged = false; mySuggestion = -1;
         talkChoices.Clear(); talkEnabled.Clear(); talkSuggested.Clear(); talkSpeakerKey = null; lastSpeaker = null; hostCamera = null;
-        if (fogOff) { fogOff = false; World.FogOfWar = true; }
+        if (fogOff) { fogOff = false; CoopGame.SetFogOfWar(true); }
         if (shopOpen != null && Trade.IsOpen) Trade.Close();
         shopOpen = null; shopReopening = false;
         if (had) Log.Info("left: the host's conversation and shop are closed here");
@@ -142,7 +142,7 @@ public sealed partial class Coop
             // camera): the whole map is drawn while the conversation is open, as the game's cutscenes do.
             if (!fogLifted && World.FogOfWar && OutOfSight(line.SpeakerCharacter, talkStarter))
             {
-                World.FogOfWar = false; fogLifted = true;
+                CoopGame.SetFogOfWar(false); fogLifted = true;
                 Log.Info("conversation: " + (line.SpeakerCharacter != null ? line.SpeakerCharacter.Name : "its place") + " is out of the host's sight: the whole map is shown while it's open");
             }
             lastLine.Clear();
@@ -162,7 +162,7 @@ public sealed partial class Coop
         {
             if (listener == null) return;
             hostTalking = false; suggested.Clear(); hostChoices.Clear(); hostChoiceTexts.Clear(); lastLine.Clear(); wasTalking = false; lastCam = null;
-            if (fogLifted) { fogLifted = false; World.FogOfWar = true; }
+            if (fogLifted) { fogLifted = false; CoopGame.SetFogOfWar(true); }
             // The view back on the host's character when the conversation took it away (a joiner's, or one a member set
             // off, elsewhere). In single player the speaker stands by the player, so the view ends where it started.
             var me = World.Player; var cam = Camera.Center;
@@ -237,13 +237,13 @@ public sealed partial class Coop
                 openPending = false;
                 if (TalkAs.IsShown) TalkAs.CloseShown();
                 hostCamera = null;
-                if (fogOff) { fogOff = false; World.FogOfWar = true; }
+                if (fogOff) { fogOff = false; CoopGame.SetFogOfWar(true); }
                 if (World.Player != null) { Camera.Follow(World.Player); Camera.CenterOn(World.Player); }     // back to your own character
                 return true;
             case "FOG":
                 // The host's conversation shows a place out of its sight: the whole map here too while it's open.
                 fogOff = w.Length > 1 && w[1] == "0";
-                if (fogOff && World.FogOfWar) { World.FogOfWar = false; Log.Info("conversation: the whole map shown (the host's view)"); }
+                if (fogOff && World.FogOfWar) { CoopGame.SetFogOfWar(false); Log.Info("conversation: the whole map shown (the host's view)"); }
                 return true;
             case "CAM":
             {
@@ -392,7 +392,7 @@ public sealed partial class Coop
             if (listener != null) return;
             if (openPending) OpenConversation();     // the next line, once the window is free
             if (talkActive && hostCamera != null) { var at = Camera.Position; if (at == null || Vector3.Distance(at.Value, hostCamera.Value) > 0.01f) Camera.Position = hostCamera; }
-            if (talkActive && fogOff && World.FogOfWar) World.FogOfWar = false;     // (a HUD built again starts with the shroud)
+            if (talkActive && fogOff && World.FogOfWar) CoopGame.SetFogOfWar(false);     // (a HUD built again starts with the shroud)
         });
     }
 }

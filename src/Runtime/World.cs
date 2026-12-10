@@ -4,7 +4,7 @@
 // own code, so every mod agrees with the game and with each other.
 //   World.Player              the player's character (null on the main menu)
 //   World.Visible             the characters the game drew last frame (in sight, not stealthed), not the player
-//   World.FogOfWar            the game's fog of war is on (undiscovered parts hidden under the shroud); settable
+//   World.FogOfWar            the game's fog of war is on (undiscovered parts hidden under the shroud)
 //   character.Area            its area: Width, Height, KindAt(x, y), Exits
 //   character.Position, Attitude, OutlineColor (its Tab outline colour), Name, IsPlayer
 using System;
@@ -138,11 +138,6 @@ public sealed partial class Character
     // Still in the world: false once it was removed, or after a load or a new game (a wrapper held from before points
     // at the old world: look the character up again).
     public bool IsInWorld { get { try { return Area != null; } catch { return false; } } }
-    // The player's side sees it now (the game's line of sight for the world view's observer, which the fog of war
-    // draws by: a character out of sight isn't drawn while World.FogOfWar is on). Unlike World.Visible, read from the
-    // game's sight state now, not from the last frame's drawing (no tracking to start), and for any character. False
-    // when not in the world.
-    public bool InSight { get { try { return Area != null && Entities.SeenNow(Entity, World.Observer); } catch { return false; } } }
     // Its shown name (translated if the game has a translation), or a placed object's internal name. Setting it changes
     // the character data's name and the entity's (the hover label); characters only.
     public string Name { get { var d = Data; return d == null ? Entities.Name(Entity) : d.LocalizedName ?? d.Name; } set { Need.Name = value; ((c5x)Entity).q(value); } }     // the data's name and the entity's (the hover label)
@@ -469,16 +464,8 @@ public static partial class World
     // empty until the next frame; empty without a world view (main menu).
     public static IList<Character> Visible { get { tracking = true; return View == null ? new Character[0] : visible; } }
 
-    // The game's fog of war is on: undiscovered parts are hidden under the shroud (false without a world view).
-    // Setting it false draws the whole map, the parts the player hasn't discovered too, as the game's own cutscenes
-    // do while their camera shows a place away from the player (ps.anf); true puts the shroud back (the game's normal
-    // view). Only how this machine's world view draws: nothing is discovered by it, and nothing saved. A world view
-    // built again (a new HUD) starts with the shroud on. Nothing without a world view.
-    public static bool FogOfWar
-    {
-        get { var v = View; return v != null && WorldViews.Shroud(v); }
-        set { var screen = bpo.GetService<ps>(); if (screen != null && screen.akw() != null) screen.anf(value ? edg.b : edg.a); }
-    }
+    // The game's fog of war is on: undiscovered parts are hidden under the shroud.
+    public static bool FogOfWar { get { var v = View; return v != null && WorldViews.Shroud(v); } }
 
     // The colour the game draws exit tiles to another area of the zone in (dark blue).
     public static readonly Color AreaExitColor = new Color(0, 0, 150);

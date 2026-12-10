@@ -12,36 +12,6 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ## Unreleased
 
-### Added
-
-- `World.PlayScene(name)`: starts one of the game's scripted scenes by name, as its map jobs do (a cutscene, a lift's
-  ride such as the Deep Caverns exit lift "Dc_ElevatorAscends"); false for an unknown name.
-- `World.FogOfWar` can be set: false draws the whole map, places the player hasn't discovered too, as the game's own
-  cutscenes do while their camera is away from the player (a co-op conversation out of the host's sight); true puts
-  the shroud back. `Character.InSight`: the player's side sees that character now (the game's line of sight, which
-  the fog of war draws by).
-- `WorldObject.Snapshot()` and `World.SpawnCopy(snapshot)`: a passive copy of an object in another game of the same
-  build, with the original's id (a co-op joiner's copy of a trap or mine laid on the host, or of scenery a script added
-  there): drawn and blocking as the original, hidden until spotted as it was, doing nothing (no trigger, no map
-  actions), never saved.
-- `WorldObject.SceneryState` and `WorldObject.SetSceneryState`: what the game's map scripts change in place (place,
-  what it blocks, opacity, sprite frames: a gate opened, rubble cleared, a barrier hidden), to compare between updates
-  and to set on a copy.
-- `World.AllObjects` (every non-character object of the zone in one pass), `WorldObject.Area`, `WorldObject.Trap`.
-- `LockResult.Outcome` (`LockOutcome`: Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower,
-  NoCharacter): how the game's check of a pick or hack ended, for `Locks.Attempted` (the game tells only its own
-  player why an attempt failed).
-- `PlayerOrder.TargetItemId`, and `Character.UseAbility` with an `Item` as its target: abilities aimed at an item of
-  the user's own (a fusion cell's "recharge item" on a device). Such an order had no target before.
-- `PartyRule.ObjectDialogsAreThePlayers` (`Party.ObjectDialogsAreThePlayers`): a conversation an object opens for
-  whoever uses it (a personal computer, a terminal, a vending machine, an elevator's panel) opens for the player when
-  another party member used it.
-- `Party.Teleported` (`PartyTeleport`: Character, From, FromArea): a party member was put somewhere else in the zone
-  at once instead of walking there, by one of the game's scripts (a ladder, a conversation's or cutscene's "place the
-  player at", a script writing its position) or by a mod. Not for exits walked onto, nor zone changes.
-- `Character.TeleportTo(Area, x, y)`: puts a character on a tile of another area of the zone.
-- `CombatStart.Initiator`: who the game started the fight for (`Combat.Started`).
-
 ### Changed
 
 - `Party.NeedTogether(PartyNeed.EnterZone)` is no longer asked of the player sent to a zone by a script (a lift's

@@ -32,21 +32,8 @@ namespace UnderRailWorks
         public Character Old { get; internal set; }
     }
 
-    // Arguments of Party.Teleported: the party member that was moved and where it was.
-    public sealed class PartyTeleport
-    {
-        internal PartyTeleport() { }
-        // The member that was moved (the player or a character added). It is at its new place already
-        // (Character.Position, Character.Area).
-        public Character Character { get; internal set; }
-        // Where it was (map tiles) at the game update before.
-        public Vector3 From { get; internal set; }
-        // The area it was in then (Character.Area unless it was put into another area of the zone).
-        public Area FromArea { get; internal set; }
-    }
-
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
-    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, ObjectDialogsAreThePlayers = 5 }
+    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4 }
 
     // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
     public static class Party
@@ -54,16 +41,6 @@ namespace UnderRailWorks
         // A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character)
         // and Old (the one left behind).
         public static readonly Hook<Action<FollowerArrival>> FollowerArrived = new Hook<Action<FollowerArrival>>("Party.FollowerArrived");
-
-        // A party member was put somewhere else in the zone at once instead of walking there: by one of the game's
-        // scripts (a ladder, a conversation's or a cutscene's "place the player at", a script writing its position),
-        // or by a mod (Character.TeleportTo, PlaceAt). PartyTeleport.Character is the member, at its new place;
-        // From and FromArea where it was. Seen at the game update after the move: the member is more than 3 tiles
-        // from where it was one update before (more than a walk covers in one), or in another area of the zone.
-        // Not raised for a member that stepped onto an exit tile into another area (its own walk: Area.Exits), for
-        // a change of zone (Zones.Leaving, GameEvents.ZoneLoaded: the game's lifts between zones, and its transfers
-        // that load the same zone again), nor in a copy of another game (Simulation.IsMirror).
-        public static readonly Hook<Action<PartyTeleport>> Teleported = new Hook<Action<PartyTeleport>>("Party.Teleported");
 
         sealed class Rule { public string Mod; public PartyNeed Need; public string Key; public float Distance; }
         static readonly List<Rule> rules = new List<Rule>();
@@ -134,15 +111,6 @@ namespace UnderRailWorks
         // death of a member: it isn't one), and a member's pickpocketing is refused (the game's
         // window for it opens for the player, with the player's bag).
         public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
-
-        // A conversation an object opens for whoever uses it (a personal computer, a terminal, a vending machine, an
-        // elevator's panel) is the player's when one of the party's other members used it: the member walks there and
-        // uses it as the game has it, and the conversation then opens with the player in the member's place (the
-        // player's messages, access level, money and skill checks; Party.Acting is the member meanwhile). The objects
-        // that build their conversation from their user are used again as the player for that, without the walk or
-        // the game's checks; a conversation an object starts by name gets the player as the one who started it.
-        // Without the rule such a conversation opens on this machine with the member as its talker.
-        public static bool ObjectDialogsAreThePlayers { get { return RuleHolds[(int)PartyRule.ObjectDialogsAreThePlayers].On; } }
 
         // Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's
         // go when it is switched off or reloaded. The rules' properties above say what each does. Throws
@@ -366,41 +334,11 @@ namespace UnderRailWorks.Internal
             return __exception;
         }
 
-        // --- Party.Teleported ---------------------------------------------------------------------------------------
         // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
-        // update: what moves it next is its own step onto the exit, not a script. Cleared every update (TeleportTick).
+        // update: what moves it next is its own step onto the exit, not a script (CancelHooks.Leave). Cleared every
+        // update (ExitTick).
         internal static b0b ExitStepped;
-        sealed class Stood { public aud Area; public Vector3 At; }
-        static readonly Dictionary<b0b, Stood> stood = new Dictionary<b0b, Stood>();
-        static DateTime stoodZone;
-        const float JumpTiles = 3f, WalkTilesPerSecond = 15f;
-        // After each game update: every member's place against the update before.
-        internal static void TeleportTick(double seconds)
-        {
-            var stepped = ExitStepped; ExitStepped = null;
-            if (!Party.Teleported.Any || Simulation.IsMirror) { if (stood.Count > 0) stood.Clear(); return; }
-            if (stoodZone != World.ZoneLoadedAt) { stoodZone = World.ZoneLoadedAt; stood.Clear(); }     // another zone (or this one loaded again)
-            var members = Party.Members;
-            List<PartyTeleport> moved = null;
-            foreach (var m in members)
-            {
-                var e = m.Entity; var area = e == null ? null : Entities.AreaOf(e);
-                if (area == null) continue;
-                var at = m.Position;
-                Stood was;
-                if (!stood.TryGetValue(e, out was)) { stood[e] = new Stood { Area = area, At = at }; continue; }
-                float dx = at.X - was.At.X, dy = at.Y - was.At.Y;
-                float far = Math.Max(JumpTiles, WalkTilesPerSecond * (float)seconds);
-                if ((was.Area != area || dx * dx + dy * dy > far * far) && !ReferenceEquals(e, stepped))
-                {
-                    if (moved == null) moved = new List<PartyTeleport>();
-                    moved.Add(new PartyTeleport { Character = m, From = was.At, FromArea = Area.Of(was.Area) });
-                }
-                was.Area = area; was.At = at;
-            }
-            if (stood.Count > members.Count) foreach (var gone in stood.Keys.Where(k => !members.Any(m => ReferenceEquals(m.Entity, k))).ToList()) stood.Remove(gone);
-            if (moved != null) foreach (var t in moved) Party.Teleported.Run(h => h(t));
-        }
+        internal static void ExitTick() { ExitStepped = null; }
 
         // cb2 / enj ("wearing CAU / Tchortist armor") and e7c ("not wearing the Gray Army uniform"): each member's sheet in
         // turn as the player's (the swap TalkAs uses), the answers combined.
@@ -541,27 +479,7 @@ namespace UnderRailWorks.Internal
         }
 
         // --- Traps and safeguards -----------------------------------------------------------------------------------
-        // Party.ObjectDialogsAreThePlayers: a conversation started by name with the acting party member as the one
-        // who started it (its use of an object whose map actions start one): the player in its place, also among the
-        // conversation's actors. Otherwise initiator as it was.
-        static bool loggedTalker;
-        internal static b0b TalkerFor(b0b initiator, List<ble> actors)
-        {
-            var acting = Party.Acting;
-            if (!Party.ObjectDialogsAreThePlayers || acting == null || initiator == null || !ReferenceEquals(acting.Entity, initiator)) return initiator;
-            var player = World.RealPlayer; var body = player == null ? null : player.Entity as c5x; var member = initiator as c5x;
-            if (body == null || member == null || body == member) return initiator;
-            var mine = member.GetAspect<j7>(); var theirs = body.GetAspect<j7>();
-            if (actors != null && mine != null)
-            {
-                int i = actors.IndexOf(mine);
-                if (i >= 0) { if (theirs != null && !actors.Contains(theirs)) actors[i] = theirs; else actors.RemoveAt(i); }
-            }
-            if (!loggedTalker) { loggedTalker = true; Log.Write("party: a conversation " + acting.Name + " started by using something opens for " + player.Name + " (logged once)"); }
-            return body;
-        }
-
-        internal static bool IsMember(c5x body) { if (body == null || body.IsPlayer) return false; var c = Character.Of(body); return c != null && Party.Contains(c); }
+        static bool IsMember(c5x body) { if (body == null || body.IsPlayer) return false; var c = Character.Of(body); return c != null && Party.Contains(c); }
         static AsPlayerState AsPlayer(c5x body)
         {
             var aspect = body.GetAspect<amc>();

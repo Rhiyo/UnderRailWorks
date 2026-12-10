@@ -3,10 +3,10 @@
 # lock picked open (the host's character with a lockpick, the game's own pick), a light switch flipped (the game's own
 # toggle: what it lights follows), an object taken off the map (as one destroyed or set off), and a monitor the joiner's
 # character uses showing its camera view on the joiner's screen. Things made during play: a bear trap laid by the host's
-# character and one by the joined character reach the joiner's copy (World.SpawnCopy from WorldObject.Snapshot, the
-# same id; shown, WorldObject.Trap) and go when disarmed. Scenery changed in place by the game's own map job "set tile
-# formation modifiers" (wt.stfm) and its opacity (WorldObject.SetSceneryState): the same on the copy
-# (WorldObject.SceneryState). A map character a script takes away is gone there too. And what happens to a joined
+# character and one by the joined character reach the joiner's copy (Co-op's CoopCopies.SpawnCopy from a Snapshot, the
+# same id; shown: coop.trapobjs) and go when disarmed. Scenery changed in place by the game's own map job "set tile
+# formation modifiers" (coop.stfm) and its opacity (SetSceneryState, coop.objstate): the same on the copy
+# (SceneryState). A map character a script takes away is gone there too. And what happens to a joined
 # character standing on a tile whose blocking a script switches on (measured and logged: wt.at).
 #   tools/smoketest/coop-objects.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
@@ -55,19 +55,19 @@ h "$SKILL/inp.sh" focus key 0x33 >/dev/null 2>&1; sleep 2; h "$SKILL/inp.sh" foc
 printf 'wt.giveto asd traps\\beartrap 1\n' > "$HA"; sleep 1; printf 'wt.giveto Mira traps\\beartrap 1\n' > "$HA"; sleep 1
 printf 'wt.goto 16 6\n' > "$HA"; sleep 3; printf 'wt.settrap asd 15 6\n' > "$HA"; waitfor "$JL" "mirror: Bear Trap.* made at 15" 25
 printf 'wt.put Mira 21 3\n' > "$HA"; sleep 3; printf 'wt.settrap Mira 20 3\n' > "$HA"; waitfor "$JL" "mirror: Bear Trap.* made at 20" 25; sleep 1
-printf 'wt.trapobjs asd Mira\n' > "$HA"; printf 'wt.trapobjs\n' > "$JA"; sleep 2
+printf 'coop.trapobjs asd Mira\n' > "$HA"; printf 'coop.trapobjs\n' > "$JA"; sleep 2
 printf 'wt.cam 15 6\n' > "$JA"; sleep 2; shot trap
 # A joiner arriving later (the world sent again): the traps come with the host's save, shown, and aren't copied twice.
 printf 'coop.sendworld tester\n' > "$HA"; n=0; until [ "$(grep -c 'Coop: tester is in the world' "$HL")" -ge 2 ] || [ $n -ge 60 ]; do sleep 1; n=$((n+1)); done; sleep 3
-printf 'wt.trapobjs\n' > "$JA"; sleep 2
+printf 'coop.trapobjs\n' > "$JA"; sleep 2
 printf 'wt.disarm\n' > "$HA"; waitfor "$JL" "mirror: Bear Trap \(player\) gone" 25
-printf 'wt.trapobjs\n' > "$JA"; sleep 2
+printf 'coop.trapobjs\n' > "$JA"; sleep 2
 # Scenery a map script changes in place: the footlocker at 17,6 hidden (opacity 0, as the game's "set group
 # visibility" job does): the joiner's copy follows.
-printf 'wt.objstate 90e4be1d\n' > "$HA"; sleep 1
-ST=$(grep 'console: wt.objstate 90e4be1d' "$HL" | tail -1 | sed 's/.*: //'); HIDE=$(echo "$ST" | awk -F'|' '{print $1"|"$2"|0|"$4}')
-printf 'wt.objstate 90e4be1d %s\n' "$HIDE" > "$HA"; waitfor "$JL" "mirror: Footlocker 90e4be1d changed as on the host" 10
-printf 'wt.objstate 90e4be1d\n' > "$HA"; printf 'wt.objstate 90e4be1d\n' > "$JA"; sleep 2
+printf 'coop.objstate 90e4be1d\n' > "$HA"; sleep 1
+ST=$(grep 'console: coop.objstate 90e4be1d' "$HL" | tail -1 | sed 's/.*: //'); HIDE=$(echo "$ST" | awk -F'|' '{print $1"|"$2"|0|"$4}')
+printf 'coop.objstate 90e4be1d %s\n' "$HIDE" > "$HA"; waitfor "$JL" "mirror: Footlocker 90e4be1d changed as on the host" 10
+printf 'coop.objstate 90e4be1d\n' > "$HA"; printf 'coop.objstate 90e4be1d\n' > "$JA"; sleep 2
 # What a script's blocking does to a joined character standing there: Mira on a bucket's tile walks off it (the
 # control), then stands on it again, the game's own "set tile formation modifiers" job makes the bucket solid (codes
 # 0,1,2, as a gate shutting), and the joiner orders the same walk; then the job clears it again.
@@ -77,10 +77,10 @@ printf 'wt.freefrom %s %s\n' "$BX" "$BY" > "$HA"; waitfor "$HL" "freefrom $BX,$B
 TO=$(grep "freefrom $BX,$BY: " "$HL" | tail -1 | sed -E 's/.*: free ([0-9]+) ([0-9]+).*/\1 \2/'); TOC=$(echo "$TO" | tr ' ' ',')
 printf 'wt.put Mira %s %s\n' "$BX" "$BY" > "$HA"; sleep 3; printf 'coop.go %s\n' "$TO" > "$JA"; waitfor "$HL" "Mira: go $TOC: " 10; sleep 5
 printf 'wt.at Mira\n' > "$HA"; sleep 1
-printf 'wt.put Mira %s %s\n' "$BX" "$BY" > "$HA"; sleep 3; printf 'wt.stfm %s 0,1,2\n' "$BID" > "$HA"; waitfor "$JL" "mirror: Bucket $BID changed as on the host" 10
-printf 'wt.objstate %s\n' "$BID" > "$JA"; sleep 2; printf 'coop.go %s\n' "$TO" > "$JA"; sleep 6
-printf 'wt.at Mira\n' > "$HA"; sleep 1; printf 'wt.stfm %s none\n' "$BID" > "$HA"; waitfor "$JL" "mirror: Bucket $BID changed as on the host: [^ ]*\|;0,1,2\|" 10
-printf 'wt.objstate %s\n' "$BID" > "$HA"; printf 'wt.objstate %s\n' "$BID" > "$JA"; sleep 2
+printf 'wt.put Mira %s %s\n' "$BX" "$BY" > "$HA"; sleep 3; printf 'coop.stfm %s 0,1,2\n' "$BID" > "$HA"; waitfor "$JL" "mirror: Bucket $BID changed as on the host" 10
+printf 'coop.objstate %s\n' "$BID" > "$JA"; sleep 2; printf 'coop.go %s\n' "$TO" > "$JA"; sleep 6
+printf 'wt.at Mira\n' > "$HA"; sleep 1; printf 'coop.stfm %s none\n' "$BID" > "$HA"; waitfor "$JL" "mirror: Bucket $BID changed as on the host: [^ ]*\|;0,1,2\|" 10
+printf 'coop.objstate %s\n' "$BID" > "$HA"; printf 'coop.objstate %s\n' "$BID" > "$JA"; sleep 2
 # A map character a script takes away on the host: gone on the joiner's copy too.
 printf 'wt.despawnnpc\n' > "$HA"; sleep 3
 # The host's own character changes gear: a joiner's copy of it follows (HOSTSHEET).
@@ -111,13 +111,13 @@ check "the host's bear trap is copied to the joiner's game" "$HL" "object made h
 check "... made there with the host's id"          "$JL" "mirror: Bear Trap \(player\) made at 15.5,6.5 \(as on the host\)"
 check "the joined character's trap is shown to everyone" "$HL" "Bear Trap at 20,3: shown to everyone"
 check "... and copied too"                         "$JL" "mirror: Bear Trap made at 20.5,3.5 \(as on the host\)"
-jt=$(grep 'console: wt.trapobjs' "$JL" | head -1)
+jt=$(grep 'console: coop.trapobjs' "$JL" | head -1)
 is    "both are shown on the joiner's copy"        "$jt" "Bear Trap \(player\) @15,6 discovered.*Bear Trap @20,3 discovered|Bear Trap @20,3 discovered.*Bear Trap \(player\) @15,6 discovered"
-is    "a joiner arriving later gets both with the world" "$(grep 'console: wt.trapobjs' "$JL" | sed -n 2p)" "Bear Trap \(player\) @15,6 discovered.*Bear Trap @20,3 discovered|Bear Trap @20,3 discovered.*Bear Trap \(player\) @15,6 discovered"
+is    "a joiner arriving later gets both with the world" "$(grep 'console: coop.trapobjs' "$JL" | sed -n 2p)" "Bear Trap \(player\) @15,6 discovered.*Bear Trap @20,3 discovered|Bear Trap @20,3 discovered.*Bear Trap \(player\) @15,6 discovered"
 is    "... not copied again"                       "$(grep -c 'mirror: Bear Trap.* made at' "$JL")" "^2$"
 check "the host disarms its trap"                   "$HL" "disarm command: True"
 check "... and it's gone on the joiner's copy"     "$JL" "mirror: Bear Trap \(player\) gone \(as on the host\)"
-isnt  "... and only that one"                       "$(grep 'console: wt.trapobjs' "$JL" | tail -1)" "@15,6"
+isnt  "... and only that one"                       "$(grep 'console: coop.trapobjs' "$JL" | tail -1)" "@15,6"
 hs=$(grep 'objstate 90e4be1d' "$HL" | tail -1 | sed 's/.*: //'); js=$(grep 'objstate 90e4be1d' "$JL" | tail -1 | sed 's/.*: //')
 is    "a map object hidden on the host"            "$hs" "^[^|]*\|;[0-9,]*\|0\|"
 same() { if [ -n "$2" ] && [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (host: $2, joiner: $3)"; fi; }

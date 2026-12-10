@@ -384,9 +384,9 @@ static class ContentHooks
     }
 
     // dka.amu(name, initiator, target, actors, ignoreCombat, barkMode, face, temp, ?, ignoreHostility)
-    static bool DialogByName(dka __instance, ref string __0, ref b0b __1, b0b __2, List<ble> __3, bool __4, bool __5, bool __6, PropertyCollection __7, bool __8, bool __9, ref bool __result)
+    static bool DialogByName(dka __instance, ref string __0, b0b __1, b0b __2, List<ble> __3, bool __4, bool __5, bool __6, PropertyCollection __7, bool __8, bool __9, ref bool __result)
     {
-        try { return Dialogs.Prefix(__instance, ref __0, ref __1, __2, __3, __4, __5, __6, __7, __8, __9, ref __result); }
+        try { return Dialogs.Prefix(__instance, ref __0, __1, __2, __3, __4, __5, __6, __7, __8, __9, ref __result); }
         catch (Exception ex) { Log.Warn("dialogs: " + ex); return true; }
     }
 

@@ -210,7 +210,6 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `float Health { get; set; }` — Its current hit points. Setting it on a dead character does nothing (it would get hit points and stay dead).
 - `string Id { get; }` — The game's template id (null for a placed object, empty for a character spawned from a blueprint).
 - `int Initiative { get; }` — Its initiative (what StatBonus.Initiative changes).
-- `bool InSight { get; }` — The player's side sees it now (the game's line of sight for the world view's observer, which the fog of war draws by: a character out of sight isn't drawn while World.FogOfWar is on). Unlike World.Visible, read from the game's sight state now, not from the last frame's drawing (no tracking to start), and for any character. False when not in the world.
 - `Inventory Inventory { get; }` — Its bag: the items it carries (not what it wears; that's Equipment).
 - `bool IsDead { get; }` — Dead (the character data's Dead flag); false for non-characters.
 - `bool IsFollowing { get; }` — It follows someone through Follow (not the game's own companions' following).
@@ -275,9 +274,8 @@ A character in the world (the player, NPCs, creatures): its stats, feats, bag, g
 - `bool TakeFeat(string name)` — Spends one feat point on a feat (display name or key) that the level-up list offers it (Feats.CanTake: its requirements met, not taken yet, its DLC owned), given with Feats.Give. Player sheets only. False: no point left, not offered, or refused on a mirror.
 - `bool TalkTo(Character npc)` — Talks to npc as the player's click does (walks there, opens its conversation). For the player: the ordinary conversation window. False: either can't talk (no dialog aspect), or refused on a mirror (Simulation).
 - `bool TeleportTo(int x, int y)` — Puts it on tile x, y of its area at once (no walking, as the game's scripts move characters between scenes); what it was doing is called off (a walk, WalkTo's too). False: not on a map, the tile is outside the area, or refused on a mirror (Simulation). The tile isn't checked for floor.
-- `bool TeleportTo(Area area, int x, int y)` — As TeleportTo(x, y), into an area of the current zone (World.ZoneAreas; a building's floors are areas): it leaves its own area and is put on tile x, y of that one, what it was doing called off (as the game's scripts move a character between a zone's areas). Its own area: the same as TeleportTo(x, y). False: not on a map, no area, the tile is outside it, or refused on a mirror (Simulation). The tile isn't checked for floor.
 - `string ToString()` — Its Name, or "?" (none, or no longer readable).
-- `bool UseAbility(string abilityId, string itemId, object target)` — Uses an ability (a psi power, a feat's ability, an item's use: a grenade thrown, a hypo injected; a toggle such as stealth) as this character, as the game's own AI does (walking into range, AP, cooldowns, the character's own skills). abilityId: PlayerOrder.AbilityId (the capability's type); itemId: the item in its bag or gear (PlayerOrder.ItemId; matched by id, else by the same kind of item), null for none; target: a Character (an object too: World.ByEntityId gives a door or container as one, for a lockpick), a Point (a tile), an Item of its own bag or gear (an ability aimed at an item: a fusion cell's "recharge item"; PlayerOrder.TargetItemId), or null (itself). False: no such ability or item, or not usable now. Ability ids are the game's scrambled type names, which can change with a game update.
+- `bool UseAbility(string abilityId, string itemId, object target)` — Uses an ability (a psi power, a feat's ability, an item's use: a grenade thrown, a hypo injected; a toggle such as stealth) as this character, as the game's own AI does (walking into range, AP, cooldowns, the character's own skills). abilityId: PlayerOrder.AbilityId (the capability's type); itemId: the item in its bag or gear (PlayerOrder.ItemId; matched by id, else by the same kind of item), null for none; target: a Character, a Point (a tile), or null (itself). False: no such ability or item, or not usable now. Ability ids are the game's scrambled type names, which can change with a game update.
 - `bool UseObject(string entityId)` — Walks to the object with that EntityId (a door, lever, container, computer...) and uses it, as the player's click does. False: no such object here, or it can't be used.
 - `bool WalkTo(int x, int y)` — As MoveTo, but it keeps going: a walk the game cuts short (another character in the way: the walk step stops when two bodies' footprints meet, and only the player's clicks or an AI would order it again) is ordered again from where it stopped, a few times, until it's there. For characters a mod drives (CharacterControl).
 
@@ -379,7 +377,7 @@ Combat for mods: hit chances, incoming damage, AP and MP per turn, and turn and 
 - `static readonly Hook<Action<ReloadDone>> Reloaded` — A reload went through (the reload step finished; also an unload: Ammo null).
 - `static readonly Hook<Action<ReloadAttempt>> Reloading` — A character about to reload or unload, before the game's own checks (wrong ammo, magazine full). Cancel: it doesn't; the reload step ends as the game's failed ones do (nothing loaded).
 - `static readonly Hook<Action<RoundEnd>> RoundEnded` — A round ended: RoundEnd.Round, the number of the round that ended (Combat.Round is then the next one).
-- `static readonly Hook<Action<CombatStart>> Started` — A fight started (one wasn't going before; not raised again when others join it): CombatStart.Initiator, who started it. Raised as the game starts the fight: the turn order is already rolled (initiative doesn't look at where anyone stands), nobody's first turn has begun.
+- `static readonly Hook<Action<CombatStart>> Started` — A fight started (one wasn't going before; not raised again when others join it). CombatStart has no fields yet.
 - `static readonly Hook<Action<CombatTurn>> TurnEnding` — The current fighter's turn is about to end (only when the game really ends it, not for an ignored request). It can't be cancelled: an NPC whose end was refused would ask again every update with nothing left to do. To keep a fighter acting, give it points in Combat.ModifyTurnPoints or act in TurnStarted. CombatTurn.Character: the fighter.
 - `static readonly Hook<Action<CombatTurn>> TurnStarted` — A fighter's turn started (the player's or an NPC's): CombatTurn.Character, whose turn it is now (Combat.Current).
 - `static readonly Hook<Action<WeaponSwitch>> WeaponSwitching` — A character (the player or an NPC's AI) is about to switch weapon sets (Cancel: it doesn't).
@@ -416,9 +414,8 @@ One fighter in a CombatView: who it is and its AP and MP.
 
 ## CombatStart  _(class, Combat.cs)_
 
-Arguments of Combat.Started: who started the fight.
+Arguments of Combat.Started: none yet (a class, so fields can be added without breaking handlers).
 
-- `Character Initiator { get; }` — Who the game started the fight for: the first of the two who turned on each other (an NPC that noticed or attacked someone, a character whose attack made an enemy: the game names only this one; an NPC's other side is usually Ai.CurrentTarget), the player for the player's own combat key, the character given to Combat.Join. Null: the game named nobody, or it isn't in the zone.
 
 ## CombatTurn  _(class, Combat.cs)_
 
@@ -1762,12 +1759,6 @@ What opens a lock: lockpicking (Mechanical) or hacking (Electronic).
 
 Values: `Mechanical, Electronic`
 
-## LockOutcome  _(enum, Containers.cs)_
-
-How a pick or hack ended (LockResult.Outcome), in the order the game checks: the wrong tool for the lock, an electronic lock without power, not locked, a lock only a key opens, then the skill check.
-
-Values: `Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower, NoCharacter`
-
 ## LockResult  _(class, Containers.cs)_
 
 Arguments of Locks.Attempted: a pick or hack after the game's check: whether it opened, and what went into it (as the ModifyAttempt handlers left it). Read-only: the attempt is over.
@@ -1777,7 +1768,6 @@ Arguments of Locks.Attempted: a pick or hack after the game's check: whether it 
 - `bool? Forced { get; }` — What the ModifyAttempt handlers decided (LockAttempt.Force): null, the game's check decided.
 - `LockKind Kind { get; }` — Picking (Mechanical) or hacking (Electronic): what was tried.
 - `ObjectLock Lock { get; }` — The lock that was picked or hacked.
-- `LockOutcome Outcome { get; }` — How the game's check ended: opened, or why not (the game tells the player each in its own words: "Insufficient skill.", "This lock cannot be disabled."...). Success is Outcome == LockOutcome.Opened.
 - `int Skill { get; }` — The character's lockpicking or hacking, with bonuses (0 without a character).
 - `bool Success { get; }` — Whether it opened.
 - `int ToolBonus { get; }` — The tool's bonus as the game passed it to the check (0 for ObjectLock.TryPick).
@@ -2523,11 +2513,9 @@ Arguments of UiDraggable.Moved: where the player dragged the element from and to
 The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
 
 - `static readonly Hook<Action<FollowerArrival>> FollowerArrived` — A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character) and Old (the one left behind).
-- `static readonly Hook<Action<PartyTeleport>> Teleported` — A party member was put somewhere else in the zone at once instead of walking there: by one of the game's scripts (a ladder, a conversation's or a cutscene's "place the player at", a script writing its position), or by a mod (Character.TeleportTo, PlaceAt). PartyTeleport.Character is the member, at its new place; From and FromArea where it was. Seen at the game update after the move: the member is more than 3 tiles from where it was one update before (more than a walk covers in one), or in another area of the zone. Not raised for a member that stepped onto an exit tile into another area (its own walk: Area.Exits), for a change of zone (Zones.Leaving, GameEvents.ZoneLoaded: the game's lifts between zones, and its transfers that load the same zone again), nor in a copy of another game (Simulation.IsMirror).
 - `static Character Acting { get; }` — The party member whose action is running (Party.As): World.Player is that character meanwhile, so mods written for one player do for whoever acted what they'd do for the player. Null: the player's own.
 - `static bool FactionArmorCountsAnyMember { get; }` — The game's faction-armour conditions (map data: "wearing CAU armor", "wearing Tchortist armor", "not wearing the Gray Army uniform"; they read the player's gear) count the whole party: "wearing" if any member wears it, "not wearing" only if none does. One disguised member is enough for the group (and members can split factions).
 - `static IList<Character> Members { get; }` — The player and the characters added (living, in this zone).
-- `static bool ObjectDialogsAreThePlayers { get; }` — A conversation an object opens for whoever uses it (a personal computer, a terminal, a vending machine, an elevator's panel) is the player's when one of the party's other members used it: the member walks there and uses it as the game has it, and the conversation then opens with the player in the member's place (the player's messages, access level, money and skill checks; Party.Acting is the member meanwhile). The objects that build their conversation from their user are used again as the player for that, without the walk or the game's checks; a conversation an object starts by name gets the player as the one who started it. Without the rule such a conversation opens on this machine with the member as its talker.
 - `static bool ReactionsCountMembers { get; }` — NPCs' own reactions to the player (walking up to talk, guards warning trespassers, attacking on sight, noticing a sneaking player, idle comments: the AI steps whose code asks for the player's sheet) also react to the party's other members: such a step is asked again with the player's body taken to be the member's (the sheet, so stats and gear, stays the player's), and its action then runs for the member it passed for. Random steps that also look at the player are asked once per member, so they come up a little more often.
 - `static bool Safeguards { get; }` — Safeguards for members the game doesn't expect: scripts that remove every non-player character in a place (the lift cutscenes kill whoever rides along) spare them, before Combat.Dying is asked (no handler sees such a death of a member: it isn't one), and a member's pickpocketing is refused (the game's window for it opens for the player, with the player's bag).
 - `static bool TrapsCountMembers { get; }` — Spotting and disarming traps work for the party's other members as for the player: a trap a member spots is revealed (the game's reveal and "Trap detected!" are the player's), and disarming one gives them its XP. For the scan or the disarm the member counts as the player (as for triggers).
@@ -2555,15 +2543,7 @@ Values: `EnterZone, Talk, Use`
 
 The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
 
-Values: `TriggersCountMembers, FactionArmorCountsAnyMember, ReactionsCountMembers, TrapsCountMembers, Safeguards, ObjectDialogsAreThePlayers`
-
-## PartyTeleport  _(class, Party.cs)_
-
-Arguments of Party.Teleported: the party member that was moved and where it was.
-
-- `Character Character { get; }` — The member that was moved (the player or a character added). It is at its new place already (Character.Position, Character.Area).
-- `Vector3 From { get; }` — Where it was (map tiles) at the game update before.
-- `Area FromArea { get; }` — The area it was in then (Character.Area unless it was put into another area of the zone).
+Values: `TriggersCountMembers, FactionArmorCountsAnyMember, ReactionsCountMembers, TrapsCountMembers, Safeguards`
 
 ## PassPicture  _(class, LayerRoute.cs)_
 
@@ -2624,7 +2604,6 @@ The player ordered their character to do something (a click on the world, the at
 - `PlayerOrderKind Kind { get; }` — What the order is (Other: a command Works doesn't tell apart; only the target fields are set then).
 - `Character Target { get; }` — The character the order is aimed at (Attack, Talk, an Ability on someone...); null when it isn't a character.
 - `string TargetEntityId { get; }` — The game's id (as Character.EntityId) of the thing the order is aimed at, for any kind; null without one.
-- `string TargetItemId { get; }` — Ability: aimed at an item (a fusion cell's "recharge item" on a device in the bag): that item's id (Item.Id) in the player's bag or gear, as Character.UseAbility takes the Item; null when it isn't aimed at an item. TargetsSelf and TargetsTile are false then, Target and TargetEntityId null.
 - `bool TargetsSelf { get; }` — Ability: aimed at nothing or at the player character (World.Player).
 - `bool TargetsTile { get; }` — Ability: aimed at a tile (X, Y).
 - `int X { get; }` — The tile's X: Walk, Travel, an Ability aimed at a tile, Use (the object's map position rounded); else 0.
@@ -3811,13 +3790,12 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static readonly Color AreaExitColor` — The colour the game draws exit tiles to another area of the zone in (dark blue).
 - `static readonly Hook<Action<ObjectUse>> ObjectUsed` — An object in the world was used: the game ran its use (its checks passed; the use's scripts ran, a door turned, a container opened...). ObjectUse.Character (null: no character), Object, Kind, and Door / Container for those. Raised for the player, party members and NPCs alike. A use the game first queues as a timed action (the object's use duration, for a use that doesn't skip it) is raised when it runs only if the game runs it through the same use method: not measured yet. Measured (fixes.sh, Dec 2 2026): Container.Open raised it (Kind Container), also when a Containers.Opening handler then cancelled the opening: the use ran, what it does was refused inside it. To know what came of a use, use the area's own events (Containers.Opened...).
 - `static readonly Color ZoneExitColor` — The colour the game draws exit tiles to another zone in (dark red).
-- `static IList<WorldObject> AllObjects { get; }` — Every object of the current zone that isn't a character (walls, floors, props, traps, loot bags...), in one pass: World.ObjectIds as objects. Unlike World.Objects, not only those with a switch or a lock.
 - `static IList<string> Blueprints { get; }` — Every entity blueprint (creatures, objects...) as World.Spawn and placements take them.
 - `static IList<Character> Characters { get; }` — Every living character in the current zone (all its areas), the player included.
 - `static IList<Container> Containers { get; }` — Every container in the current zone (crates, lockers, corpses...).
 - `static IList<Door> Doors { get; }` — The doors in the player's area (empty without a player).
 - `static IList<Point> ExitTiles { get; }` — The tiles of the player's area with an exit, to another area or another zone (what the player clicks to leave; Character.TakeExitAt). Empty without a player.
-- `static bool FogOfWar { get; set; }` — The game's fog of war is on: undiscovered parts are hidden under the shroud (false without a world view). Setting it false draws the whole map, the parts the player hasn't discovered too, as the game's own cutscenes do while their camera shows a place away from the player (ps.anf); true puts the shroud back (the game's normal view). Only how this machine's world view draws: nothing is discovered by it, and nothing saved. A world view built again (a new HUD) starts with the shroud on. Nothing without a world view.
+- `static bool FogOfWar { get; }` — The game's fog of war is on: undiscovered parts are hidden under the shroud.
 - `static Character Hovered { get; }` — The character under the mouse in the world (null: none, or not a character): the one the game outlines white.
 - `static Point? HoveredTile { get; }` — The map tile under the mouse (null: the mouse is over the interface, or no world): what a click would walk to.
 - `static ICollection<string> ObjectIds { get; }` — Every object of the current zone that isn't a character, by id (to notice ones that went away).
@@ -3836,10 +3814,8 @@ The game world for mods: the player, the current zone's characters, containers a
 - `static WorldObject ObjectById(string id)` — An object of the current zone by id (any non-character), or null (none, not an id, or no player in a game).
 - `static bool Place(WorksMod mod, Placement p)` — Adds mod's placement, replacing mod's own with the same Id: placed now if the player is in its zone and When holds, and each time that zone loads while When holds. It belongs to mod: it goes when mod is switched off, reloaded (its Load places it again) or fails to load. One already in the world stays as it is until the zone loads again. Ids are shared by all mods (World.Placed, World.Use find them): prefix them with the mod's id; an Id another mod placed is refused (an error on this mod's card, naming both; False). Throws ArgumentNullException without a mod, ArgumentException without Id, Zone or Blueprint; does nothing (false) in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
 - `static Character Placed(string id)` — The character a placement put in the world (null if it isn't there now).
-- `static bool PlayScene(string name)` — Low-level: starts one of the game's scripted scenes by name, as its map jobs and scripts do: its cutscenes and scripted sequences, e.g. "GenericFadeTransition", or a lift's ride such as "Dc_ElevatorAscends" (the Deep Caverns exit lift). The scene does what it was written for, in whatever zone the player is in: its moves, removals, variables and travel; one written for a zone expects that zone's objects (played elsewhere, the game's code fails part-way). Open game windows close first, as the game does. False: no game, an unknown name (the game's compiled scenes only), or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
 - `static Character Spawn(string blueprint, int x, int y, Side side)` — A character from a blueprint, now, in the player's area at a tile (see FreeTilesNear): World.Spawn with the player's area. Null: no player in a game, or as that.
 - `static Character Spawn(string blueprint, Area area, int x, int y, Side side, int facing = -1)` — A character from a blueprint, now, in any area of the current zone (World.ZoneAreas: another floor of a building, not only the player's) at a tile, facing that way (0-7 as Character.Facing; -1: as the game places it). Unlike a placement it is created once: never saved (taken out around saves like placements), gone when the zone is left or another game loaded, never re-created. side: as Character.SetSide (Placement.Side). Null: no game, area isn't one of the current zone's, the blueprint wasn't found, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
-- `static WorldObject SpawnCopy(string snapshot)` — Low-level: a passive copy of an object from WorldObject.Snapshot (taken in another game of the same game and Works build: a co-op joiner's copy of something the host's game made during play, such as a trap or mine laid, or scenery a script added), with the original's id, so World.ObjectById finds it by the original's. Put in the area of the current zone the snapshot names, drawn as the original was, blocking what it blocked, hidden until spotted as it was (a trap: Trap's difficulties and IsDiscovered as the original's). It does nothing: no triggers (a trap here never goes off), no map actions, no items; and like World.SpawnObject it is never saved (taken out around saves) and is gone when the zone is left. An object with that id already in the zone is returned as it is. Null: no game, no such area in the current zone, a snapshot this build can't read, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
 - `static Character SpawnFromCharacterFile(string path, int x, int y)` — A character built from a .char file as the game builds the player (its look, sheet, inventory), standing at tile x, y of the player's area, facing south. Not the player: its sheet is its own, and its AI runs unless a mod takes it (CharacterControl). Like Spawn it's never saved (taken out around saves) and stays in this zone. Null: no player in a game, no such file, not a player sheet, or refused on a mirror (Simulation) (the tile isn't checked for room).
 - `static WorldObject SpawnObject(string blueprint, Point tile)` — Intent-level: an object from a blueprint (as World.SpawnObject(blueprint, area, at)) on a tile of the player's area, Works choosing where on the tile and how it stands there: today in its middle (the entity centred on the tile by its size, on the floor), blocking nothing (blocking: false). Null as SpawnObject, or with no player.
 - `static WorldObject SpawnObject(string blueprint, Area area, Vector3 at, bool blocking = true)` — Low-level: an object (any non-character entity blueprint, World.Blueprints: a prop such as "objects\\items\\bucket") put on the map now, in an area of the current zone, at a map position (tiles, with fractions: the entity's own Location, its corner nearest the map's origin; Z its height). Like World.Spawn it is created once: never saved (taken out around saves, as placements are, and put back after), gone when the zone is left or another game loaded, never re-created. WorldObject.Remove takes it away earlier. For a character use World.Spawn. blocking: true keeps what the blueprint blocks (its tile formation codes, which the game's walking, sight and shot checks read from the tiles under it); false clears them (an empty set, as the game's scripts do when they switch a blocking object off; switching it on sets codes 0, 1, 2), so characters walk, see and shoot through it. Its footprint (the space a character takes) isn't changed. objects\\explosives\\tnt-active (the game's armed charge) has no codes and no footprint: the player walks onto it either way. Nothing already on the spot is moved or checked: it may overlap characters, loot bags and other objects (a character, a bag, a second one on the same tile). Null: no game, the area isn't one of the current zone's, the blueprint wasn't found or makes a character (it is taken away again), or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
@@ -3881,19 +3857,14 @@ Marks on the game's world map: a zone outlined in a colour, kept in memory while
 
 An object on the map that isn't a character (a switch, a door, a monitor): its name, place, lock and switch state.
 
-- `Area Area { get; }` — The area of the zone it is in (null: off the map).
 - `string EntityId { get; }` — The game's own id for the object (kept in saves), as World.ObjectById and Character.UseObject take it.
 - `bool HasSwitch { get; }` — It has a switch (light switches, power switches...).
 - `ObjectLock Lock { get; }` — Its lock (doors and containers), null if none.
 - `string Name { get; set; }` — Its name, as the game holds it for the entity: the label shown when it is hovered (empty for plain scenery such as wall pieces). Set: renames this one object (as a placement's Name does; a game object keeps it in saves; not in a copy of another game outside Simulation.Apply).
 - `Vector3 Position { get; }` — Its map position: the middle of its box (Location + Size / 2: tiles, Z halfway up it).
-- `string SceneryState { get; }` — Low-level: the part of it the game's map scripts change in place, as one line of text (no tabs or line breaks): its map position, what it blocks (its tile formation codes, which the game's walking, sight and shot checks read), its opacity (scripts hide and show scenery by it: 0 hidden, empty the sprite's own) and the frames of its sprites (a gate open or shut). Compare it between updates to see a change, and set it on a copy with SetSceneryState. The text is Works' own: only pass it between games running the same Works build.
 - `bool SwitchOn { get; }` — The switch is on (its own setting, whether its grid is powered or not). False without a switch.
-- `Trap Trap { get; }` — Its trap (a trap or mine laid by a character, or one placed in the map), null if it isn't one.
-- `bool Remove()` — Takes it off the map (a copy following its original: destroyed or set off there; one from World.SpawnObject or World.SpawnCopy for good). False: already off the map, or in a copy of another game outside Simulation.Apply.
-- `bool SetSceneryState(string state)` — Low-level: sets what SceneryState gave (from this object or its original in another game): its place, what it blocks (the tiles under it are told, as the game's scripts do), opacity and frames. Parts already so are left alone. False: off the map, state not one of SceneryState's, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
+- `bool Remove()` — Takes it off the map (a copy following its original: destroyed or set off there; one from World.SpawnObject for good). False: already off the map, or in a copy of another game outside Simulation.Apply.
 - `bool SetSwitch(bool on)` — Turns it on or off as the game's own toggle does (what it switches follows); already so: nothing changes. False: no switch, or in a copy of another game (Simulation.IsMirror) outside Simulation.Apply.
-- `string Snapshot()` — Low-level: what it looks like and how it stands, as one line of text (no tabs or line breaks), for World.SpawnCopy in another game of the same game build (a co-op joiner's copy of the host's world): its id, area, name, place and size, how it is drawn (its sprites, opacity, tint, draw order), what it blocks, and whether it is hidden until spotted, with a trap's difficulties and whether the player has discovered it. Not in it: what it does (triggers, map actions, a container's items, lights, a trap's owner and who has spotted it). The text is Works' own and may change between Works builds: only pass it between games running the same Works and game build. Null if it is off the map.
 
 ## WorldPicture  _(class, PostProcess.cs)_
 

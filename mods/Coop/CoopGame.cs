@@ -1,0 +1,370 @@
+// Co-op's own code on the game's internals (scrambled names: they change with game updates; Co-op is the one mod allowed
+// them, mods/Coop/NOTES.md "Rules from the player"). Each piece was Works API added after Works 0.0.1 for Co-op and
+// moved here on Dec 11 2026 before it was ever released (the owner: keep multiplayer plumbing in Co-op, promote to
+// Works later what proves good). What each was in Works is named beside it. The patches are Co-op's own Harmony id
+// ("mod.Coop"): Works removes them with the mod. Each does nothing while Co-op doesn't need it (not hosting, no handler).
+//   InSight, SetFogOfWar, PlayScene                   Character.InSight, the World.FogOfWar setter, World.PlayScene
+//   TeleportTo(c, area, x, y)                         Character.TeleportTo(Area, x, y)
+//   UseAbilityOnItem                                  Character.UseAbility with an Item as its target
+//   OrderTargetItemId                                 PlayerOrder.TargetItemId (read in a Simulation.PlayerOrdering handler)
+//   LastLockOutcome / LockOutcome                     LockResult.Outcome (read in a Locks.Attempted handler)
+//   CombatInitiator                                   CombatStart.Initiator (read in a Combat.Started handler)
+//   Teleported / PartyTeleport                        Party.Teleported
+//   ObjectDialogsAreThePlayers                        PartyRule.ObjectDialogsAreThePlayers
+// Order against Works' own patches on the same game methods (Works' are in place first):
+// - tf.lj (a player order), crp.ahn (a fight starts): Co-op's prefix only notes an argument for its handler of Works'
+//   event, which Works raises later in the same call (its prefix runs after Co-op's, Priority.First; its postfix after
+//   every prefix).
+// - d2b.a (a lock attempt): Co-op's postfix runs first (Priority.First) and notes the result before Works' postfix
+//   raises Locks.Attempted.
+// - dka.amu (a conversation by name): Co-op's prefix runs first (Priority.First): the player in the acting member's
+//   place before Works' prefix builds or starts the conversation, and before Dialogs.Starting handlers, as in Works.
+// - bim.a (an object's use): Co-op's prefix after Works' (default order): only when Works' let the use go on
+//   (__runOriginal: Party.Allows and a placement's OnUse said nothing against it).
+// - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (Works notes the same for its
+//   own zone-change check).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Microsoft.Xna.Framework;
+using UnderRailWorks;
+
+// How a pick or hack ended (CoopGame.LastLockOutcome), in the order the game checks: the wrong tool for the lock, an
+// electronic lock without power, not locked, a lock only a key opens, then the skill check. The names go to joiners
+// (LOCK) and are what they show.
+enum LockOutcome
+{
+    // It opened: the skill (with the tool's bonus) was enough.
+    Opened = 0,
+    // Too little skill for the lock's difficulty (the game's "Insufficient skill.").
+    TooDifficult = 1,
+    // A lock only a key opens (ObjectLock.Pickable false; the game's "This lock cannot be disabled.").
+    NotPickable = 2,
+    // It wasn't locked (the game's "It's already unlocked.").
+    NotLocked = 3,
+    // A pick on an electronic lock, or a hack on a mechanical one.
+    WrongKind = 4,
+    // An electronic lock whose door or container isn't powered (the game's "No power").
+    NoPower = 5,
+    // The game's attempt had no character with a sheet.
+    NoCharacter = 6,
+}
+
+// A party member put somewhere else in the zone at once (CoopGame.Teleported): the member, at its new place, and where
+// it was.
+sealed class PartyTeleport
+{
+    // The member that was moved (the player or a character added). It is at its new place already.
+    public Character Character;
+    // Where it was (map tiles) at the game update before.
+    public Vector3 From;
+    // The area it was in then (Character.Area unless it was put into another area of the zone).
+    public Area FromArea;
+}
+
+static class CoopGame
+{
+    internal static ModLog Log;
+    const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+    internal static void Install(HarmonyLib.Harmony harmony)
+    {
+        Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
+        Func<string, HarmonyLib.HarmonyMethod> first = n => { var h = m(n); h.priority = HarmonyLib.Priority.First; return h; };
+        Action<MethodBase, string, Action> patch = (method, what, apply) => { if (method == null) Log.Warn("game: " + what + " wasn't found: " + what + " isn't handled as in co-op"); else apply(); };
+        var order = typeof(tf).GetMethod("lj", Any, null, new[] { typeof(bad) }, null);
+        patch(order, "the player's order", () => harmony.Patch(order, prefix: first("Ordering")));
+        var fight = typeof(crp).GetMethod("ahn", Any);
+        patch(fight, "the fight's start", () => harmony.Patch(fight, prefix: first("CombatStarting")));
+        var lockTry = typeof(d2b).GetMethod("a", Any, null, new[] { typeof(amc), typeof(TimelapseVertigo.Playfield.Locale.LockType), typeof(int) }, null);
+        patch(lockTry, "the lock attempt", () => harmony.Patch(lockTry, postfix: first("LockTried")));
+        var talk = typeof(dka).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(x => x.Name == "amu" && x.GetParameters().Length == 10);
+        patch(talk, "the conversation by name", () => harmony.Patch(talk, prefix: first("TalkStarting")));
+        var use = typeof(bim).GetMethods(BindingFlags.Instance | BindingFlags.Public).FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 4 && x.GetParameters()[0].ParameterType == typeof(c5x) && x.ReturnType == typeof(bool));
+        patch(use, "the object's use", () => harmony.Patch(use, prefix: m("Using")));
+        foreach (var name in new[] { "e", "f", "g", "h" })
+        {
+            var t = typeof(ya).GetMethod(name, BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(b0b) }, null);
+            patch(t, "the trigger's " + name, () => harmony.Patch(t, prefix: m("TriggerStarting")));
+        }
+        Log.Info("game: Co-op's own hooks in place");
+    }
+
+    // The player's character of this machine, also while a party member acts (World.Player is that member then): its
+    // entity, from the current game's player data.
+    static c5x RealPlayerBody()
+    {
+        var game = bpo.GetService<cnk>();
+        var data = game == null ? null : game.aqu();
+        return data == null || data.v() == null ? null : data.v().b() as c5x;
+    }
+    static Character MemberOf(b0b body) { return body == null ? null : Party.Members.FirstOrDefault(m => ReferenceEquals(m.GameObject, body)); }
+    // A party member other than the player (as Works' PartyHooks.IsMember).
+    static bool IsMember(c5x body) { return body != null && !body.IsPlayer && MemberOf(body) != null; }
+
+    // --- Sight, fog of war, scenes -------------------------------------------------------------------------------
+    // The world view's observer (whose line of sight the fog of war draws by): dnn.c's d, 1 without one.
+    static readonly FieldInfo ObserverField = typeof(dnn).GetField("c");
+    static long Observer() { var screen = bpo.GetService<ps>(); var view = screen == null ? null : screen.akw(); var o = view == null ? null : ObserverField.GetValue(view) as bag; return o == null ? 1 : o.d; }
+
+    // The player's side sees that character now (the game's line of sight for the world view's observer, which the fog
+    // of war draws by), read from the game's sight state now. False when not in the world.
+    internal static bool InSight(Character c)
+    {
+        try { var e = c == null ? null : c.GameObject as b0b; return e != null && c.Area != null && e.c(Observer()); }
+        catch { return false; }
+    }
+
+    // false draws the whole map, the parts the player hasn't discovered too, as the game's own cutscenes do while their
+    // camera shows a place away from the player (ps.anf); true puts the shroud back. Only how this machine's world
+    // view draws: nothing is discovered by it, and nothing saved. A world view built again starts with the shroud on.
+    // Nothing without a world view. (Read it with World.FogOfWar.)
+    internal static void SetFogOfWar(bool on)
+    {
+        var screen = bpo.GetService<ps>();
+        if (screen != null && screen.akw() != null) screen.anf(on ? edg.b : edg.a);
+    }
+
+    // Starts one of the game's scripted scenes by name, as its map jobs and scripts do: a cutscene, or a lift's ride
+    // such as "Dc_ElevatorAscends" (the Deep Caverns exit lift). Open game windows close first, as the game does.
+    // False: no game, or an unknown name (the game's compiled scenes only).
+    internal static bool PlayScene(string name)
+    {
+        var screen = bpo.GetService<ps>();
+        var game = bpo.GetService<cnk>();
+        if (screen == null || game == null || game.aqu() == null || string.IsNullOrEmpty(name) || !SceneNames().Contains(name)) return false;
+        screen.am3(name);
+        return true;
+    }
+    // The game's compiled scene names (b06's table, filled from the [e79] classes when it starts).
+    static ICollection<string> SceneNames()
+    {
+        var reg = bpo.GetService<bjk>();
+        var f = reg == null ? null : reg.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(x => x.FieldType == typeof(Dictionary<string, Type>));
+        var d = f == null ? null : f.GetValue(reg) as Dictionary<string, Type>;
+        return d == null ? (ICollection<string>)new string[0] : d.Keys;
+    }
+
+    // --- Moving a character into another area of the zone ---------------------------------------------------------
+    // Works' Character.WalkTo keeps ordering a walk again until the character is there (Character.Walks, internal): a
+    // character put into another area must leave that list as Character.TeleportTo(x, y) does, or the walk is ordered
+    // again from its new place. Read by reflection: the one Works internal Co-op touches (a public way to call a walk off
+    // would replace it).
+    static readonly FieldInfo WorksWalks = typeof(Character).GetField("Walks", BindingFlags.Static | BindingFlags.NonPublic);
+    static bool loggedWalks;
+    static void CallOffWalk(Character c)
+    {
+        var walks = WorksWalks == null ? null : WorksWalks.GetValue(null) as System.Collections.IDictionary;
+        if (walks == null) { if (!loggedWalks) { loggedWalks = true; Log.Warn("game: Works' list of walks wasn't found: a walk under way isn't called off by a move into another area"); } return; }
+        lock (walks) walks.Remove(c);
+    }
+
+    // The game's area of the current zone with that Works Area's name (null: none).
+    static aud AreaOf(Area area)
+    {
+        var zone = CoopCopies.CurrentZone();
+        return area == null || zone == null || zone.Areas == null ? null : zone.Areas.FirstOrDefault(a => a != null && a.y8() == area.Name);
+    }
+    // The Works Area for one of the current zone's game areas (null: none).
+    static Area AreaOf(aud area)
+    {
+        if (area == null) return null;
+        var name = area.y8();
+        return World.ZoneAreas.FirstOrDefault(a => a.Name == name);
+    }
+
+    // As Character.TeleportTo(x, y), into an area of the current zone (World.ZoneAreas; a building's floors are areas):
+    // the character leaves its own area and is put on tile x, y of that one, what it was doing called off (as the game's
+    // scripts move a character between a zone's areas). Its own area: the same as TeleportTo(x, y). False: not on a map,
+    // no area, or the tile is outside it. The tile isn't checked for floor.
+    internal static bool TeleportTo(Character who, Area area, int x, int y)
+    {
+        var c = who == null ? null : who.GameObject as c5x;
+        var game = AreaOf(area);
+        if (c == null || who.Area == null || game == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height) return false;
+        CallOffWalk(who);     // a WalkTo under way would walk it back
+        a0l.a(c, game, new Vector3(x, y, 0), null, true);
+        return true;
+    }
+
+    // --- Abilities aimed at an item --------------------------------------------------------------------------------
+    // As Character.UseAbility(abilityId, itemId, target) with an item of the user's own bag or gear as the target (a
+    // fusion cell's "recharge item" on a device): the ability as the game's own AI uses it (AP, cooldowns). False: no
+    // such ability or item, the target isn't the user's, or not usable now.
+    internal static bool UseAbilityOnItem(Character who, string abilityId, string itemId, Item target)
+    {
+        var c = who == null ? null : who.GameObject as c5x; var data = c == null ? null : c.GetAspect<amc>();
+        var type = string.IsNullOrEmpty(abilityId) ? null : typeof(c3n).Assembly.GetType(abilityId);
+        var cap = type == null ? null : dgk.c(type);
+        if (data == null || cap == null || target == null) return false;
+        var sheet = data.aa();
+        var all = sheet.Bag.z2().Concat(sheet.Gear.d().Select(s => s.pp()).OfType<coh>()).ToList();
+        coh item = null;
+        if (!string.IsNullOrEmpty(itemId))
+        {
+            Guid g; Guid.TryParse(itemId, out g);
+            item = all.FirstOrDefault(i => i.Id == g) ?? all.FirstOrDefault(i => i.Definition != null && i.Definition.a2() != null && i.Definition.a2().Any(u => u.Value == cap));
+            if (item == null) return false;
+        }
+        // Its own item only (the game aims these at an item in the user's inventory window).
+        Guid wantedId; Guid.TryParse(target.Id, out wantedId);
+        var wanted = all.FirstOrDefault(i => i.Id == wantedId);
+        if (wanted == null) return false;
+        var proxy = ecf.a(cap, new eru(new Ouroboros.Playfield.References.EntityAspectReference<amc, amc>(data)), item);
+        var aimed = proxy as eu7;
+        if (aimed != null)
+        {
+            if (!aimed.yw()) { Log.Info("ability " + cap.GetType().Name + " for " + who.Name + ": not usable now (ready " + aimed.t() + ", allowed " + aimed.r() + ", cooled " + aimed.x() + ", in control " + data.aa().IsInControl + ", item " + (item != null) + ")"); return false; }
+            if (cp.b(aimed, c, wanted) == null) { Log.Info("ability " + cap.GetType().Name + " for " + who.Name + ": refused at an item"); return false; }
+            return true;
+        }
+        var toggle = proxy as bl6;
+        if (toggle != null) return toggle.yw() && cp.a(toggle, c) != null;
+        Log.Info("ability " + cap.GetType().Name + ": not an ability that can be used (" + (proxy == null ? "none" : proxy.GetType().Name) + ")");
+        return false;
+    }
+
+    // tf.lj(order): the player's order, before Works' prefix raises Simulation.PlayerOrdering. An ability aimed at an
+    // item (a fusion cell's "recharge item" on a device in the bag): that item's id (Item.Id); null for any other order.
+    internal static string OrderTargetItemId;
+    static void Ordering(bad __0)
+    {
+        OrderTargetItemId = null;
+        try { if (__0 is du || __0 is e06) { var onItem = __0.a() as coh; if (onItem != null) OrderTargetItemId = onItem.Id.ToString(); } }
+        catch (Exception ex) { Log.Warn("game: player order: " + ex.Message); }
+    }
+
+    // --- Locks -----------------------------------------------------------------------------------------------------
+    // d2b.a(character, kind, bonus): the game's check of a pick or hack ended. How (for Locks.Attempted's handler: Works
+    // raises it after this).
+    internal static LockOutcome LastLockOutcome;
+    // The game's result (c9b: a opened, b skill, c not pickable, d not locked, e the other kind of lock, g no power,
+    // h no character; f is the key's "the door is open", never an attempt's).
+    static void LockTried(c9b __result)
+    {
+        var r = __result;
+        LastLockOutcome = r == c9b.a ? LockOutcome.Opened : r == c9b.c ? LockOutcome.NotPickable : r == c9b.d ? LockOutcome.NotLocked : r == c9b.e ? LockOutcome.WrongKind
+            : r == c9b.g ? LockOutcome.NoPower : r == c9b.h ? LockOutcome.NoCharacter : LockOutcome.TooDifficult;
+    }
+
+    // --- The fight's start -------------------------------------------------------------------------------------------
+    // crp.ahn(initiator, ...): a fight starts (or someone joins one). Who the game started it for, for Combat.Started's
+    // handler (Works raises it in its postfix of the same call).
+    static amc combatInitiator;
+    static void CombatStarting(amc __0) { combatInitiator = __0; }
+    // Who the game started the fight for: the first of the two who turned on each other (an NPC that noticed or attacked
+    // someone, a character whose attack made an enemy: the game names only this one; an NPC's other side is usually
+    // Ai.CurrentTarget), the player for the player's own combat key, the character given to Combat.Join. Null: the game
+    // named nobody, or it isn't in the zone. Only in a Combat.Started handler.
+    internal static Character CombatInitiator()
+    {
+        var e = combatInitiator == null ? null : combatInitiator.a8();
+        return e == null ? null : World.Characters.FirstOrDefault(c => ReferenceEquals(c.GameObject, e));
+    }
+
+    // --- Teleported ----------------------------------------------------------------------------------------------------
+    // A party member was put somewhere else in the zone at once instead of walking there: by one of the game's scripts (a
+    // ladder, a conversation's or a cutscene's "place the player at", a script writing its position), or by a mod
+    // (Character.TeleportTo, PlaceAt). Seen at the game update after the move: the member is more than 3 tiles from
+    // where it was one update before (more than a walk covers in one), or in another area of the zone. Not for a member
+    // that stepped onto an exit tile into another area (its own walk), for a change of zone, nor in a copy of another
+    // game (Simulation.IsMirror).
+    internal static Action<PartyTeleport> Teleported;
+    // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
+    // update: what moves it next is its own step onto the exit, not a script. Cleared every update (TeleportTick).
+    static b0b exitStepped;
+    static void TriggerStarting(ya __instance, b0b __0) { if (__instance is b0j || __instance is cdo) exitStepped = __0; }
+    sealed class Stood { public aud Area; public Vector3 At; }
+    static readonly Dictionary<b0b, Stood> stood = new Dictionary<b0b, Stood>();
+    static DateTime stoodZone;
+    const float JumpTiles = 3f, WalkTilesPerSecond = 15f;
+    // Each game update (GameEvents.Update): every member's place against the update before.
+    internal static void TeleportTick(double seconds)
+    {
+        var stepped = exitStepped; exitStepped = null;
+        if (Teleported == null || Simulation.IsMirror) { if (stood.Count > 0) stood.Clear(); return; }
+        if (stoodZone != World.ZoneLoadedAt) { stoodZone = World.ZoneLoadedAt; stood.Clear(); }     // another zone (or this one loaded again)
+        var members = Party.Members;
+        List<PartyTeleport> moved = null;
+        foreach (var m in members)
+        {
+            var e = m.GameObject as b0b; var area = e == null ? null : e.Area;
+            if (area == null) continue;
+            var at = m.Position;
+            Stood was;
+            if (!stood.TryGetValue(e, out was)) { stood[e] = new Stood { Area = area, At = at }; continue; }
+            float dx = at.X - was.At.X, dy = at.Y - was.At.Y;
+            float far = Math.Max(JumpTiles, WalkTilesPerSecond * (float)seconds);
+            if ((was.Area != area || dx * dx + dy * dy > far * far) && !ReferenceEquals(e, stepped))
+            {
+                if (moved == null) moved = new List<PartyTeleport>();
+                moved.Add(new PartyTeleport { Character = m, From = was.At, FromArea = AreaOf(was.Area) });
+            }
+            was.Area = area; was.At = at;
+        }
+        if (stood.Count > members.Count) foreach (var gone in stood.Keys.Where(k => !members.Any(m => ReferenceEquals(m.GameObject, k))).ToList()) stood.Remove(gone);
+        if (moved != null) foreach (var t in moved) { try { Teleported(t); } catch (Exception ex) { Log.Warn("game: teleported: " + ex); } }
+    }
+
+    // --- An object's own conversation is the player's ---------------------------------------------------------------------
+    // A conversation an object opens for whoever uses it (a personal computer, a terminal, a vending machine, an
+    // elevator's panel) is the player's when one of the party's other members used it: the member walks there and uses
+    // it as the game has it, and the conversation then opens with the player in the member's place (the player's
+    // messages, access level, money and skill checks; Party.Acting is the member meanwhile). The objects that build their
+    // conversation from their user are used again as the player for that, without the walk or the game's checks; a
+    // conversation an object starts by name gets the player as the one who started it. Off: such a conversation opens
+    // on this machine with the member as its talker. On while hosting.
+    internal static bool ObjectDialogsAreThePlayers;
+
+    // The game's objects whose use opens a conversation they build themselves for their user (bim.mz calling dka.amv):
+    // the power station console (ai9), the personal computer (cc4), a corpse with a conversation (ddh), the terminal
+    // with access levels (yf), the vending machine (en8). Objects that start a conversation by name from their map
+    // actions go through TalkStarting.
+    static bool OpensOwnDialog(bim use) { return use is ai9 || use is cc4 || use is ddh || use is yf || use is en8; }
+    [ThreadStatic] static bool asPlayer;     // Using's own call of the use for the player
+
+    // bim.a(user, variant, skipCheck, skipDelay): an object is used. After Works' prefixes (Party.Acting is the member).
+    static bool Using(bim __instance, c5x __0, string __1, ref bool __result, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;     // Works' prefix refused it, or a placement's OnUse took it
+        try
+        {
+            if (asPlayer || !ObjectDialogsAreThePlayers || !OpensOwnDialog(__instance) || !IsMember(__0)) return true;
+            var body = RealPlayerBody();
+            if (body == null || body == __0) return true;
+            var member = MemberOf(__0); var player = MemberOf(body);
+            Log.Info("party: " + (member == null ? "?" : member.Name) + " used " + (__instance.a8() == null ? "?" : __instance.a8().y8()) + ", which opens a conversation: opened for " + (player == null ? "?" : player.Name));
+            asPlayer = true;
+            try { __result = __instance.a(body, __1, true, true); } finally { asPlayer = false; }
+            return false;
+        }
+        catch (Exception ex) { Log.Warn("game: object use: " + ex.Message); return true; }
+    }
+
+    // dka.amu(name, initiator, target, actors, ignoreCombat, barkMode, ...): a conversation started by name with the
+    // acting party member as the one who started it (its use of an object whose map actions start one): the player in
+    // its place, also among the conversation's actors. Not for barks, nor in a copy of another game (its conversations
+    // are the real game's).
+    static bool loggedTalker;
+    static void TalkStarting(ref b0b __1, List<ble> __3, bool __5)
+    {
+        try
+        {
+            if (__5 || !ObjectDialogsAreThePlayers || Simulation.IsMirror) return;
+            var acting = Party.Acting;
+            if (acting == null || __1 == null || !ReferenceEquals(acting.GameObject, __1)) return;
+            var body = RealPlayerBody(); var member = __1 as c5x;
+            if (body == null || member == null || body == member) return;
+            var mine = member.GetAspect<j7>(); var theirs = body.GetAspect<j7>();
+            if (__3 != null && mine != null)
+            {
+                int i = __3.IndexOf(mine);
+                if (i >= 0) { if (theirs != null && !__3.Contains(theirs)) __3[i] = theirs; else __3.RemoveAt(i); }
+            }
+            if (!loggedTalker) { loggedTalker = true; var player = MemberOf(body); Log.Info("party: a conversation " + acting.Name + " started by using something opens for " + (player == null ? "?" : player.Name) + " (logged once)"); }
+            __1 = body;
+        }
+        catch (Exception ex) { Log.Warn("game: conversation: " + ex.Message); }
+    }
+}

@@ -1,0 +1,130 @@
+// Co-op: console commands and log lines for the test scripts (tools/smoketest/coop-*.sh), only in a test run
+// (UNDERRAILWORKS_TEST=1, which the run-underrail skill's launch.sh sets; as Works' own test commands): players never
+// meet them. They test Co-op's own game code (CoopGame.cs, CoopCopies.cs), so they live here, not in WorksTest.
+//   coop.scenery mark|diff: every object's SceneryState (CoopCopies.AllObjects), timed; diff: those changed since mark.
+//   coop.snap <id start>: an object's Snapshot.
+//   coop.recopy <id start>: Snapshot, Remove, SpawnCopy (the same id back, as a passive copy); both snapshots logged.
+//   coop.stfm <id start> <codes|none>: the game's own map job "set tile formation modifiers" (bcy, "STFM", run by
+//     the game's map scripts: gates, rubble, barriers) on that object; its SceneryState after.
+//   coop.objstate <id start> [state]: an object's SceneryState (with state: SetSceneryState first).
+//   coop.trapobjs [names]: the zone's traps: id, name, place, discovered, known to each character named.
+//   coop.scene <name>: CoopGame.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends).
+//   coop.teleport <name> <x> <y> <area>: CoopGame.TeleportTo, into that area of the zone.
+// Log lines: "teleported: ..." (CoopGame.Teleported) and "combat started by ...; order: ...; first: ..."
+// (CoopGame.CombatInitiator, with the turn order the game has rolled by then).
+// coop-objects.sh, coop-traps.sh, coop-lift.sh and coop-together.sh run them.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using UnderRailWorks;
+
+public sealed partial class Coop
+{
+    static readonly bool TestRun = Environment.GetEnvironmentVariable("UNDERRAILWORKS_TEST") == "1";
+    Dictionary<string, string> sceneryMark;
+
+    static CoopObject ObjectStarting(string start)
+    {
+        var id = start == null ? null : World.ObjectIds.FirstOrDefault(x => x.StartsWith(start));
+        return id == null ? null : CoopCopies.ById(id);
+    }
+
+    void LoadTests()
+    {
+        if (!TestRun) return;
+        CoopGame.Teleported += e => Log.Info("teleported: " + e.Character.Name + " from " + (int)Math.Round(e.From.X) + "," + (int)Math.Round(e.From.Y) + " (" + (e.FromArea == null ? "?" : e.FromArea.Name) + ") to " + (int)Math.Round(e.Character.Position.X) + "," + (int)Math.Round(e.Character.Position.Y) + " (" + (e.Character.Area == null ? "?" : e.Character.Area.Name) + ")");
+        // After LoadTogether's handler: "a fight started" (the gathering) comes first, then this line.
+        Combat.Started.Add(this, e =>
+        {
+            var v = Combat.View(); var by = CoopGame.CombatInitiator();
+            Log.Info("combat started by " + (by == null ? "nobody named" : by.Name) + "; order: " + (v == null ? "?" : string.Join(", ", v.Fighters.Select(f => f.Character == null ? "?" : f.Character.Name + " " + f.Character.Initiative).ToArray()))
+                + "; first: " + (Combat.Current == null ? "nobody" : Combat.Current.Name));
+        });
+        Commands.Add(this, "coop.scene", "coop.scene <name>: (tests) one of the game's scripted scenes, e.g. Dc_ElevatorAscends", a => { Commands.CloseConsole(); return a.Count < 1 ? "usage" : "scene " + a[0] + ": " + CoopGame.PlayScene(a[0]); });
+        Commands.Add(this, "coop.teleport", "coop.teleport <name> <x> <y> <area>: (tests) that character put on a tile of that area of the zone", a =>
+        {
+            if (a.Count < 4) return "usage";
+            var who = World.Characters.FirstOrDefault(x => x.Name == a[0]); var area = World.ZoneAreas.FirstOrDefault(x => x.Name == a[3]);
+            return who == null || area == null ? "none" : "put: " + CoopGame.TeleportTo(who, area, int.Parse(a[1]), int.Parse(a[2])) + " in " + area.Name;
+        });
+        Commands.Add(this, "coop.scenery", "coop.scenery mark|diff: (tests) every object's SceneryState, timed; diff: those changed since mark", a =>
+        {
+            var sw = Stopwatch.StartNew();
+            var all = CoopCopies.AllObjects();
+            var states = new Dictionary<string, string>();
+            foreach (var o in all) states[o.EntityId] = o.SceneryState;
+            sw.Stop();
+            var line = "scenery: " + states.Count + " objects in " + sw.ElapsedMilliseconds + " ms";
+            if (a.Count > 0 && a[0] == "diff" && sceneryMark != null)
+            {
+                var changed = states.Where(kv => { string had; return sceneryMark.TryGetValue(kv.Key, out had) && had != kv.Value; }).ToList();
+                var added = states.Keys.Count(k => !sceneryMark.ContainsKey(k)); var gone = sceneryMark.Keys.Count(k => !states.ContainsKey(k));
+                line += ", changed " + changed.Count + ", new " + added + ", gone " + gone + ": " + string.Join("; ", changed.Take(12).Select(kv => kv.Key.Substring(0, 8) + " " + CoopCopies.ById(kv.Key).Name + " " + sceneryMark[kv.Key] + " -> " + kv.Value).ToArray());
+            }
+            else sceneryMark = states;
+            Log.Info(line);
+            return line;
+        });
+        Commands.Add(this, "coop.snap", "coop.snap <id start>: (tests) an object's Snapshot", a =>
+        {
+            var o = ObjectStarting(a.Count > 0 ? a[0] : null);
+            var s = o == null ? "none" : o.Snapshot();
+            Log.Info("snap: " + s);
+            return s;
+        });
+        Commands.Add(this, "coop.recopy", "coop.recopy <id start>: (tests) Snapshot, Remove, SpawnCopy: the same id back as a passive copy", a =>
+        {
+            var o = ObjectStarting(a.Count > 0 ? a[0] : null);
+            if (o == null) return "none";
+            var before = o.Snapshot(); var id = o.EntityId;
+            var w = World.ObjectById(id);
+            bool removed = w != null && w.Remove();
+            var c = CoopCopies.SpawnCopy(before);
+            var after = c == null ? null : c.Snapshot();
+            var t = c == null ? null : c.Trap;
+            var line = "recopy " + id.Substring(0, 8) + ": removed " + removed + ", copy " + (c == null ? "none" : c.EntityId == id ? "same id" : "other id " + c.EntityId) + ", found " + (World.ObjectById(id) != null)
+                + ", trap " + (t == null ? "none" : "discovered " + t.IsDiscovered + " detect " + t.DetectDifficulty + " disarm " + t.DisarmDifficulty) + ", snapshot " + (after == before ? "equal" : "differs");
+            Log.Info(line);
+            if (after != before) { Log.Info("recopy before: " + before); Log.Info("recopy after: " + after); }
+            return line;
+        });
+        Commands.Add(this, "coop.stfm", "coop.stfm <id start> <codes|none>: (tests) the game's \"set tile formation modifiers\" map job on that object", a =>
+        {
+            var o = ObjectStarting(a.Count > 0 ? a[0] : null);
+            if (o == null || a.Count < 2) return "none";
+            var job = GameCode.Type("T02055"); var codes = GameCode.Type("T02333");
+            if (job == null || codes == null) return "no game code";
+            var bytes = a[1] == "none" ? new byte[0] : a[1].Split(',').Select(byte.Parse).ToArray();
+            var j = Activator.CreateInstance(job, true);
+            GameCode.Field("T02055", "F1").SetValue(j, Activator.CreateInstance(codes, new object[] { (IEnumerable<byte>)bytes }));
+            GameCode.Field("T02055", "F2").SetValue(j, (Guid?)new Guid(o.EntityId));
+            GameCode.Field("T02055", "F3").SetValue(j, o.AreaName);     // the job finds the object in the zone's area by this name
+            var before = o.SceneryState;
+            GameCode.Method("T02055", "M7").Invoke(j, new object[] { null, null, null });
+            var line = "stfm " + o.EntityId.Substring(0, 8) + " " + o.Name + " @" + o.Position.X + "," + o.Position.Y + ": " + before + " -> " + o.SceneryState;
+            Log.Info(line);
+            return line;
+        });
+        Commands.Add(this, "coop.objstate", "coop.objstate <id start> [state]: (tests) an object's SceneryState (with state: SetSceneryState first)", a =>
+        {
+            var o = ObjectStarting(a.Count > 0 ? a[0] : null);
+            if (o == null) return "none";
+            string set = a.Count > 1 ? " set " + o.SetSceneryState(a[1]) : "";
+            var line = "objstate " + o.EntityId.Substring(0, 8) + " " + o.Name + set + ": " + o.SceneryState;
+            Log.Info(line);
+            return line;
+        });
+        Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
+        {
+            var line = "traps: " + string.Join("; ", CoopCopies.AllObjects().Where(o => o.Trap != null).Select(o =>
+            {
+                var t = o.Trap;
+                return o.EntityId.Substring(0, 8) + " " + o.Name + " @" + (int)o.Position.X + "," + (int)o.Position.Y + (t.IsDiscovered ? " discovered" : " hidden")
+                    + string.Concat(a.Select(n => { var c = World.Characters.FirstOrDefault(x => x.Name == n); return c == null ? "" : " " + n + ":" + (t.KnownTo(c) ? "knows" : "no"); }).ToArray());
+            }).ToArray());
+            Log.Info(line);
+            return line;
+        });
+    }
+}

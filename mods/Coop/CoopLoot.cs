@@ -54,8 +54,8 @@ public sealed partial class Coop
             var seat = seats.Values.FirstOrDefault(s => s.Character == e.Character && s.InWorld && s.Peer != null);
             if (seat == null) return;
             var on = World.Objects.FirstOrDefault(o => o.Lock == e.Lock);
-            Log.Info(e.Character.Name + (e.Kind == LockKind.Mechanical ? " picks " : " hacks ") + (on == null ? "a lock" : on.Name) + " (skill " + (e.Skill + e.ToolBonus + e.Bonus) + ", lock " + e.Lock.Difficulty + "): " + e.Outcome + ", told to " + seat.Peer.Name);
-            seat.Peer.Send("LOCK", on == null ? "" : on.EntityId, e.Kind.ToString(), e.Outcome.ToString());
+            Log.Info(e.Character.Name + (e.Kind == LockKind.Mechanical ? " picks " : " hacks ") + (on == null ? "a lock" : on.Name) + " (skill " + (e.Skill + e.ToolBonus + e.Bonus) + ", lock " + e.Lock.Difficulty + "): " + CoopGame.LastLockOutcome + ", told to " + seat.Peer.Name);
+            seat.Peer.Send("LOCK", on == null ? "" : on.EntityId, e.Kind.ToString(), CoopGame.LastLockOutcome.ToString());
         });
         // Objects that show their user something: a joined character watching a monitor's camera (the game shows its
         // view only to the player): their player sees it (VIEW <monitor> <1/0>).

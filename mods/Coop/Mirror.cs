@@ -69,7 +69,7 @@ public sealed partial class Coop
         // after this, also what changed while the save travelled and loaded).
         seat.SavedZone = World.ZoneId; seat.SavedIds = new HashSet<string>(World.ObjectIds);
         seat.SavedScenery = new Dictionary<string, string>(); seat.SavedTraps = new HashSet<string>();
-        foreach (var o in World.AllObjects) { seat.SavedScenery[o.EntityId] = o.SceneryState; var t = o.Trap; if (t != null && t.IsDiscovered) seat.SavedTraps.Add(o.EntityId); }
+        foreach (var o in CoopCopies.AllObjects()) { seat.SavedScenery[o.EntityId] = o.SceneryState; var t = o.Trap; if (t != null && t.IsDiscovered) seat.SavedTraps.Add(o.EntityId); }
         var folder = SaveGames.Folder(HostSave);
         var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => new KeyValuePair<string, byte[]>(f.Substring(folder.Length).TrimStart('\\', '/').Replace('\\', '/'), File.ReadAllBytes(f))).ToList();
         // Only for sending: gone from the host's saves (Load Game) once read.
@@ -145,7 +145,7 @@ public sealed partial class Coop
         // Every object's scenery (what the map's scripts change in place: place, what it blocks, opacity, frames), and
         // traps: one a joined character knows (laid it, spotted it) is shown to the host's character too, as one the
         // host's character spotted (Party.TrapsCountMembers does that for members' scans, not for traps they lay).
-        var all = World.AllObjects;
+        var all = CoopCopies.AllObjects();
         var scenery = new Dictionary<string, string>(all.Count);
         var traps = new HashSet<string>();
         var players = seats.Values.Concat(orphans).Select(x => x.Character).Where(c => c != null && !c.IsDead).ToList();
@@ -177,12 +177,12 @@ public sealed partial class Coop
                 s.TrapsShown = saved ? new HashSet<string>(s.SavedTraps) : new HashSet<string>(traps);
             }
             // Objects made since (a trap or mine laid, scenery a script added): a passive copy with the same id on the
-            // joiner's (Works' SpawnCopy: no trigger, the host decides when it goes off). Loot bags go as BAG.
+            // joiner's (CoopCopies.SpawnCopy: no trigger, the host decides when it goes off). Loot bags go as BAG.
             foreach (var id in ids)
             {
                 if (s.Copied.Contains(id) || bags.Contains(id)) continue;
                 s.Copied.Add(id);
-                WorldObject o; if (!byId.TryGetValue(id, out o)) continue;
+                CoopObject o; if (!byId.TryGetValue(id, out o)) continue;
                 var snap = o.Snapshot();
                 if (snap == null) continue;
                 s.Peer.Send("OBJNEW", id, zone, snap);
@@ -440,7 +440,7 @@ public sealed partial class Coop
                 if (!inWorld || w.Length < 4 || w[2] != World.ZoneId) return;
                 Simulation.Apply(() =>
                 {
-                    var o = World.SpawnCopy(w[3]);
+                    var o = CoopCopies.SpawnCopy(w[3]);
                     Log.Info("mirror: " + (o == null ? "couldn't copy " + w[1] : o.Name + " made at " + o.Position.X + "," + o.Position.Y + " (as on the host)"));
                 });
                 return;
@@ -452,7 +452,7 @@ public sealed partial class Coop
                 if (!inWorld || w.Length < 4 || w[2] != World.ZoneId) return;
                 Simulation.Apply(() =>
                 {
-                    var o = World.ObjectById(w[1]);
+                    var o = CoopCopies.ById(w[1]);
                     if (o == null) return;
                     var was = o.SceneryState;
                     if (o.SetSceneryState(w[3])) Log.Info("mirror: " + (o.Name.Length > 0 ? o.Name : "scenery") + " " + w[1].Substring(0, 8) + " changed as on the host: " + was + " -> " + o.SceneryState);
@@ -465,7 +465,7 @@ public sealed partial class Coop
                 if (!inWorld || w.Length < 3 || w[2] != World.ZoneId) return;
                 Simulation.Apply(() =>
                 {
-                    var o = World.ObjectById(w[1]); var t = o == null ? null : o.Trap;
+                    var o = CoopCopies.ById(w[1]); var t = o == null ? null : o.Trap;
                     if (t != null && World.Player != null && t.Reveal(World.Player)) Log.Info("mirror: " + o.Name + " shown (as on the host)");
                 });
                 return;
@@ -787,7 +787,8 @@ public sealed partial class Coop
                 case PlayerOrderKind.Ability:
                 {
                     if (o.AbilityId == null) { Tell("that can't be done in co-op yet"); break; }
-                    string at = o.TargetItemId != null ? "item:" + o.TargetItemId + ":" + ItemCode(o.TargetItemId) : o.TargetsTile ? "tile:" + o.X + "," + o.Y : o.Target != null && !o.TargetsSelf ? KeyHere(o.Target) : o.TargetEntityId != null && !o.TargetsSelf ? o.TargetEntityId : "self";
+                    var onItem = CoopGame.OrderTargetItemId;
+                    string at = onItem != null ? "item:" + onItem + ":" + ItemCode(onItem) : o.TargetsTile ? "tile:" + o.X + "," + o.Y : o.Target != null && !o.TargetsSelf ? KeyHere(o.Target) : o.TargetEntityId != null && !o.TargetsSelf ? o.TargetEntityId : "self";
                     host.Send("ABILITY", o.AbilityId, o.ItemId ?? "", at);
                     break;
                 }

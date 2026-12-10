@@ -318,7 +318,7 @@ prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-thr
 prefix b6o.h(Object,b25) <- HudHooks.DealStarting | pass-through: returns true while Trade.Dealing has no handler
 prefix bdg.c(String) <- CommandHooks.Line | INTENDED: console lines starting "works" are Works' own commands; every other line goes to the game
 prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acting | pass-through: Party.Begin changes nothing for the player or non-members
-prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Using | pass-through: no added party members (Party.Allows true, no party rule on: ObjectDialogsAreThePlayers is a mod's to set) and no placements: returns true
+prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Using | pass-through: no added party members and no placements: returns true
 prefix bk3.a3() <- AssetStore.IconNameOf | pass-through: returns true while no mod item icons are registered
 prefix bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStoring | pass-through: strips only mod statuses, mod slots and Works placements from the zone file (none without mods)
 prefix bm6.r7(eds) <- ControlHooks.Step | pass-through: returns true while no mod has taken a character (CharacterControl)
@@ -366,7 +366,7 @@ prefix dka.a(c5x,wv) <- WindowSideHooks.ClosingAll | pass-through: counts in Wor
 prefix dka.am3(String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.am8(b0b,Object,csy) <- PartyHooks.Pickpocket | pass-through: Party.Safeguards off
 prefix dka.am8(b0b,Object,csy) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
-prefix dka.amu(String,b0b,b0b,List<ble>,Boolean,Boolean,Boolean,PropertyCollection,Boolean,Boolean) <- ContentHooks.DialogByName | pass-through: no mod dialogs or overrides and Dialogs.Starting has no handler: returns true; the one who starts it stays as passed (PartyHooks.TalkerFor changes it only under a party rule a mod sets, for an acting party member)
+prefix dka.amu(String,b0b,b0b,List<ble>,Boolean,Boolean,Boolean,PropertyCollection,Boolean,Boolean) <- ContentHooks.DialogByName | pass-through: no mod dialogs or overrides and Dialogs.Starting has no handler: returns true
 prefix dka.amw(b0b,b0b) <- CancelHooks.Trade | pass-through: returns true while Trade.Opening has no handler
 prefix dka.anc() <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.a(Object,ane) <- UiWindows.KeyPressed | pass-through: returns true while no Works/mod window is open
@@ -406,10 +406,10 @@ prefix nw.a(cwt) <- CombatHooks.Incoming | pass-through: Works' depth counter; t
 prefix qv.b(String) <- ContentHooks.TextFirst | pass-through: no mod texts: returns true
 prefix rc.a() <- ActivityHooks.Caught | pass-through: returns while Stealing.Caught has no handler
 prefix tf.lj(bad) <- RemoteHooks.Order | pass-through: returns true while Remote.PlayerOrdering has no handler
-prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
-prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
-prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
-prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by Party.Teleported's tick and the zone-change check, both idle with the player alone)
+prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
+prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
+prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
+prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
 prefix zq.n1(e89) <- TalkHooks.Opening | pass-through: returns while no TalkAs is pending (only TalkAs.Start sets one)
 prefix zq.n2(el5) <- TalkHooks.Closing | pass-through: no active TalkAs: returns
 

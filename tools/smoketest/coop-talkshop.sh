@@ -10,8 +10,8 @@
 # 3. The joiner starts a conversation, suggests an answer and leaves (coop.leave): the conversation stays with the
 #    host, the vote is gone, the host answers and it ends; the leaver's own views are closed. They join again from
 #    their main menu and their orders go through (nothing left "in a conversation"). Waylon is in another room, out
-#    of the host's sight: the world is drawn on both screens in the conversation (World.FogOfWar off; its pixels
-#    sampled), and after it the host's view is back on their character (Character.InSight, Camera.CenterOn).
+#    of the host's sight: the world is drawn on both screens in the conversation (the fog of war off: CoopGame.SetFogOfWar; its pixels
+#    sampled), and after it the host's view is back on their character (CoopGame.InSight, Camera.CenterOn).
 #   tools/smoketest/coop-talkshop.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"

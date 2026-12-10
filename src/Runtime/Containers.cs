@@ -253,29 +253,6 @@ public sealed class LockResult
     public bool? Forced { get; internal set; }
     // Whether it opened.
     public bool Success { get; internal set; }
-    // How the game's check ended: opened, or why not (the game tells the player each in its own words: "Insufficient
-    // skill.", "This lock cannot be disabled."...). Success is Outcome == LockOutcome.Opened.
-    public LockOutcome Outcome { get; internal set; }
-}
-
-// How a pick or hack ended (LockResult.Outcome), in the order the game checks: the wrong tool for the lock, an
-// electronic lock without power, not locked, a lock only a key opens, then the skill check.
-public enum LockOutcome
-{
-    // It opened: the skill (with the tool's bonus) was enough.
-    Opened = 0,
-    // Too little skill for the lock's difficulty (the game's "Insufficient skill.").
-    TooDifficult = 1,
-    // A lock only a key opens (ObjectLock.Pickable false; the game's "This lock cannot be disabled.").
-    NotPickable = 2,
-    // It wasn't locked (the game's "It's already unlocked.").
-    NotLocked = 3,
-    // A pick on an electronic lock, or a hack on a mechanical one (LockResult.Kind isn't the lock's Kind).
-    WrongKind = 4,
-    // An electronic lock whose door or container isn't powered (the game's "No power").
-    NoPower = 5,
-    // The game's attempt had no character with a sheet (LockResult.Character may be null).
-    NoCharacter = 6,
 }
 
 // Lockpicking and hacking: ModifyAttempt changes the odds or decides an attempt, Attempted reports it.
@@ -530,19 +507,11 @@ static class ContainerHooks
         return true;
     }
 
-    // The game's result of a lock attempt (c9b: a opened, b skill, c not pickable, d not locked, e the other kind of
-    // lock, g no power, h no character; f is the key's "the door is open", never an attempt's).
-    static LockOutcome OutcomeOf(c9b r)
-    {
-        return r == c9b.a ? LockOutcome.Opened : r == c9b.c ? LockOutcome.NotPickable : r == c9b.d ? LockOutcome.NotLocked : r == c9b.e ? LockOutcome.WrongKind
-            : r == c9b.g ? LockOutcome.NoPower : r == c9b.h ? LockOutcome.NoCharacter : LockOutcome.TooDifficult;
-    }
-
     static void LockAfter(c9b __result, LockAttempt __state)
     {
         if (__state == null || !Locks.Attempted.Any) return;
         var a = __state;
-        var r = new LockResult { Lock = a.Lock, Character = a.Character, Kind = a.Kind, Skill = a.Skill, ToolBonus = a.ToolBonus, Bonus = a.Bonus, Forced = a.Force, Success = __result == c9b.a, Outcome = OutcomeOf(__result) };
+        var r = new LockResult { Lock = a.Lock, Character = a.Character, Kind = a.Kind, Skill = a.Skill, ToolBonus = a.ToolBonus, Bonus = a.Bonus, Forced = a.Force, Success = __result == c9b.a };
         try { Locks.Attempted.Run(h => h(r)); } catch (Exception ex) { Log.Warn("locks: " + ex.Message); }
     }
 }

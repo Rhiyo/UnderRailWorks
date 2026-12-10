@@ -2,11 +2,11 @@
 # Co-op test: the group kept together (CoopTogether.cs; two game copies, headless, without Steam; the host and the
 # joiner, Mira, in a co-op save in Station Alpha's level 5).
 # 1. Forced movement moves everyone: the host's character put somewhere else at once (wt.goto / wt.put:
-#    Character.TeleportTo, the call the game's scripts place a character with; Party.Teleported) brings Mira onto a
+#    Character.TeleportTo, the call the game's scripts place a character with; CoopGame.Teleported) brings Mira onto a
 #    free tile next to it, her walk called off, at once on the joiner's screen too (their view goes along); into
-#    another area of the zone (Character.TeleportTo with an Area) the joiner gets the world again. Mira moved alone
+#    another area of the zone (coop.teleport: CoopGame.TeleportTo) the joiner gets the world again. Mira moved alone
 #    brings nobody.
-# 2. Gather on combat (Combat.Started, CombatStart.Initiator): a fight the joiner starts brings the host's character
+# 2. Gather on combat (Combat.Started, CoopGame.CombatInitiator): a fight the joiner starts brings the host's character
 #    to Mira; one an enemy starts on the host brings Mira, on the side away from the enemy, before the first turn;
 #    with everyone within 10 tiles nobody is moved; a downed Mira is brought too and gets up after the fight.
 # 3. A script's zone change (the zone's elevator: its conversation's answer "Level 1" transfers the player) with
@@ -60,9 +60,9 @@ h0=$(grep "WorksTest: near:" "$HL" | tail -1)
 h1=$(hnear); j1=$(jnear); jrun 'wt.cam'; sleep 3; h1b=$(hnear); j1b=$(jnear)
 # Into another area of the zone (WorksTest's "room"), and back.
 n=$(grep -c "tester is in the world" "$HL")
-hrun 'wt.put asd 2 2 room'; waitcount "$HL" "tester is in the world" $((n + 1)) 30; sleep 4; shot 2-room
+hrun 'coop.teleport asd 2 2 room'; waitcount "$HL" "tester is in the world" $((n + 1)) 30; sleep 4; shot 2-room
 h2=$(hnear); j2=$(jnear)
-hrun 'wt.put asd 31 24 StationAlpha-Level5'; waitcount "$HL" "tester is in the world" $((n + 2)) 30; sleep 4; shot 3-back
+hrun 'coop.teleport asd 31 24 StationAlpha-Level5'; waitcount "$HL" "tester is in the world" $((n + 2)) 30; sleep 4; shot 3-back
 h3=$(hnear); j3=$(jnear)
 
 # --- 2. Gather on combat ---
@@ -111,7 +111,7 @@ check "the zone has a second area"                  "$HL" "WorksTest: area room 
 # 1. forced movement
 check "Mira was ordered to walk some way"            "$HL" "WorksTest: farwalk: Mira from 31,23 to [0-9]+,[0-9]+ \\(([4-9]|1[0-9]) steps\\): True"
 is    "... and was on her way when the host's character was moved" "$h0" "Mira at \\{X:[0-9]+\\.[0-9]+ |Mira at \\{X:[0-9]+ Y:[0-9]+\\.[0-9]+ "
-check "Works reports the host's character put somewhere at once" "$HL" "WorksTest: teleported: asd from 31,24 \\(StationAlpha-Level5\\) to 12,2[12] \\(StationAlpha-Level5\\)"
+check "Co-op sees the host's character put somewhere at once" "$HL" "Coop: teleported: asd from 31,24 \\(StationAlpha-Level5\\) to 12,2[12] \\(StationAlpha-Level5\\)"
 check "... Co-op brings everyone along"             "$HL" "Coop: the host's character was moved at once to 12,2[12] \\(from 31,24\\): everyone comes along"
 check "... Mira onto a free tile next to it"        "$HL" "Coop: moved: Mira from [0-9]+,[0-9]+ to 1[123],2[0-3], next to asd at 12,2[12]"
 is    "... on the host both stand there"            "$h1" "asd at \\{X:12 Y:2[12] Z:0\\}.*Mira at \\{X:1[123] Y:2[0-3] Z:0\\}"
@@ -124,8 +124,8 @@ is    "... both stand there on the joiner's copy"   "$j1" "Mira at \\{X:1[123] Y
 is    "... and 3 s later (no stale walk there either)" "$j1b" "Mira at \\{X:1[123] Y:2[0-3] Z:0\\}"
 check "... the joiner's view went with Mira"        "$JL" "WorksTest: camera \\{X:1[1-4](\\.5)? Y:2[0-3](\\.5)?\\}"
 check "... and the joiner is told why"              "$JL" "Coop: you were brought along with asd"
-check "into another area: Works says so"            "$HL" "WorksTest: teleported: asd from 12,2[12] \\(StationAlpha-Level5\\) to 2,2 \\(room\\)"
-check "... Mira is brought into that area"          "$HL" "WorksTest: teleported: Mira from 1[123],2[0-3] \\(StationAlpha-Level5\\) to [0-4],[0-4] \\(room\\)"
+check "into another area: Co-op sees it"            "$HL" "Coop: teleported: asd from 12,2[12] \\(StationAlpha-Level5\\) to 2,2 \\(room\\)"
+check "... Mira is brought into that area"          "$HL" "Coop: teleported: Mira from 1[123],2[0-3] \\(StationAlpha-Level5\\) to [0-4],[0-4] \\(room\\)"
 is    "... both in the room on the host"            "$h2" "asd at \\{X:2 Y:2 Z:0\\}.*Mira at \\{X:[0-4] Y:[0-4] Z:0\\}"
 is    "... and on the joiner's copy (the world sent again)" "$j2" "Mira at \\{X:[0-4] Y:[0-4] Z:0\\}.*asd at \\{X:2 Y:2 Z:0\\}"
 is    "back into the first area: both there on the host" "$h3" "asd at \\{X:31 Y:24 Z:0\\}.*Mira at \\{X:(29|30|31|32|33) Y:2[1-6] Z:0\\}"
@@ -133,7 +133,7 @@ is    "... and on the joiner's copy"                "$j3" "Mira at \\{X:(29|30|3
 check "Mira moved alone: the joiner is told, nobody follows" "$HL" "Coop: moved at once: Mira to 20,3"
 never "... the host's character stays"              "$HL" "Coop: moved: asd"
 # 2. gather on combat
-check "A: the fight the joiner starts is Mira's"    "$HL" "WorksTest: combat started by Mira; order: "
+check "A: the fight the joiner starts is Mira's"    "$HL" "Coop: combat started by Mira; order: "
 check "... the host's character, far away, is brought to her" "$HL" "Coop: a fight started \\(Mira started it\\): asd \\([0-9]+ tiles\\) brought to Mira"
 check "... onto a tile on the side away from Waylon" "$HL" "Coop: gathered: [0-9]+ free tiles next to Mira at 19,2, away from Waylon at 19,1: [0-9]+,3 "
 check "... and B's Mira on the host's side away from the Rathound" "$HL" "Coop: gathered: Mira from 31,23 to 1[6-8],[1-4], next to asd"
@@ -146,9 +146,9 @@ is    "... Mira stands by the host, on the side away from the enemy (at 21,2)" "
 is    "... on the joiner's copy too"                "$jB" "Mira at \\{X:1[6-9] Y:[1-4] Z:0\\}"
 check "... the joiner is told"                      "$JL" "Coop: a fight started: you were brought to asd"
 # The gathering happens as the fight starts: before anyone's first turn (the turn order is rolled by then).
-bad=$(awk '/Coop: a fight started/ { g = 1; next } /WorksTest: combat started by/ { if (!g) print "combat started before the gathering"; g = 0; s = 1; next } /WorksTest: turn: / { if (g) print "a turn before the fight was reported"; s = 0 }' "$HL")
+bad=$(awk '/Coop: a fight started/ { g = 1; next } /Coop: combat started by/ { if (!g) print "combat started before the gathering"; g = 0; s = 1; next } /WorksTest: turn: / { if (g) print "a turn before the fight was reported"; s = 0 }' "$HL")
 if [ -z "$bad" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: gathered before the first turn ($bad)"; fi
-check "... with the turn order already rolled"      "$HL" "WorksTest: combat started by Rathound Alpha; order: .*asd 15.*; first: "
+check "... with the turn order already rolled"      "$HL" "Coop: combat started by Rathound Alpha; order: .*asd 15.*; first: "
 check "C: everyone within 10 tiles: nobody is moved" "$HL" "Coop: a fight started \\(Rathound Alpha started it on asd\\): everyone is within 10 tiles of asd"
 check "D: a downed Mira far away is brought too"    "$HL" "Coop: gathered: Mira from 31,23 to [0-9]+,[0-9]+, next to asd at [0-9,]+ \\(down\\)"
 check "... the joiner was down when the fight started" "$JL" "Coop: you're down until the fight is over"

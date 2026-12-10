@@ -112,34 +112,6 @@ namespace UnderRailWorks
             return true;
         }
 
-        // Low-level: starts one of the game's scripted scenes by name, as its map jobs and scripts do: its cutscenes and
-        // scripted sequences, e.g. "GenericFadeTransition", or a lift's ride such as "Dc_ElevatorAscends"
-        // (the Deep Caverns exit lift). The scene does what it was written for, in whatever zone the player is in: its
-        // moves, removals, variables and travel; one written for a zone expects that zone's objects (played elsewhere,
-        // the game's code fails part-way). Open game windows close first, as the game does. False: no game, an
-        // unknown name (the game's compiled scenes only), or in a copy of another game (Simulation.IsMirror) outside
-        // Simulation.Apply.
-        public static bool PlayScene(string name)
-        {
-            if (Simulation.Refuses("World.PlayScene")) return false;
-            var screen = bpo.GetService<ps>();
-            var game = bpo.GetService<cnk>();
-            if (screen == null || game == null || game.aqu() == null || string.IsNullOrEmpty(name) || !SceneNames.Contains(name)) return false;
-            screen.am3(name);
-            return true;
-        }
-        // The game's compiled scene names (b06's table, filled from the [e79] classes when it starts).
-        static ICollection<string> SceneNames
-        {
-            get
-            {
-                var reg = bpo.GetService<bjk>();
-                var f = reg == null ? null : reg.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(x => x.FieldType == typeof(Dictionary<string, Type>));
-                var d = f == null ? null : f.GetValue(reg) as Dictionary<string, Type>;
-                return d == null ? (ICollection<string>)new string[0] : d.Keys;
-            }
-        }
-
         // A character uses a placed object (as clicking it does, without walking there or the game's checks); its
         // Placement.OnUse runs if it has one. False: no such placement here, it has no use, user is null, or in a copy
         // of another game (Simulation.IsMirror) outside Simulation.Apply.
@@ -164,25 +136,11 @@ namespace UnderRailWorks.Internal
     static class UseHooks
     {
         // bim.a(user, variant, skipCheck, skipDelay): an object is used.
-        static bool Using(bim __instance, c5x __0, string __1, ref bool __result)
+        static bool Using(bim __instance, c5x __0, ref bool __result)
         {
             try
             {
                 if (__0 != null && __instance.a8() != null && !Party.Allows(PartyNeed.Use, __instance.a8().qe().ToString(), Character.Of(__0))) { __result = false; return false; }
-                // Party.ObjectDialogsAreThePlayers: an object that opens a conversation of its own, used by a party
-                // member: the player's use instead (these build the conversation from their user's sheet: its
-                // messages, its access level, its money), without the walk or the checks the member's use passed.
-                if (!asPlayer && Party.ObjectDialogsAreThePlayers && OpensOwnDialog(__instance) && PartyHooks.IsMember(__0))
-                {
-                    var player = World.RealPlayer; var body = player == null ? null : player.Entity as c5x;
-                    if (body != null && body != __0)
-                    {
-                        Log.Write("party: " + Character.Of(__0).Name + " used " + __instance.a8().y8() + ", which opens a conversation: opened for " + player.Name);
-                        asPlayer = true;
-                        try { __result = __instance.a(body, __1, true, true); } finally { asPlayer = false; }
-                        return false;
-                    }
-                }
                 var p = World.PlacementOf(__instance.a8());
                 if (p == null || p.OnUse == null) return true;
                 var who = __0 == null ? null : Character.Of(__0);
@@ -195,13 +153,6 @@ namespace UnderRailWorks.Internal
             }
             catch (Exception ex) { Log.Warn("objects: use failed: " + ex.Message); return true; }
         }
-
-        [ThreadStatic] static bool asPlayer;     // Using's own call of the use for the player
-        // The game's objects whose use opens a conversation they build themselves for their user (bim.mz calling
-        // dka.amv): the power station console (ai9), the personal computer (cc4), a corpse with a conversation (ddh),
-        // the terminal with access levels (yf), the vending machine (en8). Objects that start a conversation by name
-        // from their map actions go through Dialogs.Prefix (PartyHooks.TalkerFor).
-        static bool OpensOwnDialog(bim use) { return use is ai9 || use is cc4 || use is ddh || use is yf || use is en8; }
 
         // A party member using something: mods' handlers during the use (OnUse, Containers.Opening,
         // Containers.ItemTaking...) see that member as World.Player. Runs before Using (priority) and ends after the

@@ -2,7 +2,7 @@
 # Co-op and the game's scripted lift rides that clear their platform: the host (asd) and the joiner (Mira) travel to
 # the Deep Caverns lift (zone dc-cve, entry FromElevator, as the game's own descent arrives), stand on the exit lift's
 # platform (tiles 7..10 x 4..7, the ones its scene clears) with a neutral worker, and the host plays the game's exit
-# scene "Dc_ElevatorAscends" (World.PlayScene, as the lift's map job starts it). The scene kills every character on the
+# scene "Dc_ElevatorAscends" (coop.scene: CoopGame.PlayScene, as the lift's map job starts it). The scene kills every character on the
 # platform that isn't the player (the game's script death) and removes the objects, then sends the player to cv-dc.
 # Expected: the worker dies; Mira is spared (Party.Safeguards: "a script would have killed Mira ... spared"); both
 # arrive in cv-dc, Mira next to the host and alive, and the joiner's game follows.
@@ -39,7 +39,7 @@ npc=$(grep "WorksTest: neutral at 10,6: " "$HL" | tail -1 | tr -d '\r' | sed 's/
 hrun "wt.alive asd,Mira,$npc"
 # 3. The exit scene.
 w=$(grep -c "tester is in the world" "$HL")
-hrun 'wt.scene Dc_ElevatorAscends'
+hrun 'coop.scene Dc_ElevatorAscends'
 waitcount "$HL" "tester is in the world" $((w + 1)) 120; sleep 4
 hrun 'wt.alive asd,Mira'
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
@@ -51,7 +51,7 @@ before=$(grep "console: wt.alive asd,Mira," "$HL" | head -1 | tr -d '\r'); after
 echo "before the scene: ${before#*-> }"; echo "after it: ${after#*-> }"
 check "the travel to the Deep Caverns lift: both there"   <(echo "$before") "asd alive at .* of dc-cve; Mira alive at .* of dc-cve"
 check "... the worker on the platform"                    <(echo "$before") "alive at 10,6 in .* of dc-cve$"
-check "the scene starts (World.PlayScene)"                "$HL" "console: wt.scene Dc_ElevatorAscends -> scene Dc_ElevatorAscends: True"
+check "the scene starts (CoopGame.PlayScene)"              "$HL" "console: coop.scene Dc_ElevatorAscends -> scene Dc_ElevatorAscends: True"
 check "the scene kills the worker on the platform"        "$HL" "WorksTest: died: ${npc:-none}"
 check "... and spares Mira (Party.Safeguards)"            "$HL" "party: a script would have killed Mira \\(a party member\\): spared"
 never "no player dies"                                    "$HL" "WorksTest: died: (asd|Mira)"

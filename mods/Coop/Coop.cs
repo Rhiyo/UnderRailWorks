@@ -99,7 +99,7 @@ public sealed partial class Coop : WorksMod
         Party.SetRule(this, PartyRule.Safeguards, true);
         // A terminal, a vending machine or an elevator's panel a joined character uses opens for the host's character,
         // as every conversation does (CoopTalk.cs).
-        Party.SetRule(this, PartyRule.ObjectDialogsAreThePlayers, true);
+        CoopGame.ObjectDialogsAreThePlayers = true;
         Log.Info("hosting on port " + port);
         Notify.Log("Co-op: hosting on port " + port + ". Others join with Co-op, Join a Game and your address" + (port == DefaultPort ? "" : ":" + port), Say);
         return null;
@@ -122,7 +122,7 @@ public sealed partial class Coop : WorksMod
         Party.SetRule(this, PartyRule.ReactionsCountMembers, false);
         Party.SetRule(this, PartyRule.TrapsCountMembers, false);
         Party.SetRule(this, PartyRule.Safeguards, false);
-        Party.SetRule(this, PartyRule.ObjectDialogsAreThePlayers, false);
+        CoopGame.ObjectDialogsAreThePlayers = false;
         Log.Info("stopped hosting");
         Changed();
     }
@@ -605,7 +605,7 @@ public sealed partial class Coop : WorksMod
                     if (target == null) return "that item isn't in your bag";
                 }
                 else if (w[3] != "self") { target = Resolve(w[3]); if (target == null) return "no such target"; }
-                bool ok = c.UseAbility(w[1], w[2].Length == 0 ? null : w[2], target);
+                bool ok = target is Item ? CoopGame.UseAbilityOnItem(c, w[1], w[2].Length == 0 ? null : w[2], (Item)target) : c.UseAbility(w[1], w[2].Length == 0 ? null : w[2], target);
                 Log.Info(c.Name + ": ability " + w[1] + (w[2].Length > 0 ? " (item " + w[2] + ")" : "") + " at " + w[3] + ": " + (ok ? "used" : "refused") + Points(c));
                 return ok ? "" : "can't do that now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
             }
@@ -648,6 +648,13 @@ public sealed partial class Coop : WorksMod
 
     public override void Load()
     {
+        // Co-op's own hooks on the game's code (CoopGame.cs, CoopCopies.cs): its own Harmony id, which Works removes with
+        // the mod.
+        CoopGame.Log = Log; CoopCopies.Log = Log;
+        var harmony = new HarmonyLib.Harmony("mod." + Id);
+        CoopGame.Install(harmony);
+        CoopCopies.Install(harmony);
+        GameEvents.GameStarted.Add(this, e => CoopCopies.ForgetAll());
         Commands.Add(this, "coop.host", "coop.host: (hosting starts on the main menu: coop.hostnew / coop.hostsave)", a => "players join before the game starts: on the main menu, Host New Game or Host Saved Game (coop.hostnew <players> / coop.hostsave <save>)");
         LoadLobby();
         LoadMatch();
@@ -663,6 +670,7 @@ public sealed partial class Coop : WorksMod
         LoadMirror();
         LoadLoot();
         LoadTrade();
+        LoadTests();
         Commands.Add(this, "coop.stop", "coop.stop: stop hosting (joined characters stay, back to their AI)", a => { if (listener == null) return "not hosting"; StopHosting(); return "stopped"; });
         Commands.Add(this, "coop.sendworld", "coop.sendworld <player>: (host, tests) the world sent to that player again, as when they arrive", a =>
         {

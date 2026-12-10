@@ -4,7 +4,7 @@
 # layer counted as the attacker): a joined character walking (the joiner's own coop.go, Character.WalkTo on the host)
 # onto a bear trap the host laid, one it laid itself and an NPC's bear trap and frag mine; the host walking onto the
 # joined character's frag mine; an NPC walking onto the joined character's bear trap. On the joiner's screen the copy
-# (World.SpawnCopy) goes with the host's (OBJGONE), the hit is told and the health follows. wt_soft keeps everyone alive
+# (CoopCopies.SpawnCopy) goes with the host's (OBJGONE), the hit is told and the health follows. wt_soft keeps everyone alive
 # (a tenth of the damage); Traps skill 100 so frag mines can be laid. Tiles found with wt.freefrom away from Waylon.
 #   tools/smoketest/coop-traps.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
@@ -35,26 +35,26 @@ free() { printf 'wt.freefrom %s %s\n' "$1" "$2" > "$HA"; waitfor "$HL" "freefrom
 # Lay: that character next to the tile, then its trap or mine of that kind on it (UseAbility: a joiner's ability order).
 # Waits (up to 30 s) until the zone lists a trap on that tile.
 lay() { local who=$1 t=$2 kind=$3 n=0 at; at="@$(echo $t | tr ' ' ',')"; hc "wt.put $who $(free $t)"; sleep 2; hc "wt.settrap $who $t $kind"
-    until [ $n -ge 15 ]; do hc 'wt.trapobjs'; grep 'console: wt.trapobjs' "$HL" | tail -1 | grep -q -- "$at " && break; n=$((n+1)); done; }
+    until [ $n -ge 15 ]; do hc 'coop.trapobjs'; grep 'console: coop.trapobjs' "$HL" | tail -1 | grep -q -- "$at " && break; n=$((n+1)); done; }
 mark() { printf 'wt.logline === %s\n' "$1" > "$HA"; printf 'wt.logline === %s\n' "$1" > "$JA"; sleep 2; }
 hc 'works.var wt_soft true' 'wt.skill Traps 100' 'wt.skillof Mira Traps 100'
 hc 'wt.giveto asd traps\beartrap 2' 'wt.giveto asd traps\fragmine1 1' 'wt.giveto Mira traps\beartrap 2' 'wt.giveto Mira traps\fragmine1 1'
 # Tiles each walk is known to reach (wt.freefrom's picks elsewhere in this zone were behind walls): a trap on A (29,24)
 # walked onto from 29,22, B (25,22) from 25,20, C (24,18) from 24,16, D (24,12) from 24,10, E (32,20) from 30,20. A
 # teleport of the host's character brings Mira along (forced movement): she is put in place after it.
-step() { local who=$1 from=$2; hc "wt.put $who $from"; sleep 2; hc "wt.hp $who"; jc "wt.hp $who" 'wt.trapobjs'; }
-after() { local who=$1; sleep 1; shot "$2"; sleep 7; hc "wt.at $who" "wt.hp $who" 'wt.trapobjs' 'wt.zoo'; jc "wt.hp $who" 'wt.trapobjs'; sleep 2; }
+step() { local who=$1 from=$2; hc "wt.put $who $from"; sleep 2; hc "wt.hp $who"; jc "wt.hp $who" 'coop.trapobjs'; }
+after() { local who=$1; sleep 1; shot "$2"; sleep 7; hc "wt.at $who" "wt.hp $who" 'coop.trapobjs' 'wt.zoo'; jc "wt.hp $who" 'coop.trapobjs'; sleep 2; }
 # (b) Mira walks (the joiner's order) onto the host's bear trap.
 mark "b: Mira onto the host's bear trap"
-lay asd "29 24" beartrap; hc 'wt.put asd 31 20'; step Mira "29 22"; hc 'wt.trapobjs asd Mira'
+lay asd "29 24" beartrap; hc 'wt.put asd 31 20'; step Mira "29 22"; hc 'coop.trapobjs asd Mira'
 jc "coop.go 29 24"; after Mira b; sleep 12; hc 'wt.hp heal Mira'
 # (c) Mira walks onto her own bear trap.
 mark "c: Mira onto her own bear trap"
-lay Mira "25 22" beartrap; step Mira "25 20"; hc 'wt.trapobjs asd Mira'
+lay Mira "25 22" beartrap; step Mira "25 20"; hc 'coop.trapobjs asd Mira'
 jc "coop.go 25 22"; after Mira c; sleep 12; hc 'wt.hp heal Mira'
 # (d) The host walks onto Mira's frag mine.
 mark "d: the host onto Mira's frag mine"
-lay Mira "24 18" fragmine; step asd "24 16"; hc 'wt.put Mira 26 13'; hc 'wt.trapobjs asd Mira'
+lay Mira "24 18" fragmine; step asd "24 16"; hc 'wt.put Mira 26 13'; hc 'coop.trapobjs asd Mira'
 hc "wt.walkto asd 24 18"; after asd d; hc 'wt.hp asd,Mira'; jc 'wt.hp asd,Mira'; hc 'wt.hp heal asd,Mira'
 # (a) An NPC's bear trap and frag mine (hidden from the players); Mira walks onto each: the bear trap with a real click
 # on the joiner's screen where its tile is, the mine with coop.go.
@@ -62,8 +62,8 @@ mark "a: Mira onto an NPC's bear trap and frag mine"
 hc "wt.neutral 30 10 creatures\\generichumans\\foundryworker Layer"
 hc 'wt.giveto Layer traps\beartrap 1' 'wt.giveto Layer traps\fragmine1 1' 'wt.skillof Layer Traps 100'
 lay Layer "32 20" beartrap; lay Layer "24 12" fragmine; hc 'wt.put Layer 30 10'; sleep 2
-hc 'wt.trapobjs asd Mira Layer'
-BT=$(grep 'console: wt.trapobjs asd Mira Layer' "$HL" | tail -1 | grep -oE '[0-9a-f]{8} Bear Trap @32,20' | cut -c1-8)
+hc 'coop.trapobjs asd Mira Layer'
+BT=$(grep 'console: coop.trapobjs asd Mira Layer' "$HL" | tail -1 | grep -oE '[0-9a-f]{8} Bear Trap @32,20' | cut -c1-8)
 step Mira "30 20"; jc "wt.objscreen $BT"; sleep 1
 PX=$(grep "console: wt.objscreen $BT" "$JL" | tail -1 | grep -oE ': [0-9]+ [0-9]+' | tail -1 | cut -c3-)
 echo "the NPC's bear trap $BT on the joiner's screen at: $PX"
@@ -102,7 +102,7 @@ has "... both copies go"                              "$(echo "$ja" | grep -c 'g
 has "... her health on the joiner's screen follows"   "$(echo "$ja" | grep 'console: wt.hp Mira' | tail -1)" "hp: Mira [0-8][0-9]/90"
 has "(e) an NPC walking onto the joined character's bear trap sets it off: hers" "$he" "resolved: Walker lost [0-9]+; attacker Mira"
 has "... the copy goes"                               "$je" "mirror: Bear Trap gone \(as on the host\)"
-has "no trap left on the joiner's copy"               "$(grep 'console: wt.trapobjs' "$JL" | tail -1)" "traps: [[:space:]]*$"
+has "no trap left on the joiner's copy"               "$(grep 'console: coop.trapobjs' "$JL" | tail -1)" "traps: [[:space:]]*$"
 check "nothing failed"                                "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op traps test: $pass passed, $fail failed (logs: $HL, $JL)"

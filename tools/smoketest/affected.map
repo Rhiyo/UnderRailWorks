@@ -44,6 +44,8 @@ tools/release-notes/*                  | none | release notes drafts
 tools/vortex/*                         | none | another site's packaging
 tools/thunderstore/*                   | none | Thunderstore packaging (profile.sh with PACKAGES=<folder> when the layout changed)
 tools/sdk-test.sh                      | none | ./build.sh runs it
+tools/modbuild.sh                      | examples.sh coop.sh | how every mod is built (Co-op, GAME_MODS, also against the game)
+tools/build-mod.sh                     | examples.sh | one mod built as build.sh builds it
 tools/fetch-fna.sh                     | check:tools/check-release.sh | FNA is fetched once; check-release checks the bundle
 tools/names/maps/*                     | smoke.sh | the game name map shipped with Works (works.gamecode check)
 tools/names/*                          | check:tools/names/test-remap.sh check:tools/names/test-namemap.sh | the name tools (no game)
@@ -140,7 +142,6 @@ src/Runtime/WorldDrawHooks.cs          | drawing.sh extras.sh | the world drawin
 src/Runtime/LayerRoute.cs              | drawing.sh extras.sh | layer routing
 src/Runtime/PostProcess.cs             | drawing.sh | post-processing
 src/Runtime/Hooks.cs                   | hooks.sh | the hooks' contract
-src/Runtime/ObjectCopies.cs            | coop-objects.sh | copies of objects made during play, scenery a script changes (WorldObject.Snapshot, World.SpawnCopy, SceneryState)
 src/Runtime/Commands.cs                | plumbing.sh hooks.sh | console commands, Commands.Running
 src/Runtime/Options.cs                 | layout.sh sdk.sh | the Works tab in Options
 src/Runtime/ModOptions.cs              | layout.sh sdk.sh | the Works tab in Options
@@ -174,6 +175,9 @@ mods/Coop/CoopUi.cs                    | coop.sh | the Co-op window
 mods/Coop/Net.cs                       | coop.sh coop-online.sh | the network layer
 mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-traps.sh coop-fightgear.sh coop-locks.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed; coop-traps.sh: traps set off, their copies gone)
 mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh | Co-op's core
+mods/Coop/CoopCopies.cs                | coop-objects.sh coop-traps.sh | copies of objects made during play, scenery a script changes (Snapshot, SpawnCopy, SceneryState)
+mods/Coop/CoopGame.cs                  | coop-together.sh coop-locks.sh coop-lift.sh coop-talkshop.sh coop-midfight.sh | Co-op's own hooks on the game: teleports, a fight's initiator, lock outcomes, items as targets, objects' conversations, scenes, fog of war
+mods/Coop/CoopTests.cs                 | coop-objects.sh coop-traps.sh coop-lift.sh coop-together.sh | Co-op's test commands and log lines
 mods/Coop/*                            | coop.sh | Co-op (mod.json...)
 
 # --- Test mods and examples ------------------------------------------------------------------------------------------

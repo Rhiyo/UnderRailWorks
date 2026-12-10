@@ -1,7 +1,7 @@
 // Co-op: the group is kept together where the single-player game moves or fights with its one player (host only).
 // 1. Forced movement moves everyone. When the game's scripts put the host's character somewhere in the zone other
-//    than by its own walking (a ladder, a conversation's or cutscene's "place the player at"; Works'
-//    Party.Teleported), every other player's character is brought onto free tiles next to it, wherever in the zone
+//    than by its own walking (a ladder, a conversation's or cutscene's "place the player at"; CoopGame.Teleported),
+//    every other player's character is brought onto free tiles next to it, wherever in the zone
 //    it was: downed ones too, dead ones not. A script that sends the host's character through the game's zone
 //    change (a lift's conversation, a transfer to another place of the same zone) is travel: everyone arrives with
 //    the host as after any exit, and Works doesn't ask for the group to be together for it (Party.NeedTogether asks
@@ -24,19 +24,20 @@ public sealed partial class Coop
     const float GatherTiles = 10;
     // Brought characters go onto free tiles within this of whoever they are brought to.
     const int BesideTiles = 3;
-    // Characters Co-op itself just moved (and when): Works reports those moves too, and they are nobody's script.
+    // Characters Co-op itself just moved (and when): CoopGame.Teleported reports those moves too, and they are nobody's script.
     readonly Dictionary<Character, DateTime> broughtAt = new Dictionary<Character, DateTime>();
 
     void LoadTogether()
     {
-        Party.Teleported.Add(this, e => { if (listener != null && e.Character != null) Teleported(e); });
-        Combat.Started.Add(this, e => { if (listener != null) GatherOnCombat(e.Initiator); });
+        CoopGame.Teleported += e => { if (listener != null && e.Character != null) Teleported(e); };
+        GameEvents.Update.Add(this, e => CoopGame.TeleportTick(e.Seconds));
+        Combat.Started.Add(this, e => { if (listener != null) GatherOnCombat(CoopGame.CombatInitiator()); });
     }
 
     // The host's own character (World.Player is a joined character while its action runs).
     static Character HostCharacter() { return Party.Members.FirstOrDefault(c => c.IsPlayer); }
 
-    // Works saw a party member put somewhere else at once.
+    // A party member was put somewhere else at once (CoopGame.Teleported).
     void Teleported(PartyTeleport e)
     {
         var c = e.Character;
@@ -103,7 +104,7 @@ public sealed partial class Coop
             var t = tiles[0]; tiles.RemoveAt(0);
             string from = Tile(m);
             broughtAt[m] = DateTime.UtcNow;
-            if (!m.TeleportTo(anchor.Area, t.X, t.Y)) { broughtAt.Remove(m); Log.Warn(what + ": couldn't move " + m.Name); continue; }
+            if (!CoopGame.TeleportTo(m, anchor.Area, t.X, t.Y)) { broughtAt.Remove(m); Log.Warn(what + ": couldn't move " + m.Name); continue; }
             n++;
             Log.Info(what + ": " + m.Name + " from " + from + " to " + t.X + "," + t.Y + ", next to " + anchor.Name + " at " + Tile(anchor) + (downed.Contains(m) ? " (down)" : ""));
             if (jump) SendJump(m);
