@@ -217,8 +217,14 @@ mcs -nologo -target:library -out:"$HERE/build/namecheck/probe.dll" -r:"$HERE/bui
 cp "$REF" "$HERE/build/namecheck/game.exe"
 MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/CheckGameRefs.exe" --expect-missing "$HERE/build/namecheck/game.exe" "$HERE/build/namecheck/probe.dll" "tb::WorksNameProbe" "ZzNoSuchType" \
     || { echo "build.sh: the game name check didn't find the names a probe uses that the game hasn't (above)" >&2; exit 1; }
-MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/CheckGameRefs.exe" "$REF" "$WORKS" "$(dirname "$FNA")" --no-game "$MODS_OUT"/*/*.dll \
+# GAME_MODS (tools/modbuild.sh: Co-op) may use the game's code: their game names are checked as Works' are instead.
+NOGAME=(); for d in "$MODS_OUT"/*/*.dll; do [[ " ${GAME_MODS[*]} " == *" $(basename "$(dirname "$d")") "* ]] || NOGAME+=("$d"); done
+MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/CheckGameRefs.exe" "$REF" "$WORKS" "$(dirname "$FNA")" --no-game "${NOGAME[@]}" \
     || { echo "build.sh: UnderRailWorks.dll uses game names the game hasn't, or a released mod uses the game's code (above)" >&2; exit 1; }
+for m in "${GAME_MODS[@]}"; do
+    MONO_PATH="$(dirname "$CECIL")" mono "$HERE/build/CheckGameRefs.exe" "$REF" "$MODS_OUT/$m/$m.dll" "$(dirname "$FNA")" \
+        || { echo "build.sh: $m uses game names the game hasn't (above)" >&2; exit 1; }
+done
 # Example mods (examples/: full mods kept as examples, not released): into build/Mods for testing and the test games
 # (tools/smoketest/gamecopy.sh installs the ones listed in build/example-mods.txt).
 EXAMPLE_MODS=(Minimap QuestTracker WordGetsAround DifficultyDial AfterActionReport ContractBoard VendorDirectory FairTrade NeuralReallocation MerchantLedger StatusBoard Loadouts Pacing WatchfulEyes ThePit Scanner FieldMedic BountyHunter Beastmaster Hunger Ambushes Scavenger CharacterBuilder HousePets PackMule WorkbenchPlanner ShotBreakdown StealthLens SurveyPins Gauntlet Grudges CollectorsChecklist Noisemaker HighlightToggle)

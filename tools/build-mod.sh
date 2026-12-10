@@ -24,6 +24,7 @@ done
 [ -f "$SRC/mod.json" ] || die "$SRC has no mod.json"
 SRC="$(cd "$SRC" && pwd)"
 FNA="$HERE/lib/fna/FNA.dll"; HARMONY="$HERE/build/harmony/lib/net452/0Harmony.dll"; WORKS="$HERE/dist/UnderRailWorks/UnderRailWorks/UnderRailWorks.dll"
+GAMEREF="$HERE/build/ref/underrail.exe"     # the game, for the mods allowed it (GAME_MODS in tools/modbuild.sh: Co-op)
 [ -f "$WORKS" ] && [ -f "$FNA" ] || die "no built Works: run ./build.sh first ($WORKS)"
 command -v mcs >/dev/null || die "mcs (Mono) is needed; on Windows build with the SDK template instead (docs/ModdingGuide.md)"
 json() { grep -oP "\"$1\"\\s*:\\s*\"\\K[^\"]+" "$SRC/mod.json" | head -1; }
