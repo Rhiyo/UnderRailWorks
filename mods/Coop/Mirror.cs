@@ -31,6 +31,14 @@ public sealed partial class Coop
         return c.EntityId;
     }
 
+    // The code of one of this player's own items by its id ("": not theirs).
+    static string ItemCode(string id)
+    {
+        var me = World.Player;
+        var it = me == null ? null : me.Inventory.Items.Concat(me.Equipment.All.Values.Where(i => i != null)).FirstOrDefault(i => i.Id == id);
+        return it == null ? "" : it.Code;
+    }
+
     Character Resolve(string key)
     {
         if (string.IsNullOrEmpty(key)) return null;
@@ -679,7 +687,7 @@ public sealed partial class Coop
                 case PlayerOrderKind.Ability:
                 {
                     if (o.AbilityId == null) { Tell("that can't be done in co-op yet"); break; }
-                    string at = o.TargetsTile ? "tile:" + o.X + "," + o.Y : o.Target != null && !o.TargetsSelf ? KeyHere(o.Target) : o.TargetEntityId != null && !o.TargetsSelf ? o.TargetEntityId : "self";
+                    string at = o.TargetItemId != null ? "item:" + o.TargetItemId + ":" + ItemCode(o.TargetItemId) : o.TargetsTile ? "tile:" + o.X + "," + o.Y : o.Target != null && !o.TargetsSelf ? KeyHere(o.Target) : o.TargetEntityId != null && !o.TargetsSelf ? o.TargetEntityId : "self";
                     host.Send("ABILITY", o.AbilityId, o.ItemId ?? "", at);
                     break;
                 }

@@ -92,7 +92,9 @@ namespace UnderRailWorks
         // as stealth) as this character, as the game's own AI does (walking into range, AP, cooldowns, the
         // character's own skills). abilityId: PlayerOrder.AbilityId (the capability's type); itemId: the item in its bag
         // or gear (PlayerOrder.ItemId; matched by id, else by the same kind of item), null for none; target: a
-        // Character, a Point (a tile), or null (itself). False: no such ability or item, or not usable now.
+        // Character (an object too: World.ByEntityId gives a door or container as one, for a lockpick), a Point (a
+        // tile), an Item of its own bag or gear (an ability aimed at an item: a fusion cell's "recharge item";
+        // PlayerOrder.TargetItemId), or null (itself). False: no such ability or item, or not usable now.
         // Ability ids are the game's scrambled type names, which can change with a game update.
         public bool UseAbility(string abilityId, string itemId, object target)
         {
@@ -112,12 +114,19 @@ namespace UnderRailWorks
             object at = c;
             if (target is Character) at = ((Character)target).Entity;
             else if (target is Point && area != null) at = Areas.Tile(area.Game, ((Point)target).X, ((Point)target).Y);
+            else if (target is Item)
+            {
+                // Its own item only (the game aims these at an item in the user's inventory window).
+                var sheet = data.aa(); var wanted = ((Item)target).Game;
+                if (wanted == null || !sheet.Bag.z2().Concat(sheet.Gear.d().Select(s => s.pp()).OfType<coh>()).Contains(wanted)) return false;
+                at = wanted;
+            }
             var proxy = ecf.a(cap, new eru(new Ouroboros.Playfield.References.EntityAspectReference<amc, amc>(data)), item);
             var aimed = proxy as eu7;
             if (aimed != null)
             {
                 if (!aimed.yw()) { Log.Write("ability " + cap.GetType().Name + " for " + Name + ": not usable now (ready " + aimed.t() + ", allowed " + aimed.r() + ", cooled " + aimed.x() + ", in control " + data.aa().IsInControl + ", item " + (item != null) + ")"); return false; }
-                if (cp.b(aimed, c, at) == null) { Log.Write("ability " + cap.GetType().Name + " for " + Name + ": refused at " + (at is ak1 ? "a tile" : "a character")); return false; }
+                if (cp.b(aimed, c, at) == null) { Log.Write("ability " + cap.GetType().Name + " for " + Name + ": refused at " + (at is ak1 ? "a tile" : at is coh ? "an item" : "a character")); return false; }
                 return true;
             }
             var toggle = proxy as bl6;
@@ -271,6 +280,10 @@ namespace UnderRailWorks
         public bool TargetsTile { get; internal set; }
         // Ability: aimed at nothing or at the player character (World.Player).
         public bool TargetsSelf { get; internal set; }
+        // Ability: aimed at an item (a fusion cell's "recharge item" on a device in the bag): that item's id (Item.Id)
+        // in the player's bag or gear, as Character.UseAbility takes the Item; null when it isn't aimed at an item.
+        // TargetsSelf and TargetsTile are false then, Target and TargetEntityId null.
+        public string TargetItemId { get; internal set; }
     }
 
     // Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
@@ -484,6 +497,8 @@ namespace UnderRailWorks.Internal
                     if (t != null) { o.TargetsTile = true; o.X = t.Location.X; o.Y = t.Location.Y; }
                     var me = World.Player;
                     o.TargetsSelf = target == null || (me != null && target == me.Entity);
+                    var onItem = target as coh;
+                    if (onItem != null) o.TargetItemId = onItem.Id.ToString();
                 }
                 else if (__0 is f3) { o.Kind = PlayerOrderKind.Travel; var t = target as ak1; if (t != null) { o.X = t.Location.X; o.Y = t.Location.Y; } }
                 var e = target as b0b;

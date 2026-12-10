@@ -552,6 +552,15 @@ public sealed partial class Coop : WorksMod
                 if (w.Length < 4) return "";
                 object target = null;
                 if (w[3].StartsWith("tile:")) { var xy = w[3].Substring(5).Split(','); int tx, ty; if (xy.Length == 2 && int.TryParse(xy[0], out tx) && int.TryParse(xy[1], out ty)) target = new Point(tx, ty); }
+                else if (w[3].StartsWith("item:"))
+                {
+                    // Aimed at one of their own items (a fusion cell's recharge on a device): by its id, else the same
+                    // kind of item (item:<id>:<code>).
+                    var it = w[3].Substring(5).Split(new[] { ':' }, 2);
+                    var own = c.Inventory.Items.Concat(c.Equipment.All.Values.Where(i => i != null)).ToList();
+                    target = own.FirstOrDefault(i => i.Id == it[0]) ?? (it.Length > 1 && it[1].Length > 0 ? own.FirstOrDefault(i => i.Code == it[1]) : null);
+                    if (target == null) return "that item isn't in your bag";
+                }
                 else if (w[3] != "self") { target = Resolve(w[3]); if (target == null) return "no such target"; }
                 bool ok = c.UseAbility(w[1], w[2].Length == 0 ? null : w[2], target);
                 Log.Info(c.Name + ": ability " + w[1] + (w[2].Length > 0 ? " (item " + w[2] + ")" : "") + " at " + w[3] + ": " + (ok ? "used" : "refused") + Points(c));

@@ -17,6 +17,8 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - `LockResult.Outcome` (`LockOutcome`: Opened, TooDifficult, NotPickable, NotLocked, WrongKind, NoPower,
   NoCharacter): how the game's check of a pick or hack ended, for `Locks.Attempted` (the game tells only its own
   player why an attempt failed).
+- `PlayerOrder.TargetItemId`, and `Character.UseAbility` with an `Item` as its target: abilities aimed at an item of
+  the user's own (a fusion cell's "recharge item" on a device). Such an order had no target before.
 
 ### Changed
 
