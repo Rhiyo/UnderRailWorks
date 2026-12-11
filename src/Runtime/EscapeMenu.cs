@@ -1,6 +1,6 @@
 // UnderRailWorks: mods' buttons in the game's Escape menu (in a game: Resume, Save, Load, Export Character, Options,
 // Quit). Two ways in:
-//   EscapeMenu.AddModAction(this, "Co-op", OpenWindow, "Players, Give, Leave", () => Hosting || Joined);
+//   EscapeMenu.AddModAction(this, "Co-op", OpenWindow, availableWhen: () => Hosting || Joined);
 // is what a mod usually wants: something to do in the game being played. Works decides where mod actions go (today:
 // rows between Options and Quit), so moving them later is a change in Works, not in every mod.
 //   EscapeMenu.AddButton(this, "Quick save", QuickSave, EscapeMenu.GameButton.Save);
@@ -34,8 +34,8 @@ namespace UnderRailWorks
         // Its text; a change shows the next time the menu is built (the Escape menu: each time it opens; the main
         // menu: each time the game shows it).
         public string Text { get; set; }
-        // Its tooltip (null: none of the mod's own; a "From <mod>" line is always added); read each time the menu is
-        // built.
+        // Its tooltip on the main menu (null: none of the mod's own; a "From <mod>" line is always added); read each
+        // time the menu is built. The Escape menu's rows show no tooltip (none of the game's rows there has one).
         public string Tooltip { get; set; }
         internal MenuButton() { }
         // availableWhen (null: always), asked as its mod; one that throws is reported as the mod's error (what) and
@@ -69,14 +69,14 @@ namespace UnderRailWorks
             Quit = 5,
         }
 
-        // A mod's action in the Escape menu (EscapeMenu.AddModAction): its text and tooltip. Where it shows is
-        // Works' choice (today a row between Options and Quit).
+        // A mod's action in the Escape menu (EscapeMenu.AddModAction): its text. Where it shows is Works' choice
+        // (today a row between Options and Quit).
         public sealed class ModAction
         {
             internal MenuButton Row;
             // The action's text; a change shows the next time the menu opens.
             public string Text { get { return Row.Text; } set { Row.Text = value; } }
-            // Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
+            // Kept, but not shown: the Escape menu's rows have no tooltip (none of the game's rows there has one).
             public string Tooltip { get { return Row.Tooltip; } set { Row.Tooltip = value; } }
             internal ModAction() { }
         }
@@ -85,8 +85,9 @@ namespace UnderRailWorks
         // A row for the mod right after the game's button `after` (GameButton.Quit: at the bottom), shown while
         // availableWhen says so (null: always in a game; asked each time the menu opens). Rows after the same button
         // are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the
-        // same text again replaces it. For something to do in the game, use EscapeMenu.AddModAction instead: Works
-        // places those. Returns the row, to change its text or tooltip later. Throws ArgumentNullException without a mod.
+        // same text again replaces it. tooltip is kept (MenuButton.Tooltip) but not shown: the Escape menu's rows have
+        // none, like the game's own. For something to do in the game, use EscapeMenu.AddModAction instead: Works
+        // places those. Returns the row, to change its text later. Throws ArgumentNullException without a mod.
         public static MenuButton AddButton(WorksMod mod, string text, Action onClick, GameButton after, string tooltip = null, Func<bool> availableWhen = null)
         {
             if (mod == null) throw new ArgumentNullException("mod");
@@ -96,8 +97,9 @@ namespace UnderRailWorks
         // Something the mod offers to do in the game being played, shown in the Escape menu while availableWhen says
         // so (null: always in a game; asked each time the menu opens). Works places mod actions: today a row each
         // between Options and Quit, after rows other mods placed after Options, in the mods' load order. Clicking it
-        // closes the menu and runs onClick. Adding the same text again replaces it. Returns it, to change its text or
-        // tooltip later. Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
+        // closes the menu and runs onClick. Adding the same text again replaces it. tooltip is kept (ModAction.Tooltip)
+        // but not shown: the Escape menu's rows have none, like the game's own. Returns it, to change its text later.
+        // Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
         public static ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)
         {
             if (mod == null) throw new ArgumentNullException("mod");
@@ -160,8 +162,6 @@ namespace UnderRailWorks.Internal
                         try { menu.z(); } catch (Exception ex) { Log.Warn("escape menu: closing: " + ex.Message); }
                         try { ModScope.As(a.Mod, a.Click, a.Click); } catch (Exception ex) { ModErrors.Report(a.Mod, a.ByWorks ? "its Escape menu action" : "its Escape menu button", ex); }
                     }));
-                    var mod = ModLoader.Find(a.Mod);
-                    Ui.Tooltip(UiElement.Of(row), (string.IsNullOrEmpty(a.Tooltip) ? "" : a.Tooltip + "\n") + "From " + (mod == null ? a.Mod : mod.Name));
                     l.Ours.Add(new KeyValuePair<euz, MenuButton>(row, a));
                 }
                 Arrange(menu);

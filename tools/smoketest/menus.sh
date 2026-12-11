@@ -6,8 +6,12 @@
 # - NewGamePage.Choice(key, label, texts, values, fallback): the dropdown showing its fallback ("plum": Plum), Pear
 #   picked (dropdown.png), its value string "pear" put into the new game on Accept and read back with
 #   NewGameOptions.Get(mod, key, string fallback); the int rows beside it.
-# - In a game (save SAVE): EscapeMenu.AddButton's row after Save, its tooltip shown while the game hides
-#   the HUD for the menu (escape.png), clicked.
+# - In a game (save SAVE): EscapeMenu.AddButton's row after Save, no tooltip on it (the Escape menu's rows have none;
+#   escape.png), clicked.
+# - Ui.Tooltip, Ui.IsShown, Ui.IsHot on a window the game closes itself (wt.staletip: an element with a tooltip in the
+#   inventory): its tooltip shows while hovered, and after the game closed the inventory (I) hovering the same spot
+#   shows none (the game's closing leaves the window's Parent set: it counted as shown, and the tooltip came up where
+#   the closed Escape menu's row had been).
 # - The game's screens (WorksTest.cs logs each one's Created): CreditsScreen and LoadGameScreen from the main menu
 #   (Credits, then Load Game; Escape closes each), SaveGameScreen and LoadGameScreen (InGame true) from the Escape menu.
 # - Members the released mods use that nothing else tests (WorksTest's CoverTest.cs, lines "cv: "): CharacterCreation.Opened
@@ -61,8 +65,8 @@ printf 'wt.cvrules\n' > "$TEST_GAME/Mods/WorksTest/menurun.txt"; waitfor "$LOG" 
 waitfor "$LOG" "lowlevel: new game toggle" 30; waitfor "$LOG" "cv: creation opened" 20; sleep 1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
-# In a game (the same copy, a save loaded): the Escape menu with WorksTest's row after Save (wt.escbutton), its
-# tooltip while the game hides the HUD for the menu (works.tooltip), the row clicked.
+# In a game (the same copy, a save loaded): the Escape menu with WorksTest's row after Save (wt.escbutton), no tooltip
+# on it (works.tooltip), the row clicked.
 LOG1="$WORK/menu.log"; cp "$LOG" "$LOG1"
 AUTO="$TEST_GAME/Mods/WorksTest/autorun.txt"
 printf 'wait 8\nwt.load %s\n' "$SAVE" > "$TEST_GAME/Mods/WorksTest/menurun.txt"
@@ -73,7 +77,12 @@ printf 'wt.escbutton\n' > "$AUTO"; waitfor "$LOG" "console: wt.escbutton ->" 40
 "$SKILL/inp.sh" focus key 0x1B >/dev/null 2>&1; sleep 2
 "$SKILL/inp.sh" move 640 335 sleep 300 move 642 338 >/dev/null 2>&1; sleep 2
 "$SKILL/shot.sh" "$WORK/escape.png" 50 >/dev/null 2>&1
-printf 'works.tooltip\n' > "$AUTO"; waitfor "$LOG" "console: works.tooltip ->" 20
+# tipnow [more lines]: works.tooltip run (then the lines given), its answer added to tips.txt.
+TIPS="$WORK/tips.txt"; : > "$TIPS"
+tipnow() { local n k=0; n=$(grep -c "console: works.tooltip ->" "$LOG"); printf "works.tooltip\n${1:-}" > "$AUTO"
+    until [ "$(grep -c "console: works.tooltip ->" "$LOG")" -gt "$n" ] || [ $k -ge 20 ]; do sleep 1; k=$((k+1)); done
+    grep -h "console: works.tooltip ->" "$LOG" | sed -n "$((n+1))p" >> "$TIPS"; }
+tipnow
 "$SKILL/inp.sh" click 642 338 >/dev/null 2>&1; waitfor "$LOG" "escape menu: test row clicked" 10
 # The row closed the menu: open it again, Save (300): the Save Game screen over it; Escape closes that; Load (374).
 sleep 2; "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2
@@ -81,8 +90,20 @@ sleep 2; "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2
 "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2
 "$SKILL/inp.sh" click 640 374 >/dev/null 2>&1; waitfor "$LOG" "screen: load game built, in game True" 10; sleep 1
 "$SKILL/shot.sh" "$WORK/loadgame-ingame.png" 50 >/dev/null 2>&1
-# Released mods' members no other test reaches (CoverTest.cs): the Load Game screen and the Escape menu closed first.
+# The Load Game screen and the Escape menu closed. A tooltip in a window the game closes (wt.staletip: the inventory):
+# hovered while open, then closed with I, the mouse moved off and back: no tooltip, not shown.
 "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2; "$SKILL/inp.sh" key 0x1B >/dev/null 2>&1; sleep 2
+printf 'wt.staletip\n' > "$AUTO"; waitfor "$LOG" "console: wt.staletip ->" 20; sleep 1
+XY=$(grep -ohE "stale tip at [0-9]+,[0-9]+" "$LOG" | tail -1 | grep -oE "[0-9]+,[0-9]+"); TX=${XY%,*}; TY=${XY#*,}
+if [ -n "$XY" ]; then
+    "$SKILL/inp.sh" focus move $((TX-4)) $((TY-4)) sleep 300 move $TX $TY >/dev/null 2>&1; sleep 2
+    tipnow
+    "$SKILL/inp.sh" key 0x49 >/dev/null 2>&1; sleep 2
+    "$SKILL/inp.sh" move 200 600 sleep 500 move $((TX-4)) $((TY-4)) sleep 300 move $TX $TY >/dev/null 2>&1; sleep 2
+    tipnow 'wt.staletip check\nwt.windows\n'; waitfor "$LOG" "console: wt.windows ->" 20
+    "$SKILL/shot.sh" "$WORK/staletip.png" 50 >/dev/null 2>&1
+fi
+# Released mods' members no other test reaches (CoverTest.cs).
 printf 'wt.cvui\nwt.cvsettings\nwt.cvpanel\nwt.cvbox1\nwait 1\nwt.cvbox2\nwait 1\nwt.cvbox3\n' > "$AUTO"; waitfor "$LOG" "console: wt.cvbox3 ->" 30; sleep 1
 printf 'wt.tomenu\n' > "$AUTO"; waitfor "$LOG" "cv: hud gone" 30; sleep 1
 timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
@@ -100,7 +121,12 @@ check "the Mods tab built"                          "new game: a Mods tab with [
 check "the dropdown's value string into the game"   "new game: WorksTest wtPick = pear"
 check "read back as text, the int rows as numbers"  "lowlevel: new game toggle 1 slider 20 names 1 pick pear"
 check "availableWhen false: not shown"              "main menu: not shown \\(availableWhen false\\): WorksTest/WT unavailable"
-check "the Escape menu row's tooltip shown (HUD hidden)" "console: works.tooltip -> shown; for \"WorksTest From Works test keys\" \\(shown True, hot True\\); panel shown True"
+tipline() { sed -n "${1}p" "$TIPS" 2>/dev/null; }
+[[ "$(tipline 1)" == *"-> none shown; for nothing"* ]] && ok || bad "the Escape menu's row has no tooltip (got: $(tipline 1 | cut -c1-160))"
+[[ "$(tipline 2)" == *"-> shown; for \"WT stale tip\" (shown True, hot True)"* ]] && ok || bad "a tooltip in the inventory shown while hovered (got: $(tipline 2 | cut -c1-160))"
+[[ "$(tipline 3)" == *"-> none shown; for nothing"* ]] && ok || bad "no tooltip where the closed inventory was (got: $(tipline 3 | cut -c1-200))"
+check "the closed inventory's element not shown (Ui.IsShown, Ui.IsHot)" "stale tip: shown False, hot False"
+never "the inventory closed by the game's key" "console: wt.windows -> .*Inventory"
 check "the Escape menu row clicked"                 "escape menu: test row clicked"
 check "CreditsScreen.Created (main menu)"           "screen: credits built, width [1-9]"
 check "LoadGameScreen.Created (main menu)"          "screen: load game built, in game False, width [1-9]"

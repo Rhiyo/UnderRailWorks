@@ -898,8 +898,8 @@ Values: `Helmet, Armor, Belt, Boots, Shield, PrimaryWeapon, SecondaryWeapon`
 
 Mods' own buttons in the game's Escape menu: mod actions (AddModAction, placed by Works) and rows placed after one of the game's buttons (AddButton).
 
-- `static MenuButton AddButton(WorksMod mod, string text, Action onClick, EscapeMenu.GameButton after, string tooltip = null, Func<bool> availableWhen = null)` — A row for the mod right after the game's button `after` (GameButton.Quit: at the bottom), shown while availableWhen says so (null: always in a game; asked each time the menu opens). Rows after the same button are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. For something to do in the game, use EscapeMenu.AddModAction instead: Works places those. Returns the row, to change its text or tooltip later. Throws ArgumentNullException without a mod.
-- `static EscapeMenu.ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)` — Something the mod offers to do in the game being played, shown in the Escape menu while availableWhen says so (null: always in a game; asked each time the menu opens). Works places mod actions: today a row each between Options and Quit, after rows other mods placed after Options, in the mods' load order. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. Returns it, to change its text or tooltip later. Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
+- `static MenuButton AddButton(WorksMod mod, string text, Action onClick, EscapeMenu.GameButton after, string tooltip = null, Func<bool> availableWhen = null)` — A row for the mod right after the game's button `after` (GameButton.Quit: at the bottom), shown while availableWhen says so (null: always in a game; asked each time the menu opens). Rows after the same button are in the mods' load order, then the order added. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. tooltip is kept (MenuButton.Tooltip) but not shown: the Escape menu's rows have none, like the game's own. For something to do in the game, use EscapeMenu.AddModAction instead: Works places those. Returns the row, to change its text later. Throws ArgumentNullException without a mod.
+- `static EscapeMenu.ModAction AddModAction(WorksMod mod, string text, Action onClick, string tooltip = null, Func<bool> availableWhen = null)` — Something the mod offers to do in the game being played, shown in the Escape menu while availableWhen says so (null: always in a game; asked each time the menu opens). Works places mod actions: today a row each between Options and Quit, after rows other mods placed after Options, in the mods' load order. Clicking it closes the menu and runs onClick. Adding the same text again replaces it. tooltip is kept (ModAction.Tooltip) but not shown: the Escape menu's rows have none, like the game's own. Returns it, to change its text later. Throws ArgumentNullException without a mod. To choose the place, see EscapeMenu.AddButton.
 
 ## EscapeMenu.GameButton  _(enum, EscapeMenu.cs)_
 
@@ -909,10 +909,10 @@ Values: `Resume, Save, Load, ExportCharacter, Options, Quit`
 
 ## EscapeMenu.ModAction  _(class, EscapeMenu.cs)_
 
-A mod's action in the Escape menu (EscapeMenu.AddModAction): its text and tooltip. Where it shows is Works' choice (today a row between Options and Quit).
+A mod's action in the Escape menu (EscapeMenu.AddModAction): its text. Where it shows is Works' choice (today a row between Options and Quit).
 
 - `string Text { get; set; }` — The action's text; a change shows the next time the menu opens.
-- `string Tooltip { get; set; }` — Its tooltip (null: none of the mod's own; "From <mod>" is always added); read each time the menu opens.
+- `string Tooltip { get; set; }` — Kept, but not shown: the Escape menu's rows have no tooltip (none of the game's rows there has one).
 
 ## Exit  _(struct, World.cs)_
 
@@ -1923,7 +1923,7 @@ Map markers from mods (quest targets, notes, caches) at tiles of a zone, kept pe
 A mod's button in a menu: a row of the Escape menu (EscapeMenu.AddButton) or a button of the main menu's column (MainMenu.AddButton). The same handle for both, so code moved between the two menus reads the same.
 
 - `string Text { get; set; }` — Its text; a change shows the next time the menu is built (the Escape menu: each time it opens; the main menu: each time the game shows it).
-- `string Tooltip { get; set; }` — Its tooltip (null: none of the mod's own; a "From <mod>" line is always added); read each time the menu is built.
+- `string Tooltip { get; set; }` — Its tooltip on the main menu (null: none of the mod's own; a "From <mod>" line is always added); read each time the menu is built. The Escape menu's rows show no tooltip (none of the game's rows there has one).
 
 ## MenuPageChange  _(class, MainMenuButtons.cs)_
 
@@ -3510,7 +3510,7 @@ The UI toolkit for mods: the game's own controls (labels, buttons, panels, windo
 - `static UiDraggable Draggable(UiElement element)` — Lets the player move element (a mod's window or panel, or one of the game's) by dragging it: by a window's title bar, anything else anywhere (UiDraggable.Handle to change it), kept reachable inside its parent (UiDraggable.Keep), brought to the front when pressed (UiDraggable.ToFront); UiDraggable.Moved after each drag. The same element asked again gets the same UiDraggable. Held as long as the element is: nothing to remove (Enabled = false stops it).
 - `static UiElement Image(Texture2D texture, int width, int height)` — A picture scaled into width x height (null texture: nothing drawn).
 - `static bool IsHot(UiElement element)` — The mouse is on it per the game (topmost, shown). Works' own elements (Ui.Custom) know from the game's MouseEnter/Leave; others by their bounds.
-- `static bool IsShown(UiElement element)` — On screen now: it and every parent visible, up to the live HUD, the Options screen or another screen the game shows now (a closed window's children are still attached to the window, so their own flags say nothing).
+- `static bool IsShown(UiElement element)` — On screen now: it and every parent visible and still among its parent's children, up to the live HUD, the Options screen or another screen the game shows now (a closed window's children are still attached to the window, so their own flags say nothing; and a window the game closes itself, the Escape menu or the inventory, is taken off its screen while still pointing at it).
 - `static UiElement ItemSlot(ModSlot slot, Character who)` — A slot element for a mod's slot on a character: the game's gear slot (its look at the interface size, drag and drop from and to the bag, the item's tooltip; the slot's name when empty). Place it anywhere (Ui.Add). Throws ArgumentNullException without slot or who, InvalidOperationException for a character with no gear.
 - `static Point KeepInside(UiElement element, int x, int y)` — The position nearest x, y that keeps element inside its parent (at 0 on an axis where it doesn't fit); x, y as they are when it has no parent. Nothing is moved.
 - `static UiElement Label(string text, int width = 300)` — A line of text in the game's interface font (left-aligned).

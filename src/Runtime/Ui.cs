@@ -293,8 +293,10 @@ public static partial class Ui
         }
         return int.TryParse(text, System.Globalization.NumberStyles.Integer, inv, out at);     // an old pixel position
     }
-    // On screen now: it and every parent visible, up to the live HUD, the Options screen or another screen the game
-    // shows now (a closed window's children are still attached to the window, so their own flags say nothing).
+    // On screen now: it and every parent visible and still among its parent's children, up to the live HUD, the
+    // Options screen or another screen the game shows now (a closed window's children are still attached to the
+    // window, so their own flags say nothing; and a window the game closes itself, the Escape menu or the inventory,
+    // is taken off its screen while still pointing at it).
     public static bool IsShown(UiElement element)
     {
         for (euz c = element == null ? null : element.Control; c != null; c = c.Parent)
@@ -302,9 +304,12 @@ public static partial class Ui
             if (!c.Visible) return false;
             if (c == (euz)Hud.Current || c == (euz)UiHooks.CurrentOptions) return true;
             if (c.Parent == null) return IsScreen(c);
+            if (!InParent(c)) return false;
         }
         return false;
     }
+    // c is among its parent's children (the game's removal, euz.g, takes it out of the list but leaves Parent set).
+    internal static bool InParent(euz c) { return c.Parent != null && c.Parent.Controls.Contains(c); }
 
     // A top-level control the game shows now: its current screen (bcm.aau(): the main menu, the character screen at
     // creation, the in-game screen...) or its other layers (aaw / aa0).

@@ -13,6 +13,7 @@ public sealed partial class WorksTest : WorksMod
     Character clone;
     double menuPoll;
     UiWindow dragWindow;
+    UiElement staleTip;     // wt.staletip
     string Clone(string path)
     {
         {
@@ -1098,6 +1099,23 @@ public sealed partial class WorksTest : WorksMod
             var b = Ui.Button("Hover me", () => { }); Ui.Tooltip(b, "A tooltip from a mod, wrapped if it is long enough to need it.");
             Ui.Add(win, b, 340, win.Top + 110);
             return "window";
+        });
+        // menus.sh: an element with a tooltip in a game window that the game closes itself. The game's closing takes a
+        // window off its screen but leaves its Parent set; such an element counted as shown and its tooltip came up
+        // where the window had been (the Escape menu's rows did that). Kept here, so it isn't collected first.
+        Commands.Add(this, "wt.staletip", "wt.staletip [check]: (tests) the inventory opened with an element with a tooltip in it (logs its middle); check: is it shown", args =>
+        {
+            if (args.Count > 0) { var r0 = "stale tip: shown " + (staleTip != null && Ui.IsShown(staleTip)) + ", hot " + (staleTip != null && Ui.IsHot(staleTip)); Log.Info(r0); return r0; }
+            if (!Windows.Open(Window.Inventory)) return "stale tip: inventory not opened";
+            var inv = Windows.OpenWindows.FirstOrDefault(w => w.Kind == Window.Inventory);
+            if (inv == null) return "stale tip: no inventory";
+            staleTip = Ui.Custom(120, 60, c => c.Fill(c.Bounds, Microsoft.Xna.Framework.Color.DarkSlateGray));
+            Ui.Tooltip(staleTip, "WT stale tip");
+            Ui.Add(inv.Element, staleTip, 40, inv.TitleHeight + 120);
+            Commands.CloseConsole();
+            var b = staleTip.Bounds;
+            var r = "stale tip at " + (b.X + b.Width / 2) + "," + (b.Y + b.Height / 2) + ", shown " + Ui.IsShown(staleTip);
+            Log.Info(r); return r;
         });
         Commands.Add(this, "wt.drag", "wt.drag [where]: (tests) a window at 200,150 made draggable by its title bar (Ui.Draggable); where: its place now", args =>
         {

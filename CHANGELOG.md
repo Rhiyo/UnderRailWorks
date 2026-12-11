@@ -14,6 +14,9 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Changed
 
+- The Escape menu's mod rows (`EscapeMenu.AddModAction`, `EscapeMenu.AddButton`) have no tooltip, like the game's own
+  rows there: the `tooltip` argument and `EscapeMenu.ModAction.Tooltip` / `MenuButton.Tooltip` stay but show nothing
+  there (`MainMenu.AddButton`'s tooltip still shows).
 - `Party.NeedTogether(PartyNeed.EnterZone)` is no longer asked of the player sent to a zone by a script (a lift's
   conversation, a ladder, a cutscene, `World.Travel`): only of whoever steps onto an exit, and of other members.
   Refusing a script's transfer could stop a scene half way.
@@ -28,6 +31,9 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Fixed
 
+- `Ui.IsShown` (and so `Ui.IsHot`, tooltips and `Ui.Custom` clicks) is false for an element in a window the game has
+  closed itself (the Escape menu, a game window): the game takes the window off its screen but leaves its parent set,
+  so it counted as shown, and a tooltip came up where the closed window had been.
 - `Party.Safeguards` spares a party member a script kills (the lift rides that clear their platform) before
   `Combat.Dying` is asked: a Dying handler that cancelled the death (Co-op's downed rule) ran first and the spare
   never happened.

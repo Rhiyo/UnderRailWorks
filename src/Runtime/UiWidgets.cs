@@ -518,7 +518,7 @@ namespace UnderRailWorks.Internal
 
         static bool Attached(UiElement e)
         {
-            for (euz c = e.Control; c != null; c = c.Parent) { if (c == (euz)Hud.Current || c == (euz)UiHooks.CurrentOptions) return true; if (c.Parent == null) return Ui.IsScreen(c); }
+            for (euz c = e.Control; c != null; c = c.Parent) { if (c == (euz)Hud.Current || c == (euz)UiHooks.CurrentOptions) return true; if (c.Parent == null) return Ui.IsScreen(c); if (!Ui.InParent(c)) return false; }
             return false;
         }
 
@@ -532,7 +532,7 @@ namespace UnderRailWorks.Internal
         static string Chain(UiElement e)
         {
             var parts = new List<string>();
-            for (euz c = e == null ? null : e.Control; c != null; c = c.Parent) parts.Add(c.GetType().Name + (c.Visible ? "" : "(hidden)") + (c.Parent == null ? (Ui.IsScreen(c) ? "[screen]" : "[detached]") : ""));
+            for (euz c = e == null ? null : e.Control; c != null; c = c.Parent) parts.Add(c.GetType().Name + (c.Visible ? "" : "(hidden)") + (c.Parent == null ? (Ui.IsScreen(c) ? "[screen]" : "[detached]") : Ui.InParent(c) ? "" : "(removed)"));
             return string.Join(" < ", parts.ToArray());
         }
     }
