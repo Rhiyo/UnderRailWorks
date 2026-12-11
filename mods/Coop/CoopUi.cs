@@ -30,7 +30,7 @@ public sealed partial class Coop
     {
         windowKey = Keybinds.Add(this, "window", "Co-op window");
         // A Co-op button in the Escape menu, only while hosting or joined (not in single player).
-        EscapeMenu.AddModAction(this, "Co-op", Toggle, "Players, Give, Leave", () => { var m = Mode(); return m == "host" || m == "play"; });
+        EscapeMenu.AddModAction(this, "Co-op", Toggle, availableWhen: () => { var m = Mode(); return m == "host" || m == "play"; });
         GameEvents.Update.Add(this, e =>
         {
             var m = Mode();
