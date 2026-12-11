@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Co-op test: the joiner's copy agrees with the host's game (two game copies, headless, without Steam; the host and the
 # joiner, Mira, in a co-op save in Station Alpha's level 5). Each part is a reported bug:
+# 1. Game speed (#7): the joiner's Speed Up key (the game's own key, numpad +) doesn't speed up their copy; the host's
+#    speed reaches the joiner (CoopGame.SpeedLocked, SPEED). coop.speed reads it on both.
 # 2. Both characters sent to one tile at once (#5): the host's game has one of them short of it; the joiner's copy
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
@@ -39,6 +41,18 @@ printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "teste
 hi focus move 640 300; ji focus move 640 300
 hrun 'works.var wt_god true'; hrun 'wt.linelog'; jrun 'wt.linelog'
 
+# --- 1. Game speed ---
+hrun 'coop.speed'; jrun 'coop.speed'
+ji focus key 0x6B; sleep 2                      # the joiner's Speed Up (numpad +, the game's default key)
+hrun 'coop.speed'; jrun 'coop.speed'
+s1h=$(last "$HL" "Coop: speed: "); s1j=$(last "$JL" "Coop: speed: ")
+hi focus key 0x6B; sleep 2                      # the host's Speed Up
+hrun 'coop.speed'; jrun 'coop.speed'
+s2h=$(last "$HL" "Coop: speed: "); s2j=$(last "$JL" "Coop: speed: ")
+hi focus key 0x6D; sleep 2                      # and back (numpad -)
+hrun 'coop.speed'; jrun 'coop.speed'
+s3j=$(last "$JL" "Coop: speed: ")
+
 # --- 2. Both sent to one tile at once, through a door ---
 # The corridor's door at 21,22: the host's character at 21,24, Mira at 21,23, both sent through it to 21,20.
 hrun 'wt.goto 21 24'; sleep 1; hrun 'wt.put Mira 21 23'; sleep 2; hrun 'wt.doors'; jrun 'wt.doors'
@@ -70,6 +84,13 @@ never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $
 is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
 same() { if [ -n "$2" ] && [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (host: $(echo "$2" | cut -c1-250); joiner: $(echo "$3" | cut -c1-250))"; fi; }
 check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
+# 1. speed
+is    "the joiner's Speed Up leaves the host at normal speed" "$s1h" "speed: 0([^0-9]|$)"
+is    "... and the joiner's copy too (its own clock isn't sped up)" "$s1j" "speed: 0([^0-9]|$)"
+check "... the joiner is told why"                  "$JL" "the host sets the game speed"
+is    "the host's Speed Up: the host faster"        "$s2h" "speed: 1([^0-9]|$)"
+is    "... and the joiner's copy with it"           "$s2j" "speed: 1([^0-9]|$)"
+is    "... and back to normal on both"              "$s3j" "speed: 0([^0-9]|$)"
 # 2. one tile
 pos() { echo "$1" | grep -oE "$2 at \{X:[0-9.]+ Y:[0-9.]+" | head -1 | sed 's/.*at //'; }
 is    "both walked: one of them reached 21,20 on the host" "$p2h" "(asd|Mira) at \{X:21 Y:20 "

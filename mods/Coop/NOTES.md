@@ -256,6 +256,9 @@ add a rule when the player gives one, fix a line when it stops being true.
   on the HUD at a load, so every world the host sends brought the host's bar. A joiner's is kept in
   `bars/<character>.bar` (the game's own serializer, the `bau` holder) before a world loads and put back once their
   character is the player again (by name: the body may have just been made again from a new sheet).
+- **The game speed is the host's** (#7): Speed Up / Slow Down (d6f.aq6) is local and not saved; a joiner's copy at
+  its own speed ran the walks it copies faster than the host's. SPEED sets the copy's; its own keys are refused with
+  a word ("the host sets the game speed").
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

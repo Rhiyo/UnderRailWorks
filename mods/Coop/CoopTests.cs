@@ -149,6 +149,7 @@ public sealed partial class Coop
             Log.Info(line + " (player " + (World.Player == null ? "none" : World.Player.Name) + "; items " + mine + ")");
             return line;
         });
+        Commands.Add(this, "coop.speed", "coop.speed: (tests) the game speed (0 normal, +25% a level)", a => { var line = "speed: " + CoopGame.Speed; Log.Info(line); return line; });
         Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
         {
             var line = "traps: " + string.Join("; ", CoopCopies.AllObjects().Where(o => o.Trap != null).Select(o =>

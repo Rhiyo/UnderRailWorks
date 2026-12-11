@@ -12,6 +12,7 @@
 // made during play: a passive copy), OBJSTATE <id> <zone> <scenery> (scenery a script changed), OBJTRAP <id> <zone> (a
 // trap shown), SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
 // it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
+// SPEED <level> (the host's game speed: a joiner's copy runs at it, its own Speed Up/Slow Down refused).
 // Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y).
 using System;
 using System.Collections.Generic;
@@ -228,6 +229,9 @@ public sealed partial class Coop
         SendCamera();
         var watching = seats.Values.Where(s => s.InWorld && s.Peer != null && !s.Peer.Closed).ToList();
         if (watching.Count == 0) return;
+        // The game speed (Speed Up / Slow Down): the host's is everyone's; a joiner's copy refuses its own (#7).
+        var speed = CoopGame.Speed;
+        foreach (var s in watching) if (s.Speed != speed) { s.Speed = speed; s.Peer.Send("SPEED", speed); }
         var p = World.Player;
         if (p == null) return;
         var everyone = World.CharactersNear(p.Position, 400);
@@ -315,7 +319,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -354,11 +358,19 @@ public sealed partial class Coop
             case "WORLDEND":
                 receiving = false;
                 spawned.Clear(); early.Clear(); hostPlaces.Clear();
+                CoopGame.SpeedLocked = true;
                 Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
                 else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
                 return;
             case "JUMP": JumpArrived(w); return;
+            case "SPEED":
+            {
+                // The host's game speed: this copy runs at it (its own Speed Up / Slow Down are refused while joined).
+                int v;
+                if (w.Length > 1 && int.TryParse(w[1], out v) && v != CoopGame.Speed) { CoopGame.SetSpeed(v); Log.Info("mirror: game speed " + v + ", as the host's"); }
+                return;
+            }
             case "WALK":
             {
                 if (!inWorld || w.Length < 4) return;
@@ -701,7 +713,7 @@ public sealed partial class Coop
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         if (inWorld) SaveMyBar();
         receiving = loading = inWorld = false;
-        hostPlaces.Clear();
+        hostPlaces.Clear(); CoopGame.SpeedLocked = false;
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
@@ -722,8 +734,10 @@ public sealed partial class Coop
         Simulation.SetMirror(this, false);
     }
 
+    DateTime speedToldAt;
     void LoadMirror()
     {
+        CoopGame.SpeedRefused = () => { if (DateTime.UtcNow < speedToldAt) return; speedToldAt = DateTime.UtcNow.AddSeconds(3); Tell("the host sets the game speed"); };
         MainMenu.Created.Add(this, e => BackOnMainMenu());
         // The fight as the host's HUD shows it (turn order, AP, MP, whose turn): to the joiners whenever it changes, so
         // their HUD shows the game's own turn panel, AP bar and End Turn button.

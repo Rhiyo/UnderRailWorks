@@ -88,7 +88,31 @@ static class CoopGame
             var t = typeof(ya).GetMethod(name, BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(b0b) }, null);
             patch(t, "the trigger's " + name, () => harmony.Patch(t, prefix: m("TriggerStarting")));
         }
+        var speed = typeof(cnk).Assembly.GetType("d6f") == null ? null : typeof(cnk).Assembly.GetType("d6f").GetMethod("aq6", Any, null, new[] { typeof(int) }, null);
+        patch(speed, "the game speed's setter", () => harmony.Patch(speed, prefix: m("SpeedChanging")));
         Log.Info("game: Co-op's own hooks in place");
+    }
+
+    // --- Game speed --------------------------------------------------------------------------------------------------
+    // The game's speed (Speed Up / Slow Down, their keys and the HUD's buttons, apt.a/b): d6f.aq6(level), 0 to aq7() (4),
+    // each level +25% (the world clock and everything in it). Not saved. A joiner's copy runs at the host's speed
+    // (SPEED): while SpeedLocked, its own changes are refused (SpeedRefused is told) and only SetSpeed changes it.
+    internal static bool SpeedLocked;
+    internal static Action SpeedRefused;
+    static bool settingSpeed;
+    internal static int Speed { get { var g = bpo.GetService<cnk>(); return g == null ? 0 : g.aq5(); } }
+    internal static void SetSpeed(int level)
+    {
+        var g = bpo.GetService<cnk>();
+        if (g == null) return;
+        settingSpeed = true;
+        try { g.aq6(level); } finally { settingSpeed = false; }
+    }
+    static bool SpeedChanging()
+    {
+        if (!SpeedLocked || settingSpeed) return true;
+        try { if (SpeedRefused != null) SpeedRefused(); } catch (Exception ex) { Log.Warn("game: speed: " + ex.Message); }
+        return false;
     }
 
     // --- What a character is doing and how it's drawn (tests) ---------------------------------------------------
