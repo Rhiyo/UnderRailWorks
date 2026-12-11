@@ -474,8 +474,24 @@ public sealed partial class Coop : WorksMod
             if (c.IsDead || c.Area == null || Combat.InCombat || c.IsWalking) continue;
             var at = c.Position;
             if (Vector3.Distance(at, g.From) > 0.1f || (Math.Abs(at.X - g.X) < 0.6f && Math.Abs(at.Y - g.Y) < 0.6f)) continue;
+            // Only on a tile the map made solid, or one shared with another character: a walk that ends at once for
+            // another reason isn't stuck, and moving it then was a jump of a tile (#12).
+            if (!StandsOnSolid(c)) { Log.Info(c.Name + "'s walk from " + F(at.X) + "," + F(at.Y) + " to " + g.X + "," + g.Y + " didn't start (" + c.Area.KindAt((int)Math.Round(at.X), (int)Math.Round(at.Y), false) + " there): left where it stands"); continue; }
             if (!Unstick(c, g.X, g.Y)) Log.Info(c.Name + " can't walk from " + (int)Math.Round(at.X) + "," + (int)Math.Round(at.Y) + " to " + g.X + "," + g.Y + ", nor from a free tile next to it");
         }
+    }
+
+    // c's own tile is no plain floor any more (a script made it solid under it), or another character stands on it too.
+    static bool StandsOnSolid(Character c)
+    {
+        var at = c.Position; int x = (int)Math.Round(at.X), y = (int)Math.Round(at.Y);
+        var k = c.Area == null ? TileKind.Floor : c.Area.KindAt(x, y, false);
+        return (k != TileKind.Floor && k != TileKind.Door && k != TileKind.Nothing) || OtherOn(c, x, y) != null;
+    }
+    // A living character other than c on tile x, y of c's area.
+    static Character OtherOn(Character c, int x, int y)
+    {
+        return World.Characters.FirstOrDefault(o => o != c && !o.IsDead && o.Area == c.Area && (int)Math.Round(o.Position.X) == x && (int)Math.Round(o.Position.Y) == y);
     }
 
     // A walk the game refused from where c stands: tried again from the free tiles next to it (nearest first); the
@@ -502,10 +518,22 @@ public sealed partial class Coop : WorksMod
             {
                 int x, y;
                 if (w.Length < 3 || !int.TryParse(w[1], out x) || !int.TryParse(w[2], out y)) return "coop.go x y";
+                // A tile someone stands on (the host's character, clicked): the free tile next to it nearest the walker.
+                // The game walked the joined character onto it, both on one tile (measured in coop-play.sh), and its
+                // next walk didn't start from there: Unstick then jumped it a tile (#12).
+                var on = OtherOn(c, x, y);
+                if (on != null && c.Area != null)
+                {
+                    int tx = x, ty = y;
+                    var free = World.FreeTilesNear(c.Area, x, y, 1).Where(t => t.X != x || t.Y != y).OrderBy(t => (t.X - c.Position.X) * (t.X - c.Position.X) + (t.Y - c.Position.Y) * (t.Y - c.Position.Y)).ToList();
+                    if (free.Count == 0) { Log.Info(c.Name + ": go " + x + "," + y + ": refused (" + on.Name + " stands there)"); return on.Name + " stands there"; }
+                    x = free[0].X; y = free[0].Y;
+                    Log.Info(c.Name + ": " + tx + "," + ty + " is " + on.Name + "'s tile: to " + x + "," + y + " next to it");
+                }
                 bool ok = c.WalkTo(x, y);
                 // Standing where the map has since turned solid (a script closed a gate or put a barrier on the
                 // character's tile: the game finds no way out of it): out of a fight, from the nearest free tile.
-                if (!ok && !Combat.InCombat && c.Area != null && c.Area.KindAt(x, y, false) == TileKind.Floor) ok = Unstick(c, x, y);
+                if (!ok && !Combat.InCombat && c.Area != null && c.Area.KindAt(x, y, false) == TileKind.Floor && StandsOnSolid(c)) ok = Unstick(c, x, y);
                 if (ok && !Combat.InCombat) goes[c] = new Go { X = x, Y = y, From = c.Position, Wait = 1 };
                 Log.Info(c.Name + ": go " + x + "," + y + ": " + (ok ? "walking" : "refused") + Points(c));
                 return ok ? "walking to " + x + "," + y : "can't walk there now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
