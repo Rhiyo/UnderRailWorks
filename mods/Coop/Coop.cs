@@ -71,7 +71,7 @@ public sealed partial class Coop : WorksMod
     string WriteSheet(string name, string base64) { var path = SheetPath(name); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllBytes(path, Convert.FromBase64String(base64)); return path; }
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public HashSet<string> SavedIds, Copied; public Dictionary<string, string> SavedScenery, Scenery; public HashSet<string> SavedTraps, TrapsShown; public string SavedZone; public int SheetVersion, LootFrom = -1, Speed = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(), Poses = new Dictionary<string, string>(); }
+    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public HashSet<string> SavedIds, Copied; public Dictionary<string, string> SavedScenery, Scenery; public HashSet<string> SavedTraps, TrapsShown; public string SavedZone; public int SheetVersion, LootFrom = -1, Speed = -1; public string LootBox; public string PlayerName; public int ColorIndex = -1; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(), Poses = new Dictionary<string, string>(); public readonly Dictionary<string, int> Xps = new Dictionary<string, int>(); public readonly Dictionary<string, bool> Lights = new Dictionary<string, bool>(); }
     Listener listener;
     static float Dist(Character a, Character b) { return Vector2.Distance(new Vector2(a.Position.X, a.Position.Y), new Vector2(b.Position.X, b.Position.Y)); }
     static bool Sees(Character who, Character other) { return who.CanSee(other) && Dist(who, other) <= who.SightRange; }
@@ -108,7 +108,7 @@ public sealed partial class Coop : WorksMod
     void StopHosting()
     {
         if (listener == null) return;
-        WriteRecords();
+        WriteRecords(); CoopGame.ClearPassable();
         foreach (var p in seats.Keys.ToList()) { p.Send("BYE", "the host stopped"); p.Close(); }
         onlinePeers.Clear();
         if (onlineHosting) { Online.Leave(); onlineHosting = false; }
@@ -919,7 +919,7 @@ public sealed partial class Coop : WorksMod
             // A loaded game plays with the settings it was saved with (a new game: the lobby's).
             var savedOptions = SaveData.Of(this).Get("options");
             if (savedOptions != null) RestoreOptions(savedOptions);
-            reloaded = true; downed.Clear(); hurtAt.Clear(); hurtWhileDown.Clear(); toldHurt.Clear(); ending = false;
+            reloaded = true; downed.Clear(); CoopGame.ClearPassable(); hurtAt.Clear(); hurtWhileDown.Clear(); toldHurt.Clear(); ending = false;
             if (talking != null) talking = null;
             foreach (var s in seats.Values) { s.Character = null; s.InWorld = false; s.Sent.Clear(); s.Walks.Clear(); s.Doors.Clear(); s.Bags.Clear(); s.Objects.Clear(); s.ObjectIds = null; s.LastSign = null; s.Peer.Send("SAID", (World.Player == null ? "the host" : World.Player.Name) + " loaded a game: you'll be back in a moment"); }
             orphans.Clear();

@@ -150,6 +150,27 @@ public sealed partial class Coop
             return line;
         });
         Commands.Add(this, "coop.speed", "coop.speed: (tests) the game speed (0 normal, +25% a level)", a => { var line = "speed: " + CoopGame.Speed; Log.Info(line); return line; });
+        Commands.Add(this, "coop.sounds", "coop.sounds <seconds>: (tests) every sound an entity plays (doors, cameras, switches...) into the log for that long", a =>
+        {
+            CoopGame.ListenSounds(a.Count > 0 ? double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture) : 10, line => Log.Info("sound: " + line));
+            return "listening";
+        });
+        Commands.Add(this, "coop.queue", "coop.queue: (tests) the zone's queued actions by kind (a copy runs only walks: the rest wait)", a => { var line = "queue: " + CoopGame.QueueText(); Log.Info(line); return line; });
+        Commands.Add(this, "coop.switches", "coop.switches: (tests) light switches here: id, name, on, lit, the map jobs they run", a => { var line = "switches: " + CoopGame.SwitchesText(); Log.Info(line); return line; });
+        Commands.Add(this, "coop.camera", "coop.camera <id start>|any warning|reset: (tests) that security camera (any: the first one) gives the signal (its light and sound)", a => { var line = a.Count < 2 ? "usage" : CoopGame.CameraTest(a[0], a[1]); Log.Info("camera: " + line); return line; });
+        Commands.Add(this, "coop.lights", "coop.lights: (tests) the zone's lights that are on (its lantern definitions), by name", a => { var on = CoopGame.Lights().Where(kv => kv.Value).Select(kv => kv.Key).OrderBy(n => n, StringComparer.Ordinal).ToArray(); var line = "lights on: " + on.Length + ": " + string.Join(" ", on); Log.Info(line); return line; });
+        Commands.Add(this, "coop.step", "coop.step <name> <x> <y>: (tests) that character's path step on a tile: passable or not, its cost", a => { var c = a.Count < 3 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]); var line = "step: " + (c == null ? "none" : CoopGame.StepText(c, int.Parse(a[1]), int.Parse(a[2]))); Log.Info(line); return line; });
+        Commands.Add(this, "coop.input", "coop.input: (tests) whether the game takes input, and the in-game screen's counters that switch parts of it off", a => { var line = "input: " + CoopGame.InputText(); Log.Info(line); return line; });
+        Commands.Add(this, "coop.devices", "coop.devices: (tests) powered devices here (lights...): powered or not", a => { var line = "devices: " + CoopGame.DevicesText(); Log.Info(line); return line; });
+        Commands.Add(this, "coop.chance", "coop.chance <attacker> <target>: (tests) the attacker's chance to hit the target with the weapon in hand, as the game previews it (Combat.ShotBreakdown)", a =>
+        {
+            if (a.Count < 2) return "usage";
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var at = World.Characters.FirstOrDefault(x => x.Name == a[0]); var to = World.Characters.FirstOrDefault(x => x.Name == a[1] && !x.IsDead);
+            var s = at == null || to == null ? null : Combat.ShotBreakdown(at, to);
+            var line = "chance: " + a[0] + " -> " + a[1] + ": " + (s == null ? "none" : (s.Chance * 100).ToString("0.0", ci) + "% at " + s.Distance.ToString("0.0", ci) + " tiles" + (s.Ranged ? " ranged" : " melee") + ", close " + (s.IfClose * 100).ToString("0.0", ci) + "%, lit " + (s.IfLit * 100).ToString("0.0", ci) + "%");
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
         {
             var line = "traps: " + string.Join("; ", CoopCopies.AllObjects().Where(o => o.Trap != null).Select(o =>

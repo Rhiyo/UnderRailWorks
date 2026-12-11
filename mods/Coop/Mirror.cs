@@ -126,6 +126,26 @@ public sealed partial class Coop
             SendSheet(seat, sheet, null);
         }
     }
+    // Each player's XP as the host has it, at once (XP <key> <xp>): in a fight too, where their whole sheet waits until
+    // it's over (a new sheet rebuilds a character; #14: shared XP showed only after the fight). Checked twice a second.
+    double xpTimer;
+    void HostXp(double dt)
+    {
+        if ((xpTimer -= dt) > 0) return;
+        xpTimer = 0.5;
+        var players = seats.Values.Concat(orphans).Select(x => x.Character).Where(c => c != null && !c.IsDead && c.Area != null && c.HasPlayerSheet).ToList();
+        if (players.Count == 0) return;
+        foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed))
+            foreach (var c in players)
+            {
+                var key = KeyOf(c); if (key == null) continue;
+                int xp = c.Xp, had;
+                if (s.Xps.TryGetValue(key, out had) && had == xp) continue;
+                s.Xps[key] = xp;
+                s.Peer.Send("XP", key, xp);
+            }
+    }
+
     // Objects' state a player can change, as the host has it, twice a second: switches (a light switch and what it
     // lights follow) and locks (OBJ <id> <switch 1/0/-> <locked 1/0/->), and objects gone (OBJGONE <id>: destroyed, set
     // off). A joiner's copy has them as the save had them; each change goes once. Doors' open/closed: DOOR.
@@ -144,6 +164,19 @@ public sealed partial class Coop
         }
         var ids = World.ObjectIds; var zone = World.ZoneId;
         if (zone == null || ids.Count == 0) return;
+        // The zone's lights (a switch's, a script's): LIGHTS <zone> <name> <0|1>..., what changed (the first time: all).
+        var lights = CoopGame.Lights();
+        foreach (var s in watching)
+        {
+            var changed = new List<object> { "LIGHTS", zone };
+            foreach (var kv in lights)
+            {
+                bool had;
+                if (s.Lights.TryGetValue(kv.Key, out had) && had == kv.Value) continue;
+                s.Lights[kv.Key] = kv.Value; changed.Add(kv.Key); changed.Add(kv.Value ? "1" : "0");
+            }
+            if (changed.Count > 2) s.Peer.Send(changed.ToArray());
+        }
         // Every object's scenery (what the map's scripts change in place: place, what it blocks, opacity, frames), and
         // traps: one a joined character knows (laid it, spotted it) is shown to the host's character too, as one the
         // host's character spotted (Party.TrapsCountMembers does that for members' scans, not for traps they lay).
@@ -346,7 +379,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Poses.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Poses.Clear(); seat.Xps.Clear(); seat.Lights.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -433,7 +466,28 @@ public sealed partial class Coop
             {
                 if (!inWorld || w.Length < 3) return;
                 var d = World.Doors.FirstOrDefault(x => x.EntityId == w[1]);
-                if (d != null) d.IsOpen = w[2] == "1";
+                bool open = w[2] == "1";
+                // Set quietly (no scripts on a copy), with the door's own sound as the use plays it (#9).
+                if (d != null && d.IsOpen != open) { d.IsOpen = open; CoopGame.DoorSound(d.EntityId, open); }
+                return;
+            }
+            case "LIGHTS":
+            {
+                // The host's zone's lights, those that changed: a switch's job doesn't run here (#10).
+                if (!inWorld || w.Length < 4 || w[1] != World.ZoneId) return;
+                int set = 0, missing = 0;
+                Simulation.Apply(() => { for (int i = 2; i + 1 < w.Length; i += 2) if (CoopGame.SetLight(w[i], w[i + 1] == "1")) set++; else missing++; });
+                if (w.Length <= 12) Log.Info("mirror: lights " + string.Join(" ", w.Skip(2).ToArray()) + (missing > 0 ? " (" + missing + " not here)" : ""));
+                else Log.Info("mirror: " + set + " lights as on the host" + (missing > 0 ? " (" + missing + " not here)" : ""));
+                return;
+            }
+            case "CAMSND":
+            {
+                // A security camera's signal on the host (its light and sound): the same here, where cameras don't run.
+                if (!inWorld || w.Length < 4 || w[3] != World.ZoneId) return;
+                bool ok = false;
+                Simulation.Apply(() => ok = CoopGame.CameraSignal(w[1], w[2]));
+                Log.Info("mirror: camera " + w[1].Substring(0, Math.Min(8, w[1].Length)) + " " + w[2] + (ok ? " (as on the host)" : ": not shown"));
                 return;
             }
             case "DEAD":
@@ -527,6 +581,17 @@ public sealed partial class Coop
                 if (!inWorld || w.Length < 2) return;
                 var bag = World.Containers.FirstOrDefault(b => b.EntityId == w[1]);
                 if (bag != null) Simulation.Apply(() => bag.SetItems(new Item[0]));
+                return;
+            }
+            case "XP":
+            {
+                // A player's XP on the host (shared XP during a fight): ours shows it at once.
+                int xp;
+                if (!inWorld || w.Length < 3 || !int.TryParse(w[2], out xp)) return;
+                var c = w[1] == myKey ? World.Player : Local(w[1]);
+                if (c == null || c.Xp == xp) return;
+                var was = c.Xp;
+                if (CoopGame.SetXp(c, xp)) Log.Info("mirror: " + c.Name + "'s XP " + was + " -> " + xp + " (as on the host)");
                 return;
             }
             case "YOU": myKey = w.Length > 1 ? w[1] : null; FollowMe(); return;
@@ -784,6 +849,9 @@ public sealed partial class Coop
     DateTime speedToldAt;
     void LoadMirror()
     {
+        // Security cameras' signals to the joiners (CAMSND <id> <sound> <zone>): their copies don't run the cameras.
+        CoopGame.CameraSound = (id, sound) => { if (listener == null) return; foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("CAMSND", id, sound, World.ZoneId); };
+        CoopGame.WatchCameras();
         CoopGame.SpeedRefused = () => { if (DateTime.UtcNow < speedToldAt) return; speedToldAt = DateTime.UtcNow.AddSeconds(3); Tell("the host sets the game speed"); };
         MainMenu.Created.Add(this, e => BackOnMainMenu());
         // The fight as the host's HUD shows it (turn order, AP, MP, whose turn): to the joiners whenever it changes, so
@@ -820,7 +888,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the

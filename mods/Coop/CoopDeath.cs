@@ -118,6 +118,9 @@ public sealed partial class Coop
         // health before), and the host's clicks do nothing while down.
         Combat.TurnStarted.Add(this, e => { var c = e.Character; if (listener != null && c != null && downed.Contains(c)) c.EndTurn(); });
         Simulation.PlayerOrdering.Add(this, o => { var me = World.Player; if (listener != null && me != null && downed.Contains(me)) o.Cancel(); }, HookOrder.First);
+        // A downed player's footprint is off (CoopGame.SetPassable): every save has it back.
+        GameEvents.Saving.Add(this, w => CoopGame.FootprintsBack(true));
+        GameEvents.Saved.Add(this, w => CoopGame.FootprintsBack(false));
     }
 
     void Down(Character c)
@@ -126,6 +129,7 @@ public sealed partial class Coop
         justDowned = c;
         c.Health = 1;
         StatusEffects.Apply(c, "incapacitated", 0, true);
+        CoopGame.SetPassable(c, true);     // enemies walk past where they lie (#16)
         // Enemies after them drop them and choose again (IgnoresTarget leaves them out).
         foreach (var e in World.CharactersNear(c.Position, 60).Where(e => e != c && !e.IsDead && Ai.CurrentTarget(e) == c)) Ai.SetCurrentTarget(e, null);
         Log.Info(c.Name + " is down");
@@ -140,6 +144,7 @@ public sealed partial class Coop
     {
         if (c == null || !downed.Remove(c)) return false;
         hurtAt.Remove(c); hurtWhileDown.Remove(c); toldHurt.Remove(c);
+        CoopGame.SetPassable(c, false);
         foreach (var e in c.StatusEffects.Where(e => e.Code == "incapacitated").ToList()) e.Remove();
         c.Health = Math.Max(1, (int)(c.MaxHealth / 3));
         var text = c.Name + " is back up" + (by != null ? " (" + by.Name + ")" : "");

@@ -70,8 +70,10 @@ static class CoopGame
     internal static ModLog Log;
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
+    static HarmonyLib.Harmony harmony;
     internal static void Install(HarmonyLib.Harmony harmony)
     {
+        CoopGame.harmony = harmony;
         Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
         Func<string, HarmonyLib.HarmonyMethod> first = n => { var h = m(n); h.priority = HarmonyLib.Priority.First; return h; };
         Action<MethodBase, string, Action> patch = (method, what, apply) => { if (method == null) Log.Warn("game: " + what + " wasn't found: " + what + " isn't handled as in co-op"); else apply(); };
@@ -92,7 +94,271 @@ static class CoopGame
         }
         var speed = typeof(cnk).Assembly.GetType("d6f") == null ? null : typeof(cnk).Assembly.GetType("d6f").GetMethod("aq6", Any, null, new[] { typeof(int) }, null);
         patch(speed, "the game speed's setter", () => harmony.Patch(speed, prefix: m("SpeedChanging")));
+        patch(TileRegister, "a tile's entities", () => harmony.Patch(TileRegister, prefix: m("TileRegistering")));
         Log.Info("game: Co-op's own hooks in place");
+    }
+
+    // --- Test probes (CoopTests.cs) -----------------------------------------------------------------------------------
+    // aru.a(key, sound, volume, kind, loop, ...): an entity plays a sound (a door's open_close, a camera's "camera").
+    static Action<string> soundListener; static DateTime soundUntil; static bool soundPatched;
+    internal static void ListenSounds(double seconds, Action<string> to)
+    {
+        soundListener = to; soundUntil = DateTime.UtcNow.AddSeconds(seconds);
+        PatchSounds();
+    }
+    static void PatchSounds()
+    {
+        if (soundPatched) return;
+        soundPatched = true;
+        var play = typeof(aru).GetMethods(BindingFlags.Instance | BindingFlags.Public).FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 6 && x.GetParameters()[1].ParameterType == typeof(string));
+        if (play == null) { Log.Warn("game: the entity sound call wasn't found"); return; }
+        harmony.Patch(play, postfix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("SoundPlayed", BindingFlags.Static | BindingFlags.NonPublic)));
+    }
+    static void SoundPlayed(aru __instance, string __0, string __1)
+    {
+        try
+        {
+            var e = __instance.a8();
+            if (__0 == "camera" && CameraSound != null && e != null && !Simulation.IsMirror) CameraSound(e.qe().ToString(), __1);
+            if (soundListener == null || DateTime.UtcNow > soundUntil) return;
+            var at = e == null ? Vector3.Zero : e.aj(); soundListener((e == null ? "?" : e.y8()) + " " + (e == null ? "" : e.qe().ToString().Substring(0, 8)) + " @" + (int)at.X + "," + (int)at.Y + " " + __0 + " " + __1);
+        }
+        catch (Exception ex) { Log.Warn("game: sound: " + ex.Message); }
+    }
+    // The game's input switch (bcm.aaq: off while a workflow or a scene holds the input) and the in-game screen's
+    // counters that switch parts of it off (dka: ac the HUD, ad the world view, ah the input holds, ai the fight's hold).
+    internal static string InputText()
+    {
+        var input = bpo.GetService<bcm>(); var screen = bpo.GetService<ps>() as dka;
+        var counters = screen == null ? "" : string.Join(" ", typeof(dka).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Where(f => (f.FieldType == typeof(int) || f.FieldType == typeof(bool)) && f.Name.Length <= 2 && string.CompareOrdinal(f.Name, "aa") >= 0 && string.CompareOrdinal(f.Name, "aj") <= 0).Select(f => f.Name + "=" + f.GetValue(screen)).ToArray());
+        return "input " + (input == null ? "?" : input.aaq().ToString()) + "; " + counters;
+    }
+    static c1a CurrentZone() { var p = World.Player; var b = p == null ? null : p.GameObject as b0b; return b == null ? null : b.Zone; }
+    internal static string QueueText()
+    {
+        var zone = CurrentZone(); var am = zone == null ? null : zone.ActionManager as ix;
+        if (am == null) return "no zone";
+        return string.Join(", ", am.g8().Where(i => !i.c && i.a != null).GroupBy(i => i.a is a4s && ((a4s)i.a).b() != null ? "a4s:" + ((a4s)i.a).b().GetType().Name : i.a.GetType().Name).Select(g => g.Key + " x" + g.Count()).ToArray());
+    }
+    internal static string SwitchesText()
+    {
+        var zone = CurrentZone();
+        if (zone == null) return "no zone";
+        var jobs = typeof(bsl).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Where(f => f.FieldType == typeof(cze)).ToList();
+        var parts = new List<string>();
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities.OfType<c5x>())
+        {
+            var power = e.GetAspect<axh>();
+            if (power == null) continue;
+            var sw = e.GetAspect<bim>() as bsl;
+            var at = e.aj();
+            parts.Add(e.qe().ToString().Substring(0, 8) + " " + e.y8() + " @" + (int)at.X + "," + (int)at.Y + " on " + power.i() + " powered " + power.f() + " grid " + power.h()
+                + " aspects " + string.Join("/", e.Aspects.Select(x => x.GetType().Name).ToArray())
+                + (sw == null ? "" : " lit " + sw.b() + " jobs " + string.Join("/", jobs.Select(f => { var j = f.GetValue(sw); return j == null ? "-" : j.GetType().Name; }).ToArray())));
+        }
+        return string.Join("; ", parts.ToArray());
+    }
+    // The zone's powered devices (dt5): name, place, powered (null: never refreshed), grids.
+    internal static string DevicesText()
+    {
+        var zone = CurrentZone();
+        if (zone == null) return "no zone";
+        var parts = new List<string>();
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities.OfType<c5x>())
+        {
+            var d = e.GetAspect<dt5>();
+            if (d == null) continue;
+            var at = e.aj();
+            parts.Add(e.qe().ToString().Substring(0, 8) + " " + e.y8() + " @" + (int)at.X + "," + (int)at.Y + " " + (d.e().HasValue ? d.e().Value.ToString() : "?"));
+        }
+        return parts.Count + ": " + string.Join("; ", parts.ToArray());
+    }
+
+    // --- What a copy of the host's world doesn't do by itself ------------------------------------------------------
+    // A security camera's signals (e5v: the light green/orange/red and its sound, "camera" CameraReset / CameraWarning /
+    // CameraAlert) come from its behaviour (ezj), which a joiner's frozen copy never runs: the host passes each one on
+    // (CameraSound: the camera's id, the sound) and the copy shows and plays it (CameraSignal). The sound plays only when
+    // the light changes, as the game has it.
+    internal static Action<string, string> CameraSound;
+    internal static void WatchCameras() { PatchSounds(); }
+    static readonly MethodInfo CameraLightIndex = typeof(e5v).GetMethod("a", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(c5x) }, null);
+    internal static bool CameraSignal(string id, string sound)
+    {
+        var cam = EntityById(id);
+        if (cam == null || cam.GetAspect<amc>() == null) return false;
+        switch (sound)
+        {
+            case "CameraReset": e5v.d(cam); return true;
+            case "CameraWarning": e5v.c(cam); return true;
+            case "CameraAlert":
+            {
+                // e5v.b also turns the camera's faction on whoever it saw: the host's game does that (and its copy hears of it).
+                // cam.p.b.a[i].c (names the compiler can't take here): the light's colour.
+                var light = Path(cam, "p", "b", "a") as System.Collections.IList;
+                if (CameraLightIndex == null || light == null) return false;
+                var item = light[(int)CameraLightIndex.Invoke(null, new object[] { cam })];
+                var colour = item == null ? null : item.GetType().GetField("c", Any);
+                if (colour == null) return false;
+                var was = colour.GetValue(item) as Color?;
+                if (was != Color.Red) cam.c().a("camera", "CameraAlert");
+                colour.SetValue(item, (Color?)Color.Red);
+                return true;
+            }
+        }
+        return false;
+    }
+    // The zone's lights (its lantern definitions, ah7: Enabled, by name). A light switch turns its lights on and off
+    // through a map job (bzm, queued as a4s) that a joiner's frozen copy never runs: the switch and the power were
+    // alike on both, the lit room wasn't (#10). The host passes on every light's state; the copy sets it (as bzm does).
+    static readonly FieldInfo LanternsField = typeof(c1a).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(List<ah7>));
+    internal static Dictionary<string, bool> Lights()
+    {
+        var all = new Dictionary<string, bool>();
+        var zone = CurrentZone();
+        var list = zone == null || LanternsField == null ? null : LanternsField.GetValue(zone) as List<ah7>;
+        if (list != null) foreach (var l in list) if (l != null && !string.IsNullOrEmpty(l.Name)) all[l.Name] = l.Enabled;
+        return all;
+    }
+    internal static bool SetLight(string name, bool on)
+    {
+        var zone = CurrentZone();
+        var light = zone == null ? null : zone.i(name);
+        if (light == null) return false;
+        if (light.Enabled == on) return true;
+        light.Enabled = on; light.d();
+        return true;
+    }
+
+    // (tests) A security camera's signal as its behaviour gives it (e5v: warning / reset), on the camera whose id starts so.
+    internal static string CameraTest(string idStart, string which)
+    {
+        var zone = CurrentZone(); if (zone == null) return "no zone";
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities)
+        {
+            var cam = e as c5x;
+            if (cam == null || cam.GetAspect<amc>() == null || !(idStart == "any" ? cam.y8() == "Security Camera" : cam.qe().ToString().StartsWith(idStart))) continue;
+            if (which == "warning") e5v.c(cam); else e5v.d(cam);
+            return "camera " + cam.qe().ToString().Substring(0, 8) + " " + which;
+        }
+        return "none";
+    }
+    // A door's own sound for opening or closing (b0e: the open sound n(), the close sound k(), key "open_close"), as its
+    // use plays it: a joiner's copy sets the door's state quietly (DOOR), so it plays the sound too (#9).
+    internal static bool DoorSound(string id, bool open)
+    {
+        var e = EntityById(id); var door = e == null ? null : e.GetAspect<bim>() as b0e;
+        if (door == null) return false;
+        var sound = open ? door.n() : door.k();
+        if (string.IsNullOrEmpty(sound)) return false;
+        var s = e.c();
+        if (s == null) return false;
+        s.a("open_close", false); s.a("open_close", sound);
+        return true;
+    }
+    static object Path(object o, params string[] fields)
+    {
+        foreach (var f in fields)
+        {
+            if (o == null) return null;
+            FieldInfo fi = null;
+            for (var t = o.GetType(); t != null && fi == null; t = t.BaseType) fi = t.GetField(f, Any | BindingFlags.DeclaredOnly);
+            o = fi == null ? null : fi.GetValue(o);
+        }
+        return o;
+    }
+    static c5x EntityById(string id)
+    {
+        Guid g; var zone = CurrentZone();
+        if (zone == null || !Guid.TryParse(id, out g)) return null;
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities) if (e.qe() == g) return e as c5x;
+        return null;
+    }
+    // A player's XP on a copy, as the host has it (e3q, the player sheet's XP).
+    internal static bool SetXp(Character c, int xp)
+    {
+        var body = c == null ? null : c.GameObject as c5x; var a = body == null ? null : body.GetAspect<amc>();
+        var sheet = a == null ? null : a.aa() as e3q;
+        if (sheet == null) return false;
+        sheet.e(xp);
+        return true;
+    }
+
+    // --- A downed player's tile doesn't stop anyone (#16) --------------------------------------------------------------
+    // Each map tile keeps what the entities on it block (ak1.l: entity id -> its formation, registered by ak1.a(entity,
+    // bool) whenever the entity's tiles are refreshed); path finding and walking ask it (ak1.f: all but the walker). A
+    // downed player lying in a corridor stopped an enemy going for the players still standing (measured: an NPC walking
+    // through a doorway waited at its edge while a player lay in it, and walked through with nobody there). A downed
+    // player's entry is left out of its tiles (as the game's own scripts make a character walkable through, z = null),
+    // in memory only: back when it gets up. Nothing of it is saved (a load rebuilds the tiles from the entities).
+    static readonly HashSet<Guid> passable = new HashSet<Guid>();
+    static readonly MethodInfo TileRegister = typeof(ak1).GetMethod("a", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(b0b), typeof(bool) }, null);
+    static readonly FieldInfo EntityTiles = typeof(b0b).GetField("l", BindingFlags.Instance | BindingFlags.Public);     // its tiles
+    static readonly FieldInfo TileBlocks = typeof(ak1).GetField("l", BindingFlags.Instance | BindingFlags.Public);      // what blocks it
+    internal static void SetPassable(Character c, bool on)
+    {
+        var e = c == null ? null : c.GameObject as b0b;
+        if (e == null) return;
+        if (on ? !passable.Add(e.qe()) : !passable.Remove(e.qe())) return;
+        // Its footprint too (b0b.z: what walking characters keep clear of), as the game's scripts do it: kept, and put
+        // back when it gets up and around every save (FootprintsBack), so no save has a character without one.
+        try
+        {
+            if (on) { footprints[e.qe()] = Footprint.GetValue(e); Footprint.SetValue(e, null); }
+            else { object z; if (footprints.TryGetValue(e.qe(), out z)) { footprints.Remove(e.qe()); Footprint.SetValue(e, z); } }
+        }
+        catch (Exception ex) { Log.Warn("game: a downed player's footprint: " + ex.Message); }
+        Retile(e);
+        if (!on) e.ah();
+    }
+    static readonly FieldInfo Footprint = typeof(b0b).GetField("z", BindingFlags.Instance | BindingFlags.Public);
+    static readonly Dictionary<Guid, object> footprints = new Dictionary<Guid, object>();
+    // Around a save: the downed players' footprints back (true), then off again (false).
+    internal static void FootprintsBack(bool back)
+    {
+        if (footprints.Count == 0) return;
+        var zone = CurrentZone(); if (zone == null) return;
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities)
+        {
+            object z;
+            if (footprints.TryGetValue(e.qe(), out z)) Footprint.SetValue(e, back ? z : null);
+        }
+    }
+    internal static void ClearPassable()
+    {
+        var ids = passable.ToList(); passable.Clear();
+        var zs = new Dictionary<Guid, object>(footprints); footprints.Clear();
+        var zone = CurrentZone();
+        if (zone == null || ids.Count == 0) return;
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities) if (ids.Contains(e.qe()))
+        {
+            object z; if (zs.TryGetValue(e.qe(), out z)) Footprint.SetValue(e, z);
+            Retile(e); e.ah();
+        }
+    }
+    static void Retile(b0b e)
+    {
+        try { var tiles = EntityTiles == null ? null : EntityTiles.GetValue(e) as List<ak1>; if (TileRegister != null && tiles != null) foreach (var t in tiles.ToList()) TileRegister.Invoke(t, new object[] { e, true }); }
+        catch (Exception ex) { Log.Warn("game: a downed player's tiles: " + ex.Message); }
+    }
+    static bool TileRegistering(ak1 __instance, b0b __0)
+    {
+        if (passable.Count == 0 || __0 == null || !passable.Contains(__0.qe())) return true;
+        var blocks = TileBlocks == null ? null : TileBlocks.GetValue(__instance) as Dictionary<Guid, bjp>;
+        if (blocks == null) return true;
+        blocks.Remove(__0.qe());
+        return false;
+    }
+
+    static string KindText(Character c, int x, int y) { return c.Area == null ? "?" : c.Area.KindAt(x, y, false).ToString(); }
+    // (tests) The path step on a tile for a character (ale.p3, centre of the tile): passable or not, and its cost.
+    internal static string StepText(Character c, int x, int y)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<ale>();
+        if (a == null || e.Area == null) return "none";
+        var r = a.p3(new ee4(e.Area.c(), new Microsoft.Xna.Framework.Point(x * 4 + 1, y * 4 + 1)), null);
+        var cells = new System.Text.StringBuilder();     // each quarter-tile cell of it, row by row
+        for (int j = 0; j < 4; j++) { if (j > 0) cells.Append('/'); for (int i = 0; i < 4; i++) cells.Append(a.p3(new ee4(e.Area.c(), new Microsoft.Xna.Framework.Point(x * 4 + i, y * 4 + j)), null).b.ToString()); }
+        return c.Name + " at " + x + "," + y + ": " + r.b + " cost " + r.a + " cells " + cells + " (lying there: " + passable.Count + "; tile " + KindText(c, x, y) + ")";
     }
 
     // --- Game speed --------------------------------------------------------------------------------------------------
