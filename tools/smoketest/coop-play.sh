@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Co-op test: what a joiner sees and hears of the host's world (two game copies, headless, without Steam; the host and
+# the joiner, Mira, in a co-op save in Station Alpha's level 5). Each part is a reported bug:
+# 1. Doors and cameras (#9): a door the host opens and closes plays its sound on the joiner's copy too (DOOR:
+#    CoopGame.DoorSound); a security camera's signal on the host (coop.camera: its warning and reset, e5v) reaches the
+#    joiner's copy (CAMSND: CoopGame.CameraSignal), where cameras don't run. coop.sounds logs the sounds played.
+# 2. Lights (#10): a light switch the host flips on and off (wt.switch) is on/off alike on the joiner's copy, and so are
+#    the devices it powers and the zone's lights themselves (coop.switches, coop.devices, coop.lights: the switch's
+#    map job that lights the room doesn't run on a copy; LIGHTS sends their state).
+# 3. The attack preview (#13): Mira's hit chance against Waylon with a pistol, at two distances, is the same on the
+#    joiner's copy as on the host (coop.chance: Combat.ShotBreakdown).
+# 4. XP in a fight (#14): XP Mira gains during a fight (wt.xpto) shows on the joiner's copy at once (XP), not after it.
+# 5. Clicks on or next to the host's character (#12): a click on the host's tile walks Mira to the free tile next to it
+#    (the game walked her onto it: both on one tile, her next walk didn't start and Unstick jumped her a tile); no
+#    jump over a tile in one frame (coop.watch), no "walks from" another tile.
+# 6. A blue exit (#11): after the elevator to LU-SouthGateStation, Mira takes the exit within the zone at 15,8; the host
+#    is brought along and the joiner gets the world again: both games show both characters in the new area.
+#   tools/smoketest/coop-play.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
+SKILL="$REPO/.claude/skills/run-underrail/scripts"
+DIST="$REPO/dist/UnderRailWorks"; MODS="$REPO/build/Mods"
+. "$HERE/../env.sh"     # GAME, DOTNET, STEAM... (tools/env.sh: the repo's .env, else the defaults)
+WORK="${WORK:-$CACHE/coopplay}"; need_save
+PORT=27720     # its own (co-op scripts can run at once); not Co-op's default 27650, so a real game here is never joined
+HOST="$WORK/host" JOIN="$WORK/join"
+[ -d "$DIST/../mods/Coop" ] && [ -d "$MODS/WorksTest" ] || { echo "run ./build.sh first" >&2; exit 1; }
+. "$HERE/gamecopy.sh"
+h() { TEST_GAME="$HOST" RUN=cplayh "$@"; }
+j() { TEST_GAME="$JOIN" RUN=cplayj "$@"; }
+h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+waitfor() { local n=0; until grep -qE "$2" "$1" 2>/dev/null || [ $n -ge ${3:-60} ]; do sleep 1; n=$((n+1)); done; }
+waitcount() { local n=0; until [ "$(grep -cE "$2" "$1" 2>/dev/null)" -ge "$3" ] || [ $n -ge ${4:-60} ]; do sleep 1; n=$((n+1)); done; }
+shot() { [ -n "${SHOTS:-}" ] && { mkdir -p "$SHOTS"; h "$SKILL/shot.sh" "$SHOTS/$1-host.png" >/dev/null 2>&1; j "$SKILL/shot.sh" "$SHOTS/$1-join.png" >/dev/null 2>&1; }; return 0; }
+gamecopy "$HOST" || exit 1; gamecopy "$JOIN" || exit 1
+HL="$HOST/UnderRailWorks/UnderRailWorks.log" JL="$JOIN/UnderRailWorks/UnderRailWorks.log"
+HA="$HOST/Mods/WorksTest/autorun.txt" JA="$JOIN/Mods/WorksTest/autorun.txt"
+hrun() { local n; n=$(grep -c "console: " "$HL"); printf '%s\n' "$*" > "$HA"; waitcount "$HL" "console: " $((n + 1)) 15; }
+jrun() { local n; n=$(grep -c "console: " "$JL"); printf '%s\n' "$*" > "$JA"; waitcount "$JL" "console: " $((n + 1)) 15; }
+ji() { j timeout 30 "$SKILL/inp.sh" "$@" >/dev/null 2>&1; }
+hi() { h timeout 30 "$SKILL/inp.sh" "$@" >/dev/null 2>&1; }
+last() { grep "$2" "$1" | tail -1; }
+from() { tail -n +"$2" "$1"; }
+
+coophost cplayh     # the host at its menu, hosting the save with Mira (gamecopy.sh)
+printf 'wait 8\ncoop.join 127.0.0.1:%s tester\nwait 15\ncoop.pick 1\n' "$PORT" > "$JOIN/Mods/WorksTest/menurun.txt"
+j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "tester will play Mira" 90; sleep 2
+printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "tester is in the world" 120; sleep 5
+hi focus move 640 300; ji focus move 640 300
+hrun 'works.var wt_god true'
+
+# --- 1. Doors and cameras ---
+hrun 'wt.goto 21 24'; sleep 1; hrun 'wt.put Mira 23 24'; sleep 2; hrun 'wt.doors'
+door=$(last "$HL" "WorksTest: doors:" | grep -oE "[0-9a-f]{8} at \{X:21 Y:22 Z:0\}" | cut -c1-8)
+j1=$(wc -l < "$JL")
+jrun 'coop.sounds 30'
+hrun "wt.toggledoor $door"; sleep 3; hrun "wt.toggledoor $door"; sleep 3
+hrun 'coop.camera any warning'; sleep 2; hrun 'coop.camera any reset'; sleep 3
+s1j=$(from "$JL" "$j1" | grep -E "sound: ")
+
+# --- 2. Lights ---
+hrun 'coop.switches'; jrun 'coop.switches'; hrun 'coop.devices'; jrun 'coop.devices'; hrun 'coop.lights'
+o0h=$(last "$HL" "Coop: lights on:")
+sw=$(last "$HL" "Coop: switches:" | grep -oE "[0-9a-f]{8} Light Switch[^;]*" | head -1 | cut -c1-8)
+hrun "wt.switch $sw"; sleep 4
+hrun 'coop.switches'; jrun 'coop.switches'; hrun 'coop.devices'; jrun 'coop.devices'; hrun 'coop.lights'; jrun 'coop.lights'
+o1h=$(last "$HL" "Coop: lights on:"); o1j=$(last "$JL" "Coop: lights on:")
+l1h=$(last "$HL" "Coop: switches:"); l1j=$(last "$JL" "Coop: switches:"); d1h=$(last "$HL" "Coop: devices:"); d1j=$(last "$JL" "Coop: devices:")
+shot 2-on
+hrun "wt.switch $sw"; sleep 4
+hrun 'coop.switches'; jrun 'coop.switches'; hrun 'coop.devices'; jrun 'coop.devices'; hrun 'coop.lights'; jrun 'coop.lights'
+o2h=$(last "$HL" "Coop: lights on:"); o2j=$(last "$JL" "Coop: lights on:")
+l2h=$(last "$HL" "Coop: switches:"); l2j=$(last "$JL" "Coop: switches:"); d2h=$(last "$HL" "Coop: devices:"); d2j=$(last "$JL" "Coop: devices:")
+shot 2-off
+
+# --- 3. The attack preview with a pistol ---
+sleep 1
+hrun 'wt.wear Mira weapons\beretta99 wep.beretta99'; sleep 1
+hrun 'wt.goto 26 6'; sleep 1; hrun 'wt.put Mira 24 5'; sleep 6
+hrun 'coop.chance Mira Waylon'; jrun 'coop.chance Mira Waylon'
+c1h=$(last "$HL" "chance: Mira"); c1j=$(last "$JL" "chance: Mira")
+hrun 'wt.put Mira 22 12'; sleep 6
+hrun 'coop.chance Mira Waylon'; jrun 'coop.chance Mira Waylon'
+c2h=$(last "$HL" "chance: Mira"); c2j=$(last "$JL" "chance: Mira")
+
+# --- 4. XP in a fight ---
+hrun 'wt.goto 31 24'; sleep 1; hrun 'wt.put Mira 31 23'; sleep 3
+printf 'wt.spawnat 33 22 creatures\\rathoundalpha\n' > "$HA"; waitfor "$HL" "WorksTest: combat started" 20; sleep 2
+j4=$(wc -l < "$JL")
+hrun 'wt.xpto Mira 25'; sleep 3
+x4=$(from "$JL" "$j4" | grep -E "mirror: Mira's XP")
+incombat=$(grep -c "WorksTest: combat ended" "$HL")
+hrun 'wt.kill Rathound Alpha'; sleep 2
+for k in 1 2 3 4 5; do hi focus key 0x0D; sleep 2; grep -q "WorksTest: combat ended" "$HL" && break; done
+sleep 4
+
+# --- 5. Clicks on or next to the host's character ---
+# (as the reporter suggested: the host standing on open floor; the joiner clicks its tile, the floor beyond it, the
+#  floor next to it; the start of the save: the host at 31,24, Mira at 31,23)
+hrun 'wt.goto 31 24'; sleep 2; jrun 'coop.go 28 23'; sleep 5
+h5=$(wc -l < "$HL")
+hrun 'coop.watch Mira 24'; jrun 'coop.watch Mira 24'
+jrun 'coop.go 31 24'; sleep 6      # onto the host's own tile
+jrun 'coop.go 33 24'; sleep 6      # beyond it
+jrun 'coop.go 30 24'; sleep 6      # next to it
+hrun 'wt.near'; jrun 'wt.near'; sleep 2
+for t in '28 23' '31 24' '33 24' '30 24' '32 24'; do hrun "coop.step Mira $t"; done
+w5=$(from "$HL" "$h5" | grep -E "watch: Mira ")
+jump5=$(echo "$w5" | awk '{ split($8, p, ","); if (n++ && ((p[1]-x)^2 + (p[2]-y)^2) > 1.2) { print "jump " x "," y " -> " p[1] "," p[2]; exit } x = p[1]; y = p[2] }')
+
+# --- 6. A blue exit ---
+hrun 'wt.goto 25 2'; sleep 1; hrun 'wt.put Mira 26 3'; sleep 2
+nl=$(grep -c "WorksTest: line" "$HL"); w=$(grep -c "tester is in the world" "$HL")
+hrun 'wt.use asd 2b06d453'; waitcount "$HL" "WorksTest: line" $((nl + 1)) 15; sleep 2
+hi focus key 0x31; waitfor "$HL" "saves: zone loaded: LU-SouthGateStation" 60     # answer 1: Level 1
+waitcount "$HL" "tester is in the world" $((w + 1)) 40; sleep 5
+hrun 'wt.near'; jrun 'wt.near'; hrun 'wt.exits'
+w=$(grep -c "tester is in the world" "$HL")
+jrun 'coop.exit 15 8'; waitcount "$HL" "tester is in the world" $((w + 1)) 40; sleep 5
+hrun 'wt.near'; jrun 'wt.near'; hrun 'coop.who'
+n6h=$(last "$HL" "WorksTest: near:"); n6j=$(last "$JL" "WorksTest: near:")
+shot 6-exit
+hrun 'works.health'
+j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
+
+pass=0; fail=0
+check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
+never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $(grep -m1 -E "$3" "$2" | cut -c1-200))"; else pass=$((pass+1)); fi; }
+is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
+same() { if [ -n "$2" ] && [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (host: $(echo "$2" | cut -c1-250); joiner: $(echo "$3" | cut -c1-250))"; fi; }
+check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
+# 1. doors and cameras
+is    "the door the host opens plays its sound on the joiner's copy" "$s1j" "${door:-none} .* open_close [A-Za-z]*Open"
+is    "... and its closing"                         "$s1j" "${door:-none} .* open_close [A-Za-z]*Close"
+check "the host's camera warning is sent"           "$HL" "camera: camera [0-9a-f]{8} warning"
+is    "... the joiner's camera plays it"            "$s1j" "camera CameraWarning"
+is    "... and the reset"                           "$s1j" "camera CameraReset"
+# 2. lights
+lit() { echo "$1" | grep -oE "${sw:-none}[^;]*" | head -1; }
+dev() { echo "$1" | sed 's/.*devices: //'; }
+is    "the host's light switch turned on"           "$(lit "$l1h")" " on True "
+same  "... on alike on the joiner's copy"           "$(lit "$l1h")" "$(lit "$l1j")"
+same  "... the powered devices alike"               "$(dev "$d1h")" "$(dev "$d1j")"
+on() { echo "$1" | sed 's/.*lights on: //'; }
+if [ -n "$o1h" ] && [ "$(on "$o1h")" != "$(on "$o0h")" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: the switch turned lights on on the host (before: $(on "$o0h" | cut -c1-120); after: $(on "$o1h" | cut -c1-120))"; fi
+same  "... the same lights on on the joiner's copy (the lit room)" "$(on "$o1h")" "$(on "$o1j")"
+same  "off again: alike on the joiner's copy"       "$(lit "$l2h")" "$(lit "$l2j")"
+same  "... the same lights on on the joiner's copy" "$(on "$o2h")" "$(on "$o2j")"
+same  "... the powered devices alike"               "$(dev "$d2h")" "$(dev "$d2j")"
+# 3. attack preview
+pct() { echo "$1" | grep -oE "[0-9.]+% at [0-9.]+ tiles"; }
+is    "Mira's pistol chance on the host"            "$c1h" "chance: Mira -> Waylon: [0-9.]+% .*ranged"
+same  "... the same on the joiner's copy"           "$(pct "$c1h")" "$(pct "$c1j")"
+same  "... and further away"                        "$(pct "$c2h")" "$(pct "$c2j")"
+# 4. XP
+is    "XP gained in a fight shows on the joiner's copy at once" "$x4" "mirror: Mira's XP [0-9]+ -> [0-9]+"
+# 5. clicks by the host
+is    "Mira walked on the host"                     "$w5" "watch: Mira [0-9.,]+ walking"
+is    "... and moved"                                "$(echo "$w5" | awk '{print $8}' | sort -u | wc -l)" "^ *([3-9]|[1-9][0-9]+)$"
+is    "... without a jump to another tile"          "${jump5:-none}" "^none$"
+never "... nor a walk from another tile"            "$HL" "couldn't walk from .*: walks from"
+check "a click on the host's tile walks Mira next to it" "$HL" "Mira: 31,24 is asd's tile: to [0-9]+,[0-9]+ next to it"
+never "... not onto it"                             "$HL" "watch: Mira 31\.00,24\.00 "
+# 6. blue exit
+check "Mira took the exit within the zone"          "$HL" "Coop: Mira went into .* through an exit"
+same  "both games show both in the same place after it" "$(echo "$n6h" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')" "$(echo "$n6j" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')"
+never "no message failed on the joiner"             "$JL" "Coop: message (CAMSND|XP|DOOR|LIGHTS)"
+never "no errors on the joiner"                     "$JL" "\[Error\]"
+check "nothing failed to start (host)"              "$HL" "parts that didn't start: none"
+never "no patch failed (host)"                      "$HL" "UnderRailWorks: patch .* failed"
+[ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
+echo "co-op play test: $pass passed, $fail failed (logs: $HL, $JL)"
+[ "$fail" -eq 0 ]

@@ -51,10 +51,11 @@ removing them, with the commit that did it.
     zone, the joiner spared by `Party.Safeguards` and arriving with the host).
   - **A script that writes the player's position directly** (seen by Works only as a jump of more than 3 tiles
     between two updates; a shorter one brings nobody).
-  - **A joiner moved alone by a script** (their own ladder, a trap door): their move reaches every copy, nobody
-    follows them. Into another area of the zone their copy isn't sent the world (only the host's move does that),
-    and a joiner's copy shows the host's area: areas within a zone aren't mirrored in general, also when the host
-    walks through a door between two (not looked into).
+  - **A joiner moved alone by a script** (their own ladder, a trap door) within an area: their move reaches every
+    copy, nobody follows them. Into another area of the zone (a blue exit, #11) everyone is brought along and the
+    world is sent again (`coop-play.sh`), as for the host's own move. Not looked into: a script that moves only a
+    joined character into another area (brought along the same way, by the same check, but not run), and whether
+    walking through a door between two areas (no exit tile) changes the area at all.
   - **Gathering into a cramped place**: the tiles are free floor connected to the player the fight started on,
     within 3 tiles; with none free the far player stays where they are (logged).
   - **An exit walked onto with a player far away** must still be refused (Works now asks `Party.NeedTogether` only
@@ -63,10 +64,12 @@ removing them, with the commit that did it.
     Station Alpha level 5 has no exit tile (`wt.exits` listed none). Also a joined player stepping onto an exit.
   - **More than two players**, a joiner who left (their character is brought along by forced movement, not gathered
     for a fight), a fight that starts in another area than a player's.
-  - Seen on the joiner's side when their world is sent again while they are in one (also after any travel):
-    "Error occurred while updating behavior ('ezj') of entity ... Security Camera" (the old world's cameras while the
-    new one loads) and "message POS: NullReferenceException" (the host's positions for the new zone before the
-    joiner has it). Both pass; neither looked into.
+  - Characters the host's game makes in an area just entered (its turrets and cameras) come to a joiner as POS
+    after the world was sent (made here as copies); some of their places aren't tiles of the joiner's area and are
+    skipped ("not put at ...: not a tile of this area", once per character). Seen after a blue exit; not looked into.
+  - **The joiner's attack preview** (#13, "95% for everything"): not reproduced. With a pistol the joiner's preview
+    changes with distance and matches the host's (23% at 6.4 tiles, 11% at 11.4, `coop-play.sh`); unarmed it is the
+    melee cap, 95%, on both. The report's attacks were 10 AP each (unarmed, likely). Ask for a ranged case if seen.
   - Seen in `coop-sync.sh`: the joiner's copy lists a locked door the host's game doesn't (219d2d7e at 8,9 of
     Station Alpha level 5). Not looked into.
 - **MYSHEET: the joiner no longer sends it.** With it held back, the whole co-op suite passed once the

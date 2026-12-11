@@ -159,7 +159,7 @@ mods/Coop/CoopLoot.cs                  | coop-loot.sh coop-locks.sh | looting; a
 src/Runtime/Party.cs                   | coop-lift.sh coop-traps.sh | Party.Safeguards: a lift scene spares a party member; members setting off traps (TriggersCountMembers) (in addition to the API map)
 src/Runtime/Traps.cs                   | coop-traps.sh | a joined character's mine is its own when it goes off (in addition to the API map)
 mods/Coop/CoopDeath.cs                 | coop-down.sh coop-together.sh | downed players (coop-together.sh: a downed player gathered)
-mods/Coop/CoopTogether.cs              | coop-together.sh coop-midfight.sh coop-down.sh | forced movement moves everyone, gather on combat (the fights the other two run)
+mods/Coop/CoopTogether.cs              | coop-together.sh coop-midfight.sh coop-down.sh coop-play.sh | forced movement moves everyone, gather on combat (the fights the other two run)
 mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
 mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh coop-locks.sh | conversations (coop-locks.sh: a terminal's)
 mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP
@@ -174,11 +174,11 @@ mods/Coop/CoopColors.cs                | coop.sh | players' colours
 mods/Coop/CoopHost.cs                  | coop.sh coop-down.sh | host options, Co-op's API
 mods/Coop/CoopUi.cs                    | coop.sh | the Co-op window
 mods/Coop/Net.cs                       | coop.sh coop-online.sh | the network layer
-mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-traps.sh coop-fightgear.sh coop-locks.sh coop-sync.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed; coop-traps.sh: traps set off, their copies gone)
-mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh | Co-op's core
+mods/Coop/Mirror.cs                    | coop.sh coop-midfight.sh coop-objects.sh coop-traps.sh coop-fightgear.sh coop-locks.sh coop-sync.sh coop-play.sh | the joiner in the host's world (coop-locks.sh: their orders with a tool armed; coop-traps.sh: traps set off, their copies gone)
+mods/Coop/Coop.cs                      | coop.sh coop-midfight.sh coop-play.sh | Co-op's core
 mods/Coop/CoopCopies.cs                | coop-objects.sh coop-traps.sh | copies of objects made during play, scenery a script changes (Snapshot, SpawnCopy, SceneryState)
-mods/Coop/CoopGame.cs                  | coop-together.sh coop-locks.sh coop-lift.sh coop-talkshop.sh coop-midfight.sh coop-sync.sh | Co-op's own hooks on the game: teleports, a fight's initiator, lock outcomes, items as targets, objects' conversations, scenes, fog of war
-mods/Coop/CoopTests.cs                 | coop-objects.sh coop-traps.sh coop-lift.sh coop-together.sh coop-sync.sh | Co-op's test commands and log lines
+mods/Coop/CoopGame.cs                  | coop-together.sh coop-locks.sh coop-lift.sh coop-talkshop.sh coop-midfight.sh coop-sync.sh coop-play.sh coop-down.sh | Co-op's own hooks on the game: teleports, a fight's initiator, lock outcomes, items as targets, objects' conversations, scenes, fog of war
+mods/Coop/CoopTests.cs                 | coop-objects.sh coop-traps.sh coop-lift.sh coop-together.sh coop-sync.sh coop-play.sh coop-down.sh | Co-op's test commands and log lines
 mods/Coop/*                            | coop.sh | Co-op (mod.json...)
 
 # --- Test mods and examples ------------------------------------------------------------------------------------------

@@ -2,7 +2,8 @@
 # Co-op downed players and game over: the host (asd) and the joiner (Mira) in the host's save, Waylon turned hostile,
 # both players just end their turns (Space). Each one Waylon takes to 0 is downed (stays incapacitated through the
 # rest of a burst); a downed player's turn passes at once, the host's too; when both are down every screen shows the
-# game's own death screen, and nobody gets up behind it. The host then loads a save: the joiner is back in that world.
+# game's own death screen, and nobody gets up behind it; the host's Load button answers a real mouse click (#17). The
+# host then loads a save: the joiner is back in that world. A downed player doesn't block NPCs' paths (#16, part A).
 # Before that, lasting damage on a downed player (wt.sting: WorksTest's Works Sting, 5 damage each tick through
 # Combat.Damage, as a poison ticks): outside a fight she stays down while it ticks and gets up once after it; in a fight
 # the ticks come on her turns, her death refused, and when the fight ends with it still on she stays down until it stops
@@ -33,7 +34,21 @@ shot() { [ -z "$OUT" ] && return; h "$SKILL/shot.sh" "$OUT/$1-host.png" 50 >/dev
 # A. Lasting damage outside a fight: Mira downed with Works Sting on her (wt.sting: 5 Bio damage each tick, every 5 s
 #    here, through the game's damage). She stays down while it ticks (each tick's death refused: 1 health), and gets up
 #    once, 6 s after the last tick, not in between (before: up at 3 s, downed again at the next ticks).
-printf 'works.var wt_god true\nwt.hurt Mira 999\nwt.sting Mira 3\n' > "$HA"; waitfor "$HL" "Coop: Mira is back up" 45; sleep 1
+#    While she lies in the open doorway at 21,22, a neutral NPC walks from one side of it to the other: straight over
+#    her tile (#16: a downed player blocked an enemy's way; while she's down her tiles' blocking and her footprint are
+#    off), not round by the other door at 18,22.
+waitcount() { local n=0; until [ "$(grep -cE "$2" "$1" 2>/dev/null)" -ge "$3" ] || [ $n -ge ${4:-60} ]; do sleep 1; n=$((n+1)); done; }
+hrun() { local n; n=$(grep -c "console: " "$HL"); printf '%s\n' "$*" > "$HA"; waitcount "$HL" "console: " $((n + 1)) 15; }
+hrun 'works.var wt_god true'; hrun 'wt.goto 21 24'; sleep 3; hrun 'wt.doors'
+door=$(grep "WorksTest: doors:" "$HL" | tail -1 | grep -oE "[0-9a-f]{8} at \{X:21 Y:22 Z:0\} closed" | cut -c1-8)
+[ -n "$door" ] && hrun "wt.toggledoor $door"; sleep 1
+hrun 'wt.goto 31 24'; sleep 3; hrun 'wt.put Mira 21 22'; sleep 2; hrun 'wt.near'
+printf 'wt.hurt Mira 999\nwt.sting Mira 3\n' > "$HA"; waitfor "$HL" "Coop: Mira is down" 10; sleep 1
+hrun 'wt.neutral 21 24 creatures\generichumans\foundryworker Walker'; sleep 1
+hrun 'coop.step Walker 21 22'
+hrun 'coop.watch Walker 10'; hrun 'wt.walkto Walker 21 20'; waitfor "$HL" "watch: done" 15
+waitfor "$HL" "Coop: Mira is back up" 45; sleep 1
+hrun 'wt.kill Walker'; sleep 1; hrun 'wt.put Mira 31 23'; sleep 3
 # B. A fight that ends with it still on: a rathound by the players (the host can't be hurt), Mira downed and stung for 2
 #    turns; the host ends turns, the rathound is killed; Mira stays down after the fight until the sting has stopped.
 n=$(grep -c "Coop: Mira is back up" "$HL")
@@ -57,7 +72,13 @@ for i in $(seq 1 36); do
   sleep 5
 done
 sleep 6
-printf 'works.findtext Load\n' > "$HA"; printf 'works.findtext Load\n' > "$JA"; sleep 3; shot 1-over
+printf 'works.findtext Load\ncoop.input\n' > "$HA"; printf 'works.findtext Load\ncoop.input\n' > "$JA"; sleep 3; shot 1-over
+# The host's death screen answers a real click (#17: after both went down, the host first, its buttons did nothing):
+# its Load button, where works.findtext found it, opens the game's load window over it.
+lxy=$(grep "works.findtext Load ->" "$HL" | tail -1 | grep -oE '/ci3/afb/zt "Load" at [0-9]+ [0-9]+' | grep -oE '[0-9]+ [0-9]+$')
+# (pressed and released 0.2 s apart: a click within one frame can be missed by any game)
+if [ -n "$lxy" ]; then h "$SKILL/inp.sh" focus move 640 300 sleep 300 move $lxy sleep 300 ldown $lxy sleep 200 lup $lxy >/dev/null 2>&1; sleep 3; fi
+printf 'works.findtext Load\nwt.windows\ncoop.input\n' > "$HA"; sleep 3; shot 1-clicked
 # The host loads a save from there (as its Load button would): everyone comes back into the new world.
 n=$(grep -c "tester is in the world" "$HL")
 printf 'wt.load %s\n' "$SAVE" > "$HA"; waitfor "$HL" "WorksTest: game loaded" 60
@@ -75,10 +96,14 @@ check "the fight started"                       "$HL" "WorksTest: combat started
 check "a player went down"                      "$JL" "Coop: (asd is|you're) down until the fight is over"
 # A downed player's turn passes at once (the next turn starts within 2 s; the test doesn't press End Turn for them).
 dturn=$(awk -v down="$(grep -m1 -oE '^[0-9:.]+ \[[A-Za-z ]+\] mods: Coop: asd is down' "$JL" | cut -c1-12)" 'function sec(t,  p) { split(t, p, ":"); return p[1] * 3600 + p[2] * 60 + p[3] } at != "" && /WorksTest: turn: / { print (sec($1) - sec(at) <= 2 ? "passed" : "waited"); exit } $1 > down && /WorksTest: turn: asd/ { at = $1 }' "$HL")
-if [ "$dturn" != passed ]; then fail=$((fail+1)); echo "FAIL: the downed host's turn passes at once"; else pass=$((pass+1)); fi
+# (Not reached when the enemy downs both in one turn: the game is over before the host's next turn.)
+if [ -z "$dturn" ]; then echo "note: the downed host's turn: not reached (both went down in one enemy turn)"
+elif [ "$dturn" != passed ]; then fail=$((fail+1)); echo "FAIL: the downed host's turn passes at once"; else pass=$((pass+1)); fi
 check "everyone down: the joiner is told"       "$JL" "everyone is down: the game is over"
 check "the host's death screen"                 "$HL" "works.findtext Load -> [1-9]"
 check "the joiner's death screen"               "$JL" "works.findtext Load -> [1-9]"
+clicked=$(grep "works.findtext Load ->" "$HL" | sed -n 2p)
+if [ -n "$lxy" ] && ! echo "$clicked" | grep -q "/ci3/afb/"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: a click on the host's Load button closes its death screen for the load window (button at ${lxy:-?}; after: $(echo "$clicked" | cut -c1-200))"; fi
 if awk '/everyone is down/ { f=1 } f && /is back up/ { found=1 } END { exit !found }' "$JL"; then fail=$((fail+1)); echo "FAIL: nobody gets up behind the death screen"; else pass=$((pass+1)); fi
 # A. lasting damage outside a fight (the host's log up to the fight's start)
 L="$WORK/host-lasting.log"
@@ -103,6 +128,15 @@ inworld=$(grep -c "tester is in the world" "$HL")
 if [ "$inworld" -ge 2 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: after the host's load the joiner is back in the world (in the world $inworld time(s))"; fi
 last=$(grep "works.findtext Load ->" "$JL" | tail -1)
 if echo "$last" | grep -q -- "-> 0:"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: the joiner's death screen is gone after the load (got: $(echo "$last" | cut -c1-120))"; fi
+# A. the NPC's way over the downed player's tile
+w16=$(grep -E "watch: Walker " "$HL")
+over=$(echo "$w16" | awk '{ split($8, p, ","); if (p[1] > 20.4 && p[1] < 21.6 && p[2] > 21.5 && p[2] < 22.5) { print "over"; exit } }')
+round=$(echo "$w16" | awk '{ split($8, p, ","); if (p[1] < 19.6) { print "round"; exit } }')
+reached=$(echo "$w16" | tail -2 | grep -oE "Walker 21\.[0-9]+,20\.[0-9]+")
+# (a step on her tile: the path finding's answer for the NPC; standing there she blocks it: "a", measured)
+st=$(grep "step: Walker at 21,22" "$HL" | tail -1)
+if echo "$st" | grep -q "step: Walker at 21,22: c "; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: a downed player's tile is a free step for an NPC (got: $(echo "$st" | cut -c1-200))"; fi
+if grep -q "near: .*Mira at {X:21 Y:22 " "$HL" && [ "$over" = over ] && [ -z "$round" ] && [ -n "$reached" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: an NPC walks over the tile of a downed player in a doorway (over: ${over:-no}, round by the other door: ${round:-no}, reached: ${reached:-no}; $(grep "near: " "$HL" | head -1 | grep -oE "Mira at \{[^}]*\}"))"; fi
 check "nothing failed"                          "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op down test: $pass passed, $fail failed (logs: $HL, $JL)"

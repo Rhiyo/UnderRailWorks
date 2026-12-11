@@ -265,6 +265,34 @@ add a rule when the player gives one, fix a line when it stops being true.
   settles only after a plain walk.
 - **A copy runs no actions but walks, so their animation comes as POSE** (#6): a strike, and an attack's approach (a
   walk inside the attack, not a WALK), are drawn through the character's fixed pose (amc's `ap`/`aq`), put back after.
+- **A joiner's copy stays frozen while a new world arrives** (#9): WORLD used to unfreeze it for the transfer, and
+  the old world's AI ran for those seconds (thousands of errors from security cameras copied there). Between the
+  host's zone load and the world being sent, a seat is out of the world (`InWorld` false): nothing of the new zone
+  goes to it (its POS made copies of the new zone's cameras in the old world), and its world orders (GO, ATTACK,
+  USE, EXIT...) are refused with "wait": a walk clicked in the old zone ran in the new one (#15).
+- **What a copy doesn't run, the host sends** (`coop-play.sh`): a door's state comes quietly (DOOR), so the copy plays
+  the door's own open/close sound (b0e, key "open_close") (#9); a security camera's signal (e5v: light colour and
+  "camera" sound, its behaviour ezj never runs on a copy) comes as CAMSND from a postfix on the entity sound player
+  (aru.a); the zone's lights (lantern definitions, ah7 Enabled) come as LIGHTS: a light switch's power and state were
+  alike already, but it lights the room through a map job (bzm, queued as a4s) that waits forever in the copy's
+  frozen action queue (#10); a player's XP comes as XP at once, in a fight too, where the whole sheet waits (#14).
+- **A click on the host's tile walks the joiner next to it** (#12): the game walked the joined character onto the
+  occupied tile (measured: both at 31,24), its next walk didn't start from there, and Unstick jumped it a tile. GO
+  onto another character's tile now goes to the free tile next to it nearest the walker, and Unstick only moves a
+  character off a tile made solid under it or shared with another character (else logged, left where it stands).
+- **A joined player into another area of the zone** (a blue exit, b0j) brings everyone along and the world is sent
+  again, as the host's own move does (#11). Works' teleport check counts an area change through an exit tile too.
+- **A downed player doesn't block anyone's way** (#16). Two things block a tile: what each tile keeps of the
+  entities on it (ak1.l, filled by ak1.a(entity, bool); path finding asks it), and a character's footprint (b0b.z;
+  walking keeps clear of it). Measured: with only the first left out, the path step on a downed player's tile was
+  free but an NPC walking through the doorway she lay in still waited at its edge; with her footprint off too
+  (as the game's own scripts make a character walkable through, z = null) it walked over her and on. Both are off
+  while a player is down, in memory only: back when it gets up, and the footprint around every save
+  (GameEvents.Saving/Saved) so no save has a character without one.
+- **The game over ended in an enemy's action left the death screen dead** (#17): the fight holds the game screen's
+  input (dka's counter, the wait cursor) while someone else acts and gives it back on its next update, which the
+  frozen world after `Session.EndGame` never has (measured: the counter at 1 and a real click on Load doing nothing;
+  at 0 when the last player went down from a bleeding tick, and the click worked). Works' EndGame gives it back.
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).
@@ -282,4 +310,4 @@ add a rule when the player gives one, fix a line when it stops being true.
 
 `tools/smoketest/coop*.sh` (each runs two or three headless games; run them one at a time: they share ports and
 copies). `coop-intro.sh` covers Rules -> lobby -> start -> intro -> votes -> Skip intro -> the next conversation;
-`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat, `coop-objects.sh` objects' state, traps laid during play and scripted scenery, `coop-traps.sh` traps and mines set off by walking onto them. `coop.ui <window>` opens any Co-op window (tests).
+`SHOTS=<folder>` saves screenshots of both games on the way. `coop-loot.sh` covers a joiner looting in the game's loot window, `coop-down.sh` downed players and the game over, `coop-locks.sh` a joiner's lockpick, Haxxor and a terminal with real clicks, `coop-together.sh` forced movement and gathering on combat, `coop-objects.sh` objects' state, traps laid during play and scripted scenery, `coop-traps.sh` traps and mines set off by walking onto them, `coop-play.sh` what a joiner sees and hears of the host's world (doors, cameras, lights, hit chance, XP in a fight, clicks by the host's character, a blue exit). `coop.ui <window>` opens any Co-op window (tests).
