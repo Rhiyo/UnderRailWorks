@@ -508,18 +508,25 @@ namespace UnderRailWorks.Internal
 
         // ix.a with the world frozen: only walking runs (the walk orders em1 and their steps qy / bpr / dnf / bsz), so a
         // character told to walk (MoveTo) walks with the game's own animation and speed; everything else (AI, attacks,
-        // triggers, every entity's aspects) waits. The rest is ix.a's own loop.
+        // triggers, every entity's aspects) waits (in a copy, IsMirror, the trigger tiles' bookkeeping runs: below). The
+        // rest is ix.a's own loop.
         static bool Tick(ix __instance, TimeSpan __0, TimeSpan __1)
         { try {
             if (!Simulation.Frozen) return true;
             var list = __instance.g8();
+            bool mirror = Simulation.IsMirror;
             foreach (var item in list.ToList())
             {
                 if (item.c) continue;
                 var a = item.a;
                 // Walking, and dying (d3q: the death animation, then the corpse; ad6 the body fading, c7 its removal), so
                 // a death set from elsewhere plays out and leaves the game's corpse.
-                if (!(a is em1 || a is qy || a is bpr || a is dnf || a is bsz || a is d3q || a is ad6 || a is c7)) continue;
+                // In a copy of another game (IsMirror) also the trigger tiles' bookkeeping (np: an entity entered a trigger's
+                // tile, em5: it moved there): the trigger itself is refused there (Party's TriggerStarting), but the
+                // proxy notes who stands on its tiles. Left waiting, a character walking off such a tile was never
+                // noted on it ("Trigger proxy ... was notified of an entity exiting ..., but the entity was not being
+                // tracked", the game's error), and the queue grew with every step onto one.
+                if (!(a is em1 || a is qy || a is bpr || a is dnf || a is bsz || a is d3q || a is ad6 || a is c7 || (mirror && (a is np || a is em5)))) continue;
                 var r = a.n(__0, __1);
                 if (r != dc4.b && !item.c)
                 {
@@ -531,12 +538,28 @@ namespace UnderRailWorks.Internal
         } catch (Exception ex_) { PatchGuard.Failed("Remote.Tick", ex_); return true; }
     }
 
+        // bqt.c(tile, entity): a trigger's proxy told an entity left one of its tiles. In a copy (IsMirror) an entity can
+        // leave a tile before the proxy noted it there: a character built again from its sheet is made on a tile and put
+        // at its exact place in the same frame, while the game notes the arrival on the zone's queue for the next update
+        // (np). The game then only logs an error ("... was notified of an entity exiting ..., but the entity was not
+        // being tracked"); in a copy that is skipped (its triggers are refused anyway).
+        static readonly FieldInfo ProxyOccupants = typeof(bqt).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).FirstOrDefault(f => f.FieldType == typeof(Dictionary<b0b, HashSet<ak1>>));
+        static bool ProxyExit(bqt __instance, ak1 __0, b0b __1)
+        { try {
+            if (!Simulation.IsMirror || ProxyOccupants == null || __0 == null || __1 == null) return true;
+            var occupants = ProxyOccupants.GetValue(__instance) as Dictionary<b0b, HashSet<ak1>>;
+            HashSet<ak1> tiles;
+            return occupants != null && occupants.TryGetValue(__1, out tiles) && tiles != null && tiles.Contains(__0);
+        } catch (Exception ex_) { PatchGuard.Failed("Remote.ProxyExit", ex_); return true; }
+    }
+
         internal static void Install(HarmonyLib.Harmony harmony)
         {
             const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(RemoteHooks).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
             harmony.Patch(typeof(tf).GetMethod("lj", Any, null, new[] { typeof(bad) }, null), prefix: m("Order"));
             harmony.Patch(typeof(ix).GetMethod("a", Any, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null), prefix: m("Tick"));
+            harmony.Patch(typeof(bqt).GetMethod("c", Any, null, new[] { typeof(ak1), typeof(b0b) }, null), prefix: m("ProxyExit"));
             harmony.Patch(typeof(crp).GetMethod("aho", Any, null, new[] { typeof(e6d) }, null), prefix: m("Combat"));
             harmony.Patch(typeof(cnk).Assembly.GetType("d6f").GetMethod("arh", Any, null, Type.EmptyTypes, null), postfix: m("CanSave"));     // d6f: internal
             Log.Write("remote: hooks in place");

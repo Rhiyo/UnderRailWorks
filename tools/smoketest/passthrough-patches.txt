@@ -323,6 +323,7 @@ prefix bk3.a3() <- AssetStore.IconNameOf | pass-through: returns true while no m
 prefix bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStoring | pass-through: strips only mod statuses, mod slots and Works placements from the zone file (none without mods)
 prefix bm6.r7(eds) <- ControlHooks.Step | pass-through: returns true while no mod has taken a character (CharacterControl)
 prefix bpr.fr(TimeSpan,TimeSpan) <- ControlHooks.StepStarting | pass-through: notes the walker in Works' thread-static field
+prefix bqt.c(ak1,b0b) <- RemoteHooks.ProxyExit | pass-through: returns true unless Simulation.IsMirror (set only by mod calls)
 prefix bq1.f7() <- AiHooks.Hide | pass-through: only while Ai.IgnoresTarget has a handler (then sets Passive for the choice)
 prefix br5.a(Double,Boolean) <- ProgressHooks.LoopStart | pass-through: counts Works' loop depth
 prefix br5.a(els,Boolean,Boolean,Boolean) <- ProgressHooks.Applying | pass-through: returns true while StatusEffects.Applying has no handler

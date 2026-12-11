@@ -31,6 +31,13 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Fixed
 
+- `Character.ExportTo` of the player during a zone change (its body out of any area for a moment) failed with "Failed
+  to retrieve method element name ... dvx": it took the body's player flag, off then, to mean "not the player" and
+  left the HUD's handlers on the sheet. It goes by the game's player sheet now.
+- In a copy of another game (`Simulation.IsMirror`) the trigger tiles' bookkeeping runs (who stands on a trigger's
+  tiles; the triggers themselves stay refused): the game logged "Trigger proxy ... was notified of an entity exiting
+  ... not being tracked" whenever a character walked off one there (and a character made and moved in one frame
+  there no longer logs it).
 - `Ui.IsShown` (and so `Ui.IsHot`, tooltips and `Ui.Custom` clicks) is false for an element in a window the game has
   closed itself (the Escape menu, a game window): the game takes the window off its screen but leaves its parent set,
   so it counted as shown, and a tooltip came up where the closed window had been.

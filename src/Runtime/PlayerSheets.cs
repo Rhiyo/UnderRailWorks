@@ -203,8 +203,11 @@ namespace UnderRailWorks
             // As the game's own export (d6f.arv): the HUD's and the body's handlers on the sheet come off while it's written
             // (BinaryFormatter would try to write them), and go back on after.
             // Only the player's sheet carries the HUD's handlers: another character's export leaves the HUD (and the open windows
-            // it rebinds) alone; rebinding failed under an open barter window.
-            var screens = body.IsPlayer ? bpo.GetService<ps>() : null;
+            // it rebinds) alone; rebinding failed under an open barter window. The player's sheet is the game's (cnk.aqu().v()),
+            // not the body's player flag: the flag is off while the body is out of an area (a zone change between unloading
+            // and loading), and an export then failed on the HUD's weapon button (dvx: "Failed to retrieve method element
+            // name ... dvx", co-op's host sheet in a tester's log).
+            var screens = body.IsPlayer || ReferenceEquals(game.aqu().v(), sheet) ? bpo.GetService<ps>() : null;
             var su = body.GetAspect<su>();
             bool live = body.Initialized;
             if (screens != null) screens.amy();
