@@ -803,4 +803,29 @@ static class CoopGame
         }
         catch (Exception ex) { Log.Warn("game: conversation: " + ex.Message); }
     }
+
+    // (tests) A character's gear's ItemEquipped/ItemUnequipped handlers the game can't write into a save or export (not
+    // its data-model methods: the HUD's weapon button, dvx, while the HUD is attached): their targets, attached or not,
+    // and where their control's root is ("hud": the in-game screen, "current": the screen shown); "clean" without any.
+    static readonly FieldInfo GearEquipped = typeof(acd).GetField("i", BindingFlags.Instance | BindingFlags.NonPublic), GearUnequipped = typeof(acd).GetField("j", BindingFlags.Instance | BindingFlags.NonPublic);
+    internal static string GearHandlersText(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>(); var k = a == null ? null : a.aa() as efk;
+        if (k == null || k.Gear == null) return "none";
+        var parts = new List<string>();
+        var cur = bpo.GetService<bcm>() == null ? null : bpo.GetService<bcm>().aau(); var md = Hud();
+        foreach (var f in new[] { GearEquipped, GearUnequipped })
+        {
+            var d = f.GetValue(k.Gear) as Delegate;
+            if (d == null) continue;
+            foreach (var x in d.GetInvocationList())
+            {
+                var names = typeof(dds).GetField("a", BindingFlags.Static | BindingFlags.Public).GetValue(null) as ei2;
+                if (names != null && names.av6(x.Method) != null) continue;
+                var ctl = x.Target as euz; euz root = ctl; while (root != null && root.Parent != null) root = root.Parent;
+                parts.Add(f.Name + ":" + (x.Target == null ? "static" : x.Target.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Target) % 10000) + (ctl == null ? "" : " active " + ctl.Activated + " root " + (root == null ? "?" : root.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(root) % 10000) + (root == cur ? " current" : "") + (root == md ? " hud" : "")));
+            }
+        }
+        return parts.Count == 0 ? "clean (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ")" : string.Join("; ", parts.ToArray()) + " (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ", current " + (cur == null ? "none" : cur.GetType().Name) + ")";
+    }
 }

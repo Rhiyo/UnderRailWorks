@@ -15,6 +15,9 @@
 #    jump over a tile in one frame (coop.watch), no "walks from" another tile.
 # 6. A blue exit (#11): after the elevator to LU-SouthGateStation, Mira takes the exit within the zone at 15,8; the host
 #    is brought along and the joiner gets the world again: both games show both characters in the new area.
+#    The host's sheet exported during that zone change while its body is out of an area (the game's player flag off):
+#    it exports (Character.ExportTo; a tester's host failed there on the HUD's handlers). The characters of the zone's
+#    other areas aren't sent to the joiner (they were, as copies the joiner's area can't place: "not put at").
 #   tools/smoketest/coop-play.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -164,6 +167,10 @@ never "... not onto it"                             "$HL" "watch: Mira 31\.00,24
 # 6. blue exit
 check "Mira took the exit within the zone"          "$HL" "Coop: Mira went into .* through an exit"
 same  "both games show both in the same place after it" "$(echo "$n6h" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')" "$(echo "$n6j" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')"
+check "the host's sheet exports while travelling (body out of an area)" "$HL" "export while travelling: asd's gear: .*; export ok"
+check "... with the HUD's handlers on it then (what failed)" "$HL" "export while travelling: asd's gear: i:dvx"
+never "... never failing"                           "$HL" "can't export asd|export while travelling: .*export failed"
+never "other areas' characters aren't sent to the joiner" "$JL" "mirror: .* not put at"
 never "no message failed on the joiner"             "$JL" "Coop: message (CAMSND|XP|DOOR|LIGHTS)"
 never "no errors on the joiner"                     "$JL" "\[Error\]"
 check "nothing failed to start (host)"              "$HL" "parts that didn't start: none"

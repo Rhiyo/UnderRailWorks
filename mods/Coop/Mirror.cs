@@ -268,7 +268,11 @@ public sealed partial class Coop
         foreach (var s in watching) if (s.Speed != speed) { s.Speed = speed; s.Peer.Send("SPEED", speed); }
         var p = World.Player;
         if (p == null) return;
-        var everyone = World.CharactersNear(p.Position, 400);
+        // The host's area only: a joiner's copy shows one area, the host's (a blue exit brings everyone along). The zone's
+        // other areas' characters (an area's turrets and cameras) were sent too: the copy didn't have them there, made
+        // copies of them in its own area and failed to put them on tiles it hasn't ("not put at ...").
+        var area = p.Area;
+        var everyone = World.CharactersNear(p.Position, 400).Where(c => c.Area == area).ToList();
         var lines = new List<KeyValuePair<string, object[]>>(); var who = new Dictionary<string, Character>();
         foreach (var c in everyone)
         {

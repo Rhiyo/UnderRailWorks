@@ -11,7 +11,8 @@
 //   coop.scene <name>: CoopGame.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends).
 //   coop.teleport <name> <x> <y> <area>: CoopGame.TeleportTo, into that area of the zone.
 // Log lines: "teleported: ..." (CoopGame.Teleported) and "combat started by ...; order: ...; first: ..."
-// (CoopGame.CombatInitiator, with the turn order the game has rolled by then).
+// (CoopGame.CombatInitiator, with the turn order the game has rolled by then); on the host, "export while travelling:
+// ..." (the host's sheet exported once per zone change while its body is out of an area; CoopGame.GearHandlersText).
 // coop-objects.sh, coop-traps.sh, coop-lift.sh and coop-together.sh run them.
 using System;
 using System.Collections.Generic;
@@ -135,6 +136,22 @@ public sealed partial class Coop
             var doors = World.Doors.ToDictionary(d => d.EntityId.Substring(0, 8), d => d.IsOpen);
             if (watchDoors != null) foreach (var kv in doors) { bool was; if (watchDoors.TryGetValue(kv.Key, out was) && was != kv.Value) Log.Info("watch: door " + kv.Key + (kv.Value ? " open" : " closed")); }
             watchDoors = doors;
+        });
+        // The host's own sheet exported while its body is out of an area (a zone change, between unloading and loading:
+        // the game's player flag is off then), once per zone change: Character.ExportTo took the flag to mean "not the
+        // player" and left the HUD's handlers on the sheet (a tester's "can't export ...: Failed to retrieve method
+        // element name ... dvx"). Logged: the handlers the game can't write that are on the sheet, and the export.
+        bool travelExported = false;
+        GameEvents.Update.Add(this, e =>
+        {
+            var p = World.Player;
+            if (p == null || listener == null) return;
+            if (p.IsPlayer) { travelExported = false; return; }
+            if (travelExported) return;
+            travelExported = true;
+            var handlers = CoopGame.GearHandlersText(p);
+            var sheet = SheetOf(p);
+            Log.Info("export while travelling: " + p.Name + "'s gear: " + handlers + "; export " + (sheet != null ? "ok" : "failed"));
         });
         Commands.Add(this, "coop.bar", "coop.bar [slot item code]: (tests) the action bar's slots (no modifier key); with a slot and an item code: the player's item of that code put there first", a =>
         {

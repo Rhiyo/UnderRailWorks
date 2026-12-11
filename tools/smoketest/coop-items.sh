@@ -3,6 +3,9 @@
 # inventory stays open), drops a pistol on the ground (the host drops it where Mira stands; the bag reaches the joiner
 # with the same id and its items), opens the bag and takes the pistol back; the host drops a knife: the joiner gets
 # that bag with the knife in it. A change inside one of Mira's items on the host survives her next change of her own.
+# Trigger tiles on the joiner's copy (Station Alpha's GuardedSGS region, crossed while Mira walks): the triggers' own
+# bookkeeping runs there (Simulation.IsMirror's frozen world; before, the game logged "Trigger proxy ... was notified of
+# an entity exiting ... not being tracked" each time she walked off one), the triggers themselves are refused.
 #   tools/smoketest/coop-items.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -122,6 +125,8 @@ is    "the joiner sees their own status effect"       "$(grep 'fx Mira:' "$JL" |
 is    "... and the host's"                            "$(grep 'fx asd:' "$JL" | tail -1)" "crippled"
 never "the joiner made every bag it was sent"       "$JL" "mirror: no bag at"
 never "the joined character can always be exported (no window left holding it)" "$HL" "can.t export"
+never "no trigger bookkeeping errors on the joiner's copy" "$JL" "Trigger proxy .* was notified of an entity exiting"
+check "... the copy's triggers are refused, not run" "$JL" "mirror: a map trigger refused"
 check "nothing failed"                              "$HL" "mods: [0-9]+ game members checked"
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op items test: $pass passed, $fail failed (logs: $HL, $JL)"
