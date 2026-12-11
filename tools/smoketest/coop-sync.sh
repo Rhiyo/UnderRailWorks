@@ -6,6 +6,8 @@
 # 2. Both characters sent to one tile at once (#5): the host's game has one of them short of it; the joiner's copy
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
+# 3. The joiner's unarmed attack (#4): the host leaves her where she struck (Works' settling of controlled characters
+#    moved her to a tile).
 # 4. The action bar (#3): each player binds a bandage of their own to slot 6 (coop.bar); after the host takes the zone's
 #    elevator (a zone change: the world is sent again) the joiner's slot 6 is still their own bandage.
 #   tools/smoketest/coop-sync.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
@@ -64,6 +66,23 @@ hrun 'wt.doors'; jrun 'wt.doors'
 d2h=$(last "$HL" "WorksTest: doors:"); d2j=$(last "$JL" "WorksTest: doors:")
 sleep 3; jrun 'wt.near'; p2j2=$(last "$JL" "WorksTest: near:")
 
+# --- 3. The joiner's unarmed attack ---
+hrun 'wt.unwear Mira PrimaryWeapon'; hrun 'wt.unwear Mira SecondaryWeapon'; sleep 1
+# A: from a few tiles away (Waylon stands behind his counter: the walk stops short of him); B: next to him.
+hrun 'wt.goto 24 6'; sleep 1; hrun 'wt.put Mira 23 4'; sleep 6
+hrun 'coop.watch Mira 8'; jrun 'coop.watch Mira 8'
+jrun 'coop.attack Waylon'; sleep 9
+hrun 'wt.put Mira 20 3'; sleep 2
+a3h=$(wc -l < "$HL")
+hrun 'coop.watch Mira 10'; jrun 'coop.watch Mira 10'
+jrun 'coop.attack Waylon'; sleep 6; shot 3-attack; sleep 4
+# Where the host had her at the blow and where she stands once the watch ends (no jump to a tile after it: #4).
+w3=$(tail -n +"$a3h" "$HL" | grep -E "watch: Mira " )
+struck=$(echo "$w3" | grep -m1 -E " (Attack1|Attack2) " | grep -oE "Mira [0-9.]+,[0-9.]+")
+stood=$(echo "$w3" | tail -1 | grep -oE "Mira [0-9.]+,[0-9.]+")
+hrun 'wt.kill Waylon'; sleep 2
+for k in 1 2 3 4 5; do hi focus key 0x0D; sleep 2; grep -q "WorksTest: combat ended" "$HL" && break; done
+
 # --- 4. The action bar across a zone change ---
 hrun 'wt.put'; hrun 'wt.giveto Mira consumables\medicine\bandage 2'; sleep 7
 hrun 'coop.bar 5 med.bandage'; jrun 'coop.bar 5 med.bandage'
@@ -98,6 +117,8 @@ same  "the host's character stands where the host has it, on the joiner's copy" 
 same  "Mira stands where the host has her, on the joiner's copy" "$(pos "$p2h" Mira)" "$(pos "$p2j2" Mira)"
 door() { echo "$1" | grep -oE "at \{X:21 Y:22 Z:0\} (open|closed)"; }
 same  "the door at 21,22 is open/closed alike on both" "$(door "$d2h")" "$(door "$d2j")"
+# 3. attack pose
+same  "the host leaves Mira where she struck (no jump to a tile after the blow)" "$struck" "$stood"
 # 4. action bar
 is    "the host's bandage on its slot 6"            "$b0h" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
 is    "the joiner's bandage on their slot 6"        "$b0j" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"

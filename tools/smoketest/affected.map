@@ -138,6 +138,7 @@ src/Runtime/GameNames.cs               | smoke.sh unpatchable.sh | the name chec
 src/Runtime/GameCode.cs                | smoke.sh unpatchable.sh | works.gamecode check
 src/Runtime/Online.cs                  | coop-online.sh | Works' store lobbies (only Co-op uses them)
 src/Runtime/Remote.cs                  | coop.sh | pieces for co-op (only Co-op uses them)
+src/Runtime/Control.cs                 | coop-sync.sh | controlled characters (CharacterControl, only Co-op takes them): settling between tiles after a walk, not after an attack's approach
 src/Runtime/WorldDrawHooks.cs          | drawing.sh extras.sh | the world drawing points
 src/Runtime/LayerRoute.cs              | drawing.sh extras.sh | layer routing
 src/Runtime/PostProcess.cs             | drawing.sh | post-processing

@@ -104,17 +104,24 @@ namespace UnderRailWorks.Internal
 
         // A controlled character that stopped between tiles (a walk cut short where two bodies met) is put on the nearest
         // free tile after a moment: the game's own actions (an attack's approach, a use) start from a tile, and nothing
-        // orders it on as the player's clicks or an AI would.
+        // orders it on as the player's clicks or an AI would. Not after an action of its own that walked (a melee
+        // attack's approach stops short of its target, between tiles): the game leaves it there, the player's too, and
+        // moving it then showed as a jump of most of a tile after the blow (#4).
         static readonly Dictionary<b0b, double> between = PerGame.Track(new Dictionary<b0b, double>(), "controlled characters between tiles");
+        static readonly HashSet<b0b> acted = PerGame.Track(new HashSet<b0b>(), "controlled characters stopped by an action of their own");
         internal static void SettleTick(double seconds)
         {
             List<Character> list;
-            lock (CharacterControl.Taken) { if (CharacterControl.Taken.Count == 0) { between.Clear(); return; } list = CharacterControl.Taken.Keys.Where(e => e.Area != null).Select(e => Character.Of(e)).ToList(); }
+            lock (CharacterControl.Taken) { if (CharacterControl.Taken.Count == 0) { between.Clear(); acted.Clear(); return; } list = CharacterControl.Taken.Keys.Where(e => e.Area != null).Select(e => Character.Of(e)).ToList(); }
             foreach (var c in list)
             {
                 var at = c.Position;
+                var actions = c.Entity is c5x ? ((c5x)c.Entity).GetAspect<ny>() : null;
+                object now = actions == null ? null : actions.a();
+                if (now != null && !(now is em1)) { acted.Add(c.Entity); between.Remove(c.Entity); continue; }
+                if (now != null) acted.Remove(c.Entity);     // a plain walk: settled after it
                 bool off = Math.Abs(at.X - Math.Round(at.X)) > 0.05 || Math.Abs(at.Y - Math.Round(at.Y)) > 0.05;
-                if (!off || c.IsWalking || c.IsDead) { between.Remove(c.Entity); continue; }
+                if (!off || c.IsWalking || c.IsDead || acted.Contains(c.Entity)) { between.Remove(c.Entity); continue; }
                 double t; between.TryGetValue(c.Entity, out t); t += seconds; between[c.Entity] = t;
                 if (t < 0.6) continue;
                 between.Remove(c.Entity);
