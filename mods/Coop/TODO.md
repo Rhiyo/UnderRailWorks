@@ -20,9 +20,8 @@ removing them, with the commit that did it.
   - A joined character stuck on a tile made solid in a fight (no move is made for them then).
 - **Locks, what's left** (a joiner's picking and hacking from their own screen work: NOTES.md, "Lockpicking and
   hacking"; `coop-locks.sh`). Measured or not run:
-  - **A plain click on a locked container tells the joiner nothing.** The game says "Locked (lockpicking 90)." in
-    the log and over the lock, to its own player only; the joined character walks there and that's all. (A locked
-    door: Co-op answers "that door is locked" at once, in its own words, without the walk and without trying a key.)
+  - A locked door: Co-op answers "that door is locked" at once, in its own words, without the walk and without trying
+    a key (a container now gets the game's own words: NOTES.md). A key the joined character carries isn't tried.
   - **The words over the lock go early**: the host's answer to a joiner's ability is their whole character, which
     rebuilds their HUD about 2 s later and takes the floating text with it (the log line stays).
   - **Not run:** XP for a lock (the test save is Oddity XP: the game gives none; Classic gives it to the picker,
@@ -34,10 +33,6 @@ removing them, with the commit that did it.
   Only the personal computer was run. Not run: the laptop with access levels at 17,17 and the elevator's panel at
   25,0 in the test zone (the panel starts its conversation by name: Works' other path for the rule), a vending
   machine (it then sells to the host's character, for the host's charons: is that wanted?).
-- **A joiner's conversation window doesn't come back after their character is sent again.** Seen once: with the
-  terminal's conversation open, the host gave the joiner's character an item (`wt.giveto`); their character arrived
-  again ("the player is now Mira": the HUD is rebuilt) and their conversation window was gone while the host's went
-  on. Their keys did nothing until the host ended it.
 - **A map script that removes every entity on some tiles** (the Tchortist library's, zone tch-lib: x 2, y 22..24 of
   its area, no player check) would take a joiner standing there off the host's map; Party.Safeguards covers only the
   script death. Not reached in a test; a fix would spare members in that removal without touching the game's own
@@ -64,9 +59,6 @@ removing them, with the commit that did it.
     Station Alpha level 5 has no exit tile (`wt.exits` listed none). Also a joined player stepping onto an exit.
   - **More than two players**, a joiner who left (their character is brought along by forced movement, not gathered
     for a fight), a fight that starts in another area than a player's.
-  - Characters the host's game makes in an area just entered (its turrets and cameras) come to a joiner as POS
-    after the world was sent (made here as copies); some of their places aren't tiles of the joiner's area and are
-    skipped ("not put at ...: not a tile of this area", once per character). Seen after a blue exit; not looked into.
   - **The joiner's attack preview** (#13, "95% for everything"): not reproduced. With a pistol the joiner's preview
     changes with distance and matches the host's (23% at 6.4 tiles, 11% at 11.4, `coop-play.sh`); unarmed it is the
     melee cap, 95%, on both. The report's attacks were 10 AP each (unarmed, likely). Ask for a ranged case if seen.

@@ -293,6 +293,38 @@ add a rule when the player gives one, fix a line when it stops being true.
   input (dka's counter, the wait cursor) while someone else acts and gives it back on its next update, which the
   frozen world after `Session.EndGame` never has (measured: the counter at 1 and a real click on Load doing nothing;
   at 0 when the last player went down from a bleeding tick, and the click worked). Works' EndGame gives it back.
+- **Exporting the player's sheet during a zone change** (a tester's host: "can't export chi: ... Failed to retrieve
+  method element name for method 'Void a(System.Object, by0)' declared in type 'dvx'"). dvx is the HUD's weapon
+  button: while the in-game screen's controls are attached (euz.am: every control added is attached at once) it holds
+  handlers on the player's gear (acd ItemEquipped/ItemUnequipped), and the game writes a sheet's event handlers only
+  when they are its data-model methods (di7.WriteEvent throws otherwise). The game's own exports and saves detach the
+  HUD first (ps.amy, unconditionally: d6f.arg, arr, arv), so the stock game never hits it. Works' `Character.ExportTo`
+  detached it only for a body with the player flag, which the game clears while the body is out of an area (amc's
+  detach, between the old zone's unloading and the new one's loading); Co-op's HOSTSHEET export ran in that window.
+  Fixed in Works (the game's player sheet decides). Measured (`coop-play.sh`, the elevator): the host's gear holds
+  dvx's handlers with the flag off; the export works now. What a failure cost: the host's sheet to joiners waits 5 s
+  (it's retried); a joined character's record keeps its last good sheet (Remember), so a failed export at the last
+  save before they leave would lose what changed since (not seen: joined characters never carry the HUD's handlers).
+- **Only the host's area goes to joiners** (POS, walks, statuses). A copy shows one area; `World.CharactersNear` is the
+  whole zone, so other areas' characters (an area's turrets and cameras) came as POS, were made as copies in the
+  joiner's area and couldn't be put on its tiles ("not put at ...: not a tile of this area", `coop-play.sh` after a
+  blue exit). The tester's "message POS: NullReferenceException" (dev.27, 7 times) was the earlier case: the new zone's
+  POS reaching a joiner still in the old one, before #9's `InWorld` fix; each came right after the host's zone load.
+- **Trigger tiles on a copy**: stepping onto a trigger's tile queues the game's bookkeeping (np, em5) on the zone's
+  action queue, which a frozen copy didn't run; walking off was noted at once, so the game logged "Trigger proxy ...
+  was notified of an entity exiting ... not being tracked" (GuardedSGS in Station Alpha, `coop-items.sh`; GoNorth on a
+  tester's copy) and the queue grew. Works runs that bookkeeping in a copy now; the triggers themselves are still
+  refused there (Party's prefix on ya.e/f/g/h), so nothing fires on a joiner's copy. One case is left to the game's
+  order: a character built again from its sheet (SHEET) is made on a tile and put at its exact place in the same
+  frame, before the arrival is noted (measured: Mira, [17,3], every sheet in `coop-items.sh`); in a copy Works skips
+  the proxy's "exiting, not tracked" (bqt.c), which only logs.
+- **A plain click on a locked container** (`coop-locks.sh`): the joined character walks there and uses it (USE); the
+  game's use (b9t) tries the lock (d2b.a: a key opens it) and tells only its own player: "Locked (lockpicking 90)." (or
+  the lock's own words) in the log and over the lock with its sound, "Unlocked." when a key opened it, "No power".
+  The host passes it on (LOCKED, `CoopGame.LockedUse`) and the joiner's game says it the same way.
+- **A joiner's character sent again mid-conversation** (SHEET: the host gave them an item, `wt.giveto`): making it the
+  player rebuilds the HUD and the conversation's window goes with the old one while the game's conversation still
+  holds the keys. The window is closed and shown again, as after a new world (`coop-locks.sh`, the terminal).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

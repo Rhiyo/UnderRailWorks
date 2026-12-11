@@ -638,6 +638,9 @@ public sealed partial class Coop
                     var open = Windows.OpenWindows.Select(x => x.Kind).Where(k => k != Window.Container && k != Window.Barter && k != Window.GameMenu).Distinct().ToList();
                     Session.MakePlayer(c); followed = c; lastSign = SignOf(c); RebuildIfOpen();
                     foreach (var k in open) if (!Windows.OpenWindows.Any(x => x.Kind == k)) Windows.Open(k);
+                    // The host's conversation went with the old HUD too (its window gone, the game's conversation still
+                    // holding the keys): closed and shown again, as after a new world (AfterPlayerChange).
+                    if (talkActive) { Log.Info("conversation: shown again (this machine's character was made again)"); ShowConversation(); }
                 }
                 World.Despawn(old);
                 return;
