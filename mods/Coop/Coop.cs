@@ -212,11 +212,19 @@ public sealed partial class Coop : WorksMod
         // (a step or an attack could start a fight in the middle of it).
         if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE", "SPLIT", "CRAFT" }, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
+        // Made in a world this player doesn't have any more (the host changed zone, or their world is being sent
+        // again): a click in the old zone would run in the new one (#15: a walk taken into the next zone, the character
+        // walking on its own while its player was still loading).
+        if (!seat.InWorld && Array.IndexOf(WorldOrders, w[0]) >= 0)
+        { if (loot) LootRefused(seat, w); Log.Info(seat.Character.Name + ": " + w[0].ToLowerInvariant() + " refused: not in this world yet"); p.Send("SAID", "wait: the world is still on its way"); return; }
         string said = null;
         quietItems++;     // what a request does with items isn't someone getting an item (its own line, if any)
         try { said = Act(seat.Character, w); } finally { quietItems--; }
         if (!string.IsNullOrEmpty(said)) p.Send("SAID", said);
     }
+
+    // Requests aimed at the world as a joiner's game shows it (tiles, objects, characters there).
+    static readonly string[] WorldOrders = { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "TAKE", "PUT" };
 
     // The host's key for a character in this (joiner's) copy: a mirror's key, else the game's id (kept in the save).
     string KeyHere(Character c) { return spawned.Where(kv => kv.Value == c).Select(kv => kv.Key).FirstOrDefault() ?? c.EntityId; }
@@ -860,7 +868,10 @@ public sealed partial class Coop : WorksMod
             // Meanwhile only the host's character sets off the map's triggers: the zone's own start (a new game's intro)
             // is the player's, not a joined character's placed beside it (seen: Bobby taking the intro's trigger).
             Party.SetRule(this, PartyRule.TriggersCountMembers, false); triggersBack = true;
-            foreach (var s in seats.Values.Where(s => s.Character != null)) { s.WorldPending = true; s.WorldWaiting = true; }
+            // Their games show the zone left behind until the world comes: nothing of this one goes to them meanwhile
+            // (POS for this zone's characters reached a joiner still in the old one: copies of them were made there, #9),
+            // and their orders made there are refused (#15: a walk clicked in the old zone ran in this one).
+            foreach (var s in seats.Values.Where(s => s.Character != null)) { s.WorldPending = true; s.WorldWaiting = true; s.InWorld = false; }
             orphans.RemoveAll(o => o.Character == null || o.Character.Area == null);
         });
         // The host loaded a save (or started a new game) while hosting: everyone stays connected; each one's character

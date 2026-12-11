@@ -366,7 +366,9 @@ public sealed partial class Coop
             case "WORLD":
             {
                 if (inWorld) SaveMyBar();     // the host's save brings the host's action bar: ours is put back after (#3)
-                receiving = true; inWorld = false; Simulation.SetFrozen(this, false);
+                // Still frozen: the old world doesn't come to life while the new one arrives (its AI ran for the seconds
+                // of the transfer: thousands of errors from security cameras copied there, #9).
+                receiving = true; inWorld = false;
                 var folder = SaveGames.Folder(JoinSave);
                 try { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); } catch (Exception ex) { Log.Error("can't clear " + folder + ": " + ex.Message); }
                 Tell("receiving the host's world...");
