@@ -6,8 +6,9 @@
 # 2. Both characters sent to one tile at once (#5): the host's game has one of them short of it; the joiner's copy
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
-# 3. The joiner's unarmed attack (#4): the host leaves her where she struck (Works' settling of controlled characters
-#    moved her to a tile).
+# 3. The joiner's unarmed attack (#4, #6): on the joiner's own screen Mira is drawn in the attack's pose and walking
+#    in its approach (POSE: CoopGame.ActionPose / ShowPose; coop.watch logs the pose drawn every frame), as on the
+#    host's; the host leaves her where she struck (Works' settling of controlled characters moved her to a tile).
 # 4. The action bar (#3): each player binds a bandage of their own to slot 6 (coop.bar); after the host takes the zone's
 #    elevator (a zone change: the world is sent again) the joiner's slot 6 is still their own bandage.
 #   tools/smoketest/coop-sync.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
@@ -118,7 +119,10 @@ same  "Mira stands where the host has her, on the joiner's copy" "$(pos "$p2h" M
 door() { echo "$1" | grep -oE "at \{X:21 Y:22 Z:0\} (open|closed)"; }
 same  "the door at 21,22 is open/closed alike on both" "$(door "$d2h")" "$(door "$d2j")"
 # 3. attack pose
+check "the host draws Mira's attack"                "$HL" "watch: Mira [0-9.,]+ (walking|still) (Attack1|Attack2|RaiseWeapon)"
+check "... the joiner's own screen too"             "$JL" "watch: Mira [0-9.,]+ (walking|still) (Attack1|Attack2|RaiseWeapon)"
 same  "the host leaves Mira where she struck (no jump to a tile after the blow)" "$struck" "$stood"
+check "the joiner sees her approach as a walk, not idle" "$JL" "watch: Mira [0-9.,]+ still Move "
 # 4. action bar
 is    "the host's bandage on its slot 6"            "$b0h" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
 is    "the joiner's bandage on their slot 6"        "$b0j" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"

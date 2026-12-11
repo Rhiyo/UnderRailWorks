@@ -263,6 +263,8 @@ add a rule when the player gives one, fix a line when it stops being true.
   in single player, unarmed, from 20,3 to Waylon: stood at 19.5,2.0 after the blow). Works' settling of controlled
   characters moved the joined character to a tile 0.6 s later: a jump of most of a tile after the blow. Works now
   settles only after a plain walk.
+- **A copy runs no actions but walks, so their animation comes as POSE** (#6): a strike, and an attack's approach (a
+  walk inside the attack, not a WALK), are drawn through the character's fixed pose (amc's `ap`/`aq`), put back after.
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

@@ -115,7 +115,48 @@ static class CoopGame
         return false;
     }
 
-    // --- What a character is doing and how it's drawn (tests) ---------------------------------------------------
+    // --- A character's pose ------------------------------------------------------------------------------------------
+    // The game draws a character in the state of its current action (amc.af: an attack's Attack1/2, a throw, raising
+    // the weapon, using something) at that action's frame (amc.x), else dead, else its fixed pose (amc.ap / amc.aq:
+    // fields saved with it, e.g. an NPC sitting), stunned, idle. A joiner's copy runs no actions but walks (frozen), so
+    // the host passes on the pose of each action (POSE) and the copy is drawn in it through the fixed pose, which goes
+    // back to what it was after.
+    static readonly FieldInfo PoseState = typeof(amc).GetField("ap", BindingFlags.Instance | BindingFlags.Public);
+    static readonly FieldInfo PoseFrame = typeof(amc).GetField("aq", BindingFlags.Instance | BindingFlags.Public);
+    // The state and frame of c's current action's own animation ("Attack1 3"), or null: no action with one, a plain walk, dying.
+    internal static string ActionPose(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x;
+        var actions = e == null ? null : e.GetAspect<ny>();
+        var now = actions == null ? null : actions.a();
+        var state = now == null ? null : now.q1();
+        // Move: only for a walk within a longer action (an attack's approach): a plain walk reaches the copy as WALK.
+        if (state != null && state.Value == TimelapseVertigo.Playfield.Locale.CharacterState.Move && !(now is qy)) return null;
+        if (state == null || state.Value == TimelapseVertigo.Playfield.Locale.CharacterState.Idle || state.Value == TimelapseVertigo.Playfield.Locale.CharacterState.Die) return null;
+        var a = e.GetAspect<amc>();
+        return a == null ? null : state.Value + " " + a.x();
+    }
+    sealed class Kept { public object State, Frame; }
+    static readonly Dictionary<amc, Kept> keptPoses = new Dictionary<amc, Kept>();
+    // c drawn in that state ("Attack1") at that frame; state null: its own pose again. False: no such state or character.
+    internal static bool ShowPose(Character c, string state, int frame)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>();
+        if (a == null || PoseState == null || PoseFrame == null) return false;
+        Kept kept;
+        if (state == null)
+        {
+            if (!keptPoses.TryGetValue(a, out kept)) return true;
+            keptPoses.Remove(a);
+            PoseState.SetValue(a, kept.State); PoseFrame.SetValue(a, kept.Frame);
+            return true;
+        }
+        TimelapseVertigo.Playfield.Locale.CharacterState s;
+        if (!Enum.TryParse(state, out s)) return false;
+        if (!keptPoses.ContainsKey(a)) keptPoses[a] = new Kept { State = PoseState.GetValue(a), Frame = PoseFrame.GetValue(a) };
+        PoseState.SetValue(a, (TimelapseVertigo.Playfield.Locale.CharacterState?)s); PoseFrame.SetValue(a, (int?)frame);
+        return true;
+    }
     // c's current action and, for a sequence, its step under way ("btk/dsr"), for tests; "-": none.
     internal static string CurrentAction(Character c)
     {
@@ -134,6 +175,8 @@ static class CoopGame
         var st = a.af();
         return st == TimelapseVertigo.Playfield.Locale.CharacterState.Idle ? "Idle" : st + " " + a.x();
     }
+    // Forgets the poses kept (a new world loaded: those characters are gone).
+    internal static void ForgetPoses() { keptPoses.Clear(); }
 
     // --- The action bar ----------------------------------------------------------------------------------------------
     // The HUD's action bar (ek7): per modifier key, the abilities and items on its slots (cl7), each an ability for "the

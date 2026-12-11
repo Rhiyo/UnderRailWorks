@@ -12,7 +12,8 @@
 // made during play: a passive copy), OBJSTATE <id> <zone> <scenery> (scenery a script changed), OBJTRAP <id> <zone> (a
 // trap shown), SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
 // it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
-// SPEED <level> (the host's game speed: a joiner's copy runs at it, its own Speed Up/Slow Down refused).
+// SPEED <level> (the host's game speed: a joiner's copy runs at it, its own Speed Up/Slow Down refused), POSE <key>
+// [<state> <frame>] (a character's action pose the copy can't run itself: a strike, an attack's approach; none: its own).
 // Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y).
 using System;
 using System.Collections.Generic;
@@ -299,6 +300,7 @@ public sealed partial class Coop
                 s.Sent.Remove(key); s.Walks.Remove(key);
             }
         foreach (var kv in who) known[kv.Key] = kv.Value;
+        mirrored = who;
         foreach (var s in watching)
             foreach (var l in lines)
             {
@@ -312,6 +314,31 @@ public sealed partial class Coop
             }
     }
 
+    // Each character's pose while an action of its own is drawn (an attack's strike, a throw, raising a weapon), every
+    // frame it changes: POSE <key> <state> <frame>, POSE <key> when it's over. A joiner's copy runs no actions of its own
+    // (frozen: only walks), so without this the copy stood idle through every attack, the joiner's own too (#6).
+    Dictionary<string, Character> mirrored = new Dictionary<string, Character>();     // the characters of HostMirror's last pass
+    void HostPoses()
+    {
+        if (mirrored.Count == 0) return;
+        var watching = seats.Values.Where(s => s.InWorld && s.Peer != null && !s.Peer.Closed).ToList();
+        if (watching.Count == 0) return;
+        foreach (var kv in mirrored)
+        {
+            string pose;
+            try { pose = kv.Value.Area == null ? "" : CoopGame.ActionPose(kv.Value) ?? ""; } catch { pose = ""; }
+            foreach (var s in watching)
+            {
+                string old;
+                if (s.Poses.TryGetValue(kv.Key, out old) ? old == pose : pose.Length == 0) continue;
+                s.Poses[kv.Key] = pose;
+                if (!s.Sent.ContainsKey(kv.Key)) continue;
+                if (pose.Length == 0) s.Peer.Send("POSE", kv.Key);
+                else { var w = pose.Split(' '); s.Peer.Send("POSE", kv.Key, w[0], w[1]); }
+            }
+        }
+    }
+
     string BlueprintOf(string name) { var r = records.FirstOrDefault(x => x.Name == name); return r == null || r.Blueprint == null ? DefaultBlueprint : r.Blueprint; }
     static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
 
@@ -319,7 +346,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Poses.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -357,7 +384,7 @@ public sealed partial class Coop
             }
             case "WORLDEND":
                 receiving = false;
-                spawned.Clear(); early.Clear(); hostPlaces.Clear();
+                spawned.Clear(); early.Clear(); hostPlaces.Clear(); CoopGame.ForgetPoses();
                 CoopGame.SpeedLocked = true;
                 Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
@@ -369,6 +396,16 @@ public sealed partial class Coop
                 // The host's game speed: this copy runs at it (its own Speed Up / Slow Down are refused while joined).
                 int v;
                 if (w.Length > 1 && int.TryParse(w[1], out v) && v != CoopGame.Speed) { CoopGame.SetSpeed(v); Log.Info("mirror: game speed " + v + ", as the host's"); }
+                return;
+            }
+            case "POSE":
+            {
+                // A character drawn in its action's pose on the host (an attack, a throw): the same here; none: its own again.
+                if (!inWorld || w.Length < 2) return;
+                var c = Local(w[1]);
+                if (c == null || c.IsDead) return;
+                int frame = 0; if (w.Length > 3) int.TryParse(w[3], out frame);
+                CoopGame.ShowPose(c, w.Length > 2 ? w[2] : null, frame);
                 return;
             }
             case "WALK":
@@ -713,7 +750,7 @@ public sealed partial class Coop
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         if (inWorld) SaveMyBar();
         receiving = loading = inWorld = false;
-        hostPlaces.Clear(); CoopGame.SpeedLocked = false;
+        hostPlaces.Clear(); CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
@@ -773,7 +810,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the
