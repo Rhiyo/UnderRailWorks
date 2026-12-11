@@ -91,6 +91,26 @@ static class CoopGame
         Log.Info("game: Co-op's own hooks in place");
     }
 
+    // --- What a character is doing and how it's drawn (tests) ---------------------------------------------------
+    // c's current action and, for a sequence, its step under way ("btk/dsr"), for tests; "-": none.
+    internal static string CurrentAction(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var actions = e == null ? null : e.GetAspect<ny>();
+        object now = actions == null ? null : actions.a();
+        if (now == null) return "-";
+        var seq = now as qy;
+        object step = seq == null ? null : seq.aa();
+        return now.GetType().Name + (step == null ? "" : "/" + step.GetType().Name);
+    }
+    // The state and frame the game draws c in now ("Attack1 3"; "Idle" without its frame).
+    internal static string DrawnPose(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>();
+        if (a == null) return "?";
+        var st = a.af();
+        return st == TimelapseVertigo.Playfield.Locale.CharacterState.Idle ? "Idle" : st + " " + a.x();
+    }
+
     // The player's character of this machine, also while a party member acts (World.Player is that member then): its
     // entity, from the current game's player data.
     static c5x RealPlayerBody()

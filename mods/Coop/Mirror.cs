@@ -2,7 +2,7 @@
 // zone), the host saves the game ("coop-host" in its saves, deleted once read) and sends the save; the joiner's game loads it ("coop-join", deleted once loaded)
 // and freezes it (Works' Simulation.Frozen: nothing there moves or acts by itself). From then on the host sends where
 // every character is, which way it faces, its health and whether it's dead (10 times a second, only what changed), and
-// the joiner's game puts them there. The joiner's clicks don't move anything locally: a walk or an attack goes to the
+// the joiner's game puts them there; a copy still walking when the last one came is put there once it stops. The joiner's clicks don't move anything locally: a walk or an attack goes to the
 // host as GO / ATTACKID, and the joiner's camera follows their own character.
 // Characters are matched by the game's own id (kept in the save). Co-op characters are spawned by the mod, so they
 // aren't in the save: they go by "c:<name>" and the joiner's game spawns its own copy.
@@ -352,7 +352,7 @@ public sealed partial class Coop
             }
             case "WORLDEND":
                 receiving = false;
-                spawned.Clear(); early.Clear();
+                spawned.Clear(); early.Clear(); hostPlaces.Clear();
                 Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
                 else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
@@ -542,6 +542,7 @@ public sealed partial class Coop
         float x = P(w[2]), y = P(w[3]), z = P(w[4]);
         int facing; int.TryParse(w[5], out facing);
         var at = c.Position;
+        hostPlaces[key] = new HostPlace { At = new Vector3(x, y, z), Facing = facing };
         // Walking here (the host's WALK): its own walk carries it; set only when it's far off (a different path).
         float off = Math.Abs(at.X - x) + Math.Abs(at.Y - y);
         if (c.IsWalking ? off > 3f : (off > 0.001f || Math.Abs(at.Z - z) > 0.001f || c.Facing != facing)) c.PlaceAt(new Vector3(x, y, z), facing);
@@ -550,6 +551,31 @@ public sealed partial class Coop
         // Hostile on the host (it turned on the players): the same here, so a click on it attacks rather than talks.
         if (w.Length > 8 && w[8].Length > 0 && !c.IsDead && !c.IsPlayer && (w[8] == "h") != c.IsHostile) c.SetAttitudeToPlayer(w[8] == "h" ? Attitude.Hostile : Attitude.Neutral);
         if (key == myKey) FollowMe();
+    }
+
+    // The host's last place for each character (POS, JUMP). A copy still walking when it came is left to its walk (Place);
+    // once it stops it's put there. Before, the host sent a place only when it changed, so a copy whose walk ended
+    // elsewhere than the host's stayed there (#5: two characters sent to one tile; on the host one stopped short of it,
+    // on the joiner's copy both stood on it).
+    sealed class HostPlace { public Vector3 At; public int Facing; }
+    readonly Dictionary<string, HostPlace> hostPlaces = new Dictionary<string, HostPlace>();
+    List<string> unsettled;
+    void SettleCopies()
+    {
+        if (!inWorld || hostPlaces.Count == 0) return;
+        foreach (var kv in hostPlaces)
+        {
+            var c = Local(kv.Key);
+            if (c == null || c.Area == null || c.IsDead || c.IsWalking) continue;
+            var at = c.Position; var p = kv.Value;
+            if (Math.Abs(at.X - p.At.X) + Math.Abs(at.Y - p.At.Y) <= 0.01f) continue;
+            // Not on a tile of this copy's area (the host's next zone or area, before its world arrives: the game's
+            // placement fails there): dropped until the next POS.
+            try { c.PlaceAt(p.At, p.Facing); }
+            catch (Exception ex) { (unsettled = unsettled ?? new List<string>()).Add(kv.Key); Log.Info("mirror: " + c.Name + " not put at " + F(p.At.X) + "," + F(p.At.Y) + ": " + ex.GetType().Name); continue; }
+            Log.Info("mirror: " + c.Name + " stopped at " + F(at.X) + "," + F(at.Y) + ": put where the host has it, " + F(p.At.X) + "," + F(p.At.Y));
+        }
+        if (unsettled != null) { foreach (var k in unsettled) hostPlaces.Remove(k); unsettled = null; }
     }
 
     Character SpawnMirror(string key, string[] pos)
@@ -654,6 +680,7 @@ public sealed partial class Coop
     {
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         receiving = loading = inWorld = false;
+        hostPlaces.Clear();
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
@@ -711,7 +738,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else if (centreOn != null) AfterPlayerChange(); });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostSheets(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the

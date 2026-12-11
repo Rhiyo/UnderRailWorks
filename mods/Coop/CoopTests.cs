@@ -23,6 +23,7 @@ public sealed partial class Coop
 {
     static readonly bool TestRun = Environment.GetEnvironmentVariable("UNDERRAILWORKS_TEST") == "1";
     Dictionary<string, string> sceneryMark;
+    string watchName, watchLast; double watchLeft; Dictionary<string, bool> watchDoors;
 
     static CoopObject ObjectStarting(string start)
     {
@@ -114,6 +115,26 @@ public sealed partial class Coop
             var line = "objstate " + o.EntityId.Substring(0, 8) + " " + o.Name + set + ": " + o.SceneryState;
             Log.Info(line);
             return line;
+        });
+        Commands.Add(this, "coop.watch", "coop.watch <name> <seconds>: (tests) every frame, that character's place, walking and the pose drawn, and every door's open/closed, into the log when they change", a =>
+        {
+            watchName = a.Count > 0 ? a[0] : null; watchLeft = a.Count > 1 ? double.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 5; watchLast = null; watchDoors = null;
+            return "watching " + watchName;
+        });
+        GameEvents.Update.Add(this, e =>
+        {
+            if (watchName == null) return;
+            if ((watchLeft -= e.Seconds) < 0) { watchName = null; Log.Info("watch: done"); return; }
+            var c = World.Characters.FirstOrDefault(x => x.Name == watchName);
+            if (c != null)
+            {
+                var at = c.Position;
+                var line = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.00},{2:0.00} {3} {4}", c.Name, at.X, at.Y, c.IsWalking ? "walking" : "still", CoopGame.DrawnPose(c) + " " + CoopGame.CurrentAction(c));
+                if (line != watchLast) { watchLast = line; Log.Info("watch: " + line); }
+            }
+            var doors = World.Doors.ToDictionary(d => d.EntityId.Substring(0, 8), d => d.IsOpen);
+            if (watchDoors != null) foreach (var kv in doors) { bool was; if (watchDoors.TryGetValue(kv.Key, out was) && was != kv.Value) Log.Info("watch: door " + kv.Key + (kv.Value ? " open" : " closed")); }
+            watchDoors = doors;
         });
         Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
         {

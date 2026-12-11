@@ -164,6 +164,7 @@ public sealed partial class Coop
         float x = P(w[2]), y = P(w[3]), z = P(w[4]); int facing; int.TryParse(w[5], out facing);
         if (x < 0 || y < 0 || x > c.Area.Width - 1 || y > c.Area.Height - 1) return;     // not a tile of the area this copy shows
         Simulation.Apply(() => { c.TeleportTo((int)Math.Round(x), (int)Math.Round(y)); c.PlaceAt(new Vector3(x, y, z), facing); });
+        hostPlaces[w[1]] = new HostPlace { At = new Vector3(x, y, z), Facing = facing };
         Log.Info("jump: " + c.Name + " to " + F(x) + "," + F(y) + (w[1] == myKey ? " (my character: the view goes along)" : ""));
         if (w[1] == myKey) { Camera.Follow(c); Camera.CenterOn(c); }
     }

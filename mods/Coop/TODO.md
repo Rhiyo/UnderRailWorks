@@ -67,6 +67,8 @@ removing them, with the commit that did it.
     "Error occurred while updating behavior ('ezj') of entity ... Security Camera" (the old world's cameras while the
     new one loads) and "message POS: NullReferenceException" (the host's positions for the new zone before the
     joiner has it). Both pass; neither looked into.
+  - Seen in `coop-sync.sh`: the joiner's copy lists a locked door the host's game doesn't (219d2d7e at 8,9 of
+    Station Alpha level 5). Not looked into.
 - **MYSHEET: the joiner no longer sends it.** With it held back, the whole co-op suite passed once the
   host took a joiner's new level itself (LEVELUP carries the level). The host's MYSHEET handler is left in place, but
   nothing sends to it. Next: remove it after some real play. Watch joiners' logs for "my character changed here

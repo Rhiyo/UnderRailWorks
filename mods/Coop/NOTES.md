@@ -248,6 +248,10 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **Test trap:** a test game's mouse parked at the screen edge scrolls its camera (`inp.sh move 640 300` first).
 - **Test trap:** `wt.put Mira x y` moved nobody from Dec 9 to Dec 10 (a second command of that name, for
   Inventory.Put, was the one that ran; the scripts didn't check the answer). One command does both now.
+- **A joiner's copy is put where the host has each character once it stops walking** (#5, `coop-sync.sh`). A POS
+  that comes while the copy walks is left to the walk (only a different path, more than 3 tiles off, is set), and the
+  host sends a place only when it changes: two characters sent to one tile, the host's stopped short of it, the copy
+  walked onto it and stayed there. The last POS (or JUMP) is kept and applied once the copy stops.
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).
