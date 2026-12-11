@@ -57,6 +57,18 @@ public sealed partial class Coop
             Log.Info(e.Character.Name + (e.Kind == LockKind.Mechanical ? " picks " : " hacks ") + (on == null ? "a lock" : on.Name) + " (skill " + (e.Skill + e.ToolBonus + e.Bonus) + ", lock " + e.Lock.Difficulty + "): " + CoopGame.LastLockOutcome + ", told to " + seat.Peer.Name);
             seat.Peer.Send("LOCK", on == null ? "" : on.EntityId, e.Kind.ToString(), CoopGame.LastLockOutcome.ToString());
         });
+        // A joined character's plain use of a locked container (or a key opening it, or an electronic lock without
+        // power): the game says it only to its own player ("Locked (lockpicking 90)." in the log, over the lock, with
+        // its sound), so the host passes it on (LOCKED <object> <outcome> <mechanical> <over> <line>) and their game
+        // says and plays it the same way.
+        CoopGame.LockedUse = (c, id, outcome, over, line, mech) =>
+        {
+            if (listener == null) return;
+            var seat = seats.Values.FirstOrDefault(s => s.Character == c && s.InWorld && s.Peer != null);
+            if (seat == null) return;
+            Log.Info(c.Name + " used a lock: " + outcome + " (\"" + over + "\"), told to " + seat.Peer.Name);
+            seat.Peer.Send("LOCKED", id, outcome, mech ? 1 : 0, over, line ?? "");
+        };
         // Objects that show their user something: a joined character watching a monitor's camera (the game shows its
         // view only to the player): their player sees it (VIEW <monitor> <1/0>).
         Monitors.ViewChanged.Add(this, e =>
@@ -276,6 +288,7 @@ public sealed partial class Coop
         if (w[0] == "ITEMS") { if (w.Length > 2) SetItems(w[1], w[2]); return true; }
         if (w[0] == "CRAFTED") { Simulation.Apply(Crafting.ClearSlots); return true; }
         if (w[0] == "LOCK") { if (w.Length > 3 && inWorld) LockTold(w[1], w[2], w[3]); return true; }
+        if (w[0] == "LOCKED") { if (w.Length > 5 && inWorld) LockedTold(w[1], w[2], w[3] == "1", w[4], w[5]); return true; }
         if (w[0] == "VIEW")
         {
             if (w.Length > 2 && inWorld) Simulation.Apply(() => { if (w[2] == "1") { var m = World.ObjectById(w[1]); Log.Info("view: " + (m == null ? "no such monitor" : m.Name + " " + Monitors.Show(m))); } else Monitors.Close(); });
@@ -308,6 +321,23 @@ public sealed partial class Coop
 
     // Joiner: how this player's pick or hack went on the host, said as the game says it to its own player: the line in
     // the log and the words over the lock (the game's own texts for each outcome).
+    // The host's word on our character's use of a locked object (LOCKED): as the game tells its own player, the line in
+    // the Chat and Combat feeds and the words over the lock in dark orange ("No power" in red, no line), and the lock's
+    // "locked" sound.
+    void LockedTold(string id, string outcome, bool mech, string over, string line)
+    {
+        var at = id.Length == 0 ? null : World.ByEntityId(id);
+        bool sound = outcome == "Locked" && CoopGame.LockedSound(id, mech);
+        Log.Info("lock: use " + outcome + (at == null ? "" : " on " + at.Name) + (line.Length > 0 ? ": \"" + line + "\"" : "") + ", over it \"" + over + "\"" + (sound ? ", its sound" : ""));
+        if (line.Length > 0)
+        {
+            var feed = new FeedLine { Feeds = new[] { "Chat", "Combat" } };
+            feed.Rows.Add(new List<FeedRun> { new FeedRun(line, Color.DarkOrange) });
+            Notify.AddFeedLine(feed);
+        }
+        if (over.Length > 0 && at != null) Notify.Over(at, over, outcome == "NoPower" ? Color.Red : Color.DarkOrange);
+    }
+
     void LockTold(string id, string kind, string outcome)
     {
         bool pick = kind == "Mechanical";

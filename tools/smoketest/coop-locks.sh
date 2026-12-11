@@ -5,7 +5,10 @@
 # 1. A terminal: the joiner clicks the personal computer. Mira walks there and uses it; the conversation opens for the
 #    host's character (CoopGame.ObjectDialogsAreThePlayers: "Security Scope: asd") on every screen, under the computer's
 #    name on the joiner's too (Dialogs.Start with an object); the joiner votes by clicking an answer; the host answers.
-# 2. Lockpicking: the joiner right-clicks the lockpick in their inventory and clicks the safe (PlayerOrder as an
+#    The host gives Mira XP mid-conversation (her character comes again, the HUD built again): the conversation's
+#    window comes back on the joiner's screen and the vote still works.
+# 2. Lockpicking: a plain click on the locked safe: the game's "Locked (lockpicking 90)." reaches the joiner
+#    (CoopGame.LockedUse, LOCKED). Then the joiner right-clicks the lockpick in their inventory and clicks the safe (PlayerOrder as an
 #    ability on the object, Character.UseAbility on the host). With too little skill the game's "Insufficient skill."
 #    reaches the joiner (Locks.Attempted, CoopGame.LastLockOutcome); with enough the safe opens for everyone
 #    (ObjectLock.SetLocked on the copy) and a lockpick is used up. A pick on an electronic door: the game's refusal.
@@ -59,6 +62,11 @@ waitfor "$JL" "Coop: conversation: Personal Computer: ::Security Scope" 20
 # The world behind the conversation, both screens, four times from its opening (about 2 s apart) (sampled below: drawn, not black).
 for t in 0 1 2 3; do h "$SKILL/shot.sh" "$WORK/view-terminal-$t-host.png" >/dev/null 2>&1; j "$SKILL/shot.sh" "$WORK/view-terminal-$t-join.png" >/dev/null 2>&1; sleep 0.6; done
 shot 1-terminal
+# The host gives Mira XP mid-conversation: her character comes again (SHEET: a new body, the HUD built again)
+# and the conversation's window must come back on the joiner's screen (it went with the old HUD; her keys did nothing).
+n=$(sheets); nl=$(grep -c "WorksTest: line speaker:" "$JL")
+hrun 'wt.xpto Mira 25'; aftersheet "$n"     # (XP: an item would take the bag's first cell the picks below click)
+waitcount "$JL" "WorksTest: line speaker:" $((nl + 1)) 15; sleep 1; shot 1-terminal-again
 ji focus click 460 648; waitfor "$HL" "tester suggests answer 1" 10     # the joiner clicks "1. Personal Messages": a vote
 shot 2-vote
 hi focus key 0x32; waitfor "$HL" "WorksTest: dialog ended" 15; sleep 2     # the host answers "2. Exit"
@@ -66,6 +74,11 @@ hi focus key 0x32; waitfor "$HL" "WorksTest: dialog ended" 15; sleep 2     # the
 # --- 2. Lockpicking: the safe at 11,23 (mechanical, 90) ---
 hrun 'wt.put Mira 12 23'; hrun 'wt.giveto Mira devices\lockpick 2'; hrun 'wt.skillof Mira Lockpicking 0'; sleep 6
 jrun 'wt.cam 14 20'; sleep 1
+# A plain click on the locked safe (no tool armed): Mira walks there and tries it; the game tells only its own player
+# "Locked (lockpicking 90)."; the joiner is told the same (LOCKED).
+h2=$(wc -l < "$HL")
+ji focus click 362 302; waitfor "$JL" "Coop: lock: use Locked" 20; shot 3-locked; sleep 1
+h3=$(wc -l < "$HL")
 ji focus move 300 500 key 0x49; sleep 2     # the inventory (I): the lockpick is its first item
 n=$(sheets); ji focus rclick 890 256; sleep 1.2; ji click 362 302     # right-click the lockpick, click the safe
 waitfor "$JL" "Coop: lock: pick TooDifficult" 25; shot 3-too-difficult; aftersheet "$n"
@@ -122,10 +135,17 @@ check "... under the computer's name there too"     "$JL" "WorksTest: line speak
 never "... not as the joiner's own character speaking" "$JL" "WorksTest: line speaker: \"Mira\""
 check "the joiner's click on an answer is a vote"   "$HL" "Coop: tester suggests answer 1"
 inorder "the host answers and it ends for everyone"  "$JL" "Coop: conversation: Personal Computer" "WorksTest: dialog ended coop/listen"
+check "the host's XP mid-conversation: Mira's character came again on the joiner's screen" "$JL" "Coop: conversation: shown again \\(this machine's character was made again\\)"
+inorder "... and the conversation's window is back before the vote" "$JL" "conversation: shown again" "WorksTest: line speaker: \"Personal Computer\""
 # 2. lockpicking
+tail -n +"${h2:-1}" "$HL" | head -n $(( ${h3:-1} - ${h2:-1} )) > "$WORK/host-plain-click.log"
+check "a plain click on the locked safe is a use of it" "$WORK/host-plain-click.log" "Coop: Mira: use 775e74c0-[0-9a-f-]+: going"
+check "... the game finds it locked, and the host passes it on" "$HL" "Coop: Mira used a lock: Locked \\(\"Locked \\(lockpicking 90\\)\\.\"\\), told to tester"
+check "... the joiner is told as the game tells its player" "$JL" "Coop: lock: use Locked on Safe: \"Locked \\(lockpicking 90\\)\\.\", over it \"Locked \\(lockpicking 90\\)\\.\", its sound"
 is    "the joiner's copy starts with the safe and the door locked" "$j1" "440bb31a Door locked.*775e74c0 Safe locked|775e74c0 Safe locked.*440bb31a Door locked"
 check "the lockpick armed and the safe clicked: an ability on the safe, not a plain use" "$HL" "Coop: Mira: ability [a-z0-9]+ \\(item [0-9a-f-]+\\) at 775e74c0-[0-9a-f-]+: used"
-never "... never a plain use of the safe"           "$HL" "Coop: Mira: use 775e74c0"
+tail -n +"${h3:-1}" "$HL" > "$WORK/host-after-plain-click.log"
+never "... never a plain use of the safe"           "$WORK/host-after-plain-click.log" "Coop: Mira: use 775e74c0"
 check "too little skill: the game's check fails for Mira's skill" "$HL" "Coop: Mira picks Safe \\(skill [0-9]+, lock 90\\): TooDifficult, told to tester"
 check "... and the joiner is told as the game tells its player" "$JL" "Coop: lock: pick TooDifficult on Safe: \"Insufficient skill\\.\", over it \"Insufficient skill\""
 inorder "with enough skill it opens"                 "$HL" "Coop: Mira picks Safe .*: TooDifficult" "Coop: Mira picks Safe \\(skill [0-9]+, lock 90\\): Opened, told to tester"

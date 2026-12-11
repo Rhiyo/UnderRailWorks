@@ -83,6 +83,10 @@ static class CoopGame
         patch(fight, "the fight's start", () => harmony.Patch(fight, prefix: first("CombatStarting")));
         var lockTry = typeof(d2b).GetMethod("a", Any, null, new[] { typeof(amc), typeof(TimelapseVertigo.Playfield.Locale.LockType), typeof(int) }, null);
         patch(lockTry, "the lock attempt", () => harmony.Patch(lockTry, postfix: first("LockTried")));
+        var useAction = typeof(b9t).GetMethod("fr", Any, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null);
+        var keyTry = typeof(d2b).GetMethod("a", Any, null, new[] { typeof(amc), typeof(bool) }, null);
+        patch(useAction, "the use of an object", () => harmony.Patch(useAction, prefix: m("UseActing"), finalizer: m("UseActed")));
+        patch(keyTry, "the lock's check on a use", () => harmony.Patch(keyTry, postfix: m("UseLockChecked")));
         var talk = typeof(dka).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(x => x.Name == "amu" && x.GetParameters().Length == 10);
         patch(talk, "the conversation by name", () => harmony.Patch(talk, prefix: first("TalkStarting")));
         var use = typeof(bim).GetMethods(BindingFlags.Instance | BindingFlags.Public).FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 4 && x.GetParameters()[0].ParameterType == typeof(c5x) && x.ReturnType == typeof(bool));
@@ -677,6 +681,58 @@ static class CoopGame
         var r = __result;
         LastLockOutcome = r == c9b.a ? LockOutcome.Opened : r == c9b.c ? LockOutcome.NotPickable : r == c9b.d ? LockOutcome.NotLocked : r == c9b.e ? LockOutcome.WrongKind
             : r == c9b.g ? LockOutcome.NoPower : r == c9b.h ? LockOutcome.NoCharacter : LockOutcome.TooDifficult;
+    }
+
+    // b9t.fr: a character's use of an object (a plain click on a container, a door...) runs; on a locked one the game
+    // checks the lock (d2b.a(character, false): a key opens it) and tells only its own player how it went: "Locked
+    // (lockpicking 90)." (or the lock's own words) in the log and over the lock, with the lock's sound; "Unlocked." when
+    // a key opened it; "No power" over an electronic lock without power. For a joined character nobody heard: LockedUse
+    // (the character, the lock's object, the outcome: Locked, Unlocked or NoPower, the words over the lock, the line
+    // for the log or null, mechanical) lets the host pass it on to their player.
+    internal static Action<Character, string, string, string, string, bool> LockedUse;
+    static readonly MethodInfo UseInitiator = typeof(b9t).GetMethod("d", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+    [ThreadStatic] static c5x usingMember;
+    static void UseActing(b9t __instance)
+    {
+        usingMember = null;
+        if (LockedUse == null || UseInitiator == null) return;
+        try { var body = UseInitiator.Invoke(__instance, null) as c5x; if (IsMember(body)) usingMember = body; }
+        catch (Exception ex) { Log.Warn("game: use: " + ex.Message); }
+    }
+    static Exception UseActed(Exception __exception) { usingMember = null; return __exception; }
+    static void UseLockChecked(d2b __instance, amc __0, bool __1, c9b __result)
+    {
+        var body = usingMember;
+        if (body == null || __1 || __0 == null || !ReferenceEquals(__0.a8(), body)) return;
+        usingMember = null;     // once per use
+        try
+        {
+            var lockBody = __instance.a8(); var member = MemberOf(body);
+            if (lockBody == null || member == null || LockedUse == null) return;
+            bool mech = __instance.j() == TimelapseVertigo.Playfield.Locale.LockType.Mechanical;
+            string outcome, over, line;
+            if (__result == c9b.b || __result == c9b.c)
+            {
+                // As the game words it (b9t): the lock's own text, with the skill it takes when it can be picked; else
+                // "Locked (lockpicking 90)."
+                var skill = __instance.e() ? " (" + (mech ? "lockpicking" : "hacking") + " " + __instance.p() + ")" : "";
+                var own = __instance.i();
+                outcome = "Locked"; over = line = string.IsNullOrEmpty(own) ? "Locked" + skill + "." : own + skill;
+            }
+            else if (__result == c9b.a) { outcome = "Unlocked"; over = "Unlocked"; line = "Unlocked."; }
+            else if (__result == c9b.g) { outcome = "NoPower"; over = "No power"; line = null; }
+            else return;
+            LockedUse(member, lockBody.qe().ToString(), outcome, over, line, mech);
+        }
+        catch (Exception ex) { Log.Warn("game: use on a lock: " + ex.Message); }
+    }
+    // The lock's own "locked" sound (lock_unlock: LockedMech / LockedDigi) on this game's copy of the object.
+    internal static bool LockedSound(string id, bool mech)
+    {
+        var e = EntityById(id); var s = e == null ? null : e.c();
+        if (s == null) return false;
+        s.a("lock_unlock", mech ? "LockedMech" : "LockedDigi");
+        return true;
     }
 
     // --- The fight's start -------------------------------------------------------------------------------------------
