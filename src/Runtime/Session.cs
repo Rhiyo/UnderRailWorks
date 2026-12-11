@@ -309,6 +309,9 @@ namespace UnderRailWorks
             return true;
         }
 
+        // The fight's own release of the game screen's input hold (crp.b: dka.amq), for EndGame.
+        static readonly System.Reflection.MethodInfo ReleaseInput = typeof(crp).GetMethod("b", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+
         // The game's own game over (its death screen: Resume, Load, Quit), now. False, and nothing done: not in a game
         // (no player, as for QuitToMainMenu), no game screen, or the game's game-over method wasn't found.
         public static bool EndGame()
@@ -323,6 +326,11 @@ namespace UnderRailWorks
             // player downed by a burst). So the fight is ended here, as the game does it then (crp.ahr).
             var m = Combat.Manager;
             try { if (m != null && m.ahg()) m.ahr(); } catch (Exception ex) { Log.Warn("game over: ending the fight: " + ex.Message); }
+            // While someone else's turn or an action runs, the fight holds the game screen's input (crp -> dka.amp: the
+            // wait cursor, every click and key on the screen and its windows swallowed); its next update gives it back,
+            // which a frozen world never has: the death screen's buttons did nothing when the game ended in an enemy's
+            // attack (measured: dka's hold at 1). Given back here, as that update would.
+            try { if (m != null && ReleaseInput != null) ReleaseInput.Invoke(m, null); } catch (Exception ex) { Log.Warn("game over: the fight's input hold: " + ex.Message); }
             Simulation.FrozenHold.Set("UnderRailWorks", true); DeathHooks.FrozeForEnd = true;
             DeathHooks.End.Invoke(screen, null);
             return true;
