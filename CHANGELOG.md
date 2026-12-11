@@ -34,6 +34,10 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - A mine laid by a character built from a .char file (`World.SpawnFromCharacterFile`, a co-op joiner's) is that
   character's when it goes off: the game took any player sheet's mine for the player's (its damage, who it provokes,
   the combat log's "<player>'s frag mine").
+- The game reads its compressed data (item, character and map files, saves, config.dat) as on .NET Framework again:
+  up to the end of the gzip data, ignoring the bytes the game's buffers hold after it. On .NET 10 those bytes were read
+  as more gzip data when they happened to start like it, and a file failed to load ("Failed to load library item
+  definition for item 'components\weapons\xpbl\spearshaft'... unsupported compression method", with Expedition; #8).
 
 ## 0.0.1 - 2026-12-09
 

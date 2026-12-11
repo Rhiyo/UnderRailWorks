@@ -80,6 +80,7 @@ The 64-bit game (`Patch64`; [game-internals.md](game-internals.md#the-64-bit-gam
 | start of `e6e.av3` / end of `e6e.av5` | `FnaMode.SaveTypeName` / `SavedName` | saves read any XNA/FNA name, write XNA names |
 | `be3` (game formatter) `Assembly.FullName` / `Type.FullName` | `FnaMode.WrittenAssembly` / `WrittenTypeName` | same for its fallback naming |
 | all type references | (Cecil) `ToFna` | XNA 4.0 assemblies -> FNA |
+| `eoq`: `new GZipStream(s, Decompress)` (2: `DeserializeFromBinaryFileCompressed`, `DeserializeFromBinaryCompressed`; `FrameworkGzip`, Expect "gzip readers") | `FrameworkGZip.Open` | gzip reads stop at the first member's end, as on .NET Framework (#8). Cecil, not Harmony: eoq's readers are generic |
 
 ## Small methods and the JIT (measured)
 

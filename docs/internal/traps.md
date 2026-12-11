@@ -27,6 +27,10 @@ Add to it when something costs time.
   did, and lagged massively with two keyholes); the keyhole redraws only floors and silhouettes.
 - **UnderRail's `Update` never calls `Game.Update`**, so FNA's `FrameworkDispatcher.Update` never runs (streamed music:
   game-internals.md, "The 64-bit game on FNA").
+- **Modern .NET's GZipStream reads past the first gzip member** (concatenated members; .NET Framework stops), and the
+  game reads gzip from buffers with stale bytes after it: an item failed to load only when the file loaded before it
+  left 1F 8B in the pooled buffer at the right place (#8, Expedition's spearshaft.item). Fixed for the game's readers
+  (`FrameworkGZip`); code of our own reading gzip the game wrote goes through `eoq` or `FrameworkGZip.Open` too.
 
 ## Patching and building
 

@@ -45,6 +45,11 @@ not meant here.) Players uninstall, Steam restores files, and the files are shar
 - Checked by `tools/savecheck/check-saves.sh [--play]` (every save the build writes loads in the stock game; release.sh
   runs it), `tools/smoketest/newstate.sh` (new state made on .NET 10) and `slots.sh`. After a change in this area,
   list the assembly names in the gzip'd data (`tools/savecheck/scan_names.py`).
+- All gzip'd data (data\ files, saves' bulk storage chunks, config.dat, the world map) is read in `eoq`
+  (`DeserializeFromBinaryFileCompressed`, `DeserializeFromBinaryCompressed`), from streams with bytes after the gzip
+  member: a pooled buffer (`dh4.c`, rounded up to a power of two, stale contents) or the whole chunk. .NET Framework
+  stops at the member's end; modern .NET reads on when those bytes start with 1F 8B, so the patching sends both to
+  `FrameworkGZip.Open` (#8; src/Runtime/FrameworkGZip.cs). Writing is the game's own.
 
 ## Resolutions and settings
 

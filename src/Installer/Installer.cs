@@ -25,6 +25,7 @@
 //   the Game subclass's constructor (enu, created first in Main) -> FrameRate.Apply, WindowIcon.Apply
 //   Main -> FixStartup.Run(version) (DLL version check, DPI awareness on Windows, the engine fixes' hooks, mods)
 //   the 64-bit mode (Patch64): XNA -> FNA, SFML music, Steam and GOG calls, the WinForms window
+//   the game's gzip readers (eoq) -> FrameworkGZip.Open (FrameworkGzip: .NET Framework's end-of-member behaviour)
 // Every other hook (the engine fixes: resolution, dropdowns, interface scale and insets, zoom, the world drawing
 // points, the Options tab, save screenshots; each switched by UnderRailWorks.ini at run time) is a Harmony patch made
 // at the start (src/Runtime/EngineFixHooks.cs, which has why these few stay here and the measurement that small
@@ -257,6 +258,7 @@ static partial class Patcher
         // has the measurement that small methods are safe to patch there).
 
         Patch64(module, hook, fix);
+        FrameworkGzip(module, hook);
 
         // The mods' preloader patchers (ModPatchers.cs), after Works' own patches.
         var running = patchers.Where(p => p.Failed == null).ToList();
@@ -406,6 +408,24 @@ static partial class Patcher
 
         module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
         ToFna(module, fix.AssemblyReferences.Single(r => r.Name == "FNA"));
+    }
+
+    // The game's gzip reading (eoq: data files, saves' bulk storage, config.dat) as on .NET Framework: the two
+    // new GZipStream(stream, Decompress) become FrameworkGZip.Open (src/Runtime/FrameworkGZip.cs has why: modern .NET
+    // reads past the first member into bytes the game leaves after it). eoq's readers are generic methods, which a
+    // Harmony patch can't reliably reach (shared generic code), so this is a call-site rewrite here. Writing is left alone.
+    static void FrameworkGzip(ModuleDefinition module, Func<string, string, MethodReference> hook)
+    {
+        int sites = 0;
+        foreach (var m in module.GetType("eoq").Methods.Where(m => m.HasBody))
+            foreach (var i in m.Body.Instructions)
+            {
+                var r = i.Operand as MethodReference;
+                if (i.OpCode != OpCodes.Newobj || r.DeclaringType.FullName != "System.IO.Compression.GZipStream" || r.Parameters.Count != 2) continue;
+                if (i.Previous.OpCode != OpCodes.Ldc_I4_0) continue;     // CompressionMode.Compress (1): writing, left alone
+                i.OpCode = OpCodes.Call; i.Operand = hook("FrameworkGZip", "Open"); sites++;
+            }
+        Expect("gzip readers", sites, 2);
     }
 
     // COMIMAGE_FLAGS_32BITREQUIRED / 32BITPREFERRED in a .NET PE's CLI header, cleared in place (no rewrite, so a
