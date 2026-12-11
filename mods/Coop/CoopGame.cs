@@ -61,6 +61,8 @@ sealed class PartyTeleport
     public Vector3 From;
     // The area it was in then (Character.Area unless it was put into another area of the zone).
     public Area FromArea;
+    // It went there through an exit tile it stepped onto (a blue exit within the zone), not by a script.
+    public bool ByExit;
 }
 
 static class CoopGame
@@ -430,14 +432,16 @@ static class CoopGame
     // A party member was put somewhere else in the zone at once instead of walking there: by one of the game's scripts (a
     // ladder, a conversation's or a cutscene's "place the player at", a script writing its position), or by a mod
     // (Character.TeleportTo, PlaceAt). Seen at the game update after the move: the member is more than 3 tiles from
-    // where it was one update before (more than a walk covers in one), or in another area of the zone. Not for a member
-    // that stepped onto an exit tile into another area (its own walk), for a change of zone, nor in a copy of another
-    // game (Simulation.IsMirror).
+    // where it was one update before (more than a walk covers in one), or in another area of the zone (also through an
+    // exit tile walked onto: ByExit). Not for a change of zone, nor in a copy of another game (Simulation.IsMirror).
     internal static Action<PartyTeleport> Teleported;
     // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
     // update: what moves it next is its own step onto the exit, not a script. Cleared every update (TeleportTick).
     static b0b exitStepped;
-    static void TriggerStarting(ya __instance, b0b __0) { if (__instance is b0j || __instance is cdo) exitStepped = __0; }
+    static void TriggerStarting(ya __instance, b0b __0) { if (__instance is b0j || __instance is cdo) { exitStepped = __0; if (__instance is b0j && __0 != null) exitsTaken.Add(__0); } }
+    // Members that set off an exit within the zone (b0j) since their last area change: the move into the other area can
+    // come a few updates after the step (the game's transfer).
+    static readonly HashSet<b0b> exitsTaken = new HashSet<b0b>();
     sealed class Stood { public aud Area; public Vector3 At; }
     static readonly Dictionary<b0b, Stood> stood = new Dictionary<b0b, Stood>();
     static DateTime stoodZone;
@@ -459,11 +463,14 @@ static class CoopGame
             if (!stood.TryGetValue(e, out was)) { stood[e] = new Stood { Area = area, At = at }; continue; }
             float dx = at.X - was.At.X, dy = at.Y - was.At.Y;
             float far = Math.Max(JumpTiles, WalkTilesPerSecond * (float)seconds);
-            if ((was.Area != area || dx * dx + dy * dy > far * far) && !ReferenceEquals(e, stepped))
+            // Into another area always counts, also through an exit tile (blue, within the zone): a copy shows one
+            // area, so everyone's game must follow (#11).
+            if (was.Area != area || (dx * dx + dy * dy > far * far && !ReferenceEquals(e, stepped)))
             {
                 if (moved == null) moved = new List<PartyTeleport>();
-                moved.Add(new PartyTeleport { Character = m, From = was.At, FromArea = AreaOf(was.Area) });
+                moved.Add(new PartyTeleport { Character = m, From = was.At, FromArea = AreaOf(was.Area), ByExit = ReferenceEquals(e, stepped) || exitsTaken.Contains(e) });
             }
+            if (was.Area != area) exitsTaken.Remove(e);
             was.Area = area; was.At = at;
         }
         if (stood.Count > members.Count) foreach (var gone in stood.Keys.Where(k => !members.Any(m => ReferenceEquals(m.GameObject, k))).ToList()) stood.Remove(gone);

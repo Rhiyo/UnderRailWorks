@@ -597,7 +597,14 @@ public sealed partial class Coop
         hostPlaces[key] = new HostPlace { At = new Vector3(x, y, z), Facing = facing };
         // Walking here (the host's WALK): its own walk carries it; set only when it's far off (a different path).
         float off = Math.Abs(at.X - x) + Math.Abs(at.Y - y);
-        if (c.IsWalking ? off > 3f : (off > 0.001f || Math.Abs(at.Z - z) > 0.001f || c.Facing != facing)) c.PlaceAt(new Vector3(x, y, z), facing);
+        // Not on a tile of this copy's area (a place in another area of the zone: the game's placement fails there, as in
+        // SettleCopies): left where it is until a POS it can take.
+        if (c.IsWalking ? off > 3f : (off > 0.001f || Math.Abs(at.Z - z) > 0.001f || c.Facing != facing))
+        {
+            try { c.PlaceAt(new Vector3(x, y, z), facing); }
+            catch (NullReferenceException) { if (offArea.Add(key)) Log.Info("mirror: " + c.Name + " not put at " + F(x) + "," + F(y) + ": not a tile of this area"); return; }
+        }
+        offArea.Remove(key);
         int hp; if (int.TryParse(w[6], out hp) && !c.IsDead && Math.Abs(c.Health - hp) >= 1) c.Health = hp;
         if (w[7] == "1" && !c.IsDead) c.Kill();
         // Hostile on the host (it turned on the players): the same here, so a click on it attacks rather than talks.
@@ -609,6 +616,7 @@ public sealed partial class Coop
     // once it stops it's put there. Before, the host sent a place only when it changed, so a copy whose walk ended
     // elsewhere than the host's stayed there (#5: two characters sent to one tile; on the host one stopped short of it,
     // on the joiner's copy both stood on it).
+    readonly HashSet<string> offArea = new HashSet<string>();
     sealed class HostPlace { public Vector3 At; public int Facing; }
     readonly Dictionary<string, HostPlace> hostPlaces = new Dictionary<string, HostPlace>();
     List<string> unsettled;

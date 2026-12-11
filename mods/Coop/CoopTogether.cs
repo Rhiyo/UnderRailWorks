@@ -47,6 +47,19 @@ public sealed partial class Coop
         // below (a copy shows one area: the tiles of another mean nothing there).
         bool crossed = e.FromArea != c.Area;
         if (!crossed) SendJump(c);
+        // A joined player into another area of the zone (a blue exit, a ladder): everyone goes along, as with the
+        // host's own (#11: a joiner's copy shows the host's area; theirs alone went there and walked by its tiles).
+        if (!c.IsPlayer && crossed && seats.Values.Concat(orphans).Any(s => s.Character == c))
+        {
+            Log.Info(c.Name + " went into " + (c.Area == null ? "?" : c.Area.Name) + (e.ByExit ? " through an exit" : "") + " at " + Tile(c) + ": everyone comes along");
+            var all = new List<Character>();
+            var host = HostCharacter();
+            if (host != null && host != c && !host.IsDead && host.Area != null) all.Add(host);
+            all.AddRange(seats.Values.Concat(orphans).Select(s => s.Character).Where(m => m != null && m != c && !m.IsDead && m.Area != null && !all.Contains(m)));
+            if (Bring(c, all, null, "moved", false) > 0) Notify.Log("Co-op: everyone was brought along with " + c.Name, Say);
+            foreach (var s in seats.Values.Where(x => x.Character != null).ToList()) SendWorld(s);
+            return;
+        }
         if (!c.IsPlayer) { Log.Info("moved at once: " + c.Name + " to " + Tile(c) + " (from " + (int)Math.Round(e.From.X) + "," + (int)Math.Round(e.From.Y) + ")"); return; }
         Log.Info("the host's character was moved at once to " + Tile(c) + (e.FromArea != c.Area ? " in " + (c.Area == null ? "?" : c.Area.Name) : "") + " (from " + (int)Math.Round(e.From.X) + "," + (int)Math.Round(e.From.Y) + "): everyone comes along");
         var others = seats.Values.Concat(orphans).Select(s => s.Character).Where(m => m != null && m != c && !m.IsDead && m.Area != null).Distinct().ToList();
