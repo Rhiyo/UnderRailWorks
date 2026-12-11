@@ -124,8 +124,9 @@ so none is left out.
 - One script: `nice -n 19 /path/to/UnderRailWorks/tools/smoketest/hooks.sh > OUT.txt 2>&1`. It prints `FAIL:` lines
   and ends with `<name> test: N passed, M failed (log: ...)`; exit 0 only when nothing failed.
 - Several at once: each game is a Proton prefix + gamescope + a .NET 10 process. Leave the machine usable: run at most
-  **3 scripts at a time** (the co-op scripts start 2-5 games each), all under `nice -n 19`, and keep headroom for the
-  person at the computer (CPU and several GB of RAM free). Count other sessions' runs too: the run folders in the
+  **4 games at a time** in all (e.g. two co-op scripts side by side, or four single-game scripts; coop.sh briefly
+  starts 3), all under `nice -n 19`, and keep headroom for the person at the computer (at least 16 GB of RAM free,
+  `free -g`). Count other sessions' runs too: the run folders in the
   run-underrail skill's cache folder (`$CACHE/runs/`, see its `common.sh`).
 - **Every script has its own run names and port**, so any can run beside any other: each one stops its run names at
   the start, so two scripts sharing one would kill each other's game (a new script picks unused ones: "Writing an
