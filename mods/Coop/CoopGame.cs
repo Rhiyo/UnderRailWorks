@@ -111,6 +111,82 @@ static class CoopGame
         return st == TimelapseVertigo.Playfield.Locale.CharacterState.Idle ? "Idle" : st + " " + a.x();
     }
 
+    // --- The action bar ----------------------------------------------------------------------------------------------
+    // The HUD's action bar (ek7): per modifier key, the abilities and items on its slots (cl7), each an ability for "the
+    // player" (dsx) with its item by id. The game keeps it in the game state (cyt's bau, written from the HUD at every
+    // save, ps.amz) and puts it on the HUD when a game loads (dka.ank); a HUD built again for another player keeps it.
+    // A joiner's copy loads the host's save at every zone change, which brought the host's bar onto the joiner's HUD:
+    // the joiner's own goes into a file of theirs (the game's own serializer, as the game writes bau) before, and back
+    // after.
+    static ci3 Hud()
+    {
+        var s = bpo.GetService<ps>();
+        var f = s == null ? null : s.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(x => x.FieldType == typeof(ci3));
+        return f == null ? null : f.GetValue(s) as ci3;
+    }
+    // bau's members share names (field a, the bar; static a(path) reads; b(path) writes; field b): by reflection.
+    static readonly FieldInfo BarField = typeof(bau).GetField("a", BindingFlags.Instance | BindingFlags.Public);
+    static readonly MethodInfo BarRead = typeof(bau).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(string) }, null);
+    static readonly MethodInfo BarWrite = typeof(bau).GetMethod("b", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(string) }, null);
+    // The HUD's bar into path. False: no HUD.
+    internal static bool SaveActionBar(string path)
+    {
+        var s = bpo.GetService<ps>();
+        var bar = s == null || Hud() == null ? null : s.amz();
+        if (bar == null) return false;
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+        var keep = new bau(); BarField.SetValue(keep, bar);
+        BarWrite.Invoke(keep, new object[] { path });
+        return true;
+    }
+    // The bar in path onto the HUD (its items found again by id, as after a load). False: no file or no HUD.
+    internal static bool LoadActionBar(string path)
+    {
+        var hud = Hud();
+        if (hud == null || hud.n() == null || !System.IO.File.Exists(path)) return false;
+        var kept = BarRead.Invoke(null, new object[] { path });
+        var bar = kept == null ? null : BarField.GetValue(kept) as cl7;
+        if (bar == null) return false;
+        hud.n().a(bar);
+        return true;
+    }
+    // The bar's slots without a modifier key: "slot ability item" per slot holding something ("5 bd0 1a2b3c4d": the
+    // item's id start, "none" without one, "unresolved" when it isn't found), for tests.
+    internal static string ActionBarText()
+    {
+        var s = bpo.GetService<ps>();
+        var bar = s == null || Hud() == null ? null : s.amz();
+        List<av> slots;
+        if (bar == null || bar.a == null || !bar.a.TryGetValue((Microsoft.Xna.Framework.Input.Keys)0, out slots) || slots == null) return "no bar";
+        var parts = new List<string>();
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var v = slots[i];
+            if (v == null) continue;
+            object item = null; try { item = v.b9(); } catch { }
+            var it = item as coh;
+            parts.Add(i + " " + (v.p() == null ? "?" : v.p().GetType().Name) + " " + (v.h == null ? "none" : it == null ? "unresolved" : it.Id.ToString().Substring(0, 8)));
+        }
+        return parts.Count == 0 ? "empty" : string.Join("; ", parts.ToArray());
+    }
+    // Puts the player's item with that id (its first use) on slot i of the bar without a modifier key, for tests.
+    internal static bool BindItem(int i, string itemId)
+    {
+        var hud = Hud(); var s = bpo.GetService<ps>();
+        var bar = s == null || hud == null ? null : s.amz();
+        var body = RealPlayerBody(); var data = body == null ? null : body.GetAspect<amc>();
+        if (bar == null || bar.a == null || data == null) return false;
+        Guid g; Guid.TryParse(itemId, out g);
+        var item = data.aa().Bag.z2().FirstOrDefault(x => x.Id == g);
+        var uses = item == null || item.Definition == null ? null : item.Definition.a2();
+        var use = uses == null || uses.Count == 0 ? null : uses[0].Value;
+        List<av> slots;
+        if (use == null || !bar.a.TryGetValue((Microsoft.Xna.Framework.Input.Keys)0, out slots) || slots == null || i < 0 || i >= slots.Count) return false;
+        slots[i] = ecf.a(use, new dsx(), item);
+        hud.n().a(bar);
+        return true;
+    }
+
     // The player's character of this machine, also while a party member acts (World.Player is that member then): its
     // entity, from the current game's player data.
     static c5x RealPlayerBody()

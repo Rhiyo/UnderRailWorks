@@ -4,6 +4,8 @@
 # 2. Both characters sent to one tile at once (#5): the host's game has one of them short of it; the joiner's copy
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
+# 4. The action bar (#3): each player binds a bandage of their own to slot 6 (coop.bar); after the host takes the zone's
+#    elevator (a zone change: the world is sent again) the joiner's slot 6 is still their own bandage.
 #   tools/smoketest/coop-sync.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -48,6 +50,17 @@ hrun 'wt.doors'; jrun 'wt.doors'
 d2h=$(last "$HL" "WorksTest: doors:"); d2j=$(last "$JL" "WorksTest: doors:")
 sleep 3; jrun 'wt.near'; p2j2=$(last "$JL" "WorksTest: near:")
 
+# --- 4. The action bar across a zone change ---
+hrun 'wt.put'; hrun 'wt.giveto Mira consumables\medicine\bandage 2'; sleep 7
+hrun 'coop.bar 5 med.bandage'; jrun 'coop.bar 5 med.bandage'
+b0h=$(last "$HL" "Coop: bar: "); b0j=$(last "$JL" "Coop: bar: ")
+hrun 'wt.goto 25 2'; sleep 1; hrun 'wt.put Mira 26 3'; sleep 2
+nl=$(grep -c "WorksTest: line" "$HL"); w=$(grep -c "tester is in the world" "$HL")
+hrun 'wt.use asd 2b06d453'; waitcount "$HL" "WorksTest: line" $((nl + 1)) 15; sleep 2
+hi focus key 0x31; waitfor "$HL" "saves: zone loaded: LU-SouthGateStation" 60     # answer 1: Level 1
+waitcount "$HL" "tester is in the world" $((w + 1)) 40; sleep 5
+hrun 'coop.bar'; jrun 'coop.bar'; sleep 3; jrun 'coop.bar'
+b1h=$(last "$HL" "Coop: bar: "); b1j=$(last "$JL" "Coop: bar: ")
 hrun 'works.health'
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
@@ -64,6 +77,12 @@ same  "the host's character stands where the host has it, on the joiner's copy" 
 same  "Mira stands where the host has her, on the joiner's copy" "$(pos "$p2h" Mira)" "$(pos "$p2j2" Mira)"
 door() { echo "$1" | grep -oE "at \{X:21 Y:22 Z:0\} (open|closed)"; }
 same  "the door at 21,22 is open/closed alike on both" "$(door "$d2h")" "$(door "$d2j")"
+# 4. action bar
+is    "the host's bandage on its slot 6"            "$b0h" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
+is    "the joiner's bandage on their slot 6"        "$b0j" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
+slot() { echo "$1" | grep -oE "(^|; |: )5 [a-zA-Z0-9]+ [0-9a-f]{8}" | head -1 | sed 's/^[;: ]*//'; }
+same  "after the zone change the joiner's slot 6 is still their own bandage" "$(slot "$b0j")" "$(slot "$b1j")"
+same  "... and the host's is the host's"            "$(slot "$b0h")" "$(slot "$b1h")"
 never "no message failed on the joiner"             "$JL" "Coop: message (POSE|SPEED|JUMP)"
 check "nothing failed to start (host)"              "$HL" "parts that didn't start: none"
 never "no patch failed (host)"                      "$HL" "UnderRailWorks: patch .* failed"

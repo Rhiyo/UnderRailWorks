@@ -334,6 +334,7 @@ public sealed partial class Coop
         {
             case "WORLD":
             {
+                if (inWorld) SaveMyBar();     // the host's save brings the host's action bar: ours is put back after (#3)
                 receiving = true; inWorld = false; Simulation.SetFrozen(this, false);
                 var folder = SaveGames.Folder(JoinSave);
                 try { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); } catch (Exception ex) { Log.Error("can't clear " + folder + ": " + ex.Message); }
@@ -613,6 +614,25 @@ public sealed partial class Coop
 
     static float P(string s) { float f; return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out f) ? f : 0; }
 
+    // This player's own action bar, kept in a file of theirs (per character) while the host's world is loaded again: the
+    // host's save carries the host's bar, which the game puts on the HUD at a load (#3). Back as soon as their character
+    // is the player again (FollowMe: the HUD is built for it then); also at the next join with that character.
+    string MyBarPath() { var name = myKey == null || myKey.Length < 3 ? null : myKey.Substring(2); return name == null ? null : System.IO.Path.Combine(Info.Folder, "bars", new string(name.Where(char.IsLetterOrDigit).ToArray()) + ".bar"); }
+    void SaveMyBar()
+    {
+        var path = MyBarPath();
+        // By name: the body can be one made again from a new sheet a moment ago (spawned may still name the old one).
+        if (path == null) { Log.Info("my action bar not kept: no character of mine yet"); return; }
+        if (World.Player == null || World.Player.Name != myKey.Substring(2)) { Log.Info("my action bar not kept: the player is " + (World.Player == null ? "none" : World.Player.Name)); return; }
+        try { Log.Info("my action bar kept: " + CoopGame.SaveActionBar(path)); } catch (Exception ex) { Log.Warn("my action bar: " + ex.Message); }
+    }
+    void LoadMyBar()
+    {
+        var path = MyBarPath();
+        if (path == null || !System.IO.File.Exists(path)) return;
+        try { Log.Info("my action bar back: " + CoopGame.LoadActionBar(path)); } catch (Exception ex) { Log.Warn("my action bar: " + ex.Message); }
+    }
+
     Character followed, centreOn;
     void AfterPlayerChange()
     {
@@ -632,7 +652,7 @@ public sealed partial class Coop
         if (myKey == null || !spawned.TryGetValue(myKey, out c) || c == followed) return;
         followed = c;
         // A character with its own sheet becomes this machine's player (HUD, inventory, camera); else the camera follows.
-        if (c.HasPlayerSheet && Session.MakePlayer(c)) { lastSign = SignOf(c); RebuildIfOpen(); }
+        if (c.HasPlayerSheet && Session.MakePlayer(c)) { lastSign = SignOf(c); RebuildIfOpen(); LoadMyBar(); }     // the HUD is built for it at once
         else Camera.Follow(c);
         // The view on the character (the loaded save's camera was wherever the host's was, e.g. an intro's), a frame
         // later when the HUD made for the new player is there; and the host's conversation again (windows go with the
@@ -679,6 +699,7 @@ public sealed partial class Coop
     void LeftWorld()
     {
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
+        if (inWorld) SaveMyBar();
         receiving = loading = inWorld = false;
         hostPlaces.Clear();
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();

@@ -252,6 +252,10 @@ add a rule when the player gives one, fix a line when it stops being true.
   that comes while the copy walks is left to the walk (only a different path, more than 3 tiles off, is set), and the
   host sends a place only when it changes: two characters sent to one tile, the host's stopped short of it, the copy
   walked onto it and stayed there. The last POS (or JUMP) is kept and applied once the copy stops.
+- **Each player's action bar is their own** (#3): the game writes the HUD's bar into the save and puts the save's bar
+  on the HUD at a load, so every world the host sends brought the host's bar. A joiner's is kept in
+  `bars/<character>.bar` (the game's own serializer, the `bau` holder) before a world loads and put back once their
+  character is the player again (by name: the body may have just been made again from a new sheet).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

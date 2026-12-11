@@ -136,6 +136,19 @@ public sealed partial class Coop
             if (watchDoors != null) foreach (var kv in doors) { bool was; if (watchDoors.TryGetValue(kv.Key, out was) && was != kv.Value) Log.Info("watch: door " + kv.Key + (kv.Value ? " open" : " closed")); }
             watchDoors = doors;
         });
+        Commands.Add(this, "coop.bar", "coop.bar [slot item code]: (tests) the action bar's slots (no modifier key); with a slot and an item code: the player's item of that code put there first", a =>
+        {
+            string set = "";
+            if (a.Count > 1)
+            {
+                var it = World.Player == null ? null : World.Player.Inventory.Items.FirstOrDefault(i => i.Code == a[1]);
+                set = "bind " + a[1] + " to " + a[0] + ": " + (it != null && CoopGame.BindItem(int.Parse(a[0]), it.Id)) + "; ";
+            }
+            var mine = World.Player == null ? "" : string.Join(",", World.Player.Inventory.Items.Select(i => i.Id.Substring(0, 8) + "=" + i.Code).ToArray());
+            var line = "bar: " + set + CoopGame.ActionBarText();
+            Log.Info(line + " (player " + (World.Player == null ? "none" : World.Player.Name) + "; items " + mine + ")");
+            return line;
+        });
         Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
         {
             var line = "traps: " + string.Join("; ", CoopCopies.AllObjects().Where(o => o.Trap != null).Select(o =>
