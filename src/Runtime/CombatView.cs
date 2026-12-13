@@ -1,4 +1,4 @@
-// UnderRailWorks: a fight as the game's HUD shows it, taken from one game and shown in a copy (a co-op joiner's).
+// UnderRailWorks: a fight as the game's HUD shows it, taken from one game and shown in a copy (Simulation.IsMirror; e.g. a co-op joiner's).
 //   host:   var view = Combat.View();  send(view.Fighters.Select(f => key(f.Character) + " " + f.ActionPoints + " " + f.MovementPoints) ...)
 //   copy:   Simulation.ShowCombat(new CombatView { Active = true, Current = 1, Fighters = { ... } });
 // The game's side: the combat manager (crp) keeps the turn order (d4n entries: fighter, AP, MP), the index of whose

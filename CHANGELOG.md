@@ -14,6 +14,10 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Changed
 
+- A fight no longer stays on while an enemy has noticed a `Party.Add` member (not the player) unless a mod turns on the
+  new rule `PartyRule.FightsCountMembers` (`Party.FightsCountMembers`); it was always on for every party.
+- `PartyRule.Safeguards` no longer refuses a party member's pickpocketing (Co-op refuses it itself); it only spares
+  members a script kills.
 - The Escape menu's mod rows (`EscapeMenu.AddModAction`, `EscapeMenu.AddButton`) have no tooltip, like the game's own
   rows there: the `tooltip` argument and `EscapeMenu.ModAction.Tooltip` / `MenuButton.Tooltip` stay but show nothing
   there (`MainMenu.AddButton`'s tooltip still shows).

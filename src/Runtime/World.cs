@@ -86,7 +86,7 @@ public sealed partial class Character
     // How it stands towards the player: its own override for the player's faction, else the faction table (as the Tab
     // outline's colour is chosen). None for non-characters, Neutral when no game is loaded.
     public Attitude Attitude { get { return Entities.AttitudeOf(Entity); } }
-    // The colour holding Tab outlines it in: a co-op player's colour first (Party.SetColor), else gold for the player
+    // The colour holding Tab outlines it in: a player's colour first (Party.SetColor), else gold for the player
     // (or any player sheet), sandy brown if passive, else by attitude.
     public Color OutlineColor { get { var p = Party.ColorOf(this); return p ?? Entities.OutlineColor(Entity); } }     // a player's colour first (Party.SetColor)
     // --- Character data (efk), as the game's own console commands read and change it ---------------------------

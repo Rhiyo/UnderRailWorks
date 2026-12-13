@@ -1,4 +1,4 @@
-// UnderRailWorks: pieces for mods that show one game in another (co-op, spectating): saving and loading on command,
+// UnderRailWorks: pieces for mods that show one game in another (e.g. a co-op mod, spectating): saving and loading on command,
 // the game's own id for a character (kept in saves), exact placement and facing, the player's orders before they
 // happen (to send them elsewhere), a camera that follows any character, and a frozen world (nothing moves by itself,
 // so it can be set from outside).
@@ -308,7 +308,7 @@ namespace UnderRailWorks
         public static string Folder(string name) { return d5x.d(name); }
         // Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder
         // inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones
-        // (Co-op: "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself
+        // (e.g. "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself
         // never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves)
         // keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game,
         // Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it.
@@ -425,11 +425,21 @@ namespace UnderRailWorks
         public static void SetFrozen(WorksMod mod, bool on) { if (mod == null) throw new ArgumentNullException("mod"); FrozenHold.Set(mod.Id, on); }
         internal static readonly ModHold FrozenHold = new ModHold("Simulation.Frozen");
 
-        // This game is a copy of another one, set from there (a co-op joiner's): Works' calls that change the world
-        // (Spawn, Place, SpawnFromCharacterFile, items in and out of bags and containers, GiveXp, TeleportTo,
-        // Travel, Use) do nothing here, so other mods running on this machine don't make things only it would see. The
-        // mod that keeps the copy makes its changes inside Apply. The game can't save while it is set. On while any mod
-        // holds it (SetMirror); off on the main menu.
+        // This game is a copy of another one, set from there (e.g. a co-op joiner's), so that other mods running on this
+        // machine don't make things only it would see. The mod that keeps the copy makes its changes inside Apply. On
+        // while any mod holds it (SetMirror); off on the main menu. Everything a copy refuses outside Apply (each
+        // refusal logged once, as "mirror: ... refused"):
+        // - Works' calls that change the world return false / null / 0 and do nothing: World.Spawn, SpawnObject,
+        //   SpawnFromCharacterFile, Place, Despawn, Travel, Use; a character's TeleportTo, SwitchWeapons, Reload,
+        //   TalkTo, UseAbility, ReplaceSheet, GainLevel, RaiseAbility, RaiseSkill, TakeFeat, GiveXp; items in and out
+        //   of bags, containers and mod slots (Inventory.Put / Remove / Add / Take, Container.Add / Remove / TakeAs /
+        //   Put / SetItems, Containers.DropOnGround / LootBagAt, ModSlot.Put / Take); ItemMoves.MoveAs / SplitAs /
+        //   SetPlaces; Crafting.CraftAs; ObjectLock.SetLocked (inside Apply it sets the lock's state only, without the
+        //   map's actions for it); WorldObject.Name's setter, SetSwitch, Remove; Monitors.Show / Close.
+        // - The game itself: the map's triggers don't fire (their tiles' bookkeeping still runs), no conversation starts
+        //   (barks do), World.Place's placements aren't placed when their zone loads, a fight doesn't start or end
+        //   (ending a turn becomes a PlayerOrder, EndTurn), and the game can't save (Save Game greyed, quicksave does
+        //   nothing).
         public static bool IsMirror { get { return MirrorHold.On; } }
         // mod holds IsMirror (on: true) or lets it go (false), as SetFrozen. Throws ArgumentNullException without a mod.
         public static void SetMirror(WorksMod mod, bool on) { if (mod == null) throw new ArgumentNullException("mod"); MirrorHold.Set(mod.Id, on); }

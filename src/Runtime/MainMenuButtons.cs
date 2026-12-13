@@ -8,9 +8,9 @@
 // EscapeMenu.AddButton takes them (both return a MenuButton). The first is built on the second.
 // Call either from Load: the game builds the main menu anew each time it shows it, and the buttons are added each time.
 // A page: one button on the main menu that opens a column of its own in the same place and style, with Back at the
-// bottom (Escape too), for a mod with several entries (Co-op: Host New Game, Host Saved Game, Join a Game):
-//   var page = MainMenu.AddPage(this, "Co-op");
-//   page.AddButton("Host New Game", HostNew);  page.Opened.Add(this, e => ...);  page.Closed.Add(this, e => ...);
+// bottom (Escape too), for a mod with several entries (e.g. Host a Game, Join a Game):
+//   var page = MainMenu.AddPage(this, "Together");
+//   page.AddButton("Host a Game", HostNew);  page.Opened.Add(this, e => ...);  page.Closed.Add(this, e => ...);
 // The game's side: a8k.c() builds the column (an ec9 panel) with one zt per entry, 1.5 button heights apart (55 px in
 // the Classic interface), the panel's bottom fixed above the screen's; a8k.a(zt) styles a button for the menu theme.
 // All six are always built (Resume is greyed while there is no last save: a8k's constructor, cnk.arj() == null).

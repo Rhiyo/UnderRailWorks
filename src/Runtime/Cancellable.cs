@@ -137,7 +137,7 @@ namespace UnderRailWorks
     // A new game's character creation is being accepted (CharacterCreation.Accepting): the character as made, before the game
     // starts. ExportTo writes it as a .char (the game's export format: a new game's Import reads it;
     // World.SpawnFromCharacterFile builds it). Cancel(): the game doesn't start, the main menu comes back (as the
-    // screen's Cancel would), e.g. a character made for someone else's game (Co-op).
+    // screen's Cancel would), e.g. a character made for someone else's game (a co-op mod).
     public sealed class NewCharacter : Cancellable
     {
         internal au2 Sheet;

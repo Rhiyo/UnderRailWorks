@@ -4,8 +4,8 @@
 // everything an expansion adds asks it: its feats and skills (their DLC), zones, store stock and loot, levels above 25
 // and specializations. A save records the set it was made with (a3r.DLCs) and the game refuses to load a save whose
 // expansions aren't there; an exported character records it too.
-// Switching one off answers "not installed" from those caches: the game acts as if it weren't there. Co-op uses it so a
-// hosted game uses only expansions every player has (its saves then record only those).
+// Switching one off answers "not installed" from those caches: the game acts as if it weren't there (e.g. a co-op mod
+// can make a game use only the expansions every player has; its saves then record only those).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +17,7 @@ namespace UnderRailWorks
 {
     // Mods ask it to switch features on or off with the player's expansions:
     //   if (Expansions.Expedition) { ...Expedition content... }      Expansions.Has("Heavy Duty")
-    //   GameEvents.ExpansionsChanged.Add(this, e => Refresh());       when the set in use changes (co-op can switch one off)
+    //   GameEvents.ExpansionsChanged.Add(this, e => Refresh());       when the set in use changes (a mod can switch one off)
     // Works in Load too (before the game has started: the marker files are read directly).
     public static class Expansions
     {
@@ -146,8 +146,8 @@ namespace UnderRailWorks
 
     public static partial class GameEvents
     {
-        // The expansions in use changed (Expansions.SwitchOff: co-op switches off one a player lacks, on the main
-        // menu): ExpansionChange.Before and Active.
+        // The expansions in use changed (Expansions.SwitchOff by a mod, on the main menu): ExpansionChange.Before and
+        // Active.
         public static readonly Hook<Action<ExpansionChange>> ExpansionsChanged = new Hook<Action<ExpansionChange>>("GameEvents.ExpansionsChanged");
     }
 }

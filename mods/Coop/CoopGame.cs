@@ -11,6 +11,7 @@
 //   CombatInitiator                                   CombatStart.Initiator (read in a Combat.Started handler)
 //   Teleported / PartyTeleport                        Party.Teleported
 //   ObjectDialogsAreThePlayers                        PartyRule.ObjectDialogsAreThePlayers
+//   NoPickpocketing                                   part of PartyRule.Safeguards (moved Dec 14)
 // Order against Works' own patches on the same game methods (Works' are in place first):
 // - tf.lj (a player order), crp.ahn (a fight starts): Co-op's prefix only notes an argument for its handler of Works'
 //   event, which Works raises later in the same call (its prefix runs after Co-op's, Priority.First; its postfix after
@@ -23,6 +24,8 @@
 //   (__runOriginal: Party.Allows and a placement's OnUse said nothing against it).
 // - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (Works notes the same for its
 //   own zone-change check).
+// - dka.am8 (the pickpocket window): Co-op's prefix after Works' (default order; Works' only counts the window for
+//   its own window bookkeeping, and its finalizer counts back).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -101,6 +104,8 @@ static class CoopGame
         patch(TileRegister, "a tile's entities", () => harmony.Patch(TileRegister, prefix: m("TileRegistering")));
         var path = typeof(em1).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(czp), typeof(ale) }, null);
         patch(path, "a walk's path request", () => harmony.Patch(path, postfix: m("PathSetUp")));
+        var pick = typeof(dka).GetMethod("am8", Any, null, new[] { typeof(b0b), typeof(object), typeof(csy) }, null);
+        patch(pick, "the pickpocket window", () => harmony.Patch(pick, prefix: m("Pickpocketing")));
         Log.Info("game: Co-op's own hooks in place");
     }
 
@@ -957,6 +962,24 @@ static class CoopGame
     // conversation an object starts by name gets the player as the one who started it. Off: such a conversation opens
     // on this machine with the member as its talker. On while hosting.
     internal static bool ObjectDialogsAreThePlayers;
+
+    // A joined player can't pickpocket while hosting (Coop.Listen sets it): the game's window for it opens for the
+    // host's character, with the host's bag. Was Works' PartyRule.Safeguards until Dec 14.
+    internal static bool NoPickpocketing;
+    // dka.am8(thief, victim, handler): the pickpocket window.
+    static bool Pickpocketing(b0b __0)
+    {
+        try
+        {
+            var b = __0 as c5x;
+            if (!NoPickpocketing || !IsMember(b)) return true;
+            var who = MemberOf(b);
+            Log.Info("party: " + who.Name + " can't pickpocket (a joined player: the game's window for it is the host's)");
+            Notify.Over(who, "Only the host can pickpocket in co-op.", Color.Orange);
+            return false;
+        }
+        catch (Exception ex) { Log.Warn("game: pickpocket: " + ex.Message); return true; }
+    }
 
     // The game's objects whose use opens a conversation they build themselves for their user (bim.mz calling dka.amv):
     // the power station console (ai9), the personal computer (cc4), a corpse with a conversation (ddh), the terminal

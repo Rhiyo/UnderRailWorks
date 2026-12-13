@@ -97,6 +97,9 @@ public sealed partial class Coop : WorksMod
         // Traps work for every player; the game's scripts and windows that only know one player don't hurt the others.
         Party.SetRule(this, PartyRule.TrapsCountMembers, true);
         Party.SetRule(this, PartyRule.Safeguards, true);
+        // A fight goes on while an enemy has noticed any player; only the host's character can pickpocket.
+        Party.SetRule(this, PartyRule.FightsCountMembers, true);
+        CoopGame.NoPickpocketing = true;
         // A terminal, a vending machine or an elevator's panel a joined character uses opens for the host's character,
         // as every conversation does (CoopTalk.cs).
         CoopGame.ObjectDialogsAreThePlayers = true;
@@ -122,6 +125,8 @@ public sealed partial class Coop : WorksMod
         Party.SetRule(this, PartyRule.ReactionsCountMembers, false);
         Party.SetRule(this, PartyRule.TrapsCountMembers, false);
         Party.SetRule(this, PartyRule.Safeguards, false);
+        Party.SetRule(this, PartyRule.FightsCountMembers, false);
+        CoopGame.NoPickpocketing = false;
         CoopGame.ObjectDialogsAreThePlayers = false;
         Log.Info("stopped hosting");
         Changed();

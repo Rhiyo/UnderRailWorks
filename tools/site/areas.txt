@@ -62,6 +62,6 @@ LayerTint, InterfacePlace, LayerStart, LayerDraw, WorldStep
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.
 Assets, Icons, Music, SongChoice, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, CommandRun, ConsoleCommand, ConsoleLine, GameCode, Scripts, ScriptCall
 
-[Multiplayer] What the Co-op mod is built on: sessions, players, mirrored screens and orders (built for Co-op so far).
+[Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders, another game's fight shown.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind
 ButtonPress, RemotePopup, CombatView, CombatFighter, TalkAs, AnswerLabel, TalkLine, TalkOption, FeedLine, FeedRun, OnlineLobby, OnlineFailure, OnlineMessage, FeedLineAdd, OnlineMember, KeyPress

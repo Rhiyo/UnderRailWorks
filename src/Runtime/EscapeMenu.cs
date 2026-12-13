@@ -1,6 +1,6 @@
 // UnderRailWorks: mods' buttons in the game's Escape menu (in a game: Resume, Save, Load, Export Character, Options,
 // Quit). Two ways in:
-//   EscapeMenu.AddModAction(this, "Co-op", OpenWindow, availableWhen: () => Hosting || Joined);
+//   EscapeMenu.AddModAction(this, "Ledger", OpenWindow, availableWhen: () => HasEntries);
 // is what a mod usually wants: something to do in the game being played. Works decides where mod actions go (today:
 // rows between Options and Quit), so moving them later is a change in Works, not in every mod.
 //   EscapeMenu.AddButton(this, "Quick save", QuickSave, EscapeMenu.GameButton.Save);

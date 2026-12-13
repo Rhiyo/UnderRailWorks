@@ -24,8 +24,8 @@ namespace UnderRailWorks
         const BindingFlags Inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
         // This machine's player becomes c (its HUD, inventory and character windows, quick bar, camera, fog of war); the
-        // old player's body stays as a character with its own sheet. For a game shown from elsewhere (co-op): saving it
-        // here afterwards would save c as the player. True at once if c already is; false: no game, or c has no player
+        // old player's body stays as a character with its own sheet. For a game shown from elsewhere (e.g. a co-op
+        // mod's copy): saving it here afterwards would save c as the player. True at once if c already is; false: no game, or c has no player
         // sheet (Character.HasPlayerSheet).
         public static bool MakePlayer(Character c)
         {
@@ -72,8 +72,8 @@ namespace UnderRailWorks
             return true;
         }
 
-        // On the main menu: the game's character creation alone, for a character made for elsewhere (Co-op: for the
-        // host's game). The new game is made behind it as New Game makes it, then StartCharacterGeneration
+        // On the main menu: the game's character creation alone, for a character made for elsewhere (e.g. a co-op mod's
+        // character for another player's game). The new game is made behind it as New Game makes it, then StartCharacterGeneration
         // runs; the Rules screen (difficulty, XP system: the game's, not the character's) is skipped. Its Cancel says
         // backText (default "Back") and goes straight back to the main menu (no "are you sure": nothing is lost,
         // there's no game). Pair it with CharacterCreation.Accepting (NewCharacter.Cancel()), else Accept starts that
@@ -237,9 +237,9 @@ namespace UnderRailWorks
             catch (Exception ex) { Log.Warn("world: starting as " + file + ": " + ex.Message + "; character creation instead"); return true; }
         }
 
-        // False: character creation offers no Import (the button is hidden, and its dialog doesn't open). Co-op turns it
-        // off while hosting or joined: only characters made in creation, nothing from another game or modded setup.
-        // False while any mod turns it off (SetCreationImport).
+        // False: character creation offers no Import (the button is hidden, and its dialog doesn't open): only
+        // characters made in creation, nothing from another game or modded setup (e.g. a co-op mod's games). False
+        // while any mod turns it off (SetCreationImport).
         public static bool CreationImport { get { return !NoImport.On; } }
         // mod turns Import off (allowed: false) or lets it be again (true). Import is off while any mod has it off; a
         // mod's goes when it is switched off or reloaded. Throws ArgumentNullException without a mod.

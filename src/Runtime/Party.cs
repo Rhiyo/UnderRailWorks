@@ -1,13 +1,14 @@
-// UnderRailWorks: the party (the player and the characters other people play: a co-op mod adds them) and rules that
-// need it together, and zone exits switched off. Mods that mean "the players" use Party.Members instead of
-// World.Player, and so work in co-op when a co-op mod fills the party.
-//   Party.Add(this, buddy);                                  // a co-op mod: this character is a player's
+// UnderRailWorks: the party (the player and characters that count as players: another person plays them, e.g. in a
+// co-op mod, which adds them) and rules that need it together, and zone exits switched off. Mods that mean "the
+// players" use Party.Members instead of World.Player, and so also work when a mod fills the party.
+//   Party.Add(this, buddy);                                  // this character counts as a player
 //   foreach (var c in Party.Members) c.Health = c.MaxHealth;  // any mod: everyone, not just this machine's player
 //   Party.NeedTogether(this, PartyNeed.EnterZone, "cc_ph");   // everyone near the one leaving, to enter that zone
 //   Party.NeedTogether(this, PartyNeed.Talk, "dialogs\\core city\\jyles");   // ...to start that conversation
 //   Party.NeedTogether(this, PartyNeed.Use, lever.EntityId); // ...to use that object
 //   Exits.Disable(this, World.ZoneId, null, 9, 5);           // that exit tile (any area) does nothing until Enable
-// A fight doesn't end while a hostile combatant has detected any party member (the game checks only the player).
+// With PartyRule.FightsCountMembers on, a fight doesn't end while a hostile combatant has noticed any member (the game
+// checks only the player).
 // The rules are checked where the game does those things (a zone change a0l.a(c5x, c2w), the start of a conversation
 // dka.amu, an object's use bim.a, the walk to an exit ale.a(tile, trigger)), whoever starts them; refused with a
 // floating line over the character, as the game refuses. Nothing here is saved: mods set their rules in Load.
@@ -33,9 +34,10 @@ namespace UnderRailWorks
     }
 
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
-    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4 }
+    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, FightsCountMembers = 5 }
 
-    // The party: the player and the characters others play (a co-op mod adds them), and rules that need it together.
+    // The party: the player and the characters that count as players (Party.Add: someone else plays them), and rules
+    // that need it together.
     public static class Party
     {
         // A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character)
@@ -106,11 +108,14 @@ namespace UnderRailWorks
         // revealed (the game's reveal and "Trap detected!" are the player's), and disarming one gives them its XP. For
         // the scan or the disarm the member counts as the player (as for triggers).
         public static bool TrapsCountMembers { get { return RuleHolds[(int)PartyRule.TrapsCountMembers].On; } }
-        // Safeguards for members the game doesn't expect: scripts that remove every non-player character in a place
+        // A safeguard for members the game doesn't expect: scripts that remove every non-player character in a place
         // (the lift cutscenes kill whoever rides along) spare them, before Combat.Dying is asked (no handler sees such a
-        // death of a member: it isn't one), and a member's pickpocketing is refused (the game's
-        // window for it opens for the player, with the player's bag).
+        // death of a member: it isn't one).
         public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
+        // A fight doesn't end while a hostile combatant (not passive) has noticed any living member in the zone, as the
+        // game keeps it going for the player (it asks only about the player): the end is refused, with the game's
+        // "Cannot end combat at this time." over that member when the end was asked for out loud.
+        public static bool FightsCountMembers { get { return RuleHolds[(int)PartyRule.FightsCountMembers].On; } }
 
         // Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's
         // go when it is switched off or reloaded. The rules' properties above say what each does. Throws
@@ -124,12 +129,20 @@ namespace UnderRailWorks
         internal static void HoldRule(string mod, PartyRule rule, bool on) { RuleHolds[(int)rule].Set(mod, on); }
         static readonly ModHold[] RuleHolds = Enum.GetNames(typeof(PartyRule)).Select(n => new ModHold("Party." + n)).ToArray();
 
-        // Makes c a party member for mod (a character someone else plays): in Members while alive and in the zone,
-        // until Remove, a save loading or a new game, or the mod is switched off. Not saved.
+        // Makes c a party member for mod: a character that counts as a player (someone else plays it). Until Remove, a
+        // save loading or a new game, or the mod is switched off (not saved), that switches on:
+        // - Members lists it while it is alive and in the zone; Contains is true for it.
+        // - Party.As can run code with it as World.Player (Party.Acting), and Works does so in the handlers of what it
+        //   does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained, Containers.Opening
+        //   / ItemTaking, Equipment.Equipping, Crafting.CraftAs.
+        // - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player).
+        // - Each party rule a mod switches on (SetRule) counts it; the party's need to be together (NeedTogether) asks
+        //   for it.
+        // Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.
         public static void Add(WorksMod mod, Character c) { if (c != null) lock (others) others[c] = mod.Id; }
 
-        // A player's colour (co-op: each player's), used wherever that player shows: their Tab outline, minimap dots
-        // (Character.OutlineColor), names in text. Null: none (the game's own colours).
+        // A player's colour (e.g. each player's in a co-op mod), used wherever that player shows: their Tab outline and
+        // minimap dot (Character.OutlineColor, the world drawing). Null: none (the game's own colours).
         static readonly Dictionary<Character, Color> colours = PerGame.Track(new Dictionary<Character, Color>(), "player colours");
         // Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null
         // takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours
@@ -201,8 +214,8 @@ namespace UnderRailWorks
             return false;
         }
 
-        // A save is loading: the characters added belong to the world that's going away (a co-op mod adds its players
-        // again once they're placed in the loaded one).
+        // A save is loading: the characters added belong to the world that's going away (a mod adds them again once
+        // they're placed in the loaded one).
         internal static void ForgetMembers() { lock (others) others.Clear(); }
 
         internal static void Forget(string mod)
@@ -274,10 +287,11 @@ namespace UnderRailWorks.Internal
         }
 
         // crp.ahs(silent, strict): may the fight end? The game refuses while a hostile combatant has detected the player
-        // (aqu().v() only); the party's other members count the same way, so a fight doesn't end while enemies are after
-        // one of them.
+        // (aqu().v() only); with Party.FightsCountMembers the party's other members count the same way, so a fight
+        // doesn't end while enemies are after one of them.
         static bool MayEnd(bool __0, ref bool __result)
         {
+            if (!Party.FightsCountMembers) return true;
             try
             {
                 var members = Party.Members.Where(c => !c.IsPlayer && !c.IsDead && c.Area != null).ToList();
@@ -303,7 +317,7 @@ namespace UnderRailWorks.Internal
         {
             __state = null;
             if (__instance is b0j || __instance is cdo) ExitStepped = __0;     // an exit tile's trigger (to another area / zone)
-            // A copy of another game (a co-op joiner's): the map's triggers are the real game's to run (they start
+            // A copy of another game (Simulation.IsMirror): the map's triggers are the real game's to run (they start
             // conversations, cutscenes, quests there); here they'd run a second time, out of step.
             if (Simulation.IsMirror && !Simulation.Applying) { Simulation.Refuses("a map trigger"); return false; }
             try
@@ -400,7 +414,7 @@ namespace UnderRailWorks.Internal
         const System.Reflection.BindingFlags AnyInst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
         static readonly System.Reflection.FieldInfo Condition = typeof(b64).GetField("a", AnyInst);
         static readonly System.Reflection.FieldInfo SheetBody = typeof(au2).GetFields(AnyInst).FirstOrDefault(f => f.FieldType == typeof(b0b));
-        static readonly System.Reflection.MethodInfo PlayerSheet = typeof(cyt).GetMethod("v", AnyInst, null, Type.EmptyTypes, null);
+        static readonly System.Reflection.MethodInfo PlayerSheetCall = typeof(cyt).GetMethod("v", AnyInst, null, Type.EmptyTypes, null);
         static readonly Dictionary<System.Reflection.MethodBase, bool> readsPlayer = new Dictionary<System.Reflection.MethodBase, bool>();
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<b64, b0b> passedFor = new System.Runtime.CompilerServices.ConditionalWeakTable<b64, b0b>();
         [ThreadStatic] static bool inReaction;
@@ -416,14 +430,14 @@ namespace UnderRailWorks.Internal
         static bool ReadsPlayer(System.Reflection.MethodBase m)
         {
             bool r;
-            if (m == null || PlayerSheet == null) return false;
+            if (m == null || PlayerSheetCall == null) return false;
             lock (readsPlayer) if (readsPlayer.TryGetValue(m, out r)) return r;
-            try { r = HarmonyLib.PatchProcessor.ReadMethodBody(m).Any(kv => (kv.Key == System.Reflection.Emit.OpCodes.Call || kv.Key == System.Reflection.Emit.OpCodes.Callvirt) && Equals(kv.Value, PlayerSheet)); }
+            try { r = HarmonyLib.PatchProcessor.ReadMethodBody(m).Any(kv => (kv.Key == System.Reflection.Emit.OpCodes.Call || kv.Key == System.Reflection.Emit.OpCodes.Callvirt) && Equals(kv.Value, PlayerSheetCall)); }
             catch { r = false; }
             lock (readsPlayer) readsPlayer[m] = r;
             return r;
         }
-        static au2 HostSheet() { var g = bpo.GetService<cnk>(); var s = g == null ? null : g.aqu(); return s == null ? null : s.v(); }
+        static au2 PlayerSheet() { var g = bpo.GetService<cnk>(); var s = g == null ? null : g.aqu(); return s == null ? null : s.v(); }
 
         static bool ReactionCondition(b64 __instance, TimeSpan __0, double __1, ref bool __result)
         {
@@ -433,7 +447,7 @@ namespace UnderRailWorks.Internal
                 var cond = Condition.GetValue(__instance) as Func<TimeSpan, double, bool>;
                 if (cond == null || !ReadsPlayer(cond.Method)) return true;
                 passedFor.Remove(__instance);
-                var sheet = HostSheet();
+                var sheet = PlayerSheet();
                 var own = sheet == null ? null : SheetBody.GetValue(sheet) as b0b;
                 if (own == null) return true;
                 inReaction = true;
@@ -467,7 +481,7 @@ namespace UnderRailWorks.Internal
             __state = null;
             b0b body;
             if (!Party.ReactionsCountMembers || SheetBody == null || !passedFor.TryGetValue(__instance, out body)) return;
-            var sheet = HostSheet(); var own = sheet == null ? null : SheetBody.GetValue(sheet) as b0b;
+            var sheet = PlayerSheet(); var own = sheet == null ? null : SheetBody.GetValue(sheet) as b0b;
             if (own == null || body == null) return;
             SheetBody.SetValue(sheet, body);
             __state = new ReactionState { Sheet = sheet, Own = own };
@@ -512,15 +526,6 @@ namespace UnderRailWorks.Internal
             }
             catch (Exception ex) { Log.Warn("party: script death: " + ex.Message); return true; }
         }
-        // dka.am8(thief, victim, handler): the pickpocket window. Not for members.
-        static bool Pickpocket(b0b __0)
-        {
-            var b = __0 as c5x;
-            if (!Party.Safeguards || !IsMember(b)) return true;
-            Log.Write("party: " + Character.Of(b).Name + " can't pickpocket (a party member: the window is the player's)");
-            Combat.Float(Character.Of(b), "Pickpocketing isn't available in co-op yet.", Color.Orange);
-            return false;
-        }
 
         internal static void Install(HarmonyLib.Harmony harmony)
         {
@@ -532,12 +537,10 @@ namespace UnderRailWorks.Internal
             if (disarm != null) harmony.Patch(disarm, prefix: hm("DisarmStarting"), finalizer: hm("TriggerDone")); else Log.Write("party: the disarm action wasn't found");
             var death = typeof(amc).GetMethod("a", all, null, new[] { typeof(cwt), typeof(bool) }, null);
             // First among this method's prefixes: a member spared is never asked about through Combat.Dying (Saves.Dying
-            // runs after it; measured: with the default order the lift's kill went to Combat.Dying, and Co-op downed
-            // the joiner instead of sparing them).
+            // runs after it; measured: with the default order the lift's kill went to Combat.Dying, and a mod's Dying
+            // handler downed the member instead of sparing them).
             if (death != null) { var sd = hm("ScriptDeath"); sd.priority = HarmonyLib.Priority.First; harmony.Patch(death, prefix: sd); }
-            var pick = typeof(dka).GetMethod("am8", all, null, new[] { typeof(b0b), typeof(object), typeof(csy) }, null);
-            if (pick != null) harmony.Patch(pick, prefix: hm("Pickpocket"));
-            if (Condition != null && SheetBody != null && PlayerSheet != null)
+            if (Condition != null && SheetBody != null && PlayerSheetCall != null)
             {
                 var cond = typeof(b64).GetMethod("acj", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, new[] { typeof(TimeSpan), typeof(double) }, null);
                 if (cond != null) harmony.Patch(cond, prefix: new HarmonyLib.HarmonyMethod(typeof(PartyHooks).GetMethod("ReactionCondition", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));

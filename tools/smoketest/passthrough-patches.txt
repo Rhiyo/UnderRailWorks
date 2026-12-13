@@ -348,7 +348,7 @@ prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatHoo
 prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatViewHooks.EndingTurn | pass-through: returns true unless Simulation.IsMirror (set only by a multiplayer mod)
 prefix crp.ahr() <- Saves.CombatEnding | pass-through: void, reads whether a fight was going into __state
 prefix crp.ahs(Boolean,Boolean) <- CombatViewHooks.Ending | pass-through: returns true unless Simulation.IsMirror
-prefix crp.ahs(Boolean,Boolean) <- PartyHooks.MayEnd | pass-through: no members besides the player: returns true
+prefix crp.ahs(Boolean,Boolean) <- PartyHooks.MayEnd | pass-through: Party.FightsCountMembers off: returns true
 prefix czo.a(esj) <- AssetStore.BeforeBackground | pass-through: AssetStore.Apply does nothing until a mod replaced an asset (fixed: it used to swap the game's resource cache for a case-insensitive copy)
 prefix d1o.a(Hotkey) <- Keybinds.KeyOf | pass-through: as LabelOf
 prefix d1o.c(Hotkey) <- Keybinds.LabelOf | pass-through: only mod key slots (ids from 100000, none without mods); returns true for the game's
@@ -365,7 +365,6 @@ prefix dka.a(c5x,c7j) <- WindowSideHooks.ClosingAll | pass-through: counts in Wo
 prefix dka.a(c5x,Object,b14,Int32,Nullable<Point>,String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.a(c5x,wv) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.am3(String) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
-prefix dka.am8(b0b,Object,csy) <- PartyHooks.Pickpocket | pass-through: Party.Safeguards off
 prefix dka.am8(b0b,Object,csy) <- WindowSideHooks.ClosingAll | pass-through: counts in Works' own counter
 prefix dka.amu(String,b0b,b0b,List<ble>,Boolean,Boolean,Boolean,PropertyCollection,Boolean,Boolean) <- ContentHooks.DialogByName | pass-through: no mod dialogs or overrides and Dialogs.Starting has no handler: returns true
 prefix dka.amw(b0b,b0b) <- CancelHooks.Trade | pass-through: returns true while Trade.Opening has no handler

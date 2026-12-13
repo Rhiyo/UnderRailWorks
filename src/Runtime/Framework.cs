@@ -381,7 +381,7 @@ namespace UnderRailWorks
         }
 
         // How the mods "theirs" (Running's form) differ from "mine", as lines for a player: missing here, only here, other
-        // versions. Empty: the same mods and versions (order isn't compared: in co-op the host's game is the one that runs).
+        // versions. Empty: the same mods and versions (order isn't compared).
         public static string[] Differences(IEnumerable<string> theirs, IEnumerable<string> mine, string theirName = "they have", string myName = "you have")
         {
             Func<IEnumerable<string>, Dictionary<string, string>> parse = l => (l ?? new string[0]).Where(x => !string.IsNullOrEmpty(x))
@@ -399,7 +399,7 @@ namespace UnderRailWorks
             return lines.ToArray();
         }
 
-        // On the main menu: this game's mods made like another player's (co-op's "Match host"). theirs: Running(true)'s
+        // On the main menu: this game's mods made like another player's (e.g. joining their game). theirs: Running(true)'s
         // form ("id@version", the mods that must match). Each of them switched on when it's here at that version; each
         // mod running here that isn't in theirs (by id) and isn't "multiplayer": "client" switched off; "client" mods
         // stay as they are. A mod here at another version is left as it is and listed as missing. Before anything
