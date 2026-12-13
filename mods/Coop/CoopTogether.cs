@@ -1,11 +1,16 @@
 // Co-op: the group is kept together where the single-player game moves or fights with its one player (host only).
+// 0. Travel together (the host option TravelTogether): a zone change is refused while a player is farther than
+//    TogetherTiles from whoever steps onto an exit (the floating "Everyone needs to be here (...)"), and from any other
+//    joined character a script sends to a zone; not from the host's character sent by a script (a lift's conversation,
+//    a ladder, a cutscene, World.Travel): that isn't the walker's choice, and refusing it could stop a scene half way.
+//    Was Works' Party.NeedTogether(PartyNeed.EnterZone) until Dec 14 2026; now Co-op's handler of Zones.Leaving, first
+//    among them (a refused leave reaches later handlers cancelled; Works packs no followers then).
 // 1. Forced movement moves everyone. When the game's scripts put the host's character somewhere in the zone other
 //    than by its own walking (a ladder, a conversation's or cutscene's "place the player at"; CoopGame.Teleported),
 //    every other player's character is brought onto free tiles next to it, wherever in the zone
 //    it was: downed ones too, dead ones not. A script that sends the host's character through the game's zone
 //    change (a lift's conversation, a transfer to another place of the same zone) is travel: everyone arrives with
-//    the host as after any exit, and Works doesn't ask for the group to be together for it (Party.NeedTogether asks
-//    it only of exits walked onto).
+//    the host as after any exit, and the group needn't be together for it (0 asks it only of exits walked onto).
 // 2. Gather on combat. When a fight starts (Works' Combat.Started), every player's character farther than
 //    GatherTiles from the player the fight started on is brought next to that player, on the side away from the
 //    enemies. Not on conversations.
@@ -32,6 +37,21 @@ public sealed partial class Coop
         CoopGame.Teleported += e => { if (listener != null && e.Character != null) Teleported(e); };
         GameEvents.Update.Add(this, e => CoopGame.TeleportTick(e.Seconds));
         Combat.Started.Add(this, e => { if (listener != null) GatherOnCombat(CoopGame.CombatInitiator()); });
+        Zones.Leaving.Add(this, TravelTogetherCheck, HookOrder.First);
+    }
+
+    // Zones.Leaving: refused while the group isn't together (0 above).
+    void TravelTogetherCheck(ZoneLeave e)
+    {
+        var who = e.Character;
+        if (!travelRule || e.Cancelled || who == null || !Party.Contains(who) || Party.Members.Count < 2) return;
+        if (e.IsPlayer && !CoopGame.SteppedOntoExit(who)) return;     // the host's character sent by a script
+        var missing = Party.Missing(who, TogetherTiles);
+        if (missing.Count == 0) return;
+        var names = string.Join(", ", missing.Select(c => c.Name).ToArray());
+        Log.Info("party: " + who.Name + " can't EnterZone " + (e.To ?? "?") + ": " + names + " not within " + TogetherTiles + " tiles");
+        Notify.Over(who, "Everyone needs to be here (" + names + " isn't)", Color.Orange);
+        e.Cancel();
     }
 
     // The host's own character (World.Player is a joined character while its action runs).

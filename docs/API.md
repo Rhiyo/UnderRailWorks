@@ -2488,7 +2488,7 @@ Arguments of UiDraggable.Moved: where the player dragged the element from and to
 
 ## Party  _(class, Party.cs)_
 
-The party: the player and the characters that count as players (Party.Add: someone else plays them), and rules that need it together.
+The party: the player and the characters that count as players (Party.Add: someone else plays them), and the rules that count them (SetRule).
 
 - `static readonly Hook<Action<FollowerArrival>> FollowerArrived` — A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character) and Old (the one left behind).
 - `static Character Acting { get; }` — The party member whose action is running (Party.As): World.Player is that character meanwhile, so mods written for one player do for whoever acted what they'd do for the player. Null: the player's own.
@@ -2500,23 +2500,15 @@ The party: the player and the characters that count as players (Party.Add: someo
 - `static bool TrapsCountMembers { get; }` — Spotting and disarming traps work for the party's other members as for the player: a trap a member spots is revealed (the game's reveal and "Trap detected!" are the player's), and disarming one gives them its XP. For the scan or the disarm the member counts as the player (as for triggers).
 - `static Character TriggeringCharacter { get; }` — While a map trigger runs for a party member (TriggersCountMembers): that member (e.g. a conversation the trigger starts was set off by them). Null otherwise.
 - `static bool TriggersCountMembers { get; }` — The map's player-only triggers also fire for the party's other members: story and quest triggers, trigger barks, dialog and music areas, the scripted triggers marked player-only (the game's triggers on stepping in, out and around). For that moment the member counts as the player (its IsPlayer flag and player aspect set, then put back); what the trigger then does to "the player" itself (a dialog job, a cutscene) is the player's. NPCs' own reactions to the player (walking up to talk, guards, attacking on sight) still see only the player.
-- `static void Add(WorksMod mod, Character c)` — Makes c a party member for mod: a character that counts as a player (someone else plays it). Until Remove, a save loading or a new game, or the mod is switched off (not saved), that switches on: - Members lists it while it is alive and in the zone; Contains is true for it. - Party.As can run code with it as World.Player (Party.Acting), and Works does so in the handlers of what it does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained, Containers.Opening / ItemTaking, Equipment.Equipping, Crafting.CraftAs. - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player). - Each party rule a mod switches on (SetRule) counts it; the party's need to be together (NeedTogether) asks for it. Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.
+- `static void Add(WorksMod mod, Character c)` — Makes c a party member for mod: a character that counts as a player (someone else plays it). Until Remove, a save loading or a new game, or the mod is switched off (not saved), that switches on: - Members lists it while it is alive and in the zone; Contains is true for it. - Party.As can run code with it as World.Player (Party.Acting), and Works does so in the handlers of what it does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained, Containers.Opening / ItemTaking, Equipment.Equipping, Crafting.CraftAs. - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player). - Each party rule a mod switches on (SetRule) counts it. Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.
 - `static void As(Character who, Action a)` — Runs a with who as the acting player (World.Player), back after (nests). Only for a party member other than the player (Contains); for anyone else a runs with World.Player as it was.
 - `static Color? ColorOf(Character c)` — c's colour from SetColor (also found through another wrapper of the same body), or null: none set.
 - `static bool Contains(Character c)` — c is the player or a character added with Add (also when dead or in another zone, unlike Members).
-- `static void DontNeedTogether(WorksMod mod, PartyNeed need, string key)` — Takes back the mod's NeedTogether rule for that need and key (the same key; null only removes a null-key rule).
-- `static IList<Character> Missing(Character who, float distance)` — The members farther than distance from who (empty: everyone's there).
-- `static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)` — That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one) needs every party member within distance tiles of the character doing it. Entering a zone is asked of whoever steps onto an exit, and of any other member a script sends to a zone; not of the player sent there by a script (a lift's conversation, a ladder, a cutscene, World.Travel): that isn't the walker's choice, and refusing it could stop a scene half way.
+- `static IList<Character> Missing(Character who, float distance)` — The members farther than distance tiles from who (straight-line map distance, X and Y; empty: everyone's there), e.g. for a rule that the group must be together to leave the zone (Zones.Leaving) or to start a conversation (Dialogs.Starting).
 - `static void RaiseLevelUp(Character who, int level)` — Raises Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile), for a multiplayer mod whose player levelled up on another machine. It changes nothing itself: the level is already in who's sheet.
 - `static void Remove(Character c)` — Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
 - `static void SetColor(WorksMod mod, Character c, Color? color)` — Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without a mod.
 - `static void SetRule(WorksMod mod, PartyRule rule, bool on)` — Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's go when it is switched off or reloaded. The rules' properties above say what each does. Throws ArgumentNullException without a mod, ArgumentOutOfRangeException for a rule that isn't one.
-
-## PartyNeed  _(enum, Party.cs)_
-
-What Party.NeedTogether can require the whole party for: entering a zone, a conversation or using an object.
-
-Values: `EnterZone, Talk, Use`
 
 ## PartyRule  _(enum, Party.cs)_
 

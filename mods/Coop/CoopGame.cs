@@ -21,9 +21,9 @@
 // - dka.amu (a conversation by name): Co-op's prefix runs first (Priority.First): the player in the acting member's
 //   place before Works' prefix builds or starts the conversation, and before Dialogs.Starting handlers, as in Works.
 // - bim.a (an object's use): Co-op's prefix after Works' (default order): only when Works' let the use go on
-//   (__runOriginal: Party.Allows and a placement's OnUse said nothing against it).
-// - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (Works notes the same for its
-//   own zone-change check).
+//   (__runOriginal: a placement's OnUse said nothing against it).
+// - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (SteppedOntoExit: the travel
+//   rule, CoopTogether.cs; and Teleported).
 // - dka.am8 (the pickpocket window): Co-op's prefix after Works' (default order; Works' only counts the window for
 //   its own window bookkeeping, and its finalizer counts back).
 using System;
@@ -914,6 +914,8 @@ static class CoopGame
     // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
     // update: what moves it next is its own step onto the exit, not a script. Cleared every update (TeleportTick).
     static b0b exitStepped;
+    // c stepped onto an exit tile during this game update (its next zone change is its own step, not a script's).
+    internal static bool SteppedOntoExit(Character c) { return c != null && exitStepped != null && ReferenceEquals(exitStepped, c.GameObject); }
     static void TriggerStarting(ya __instance, b0b __0) { if (__instance is b0j || __instance is cdo) { exitStepped = __0; if (__instance is b0j && __0 != null) exitsTaken.Add(__0); } }
     // Members that set off an exit within the zone (b0j) since their last area change: the move into the other area can
     // come a few updates after the step (the game's transfer).

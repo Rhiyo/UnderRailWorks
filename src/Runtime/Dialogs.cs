@@ -371,7 +371,6 @@ public static partial class Dialogs
         var over = OverrideOf(target);
         if (over != null) name = over;
         name = Resolve(name);
-        if (name != null && !barkMode && initiator is c5x && !Party.Allows(PartyNeed.Talk, name, Character.Of(initiator))) { result = false; return false; }
         if (Dialogs.Starting.Any && name != null && !barkMode)
         {
             var e = new DialogStart { Name = name, With = target == null ? null : Character.Of(target) };

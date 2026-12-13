@@ -21,9 +21,6 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - The Escape menu's mod rows (`EscapeMenu.AddModAction`, `EscapeMenu.AddButton`) have no tooltip, like the game's own
   rows there: the `tooltip` argument and `EscapeMenu.ModAction.Tooltip` / `MenuButton.Tooltip` stay but show nothing
   there (`MainMenu.AddButton`'s tooltip still shows).
-- `Party.NeedTogether(PartyNeed.EnterZone)` is no longer asked of the player sent to a zone by a script (a lift's
-  conversation, a ladder, a cutscene, `World.Travel`): only of whoever steps onto an exit, and of other members.
-  Refusing a script's transfer could stop a scene half way.
 - `Character.TeleportTo` also ends a `Character.WalkTo` under way (the walk was ordered again from the new place).
 
 - `Dialogs.StartOwn` also opens a `Dialogs.Override` conversation for a character with no dialog of its own (one a
@@ -43,6 +40,8 @@ other mods keep working in co-op as before:
 - `PlayerScreens`, `IPlayerScreens`, `RemotePopup`, `PopupKind`: `Ui.Ask`, `AskNumber`, `Confirm`, `Choose`,
   `Notify.Log` and `Ui.Window` no longer route to another player's screen themselves (Co-op still does it for its
   joiners), and `Ui.Window` is no longer null for a player on another machine.
+- `Party.NeedTogether`, `Party.DontNeedTogether`, `PartyNeed`: a mod that wants the group together builds the rule on
+  `Zones.Leaving` / `Dialogs.Starting` and `Party.Missing` (Co-op's travel rule does).
 
 ### Fixed
 

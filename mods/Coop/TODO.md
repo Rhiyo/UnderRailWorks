@@ -62,7 +62,7 @@ removing them, with the commit that did it.
     walking through a door between two areas (no exit tile) changes the area at all.
   - **Gathering into a cramped place**: the tiles are free floor connected to the player the fight started on,
     within 3 tiles; with none free the far player stays where they are (logged).
-  - **An exit walked onto with a player far away** must still be refused (Works now asks `Party.NeedTogether` only
+  - **An exit walked onto with a player far away** must still be refused (Co-op's travel rule, CoopTogether.cs, asks only
     when the trigger of the exit stepped onto sends the character; it logs "party: <who> can't EnterZone ..."). By
     the game's code the exit trigger (cdo) calls the zone change directly, so it should be; not run since the change:
     Station Alpha level 5 has no exit tile (`wt.exits` listed none). Also a joined player stepping onto an exit.

@@ -191,7 +191,7 @@ public sealed partial class Coop
             shopOpening = e.Merchant;
         }, HookOrder.Late);
         GameEvents.Update.Add(this, e => HostShopTick(e.Seconds));
-        Zones.Leaving.Add(this, e => { if (e.IsPlayer && listener != null && shopKey != null) EndShop(); });
+        Zones.Leaving.Add(this, e => { if (e.IsPlayer && !e.Cancelled && listener != null && shopKey != null) EndShop(); });
         // A joiner's Trade button: the deal goes to the host instead.
         Trade.Dealing.Add(this, d =>
         {

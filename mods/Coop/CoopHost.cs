@@ -34,7 +34,7 @@ public sealed class CoopApi
 
     // --- Co-op's own rules, each one switchable by a mod that does it its own way --------------------------------
     // The group travels together (every player within 10 tiles of whoever takes an exit). Off: Co-op doesn't stop
-    // anyone (a mod with players in different zones decides; Works: Party.NeedTogether, Zones.Leaving, Zones.Export / Import).
+    // anyone (a mod with players in different zones decides; Works: Zones.Leaving, Party.Missing, Zones.Export / Import).
     public bool TravelTogether { get { return coop.travelTogether; } set { coop.travelTogether = value; coop.ApplyTravelRule(); } }
     // Everyone listens to every conversation (a read-only window). Off: only the one talking sees it (Works:
     // Dialogs.LineShown for a mod's own way).
@@ -73,11 +73,9 @@ public sealed partial class Coop
     internal CoopApi Api;
 
     internal bool travelTogether = true, everyoneListens = true, conversationsPause = true, sharesXp = true;
-    internal void ApplyTravelRule()
-    {
-        if (listener != null && travelTogether) Party.NeedTogether(this, PartyNeed.EnterZone, null, TogetherTiles);
-        else Party.DontNeedTogether(this, PartyNeed.EnterZone, null);
-    }
+    // Whether the travel rule holds now (hosting with TravelTogether on): Coop.TravelTogetherCheck asks it.
+    bool travelRule;
+    internal void ApplyTravelRule() { travelRule = listener != null && travelTogether; }
     internal string PlayerOf(Character c) { var s = seats.Values.FirstOrDefault(x => x.Character == c); return s == null ? null : s.Peer.Name; }
     internal void ResendWorld(string player) { var s = seats.Values.FirstOrDefault(x => x.Peer.Name == player && x.Character != null); if (s != null) SendWorld(s); }
     internal bool IsHosting { get { return listener != null; } }

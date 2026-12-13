@@ -10,7 +10,7 @@
 #    to Mira; one an enemy starts on the host brings Mira, on the side away from the enemy, before the first turn;
 #    with everyone within 10 tiles nobody is moved; a downed Mira is brought too and gets up after the fight.
 # 3. A script's zone change (the zone's elevator: its conversation's answer "Level 1" transfers the player) with
-#    Mira 20 tiles away isn't refused (Party.NeedTogether asks only exits walked onto): everyone arrives together.
+#    Mira 20 tiles away isn't refused (Co-op's travel rule asks only exits walked onto): everyone arrives together.
 #    (The test zone has no exit tile: an exit walked onto, still refused with a player far away, isn't run here.)
 #   tools/smoketest/coop-together.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail

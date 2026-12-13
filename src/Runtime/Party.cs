@@ -1,17 +1,13 @@
 // UnderRailWorks: the party (the player and characters that count as players: another person plays them, e.g. in a
-// co-op mod, which adds them) and rules that need it together, and zone exits switched off. Mods that mean "the
-// players" use Party.Members instead of World.Player, and so also work when a mod fills the party.
+// co-op mod, which adds them), the party rules that count its members where the game counts only the player, and
+// zone exits switched off. Mods that mean "the players" use Party.Members instead of World.Player, and so also work
+// when a mod fills the party.
 //   Party.Add(this, buddy);                                  // this character counts as a player
 //   foreach (var c in Party.Members) c.Health = c.MaxHealth;  // any mod: everyone, not just this machine's player
-//   Party.NeedTogether(this, PartyNeed.EnterZone, "cc_ph");   // everyone near the one leaving, to enter that zone
-//   Party.NeedTogether(this, PartyNeed.Talk, "dialogs\\core city\\jyles");   // ...to start that conversation
-//   Party.NeedTogether(this, PartyNeed.Use, lever.EntityId); // ...to use that object
+//   Party.SetRule(this, PartyRule.FightsCountMembers, true);  // a fight goes on while an enemy has noticed any member
 //   Exits.Disable(this, World.ZoneId, null, 9, 5);           // that exit tile (any area) does nothing until Enable
-// With PartyRule.FightsCountMembers on, a fight doesn't end while a hostile combatant has noticed any member (the game
-// checks only the player).
-// The rules are checked where the game does those things (a zone change a0l.a(c5x, c2w), the start of a conversation
-// dka.amu, an object's use bim.a, the walk to an exit ale.a(tile, trigger)), whoever starts them; refused with a
-// floating line over the character, as the game refuses. Nothing here is saved: mods set their rules in Load.
+// A switched-off exit is refused where the game walks to it (ale.a(tile, trigger)), whoever walks, with a floating
+// line over the character, as the game refuses. Nothing here is saved: mods set their rules in Load.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,9 +16,6 @@ using UnderRailWorks.Internal;
 
 namespace UnderRailWorks
 {
-    // What Party.NeedTogether can require the whole party for: entering a zone, a conversation or using an object.
-    public enum PartyNeed { EnterZone = 0, Talk = 1, Use = 2 }
-
     // Arguments of Party.FollowerArrived: a follower that travelled with the player.
     public sealed class FollowerArrival
     {
@@ -36,16 +29,14 @@ namespace UnderRailWorks
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
     public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, FightsCountMembers = 5 }
 
-    // The party: the player and the characters that count as players (Party.Add: someone else plays them), and rules
-    // that need it together.
+    // The party: the player and the characters that count as players (Party.Add: someone else plays them), and the
+    // rules that count them (SetRule).
     public static class Party
     {
         // A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character)
         // and Old (the one left behind).
         public static readonly Hook<Action<FollowerArrival>> FollowerArrived = new Hook<Action<FollowerArrival>>("Party.FollowerArrived");
 
-        sealed class Rule { public string Mod; public PartyNeed Need; public string Key; public float Distance; }
-        static readonly List<Rule> rules = new List<Rule>();
         static readonly Dictionary<Character, string> others = PerGame.Track(new Dictionary<Character, string>(), "party members");
 
         // The player and the characters added (living, in this zone).
@@ -136,8 +127,7 @@ namespace UnderRailWorks
         //   does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained, Containers.Opening
         //   / ItemTaking, Equipment.Equipping, Crafting.CraftAs.
         // - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player).
-        // - Each party rule a mod switches on (SetRule) counts it; the party's need to be together (NeedTogether) asks
-        //   for it.
+        // - Each party rule a mod switches on (SetRule) counts it.
         // Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.
         public static void Add(WorksMod mod, Character c) { if (c != null) lock (others) others[c] = mod.Id; }
 
@@ -179,39 +169,14 @@ namespace UnderRailWorks
         // c is the player or a character added with Add (also when dead or in another zone, unlike Members).
         public static bool Contains(Character c) { if (c == null) return false; if (c.IsPlayer) return true; lock (others) return others.ContainsKey(c); }
 
-        // That (entering a zone by its id, a conversation by its name, an object by its EntityId; key null: every one)
-        // needs every party member within distance tiles of the character doing it. Entering a zone is asked of
-        // whoever steps onto an exit, and of any other member a script sends to a zone; not of the player sent there
-        // by a script (a lift's conversation, a ladder, a cutscene, World.Travel): that isn't the walker's choice,
-        // and refusing it could stop a scene half way.
-        public static void NeedTogether(WorksMod mod, PartyNeed need, string key, float distance = 8)
-        {
-            lock (rules) { rules.RemoveAll(r => r.Mod == mod.Id && r.Need == need && r.Key == key); rules.Add(new Rule { Mod = mod.Id, Need = need, Key = key, Distance = distance }); }
-        }
-        // Takes back the mod's NeedTogether rule for that need and key (the same key; null only removes a null-key
-        // rule).
-        public static void DontNeedTogether(WorksMod mod, PartyNeed need, string key) { lock (rules) rules.RemoveAll(r => r.Mod == mod.Id && r.Need == need && r.Key == key); }
-
-        // The members farther than distance from who (empty: everyone's there).
+        // The members farther than distance tiles from who (straight-line map distance, X and Y; empty: everyone's
+        // there), e.g. for a rule that the group must be together to leave the zone (Zones.Leaving) or to start a
+        // conversation (Dialogs.Starting).
         public static IList<Character> Missing(Character who, float distance)
         {
             if (who == null) return new List<Character>();
             var at = who.Position;
             return Members.Where(c => c != who && Vector2.Distance(new Vector2(c.Position.X, c.Position.Y), new Vector2(at.X, at.Y)) > distance).ToList();
-        }
-
-        // Whether who may do it now (a party member doing it with the others away: no). Says why over who when not.
-        internal static bool Allows(PartyNeed need, string key, Character who)
-        {
-            if (who == null || !Contains(who) || Members.Count < 2) return true;
-            Rule rule;
-            lock (rules) rule = rules.Where(r => r.Need == need && (r.Key == null || string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase))).OrderBy(r => r.Distance).FirstOrDefault();
-            if (rule == null) return true;
-            var missing = Missing(who, rule.Distance);
-            if (missing.Count == 0) return true;
-            Log.Write("party: " + who.Name + " can't " + need + " " + (key ?? "?") + ": " + string.Join(", ", missing.Select(c => c.Name).ToArray()) + " not within " + rule.Distance + " tiles");
-            Combat.Float(who, "Everyone needs to be here (" + string.Join(", ", missing.Select(c => c.Name).ToArray()) + " isn't)", Color.Orange);
-            return false;
         }
 
         // A save is loading: the characters added belong to the world that's going away (a mod adds them again once
@@ -220,7 +185,6 @@ namespace UnderRailWorks
 
         internal static void Forget(string mod)
         {
-            lock (rules) rules.RemoveAll(r => r.Mod == mod);
             lock (others) foreach (var c in others.Where(kv => kv.Value == mod).Select(kv => kv.Key).ToList()) others.Remove(c);
         }
     }
@@ -316,7 +280,6 @@ namespace UnderRailWorks.Internal
         static bool TriggerStarting(ya __instance, b0b __0, out AsPlayerState __state)
         {
             __state = null;
-            if (__instance is b0j || __instance is cdo) ExitStepped = __0;     // an exit tile's trigger (to another area / zone)
             // A copy of another game (Simulation.IsMirror): the map's triggers are the real game's to run (they start
             // conversations, cutscenes, quests there); here they'd run a second time, out of step.
             if (Simulation.IsMirror && !Simulation.Applying) { Simulation.Refuses("a map trigger"); return false; }
@@ -347,12 +310,6 @@ namespace UnderRailWorks.Internal
             }
             return __exception;
         }
-
-        // Who set off an exit tile's trigger (b0j: to another area of the zone, cdo: to another zone) during this game
-        // update: what moves it next is its own step onto the exit, not a script (CancelHooks.Leave). Cleared every
-        // update (ExitTick).
-        internal static b0b ExitStepped;
-        internal static void ExitTick() { ExitStepped = null; }
 
         // cb2 / enj ("wearing CAU / Tchortist armor") and e7c ("not wearing the Gray Army uniform"): each member's sheet in
         // turn as the player's (the swap TalkAs uses), the answers combined.

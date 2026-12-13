@@ -119,7 +119,7 @@ public sealed partial class Coop : WorksMod
         seats.Clear(); orphans.Clear();
         slots.Clear(); lobby = null; starting = false;
         listener.Stop(); listener = null;
-        Party.DontNeedTogether(this, PartyNeed.EnterZone, null);
+        ApplyTravelRule();     // listener is null: off
         Party.SetRule(this, PartyRule.TriggersCountMembers, false);
         Party.SetRule(this, PartyRule.FactionArmorCountsAnyMember, false);
         Party.SetRule(this, PartyRule.ReactionsCountMembers, false);

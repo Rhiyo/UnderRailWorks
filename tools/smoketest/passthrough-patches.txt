@@ -295,7 +295,7 @@ postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: no active TalkAs: returns
 postfix zq.n2(el5) <- Saves.DialogClosed | pass-through: Dialogs.Ended handlers only
 postfix zq.n2(el5) <- TalkHooks.Closed | pass-through: clears Works' own field only
 postfix zq.nz() <- TalkHooks.Shown | pass-through: remembers the controller in Works' field; Dialogs.LineShown has no handler
-prefix a0l.a(c5x,c2w,Int32,Nullable<Point>) <- CancelHooks.Leave | pass-through: Party.Allows is true with no added members (the player alone), and not asked at all for the player sent by a script; returns true
+prefix a0l.a(c5x,c2w,Int32,Nullable<Point>) <- CancelHooks.Leave | pass-through: no Zones.Leaving handler and no mod followers (World.PackFollowers notes none): returns true
 prefix a4q.a(b5s) <- AssetStore.Unloading | pass-through: keeps only textures Works replaced (none) from being unloaded
 prefix a96.a(b2h) <- FeedHooks.Adding_ | pass-through: returns while Notify.FeedLineAdded has no handler
 prefix ahu.i() <- CancelHooks.Craft | pass-through: returns true while Crafting.Attempting has no handler
@@ -318,7 +318,7 @@ prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-thr
 prefix b6o.h(Object,b25) <- HudHooks.DealStarting | pass-through: returns true while Trade.Dealing has no handler
 prefix bdg.c(String) <- CommandHooks.Line | INTENDED: console lines starting "works" are Works' own commands; every other line goes to the game
 prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acting | pass-through: Party.Begin changes nothing for the player or non-members
-prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Using | pass-through: no added party members and no placements: returns true
+prefix bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Using | pass-through: no placements: returns true
 prefix bk3.a3() <- AssetStore.IconNameOf | pass-through: returns true while no mod item icons are registered
 prefix bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStoring | pass-through: strips only mod statuses, mod slots and Works placements from the zone file (none without mods)
 prefix bm6.r7(eds) <- ControlHooks.Step | pass-through: returns true while no mod has taken a character (CharacterControl)

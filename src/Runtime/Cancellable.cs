@@ -179,10 +179,6 @@ namespace UnderRailWorks.Internal
         {
             if (__0 == null || __1 == null) return true;
             bool player = __0.IsPlayer;
-            // The party together (Party.NeedTogether): for whoever stepped onto an exit and for any other member; the
-            // player sent by a script (a lift's conversation, a ladder, a cutscene) goes whatever the others do.
-            bool script = player && !ReferenceEquals(PartyHooks.ExitStepped, __0);
-            try { if (!script && !Party.Allows(PartyNeed.EnterZone, __1.b(), Character.Of(__0))) return false; } catch (Exception ex) { Log.Warn("party: " + ex.Message); }
             if (!Zones.Leaving.Any) { if (player) World.PackFollowers(); return true; }
             try
             {
