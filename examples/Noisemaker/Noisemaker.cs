@@ -61,8 +61,9 @@ public sealed class Noisemaker : WorksMod
 
         Items.Landing.Add(this, Landed);
         GameEvents.Update.Add(this, e => Tick(e.Seconds));
-        // Leaving the zone or loading a game: all quiet (Works has already taken the devices off the map).
-        Zones.Leaving.Add(this, z => { if (z.IsPlayer) StopAll("zone left"); });
+        // Leaving the zone or loading a game: all quiet (Works has already taken the devices off the map). Not for a
+        // leave another mod refused (Cancelled: the player stays, the devices go on); asked last, so every veto is in.
+        Zones.Leaving.Add(this, z => { if (z.IsPlayer && !z.Cancelled) StopAll("zone left"); }, HookOrder.Last);
         GameEvents.GameLoaded.Add(this, e => StopAll("game loaded"));
     }
 
