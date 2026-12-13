@@ -12,7 +12,7 @@ listed in CHANGELOG.md.
 - [ ] **When to call it 1.0.0**: when the framework is considered stable (docs/Versioning.md). Until then releases
   count up the last number (0.0.1, 0.0.2...); what the middle number will mean is open.
 - [ ] **What to promote to [Stable] first** (one member at a time, by the test in docs/Versioning.md; nothing is
-  stable at 0.0.1). Not soon: co-op's plumbing (Simulation, PlayerScreens, TalkAs, PlayerOrder, CharacterControl,
+  stable at 0.0.1). Not soon: co-op's plumbing (Simulation, PlayerOrder, CharacterControl,
   remote Character members...), ability ids (scrambled type names), the AI's target, the world pass layer by layer
   (WorldDraw's hooks, Outlines, the batch/context handles: one user so far). Candidates: the composing drawing parts
   (TileMarks, LayerColor, PostProcess, Lights, World.ToScreen/TileBounds), with Stealth Lens, Lantern and drawing.sh as

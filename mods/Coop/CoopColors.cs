@@ -1,5 +1,5 @@
 // Every player's colour, used wherever that player shows: their Tab outline and minimap dot (Works' Party.SetColor),
-// their name in the lobby, in conversation votes (TalkAs.Colored) and elsewhere. The host keeps the game's own colour
+// their name in the lobby, in conversation votes (Text.Colored) and elsewhere. The host keeps the game's own colour
 // for the player (gold, as holding Tab shows it); the others get pink, turquoise and violet by their place, kept for
 // the session: none clashes with the game's attitude colours (red, orange, grey, green, blue, sandy brown, white for
 // the hovered) or its orange interface, nor with each other.
@@ -79,7 +79,7 @@ public sealed partial class Coop
     }
 
     // A player's name in their colour, for the game's rich text (conversations).
-    string ColoredName(string player) { var c = PlayerColor(player); return c.HasValue ? TalkAs.Colored(player, c.Value) : player; }
+    string ColoredName(string player) { var c = PlayerColor(player); return c.HasValue ? Text.Colored(player, c.Value) : player; }
 
     static string Hex(Color c) { return c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
     static bool ParseHex(string s, out Color c)

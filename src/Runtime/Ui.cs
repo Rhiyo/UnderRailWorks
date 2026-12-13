@@ -822,7 +822,7 @@ static class UiHooks
         Group("new game screen", () => NewGameScreenHooks.Install(harmony));
         Group("control", () => ControlHooks.Install(harmony));
         Group("remote (orders, simulation)", () => RemoteHooks.Install(harmony));
-        Group("talking as another character", () => TalkHooks.Install(harmony));
+        Group("the conversation window", () => TalkHooks.Install(harmony));
         Group("party and exits", () => PartyHooks.Install(harmony));
         Group("world map marks", () => WorldMapHooks.Install(harmony));
         Group("deaths and game over", () => DeathHooks.Install(harmony));
@@ -923,7 +923,6 @@ static class UiHooks
         try { World.FollowTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("follow", ex); }
         try { ControlHooks.SettleTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("settle", ex); }
         try { Character.WalkTick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("walk", ex); }
-        try { TalkHooks.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("talk", ex); }
         try { Profiler.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("perf", ex); }
         try { Online.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("online", ex); }
         try { Keybinds.CheckGameKeys(); } catch (Exception ex) { Guard.Failed("keys", ex); }

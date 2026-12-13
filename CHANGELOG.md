@@ -14,6 +14,9 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ### Changed
 
+- The conversation window's members moved from `TalkAs` to `Dialogs`: `TalkAs.AnswerText` -> `Dialogs.AnswerText`,
+  `RefreshAnswers` -> `Dialogs.RefreshAnswers`, `CloseShown` -> `Dialogs.CloseShown`, `IsShown` -> `Dialogs.IsShown`;
+  `TalkAs.Colored` -> `Text.Colored`.
 - A fight no longer stays on while an enemy has noticed a `Party.Add` member (not the player) unless a mod turns on the
   new rule `PartyRule.FightsCountMembers` (`Party.FightsCountMembers`); it was always on for every party.
 - `PartyRule.Safeguards` no longer refuses a party member's pickpocketing (Co-op refuses it itself); it only spares
@@ -44,6 +47,8 @@ other mods keep working in co-op as before:
   `Zones.Leaving` / `Dialogs.Starting` and `Party.Missing` (Co-op's travel rule does).
 - `FeedLine.Encode` / `FeedLine.Decode` (a feed line as network text) and `Party.RaiseLevelUp` (Co-op does both its
   own way).
+- `TalkAs` (`Talk`, `Choose`, `Close`, `IsOpen`: a conversation held by another character, followed from elsewhere;
+  nothing used it).
 
 ### Fixed
 

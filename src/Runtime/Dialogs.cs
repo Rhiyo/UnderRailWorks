@@ -207,7 +207,7 @@ public static partial class Dialogs
     public static readonly Hook<Action<DialogInfo>> Started = new Hook<Action<DialogInfo>>("Dialogs.Started");
     // A conversation closed: DialogInfo.Name it opened with, and With as at Started.
     public static readonly Hook<Action<DialogInfo>> Ended = new Hook<Action<DialogInfo>>("Dialogs.Ended");
-    // Every line any conversation shows (the player's own, or one held through TalkAs): who holds it, the line, the
+    // Every line any conversation shows (the player's own, or one a mod started): who holds it, the line, the
     // answers. For showing it elsewhere (other players listening, a log). Dialogs.Ended when it closes.
     public static readonly Hook<Action<TalkLine>> LineShown = new Hook<Action<TalkLine>>("Dialogs.LineShown");
 

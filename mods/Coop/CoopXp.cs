@@ -1,6 +1,6 @@
 // Co-op experience: everyone gets all the XP anyone earns (Co-op 0.0.1: 100 %, not an option). A joined character's kill: the game gives kill XP to the
-// host's player, so it's moved to the killer (who then shares it). A conversation's XP goes to whoever held it
-// (Works' TalkAs swaps the sheet in). Other mods can build other rules on Works' Progression.ModifyXp.
+// host's player, so it's moved to the killer (who then shares it). A conversation's XP goes to whoever held it. Other
+// mods can build other rules on Works' Progression.ModifyXp.
 using System;
 using System.Collections.Generic;
 using System.Linq;

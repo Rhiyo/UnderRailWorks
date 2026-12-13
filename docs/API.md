@@ -65,9 +65,9 @@ NPC decisions: in combat whom to fight, whether to flee, their actions and turns
 - `static Point? InvestigatingAt(Character npc)` — The tile npc's AI is investigating (Ai.Investigate, or the game's own noise: on its way there), else the one it was just sent to and hasn't taken up yet; null when neither, or npc has no AI. In npc's own area.
 - `static void SetCurrentTarget(Character npc, Character target)` — Sets the character npc's AI is after (its memory's current target); null or a non-character clears it, and it chooses again. Does nothing when npc has no AI. Unlike ChooseTarget, Works-placed characters are taken.
 
-## AnswerLabel  _(class, TalkAs.cs)_
+## AnswerLabel  _(class, DialogWindow.cs)_
 
-Arguments of TalkAs.AnswerText: one answer row of the player's conversation window and the text it shows.
+Arguments of Dialogs.AnswerText: one answer row of the player's conversation window and the text it shows.
 
 - `int Index { get; }` — The answer's index among the line's answers, from 0.
 - `string Text { get; set; }` — The text shown: as the dialog has it, then as the handlers before this one left it. Set it to change the row (null leaves it as it was).
@@ -779,15 +779,19 @@ What a mod does to one of the game's dialogs (Dialogs.Patch), each time it opens
 
 Conversations: mods' own, patches to the game's, and starting one with a character.
 
+- `static readonly Hook<Action<AnswerLabel>> AnswerText` — The player's own conversation window: each answer's text as shown (AnswerLabel.Index from 0; AnswerLabel.Text, settable), changed by every handler in turn, e.g. a mark after an answer others would pick. The answer itself and what TalkLine reports are unchanged. RefreshAnswers() shows changed marks at once. Every answer row the window builds goes through these handlers; the game's own "Continue." row doesn't.
 - `static readonly Hook<Action<DialogInfo>> Ended` — A conversation closed: DialogInfo.Name it opened with, and With as at Started.
-- `static readonly Hook<Action<TalkLine>> LineShown` — Every line any conversation shows (the player's own, or one held through TalkAs): who holds it, the line, the answers. For showing it elsewhere (other players listening, a log). Dialogs.Ended when it closes.
+- `static readonly Hook<Action<TalkLine>> LineShown` — Every line any conversation shows (the player's own, or one a mod started): who holds it, the line, the answers. For showing it elsewhere (other players listening, a log). Dialogs.Ended when it closes.
 - `static readonly Hook<Action<DialogInfo>> Started` — A conversation opened: DialogInfo.Name, and With, the character talked to.
 - `static readonly Hook<Action<DialogStart>> Starting` — A conversation about to open (Cancel(), or change Name to open another). Asked for: conversations opened by name (talking to someone, scripts, Dialogs.Start). Not asked for: combat barks, and conversations a usable object opens itself (terminals, vending machines); Dialogs.Started still runs for those.
+- `static bool IsShown { get; }` — A conversation has shown a line and isn't closed (any: the player's own, a mod's). Asks the game's window, so it is right also when one conversation closes as the next opens.
 - `static string Add(WorksMod mod, string name, Action<DialogBuilder> build)` — A conversation of the mod's: name is the mod's own (letters, digits, '_', '-'; no '.', ':', '\\', '/' or spaces). Returns its full name, "<mod id>/<name>" with the mod id lower-cased ("mymod/stranger"): Dialogs.Start, Override, Exists, Placement.Dialog and Dialogs.Started's Name use it. Mods' names never meet the game's dialogs (paths such as "characters\\bigbret1") or another mod's; to put a conversation in place of a game one, use Dialogs.Override (a character) or Dialogs.Starting (change Name). The plain name still finds it where the game's data names a dialog (a campaign's own dialogs, maps and scripts through the data overlay): Dialogs.Resolve. The same name again (a reload) replaces the builder. The builder runs each time the conversation opens, so it may read game state (but conditions are the cleaner way). Throws ArgumentNullException without a mod or builder, ArgumentException for a name that isn't one.
+- `static bool CloseShown()` — Ends whatever conversation the game's window shows now (any: the player's own, a mod's). False: none open.
 - `static string Describe(string dialog)` — A readable outline of one of the game's dialogs (its file under data/dialogs, e.g. "characters\\cc_jyles"): every node once, in the order reached, with conditions, effects by data tag and its node name ("(node name)": what a patch's "at" / "option" picks it by); mods' patches included. Null when there is no such file (a mod's own conversations aren't files).
 - `static bool Exists(string name)` — A mod's conversation by this full name exists ("<mod id>/<name>", as Dialogs.Add returns it; any case). The game's own dialogs don't count, nor plain names.
 - `static void Override(WorksMod mod, Character npc, string name)` — Talking to this character opens the named conversation (a mod's full name from Dialogs.Add, or a game dialog's path such as "characters\\bigbret1"; looked up as Dialogs.Resolve when it opens), for mod. Kept in memory only: the character's own dialog stays as saved. null: mod's override goes (its own again, or another mod's). When two mods override one character, the later in the load order wins; a mod's overrides go when it is switched off or reloaded. Nothing happens for a null npc. Throws ArgumentNullException without a mod.
 - `static void Patch(WorksMod mod, string dialog, Action<DialogPatch> patch)` — Adds to a stock dialog each time it opens. Several mods may patch the same dialog (in load order).
+- `static bool RefreshAnswers()` — The open conversation window's answers built again (Dialogs.AnswerText asked again). False: no window open.
 - `static string Resolve(string name)` — The conversation a name opens, as Works finds it when anything opens one (a click on a character, the game's data and scripts, Dialogs.Start): a mod's full name as it is; else a plain name (no '/' or '\\') that isn't one of the game's dialogs (a file under data\dialogs, a mod's data folder's too) but is a mod dialog's own name (any case) becomes that dialog's full name, so a campaign's data that names "talk" opens "mycampaign/talk" (two mods with that name: the later in the load order; logged). Anything else as written. Null for null.
 - `static bool Start(Character npc, string name)` — Opens the named conversation (a mod's full name from Dialogs.Add, or a game dialog's path; looked up as Dialogs.Resolve) between the player and npc now. npc may be an object (World.ByEntityId gives a computer or a machine as a Character): it has no talker of its own, so its lines show under its name without a portrait, as the game's terminals do. False: no game, the game refuses (combat, hostile, one already open), a Party rule or Dialogs.Starting stops it, or a mod's dialog fails to build (logged).
 - `static bool StartOwn(Character npc)` — The character's own conversation with the player, now and from where they stand (no walking over first, unlike a click): its dialog as the game's Talk action takes it, Works' overrides included (also for a character with no dialog of its own, such as one a mod placed). False: it has none and no override, or the game refuses (combat, hostile, one already open).
@@ -3178,34 +3182,19 @@ One shipment of a store (Stores.Loading): its name, fixed items, and whether it 
 - `void RemoveRandomItems()` — Drops its random items (its loot table) for this read: only the fixed ones are delivered.
 - `string ToString()` — Its name, "(once)", and its fixed items.
 
-## TalkAs  _(class, TalkAs.cs)_
+## TalkLine  _(class, DialogWindow.cs)_
 
-A conversation held by a character other than the player (a co-op partner), followed and answered from elsewhere.
-
-- `static readonly Hook<Action<AnswerLabel>> AnswerText` — The player's own conversation window: each answer's text as shown (AnswerLabel.Index from 0; AnswerLabel.Text, settable), changed by every handler in turn, e.g. a mark after an answer others would pick. The answer itself and what TalkLine reports are unchanged. RefreshAnswers() shows changed marks at once. Every answer row the window builds goes through these handlers; the game's own "Continue." row doesn't.
-- `static bool IsOpen { get; }` — A TalkAs conversation is under way: its speaker walking to the NPC, starting, or talking.
-- `static bool IsShown { get; }` — A conversation has shown a line and isn't closed (any: the player's own, or a TalkAs one, whose window is hidden).
-- `static bool Choose(int index)` — Answers with choice index (as listed in the last line), or -1 to go on / end when it has none. False: no TalkAs conversation talking now, no such answer, or a disabled one.
-- `static void Close()` — Ends the TalkAs conversation now (not one whose speaker is still walking to the NPC).
-- `static bool CloseShown()` — Ends whatever conversation the game's window shows now (any: the player's own, a mod's). False: none open.
-- `static string Colored(string text, Color color)` — Text in a colour of its own inside the game's rich text (conversation lines and answers: TalkAs.AnswerText marks, a mod's dialog lines), e.g. a player's name in their colour. The game's own markup has none ("::" narration, "*" bold); Works splits the marked part into its own run.
-- `static bool RefreshAnswers()` — The open conversation window's answers built again (AnswerText asked again). False: no window open.
-- `static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd)` — The speaker walks to the NPC (when more than 2.5 tiles away) and holds the conversation; onLine gets every line, onEnd runs once it's over, also when the game refuses it (combat, another conversation) or the walk gives up (after 30 s, a death, or it stopped short). False: no such characters, the speaker has no player sheet, either can't converse (no dialog aspect), a TalkAs conversation is already going (IsOpen), or no free tile near the NPC to walk to (or the walk was refused).
-- `static bool Talk(Character speaker, Character npc, Action<TalkLine> onLine, Action onEnd, bool pause)` — pause: the game pauses while it runs, as for the player's own conversations (else it goes on).
-
-## TalkLine  _(class, TalkAs.cs)_
-
-A line of a conversation (Dialogs.LineShown, TalkAs): who speaks, the text and the answers.
+A line of a conversation (Dialogs.LineShown): who speaks, the text and the answers.
 
 - `TalkLine()`
-- `IList<TalkOption> Options { get; }` — Its dialog options, in the order shown. Empty: the line only goes on (Choose(-1): Continue, or End when it's the last).
+- `IList<TalkOption> Options { get; }` — Its dialog options, in the order shown. Empty: the line only goes on (Continue, or End when it's the last).
 - `string RawText { get; }` — The line as the dialog has it, before the game made it ready to show (its tokens, its markup): to show it in another game's window, which makes it ready the same way.
 - `string Speaker { get; }` — The speaker's name as the game shows it ("" when the line has no speaker).
 - `Character SpeakerCharacter { get; }` — The character speaking the line (its entity in the world), or null (narration, a speaker not in the area).
-- `Character Talker { get; }` — Who holds the conversation (the player, or TalkAs's speaker).
+- `Character Talker { get; }` — Who holds the conversation: the character that started it (usually the player).
 - `string Text { get; }` — The line's text as the game shows it (tokens filled in), or RawText when the game has none ready.
 
-## TalkOption  _(class, TalkAs.cs)_
+## TalkOption  _(class, DialogWindow.cs)_
 
 One dialog option of a TalkLine (an answer, as DialogLine.Option adds them): its index, text and whether it can be chosen.
 
@@ -3225,6 +3214,7 @@ Arguments of Ai.IgnoresTarget: an NPC choosing whom to fight, and one character 
 
 The game's texts by "category/key" in the player's language, mods' own texts, and counts with nouns.
 
+- `static string Colored(string text, Color color)` — Text in a colour of its own inside the game's rich text (conversation lines and answers: Dialogs.AnswerText marks, a mod's dialog lines), e.g. a player's name in their colour. The game's own markup has none ("::" narration, "*" bold); Works splits the marked part into its own run.
 - `static string Count(int n, string one, string many = null)` — "1 turn", "3 turns": a count with its noun, plural with an s unless given (Count(n, "enemy", "enemies")).
 - `static string Get(string path)` — The game's text for "category/key" (e.g. "quests/jonaswatch", "ui/..."), in the player's language; "" if none. Text a mod set (Text.Set) comes first.
 - `static void Set(WorksMod mod, string category, string key, string text)` — Text a mod adds (or replaces), in every language: "category/key". In memory only. Two mods setting one key: the one later in the load order is used, the clash logged, the other's back when that mod is switched off or reloaded.

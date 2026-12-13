@@ -303,7 +303,7 @@ public static class Quests
 }
 
 // The game's texts by "category/key" in the player's language, mods' own texts, and counts with nouns.
-public static class Text
+public static partial class Text
 {
     static readonly OwnedStack<string> added = Stacks.Make<string>("game text");
 

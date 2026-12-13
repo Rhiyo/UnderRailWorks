@@ -2,7 +2,7 @@
 // conversation with the host's character, from where everyone stands (Works' Dialogs.StartOwn); the host answers in the
 // game's own window, so the game's checks, quests and story see one protagonist, as it was written. Every joiner follows
 // the conversation in their Conversation window and can suggest an answer (click it; click it again to take it back):
-// the host's window shows "[Mira]" after that answer (Works' TalkAs.AnswerText), and so does every player's window.
+// the host's window shows "[Mira]" after that answer (Works' Dialogs.AnswerText), and so does every player's window.
 // Messages, host to joiner: DLGW <talker> <speaker> <text>, DLGOPT <index> <1|0 enabled> <text>..., DLGSHOW, DLGEND,
 // DLGSUGG <index>=<name,name>... (the suggestions now), FOG <0|1> (0: the fog of war off while it's open), CAM <x y z>. Joiner to host: TALK <key>, DLGSUGGEST <index>.
 using System;
@@ -56,7 +56,7 @@ public sealed partial class Coop
         var seat = seats.Values.FirstOrDefault(s => s.Character == c);
         var npc = Resolve(key);
         if (seat == null || npc == null || npc.IsDead) return "nobody to talk to there";
-        if (hostTalking || TalkAs.IsOpen) return "a conversation is already going";
+        if (hostTalking) return "a conversation is already going";
         if (Combat.InCombat) return "not in combat";
         var me = World.Player;
         if (me == null || me.IsDead || downed.Contains(me)) return "the host can't talk now";
@@ -78,7 +78,7 @@ public sealed partial class Coop
         int was;
         if (suggested.TryGetValue(name, out was) && was == i) suggested.Remove(name); else suggested[name] = i;
         Log.Info(name + (suggested.ContainsKey(name) ? " suggests answer " + (hostChoices.IndexOf(i) + 1) : " took back their suggestion"));
-        TalkAs.RefreshAnswers();
+        Dialogs.RefreshAnswers();
         SendSuggestions();
         return "";
     }
@@ -91,7 +91,7 @@ public sealed partial class Coop
         if (hostTalking)
         {
             bool voted = suggested.Remove(name);
-            if (voted) { TalkAs.RefreshAnswers(); SendSuggestions(); }
+            if (voted) { Dialogs.RefreshAnswers(); SendSuggestions(); }
             Log.Info(name + " left during the conversation: it stays with the host" + (voted ? " (their suggestion is gone)" : ""));
         }
         if (shopSeen.Remove(seat)) Log.Info(name + " left with the shop open: closed for them");
@@ -103,7 +103,7 @@ public sealed partial class Coop
     void ForgetHostViews()
     {
         bool had = talkActive || openPending || shopOpen != null;
-        if (talkActive && TalkAs.IsShown) TalkAs.CloseShown();
+        if (talkActive && Dialogs.IsShown) Dialogs.CloseShown();
         if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close();
         talkWindow = null; talkActive = false; openPending = false; dialogShown = false; waitLogged = false; mySuggestion = -1;
         talkChoices.Clear(); talkEnabled.Clear(); talkSuggested.Clear(); talkSpeakerKey = null; lastSpeaker = null; hostCamera = null;
@@ -172,7 +172,7 @@ public sealed partial class Coop
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("DLGEND");
         });
         // The host's window: who suggested each answer, after it.
-        TalkAs.AnswerText.Add(this, e =>
+        Dialogs.AnswerText.Add(this, e =>
         {
             int index = e.Index; string text = e.Text;
             if (listener == null && talkActive)
@@ -228,14 +228,14 @@ public sealed partial class Coop
                     int eq = pair.IndexOf('='); int i;
                     if (eq > 0 && int.TryParse(pair.Substring(0, eq), out i)) talkSuggested[i] = pair.Substring(eq + 1);
                 }
-                if (TalkAs.IsShown) TalkAs.RefreshAnswers();
+                if (Dialogs.IsShown) Dialogs.RefreshAnswers();
                 else if (talkWindow != null && talkWindow.IsOpen) ShowTalk();
                 return true;
             case "DLGSHOW": talkActive = true; Log.Info("conversation: " + talkSpeaker + ": " + talkText + " (" + talkChoices.Count + " answers)"); ShowConversation(); return true;
             case "DLGEND":
                 talkActive = false; talkEnding = true; if (talkWindow != null && talkWindow.IsOpen) talkWindow.Close(); talkWindow = null; talkEnding = false; mySuggestion = -1;
                 openPending = false;
-                if (TalkAs.IsShown) TalkAs.CloseShown();
+                if (Dialogs.IsShown) Dialogs.CloseShown();
                 hostCamera = null;
                 if (fogOff) { fogOff = false; CoopGame.SetFogOfWar(true); }
                 if (World.Player != null) { Camera.Follow(World.Player); Camera.CenterOn(World.Player); }     // back to your own character
@@ -317,14 +317,14 @@ public sealed partial class Coop
         if (host == null || host.Closed) return;
         mySuggestion = mySuggestion == index ? -1 : index;
         host.Send("DLGSUGGEST", index);
-        if (TalkAs.IsShown && talkActive) TalkAs.RefreshAnswers(); else ShowTalk();
+        if (Dialogs.IsShown && talkActive) Dialogs.RefreshAnswers(); else ShowTalk();
     }
 
     // --- The joiner's view of the host's conversation: the game's own window ------------------------------------
     // Each line of the host's conversation is shown here as the game shows it there (portrait, name, text, answers in
     // the game's colours): a one-line conversation with the same speaker, built with Works' Dialogs. An answer clicked
     // here is a vote: it goes to the host (DLGSUGGEST) and the line stays; every voter's name is shown after the answer,
-    // on every player's window (TalkAs.AnswerText). The host's answer moves everyone on. The camera is the host's.
+    // on every player's window (Dialogs.AnswerText). The host's answer moves everyone on. The camera is the host's.
     string talkSpeakerKey;
     Vector3? hostCamera;     // the host's camera in the conversation: kept here every frame (this window's own opening moves it)
     bool fogOff;     // the host's conversation is out of its sight: the fog of war off here too (FOG), kept off every frame
@@ -361,9 +361,9 @@ public sealed partial class Coop
             }
         });
         // The previous line's window closes; the new one opens on a later frame, once no window is up (asked of the
-        // game, TalkAs.IsShown: a flag of our own went wrong when a close's event came after the next opening).
+        // game, Dialogs.IsShown: a flag of our own went wrong when a close's event came after the next opening).
         openPending = true;
-        if (TalkAs.IsShown) TalkAs.CloseShown();
+        if (Dialogs.IsShown) Dialogs.CloseShown();
     }
 
     void OpenConversation()
@@ -376,7 +376,7 @@ public sealed partial class Coop
         waitLogged = false;
         var npc = SpeakerHere();
         if (npc == null || World.Player == null) { openPending = false; ShowTalk(); return; }
-        if (TalkAs.IsShown) return;     // still closing the previous one
+        if (Dialogs.IsShown) return;     // still closing the previous one
         openPending = false;
         bool ok = false;
         Simulation.Apply(() => ok = Dialogs.Start(npc, listenDialog));     // this game is a copy: Works lets Co-op's own conversation through
@@ -386,7 +386,7 @@ public sealed partial class Coop
 
     void LoadConversationView()
     {
-        Dialogs.Ended.Add(this, e => { if (listener == null) dialogShown = TalkAs.IsShown; });
+        Dialogs.Ended.Add(this, e => { if (listener == null) dialogShown = Dialogs.IsShown; });
         GameEvents.Update.Add(this, e =>
         {
             if (listener != null) return;

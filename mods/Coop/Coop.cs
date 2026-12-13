@@ -140,7 +140,7 @@ public sealed partial class Coop : WorksMod
         {
             case "_closed":
                 if (seat == null) return;
-                if (talking == seat) { TalkAs.Close(); talking = null; }     // left mid-conversation: it ends
+                if (talking == seat) talking = null;
                 seats.Remove(p);
                 SeatLeftViews(seat, p.Name);     // their vote in the host's conversation, their shop window
                 if (seat.Character == null) LeftLobby(seat);

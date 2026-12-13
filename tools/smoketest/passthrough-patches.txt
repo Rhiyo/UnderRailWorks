@@ -291,7 +291,6 @@ postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor() <
 postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor(ISurrogateSelector,StreamingContext) <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
 postfix tb.Update(GameTime) <- UiHooks.Updated | pass-through: Works' per-frame ticks; with no mods they read input and Works' own state only (Online asks the Steam helper only once a mod uses Online)
 postfix zq.n1(e89) <- Saves.DialogOpened | pass-through: remembers the dialog's name (and its character while Dialogs.Started or Ended has a handler); Dialogs.Started handlers only
-postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: no active TalkAs: returns
 postfix zq.n2(el5) <- Saves.DialogClosed | pass-through: Dialogs.Ended handlers only
 postfix zq.n2(el5) <- TalkHooks.Closed | pass-through: clears Works' own field only
 postfix zq.nz() <- TalkHooks.Shown | pass-through: remembers the controller in Works' field; Dialogs.LineShown has no handler
@@ -383,7 +382,7 @@ prefix efk.a(cwt,cru,Boolean) <- DeathHooks.Dies | pass-through: returns true wh
 prefix efk.bl() <- StatHooks.Rebuilding | pass-through: returns while Stats.Modify has no handler
 prefix ejh.a(coh,cne) <- AssetStore.ItemIconOf | pass-through: returns true while no mod item icons are registered
 prefix ejh.b(String,cne) <- AssetStore.IconByName | pass-through: only "works:" names or mod aliases (none)
-prefix ejl..ctor(Int32,String,Int32,Boolean,Object) <- TalkHooks.AnswerRow | pass-through: the text is only rewritten by TalkAs.AnswerText handlers
+prefix ejl..ctor(Int32,String,Int32,Boolean,Object) <- TalkHooks.AnswerRow | pass-through: the text is only rewritten by Dialogs.AnswerText handlers
 prefix ek2.atb(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
 prefix ek2.atc(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
 prefix ek2.atd(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod defines a quest (Quests.Add, a pack's quests): returns at once, the name untouched
@@ -410,8 +409,6 @@ prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and 
 prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
 prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
 prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
-prefix zq.n1(e89) <- TalkHooks.Opening | pass-through: returns while no TalkAs is pending (only TalkAs.Start sets one)
-prefix zq.n2(el5) <- TalkHooks.Closing | pass-through: no active TalkAs: returns
 
 # The engine fixes' Harmony hooks (EngineFixHooks.cs), made at the start before the mods; each makes the change the
 # launcher's Cecil hook made in the launcher earlier (the transpiled IL was compared instruction by instruction with the Cecil

@@ -47,7 +47,7 @@ PlayerHouse, HouseFloor, HouseRoom, Markers, MapMarker, WorldMap, Camera, Zones.
 
 [Dialogs, quests & text] Conversations, quests, the game's text and translations, messages to the player.
 Dialogs, Dialog, DialogBuilder, DialogLine, DialogBranch, DialogPatch, StockLine, StockOption, DialogStart, Condition, Outcome, Quests
-QuestInfo, QuestState, Text, Translations, Notify, DialogInfo, QuestChange
+QuestInfo, QuestState, Text, Translations, Notify, DialogInfo, QuestChange, TalkLine, TalkOption, AnswerLabel, FeedLine, FeedRun, FeedLineAdd
 
 [Interface] Building UI in the game's style, the HUD, the game's windows and menus, input.
 Ui, UiElement, UiPanel, UiWindow, UiCanvas, UiRows, UiList, UiChoice, UiSlider, UiTextBox, UiTickBox, UiDrag, UiDraggable
@@ -64,4 +64,4 @@ Assets, Icons, Music, SongChoice, Sound, SoundHandle, SoundKind, DataOverlay, Ov
 
 [Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders, another game's fight shown.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind
-CombatView, CombatFighter, TalkAs, AnswerLabel, TalkLine, TalkOption, FeedLine, FeedRun, OnlineLobby, OnlineFailure, OnlineMessage, FeedLineAdd, OnlineMember
+CombatView, CombatFighter, OnlineLobby, OnlineFailure, OnlineMessage, OnlineMember

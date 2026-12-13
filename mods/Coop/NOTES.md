@@ -27,7 +27,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   the joiner gets the game's real window fed from the host's state, not a recreation, so it's "like the real game".
 - **Each player has a colour, used everywhere they show** (`CoopColors.cs`): the host the game's own player colour
   (gold, Tab), then pink, turquoise, violet (clear of the game's attitude colours and its orange UI). Tab outline,
-  minimap dot (Works' `Party.SetColor`), name in the lobby, in votes (`TalkAs.Colored`).
+  minimap dot (Works' `Party.SetColor`), name in the lobby, in votes (`Text.Colored`).
 - **Joiners see what the host sees.** A conversation looks the same for everyone (the game's own window on every
   screen, built from the host's line: `CoopTalk.cs`), the camera in a conversation is the host's, and it opens on
   whoever started the conversation (a joiner's click, or a member who set off its trigger).
@@ -60,7 +60,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   own (Works refuses both); Co-op's own view of the host's conversation goes through `Simulation.Apply`.
 - **Making a character the player rebuilds the HUD** (`Session.MakePlayer`): windows and the conversation window go
   with the old one. Open them after; reopen what was open.
-- **Ask the game whether a conversation window is up** (`TalkAs.IsShown`); a flag of our own went wrong when a
+- **Ask the game whether a conversation window is up** (`Dialogs.IsShown`); a flag of our own went wrong when a
   window's close event came after the next one opened (the joiner's window closed and never came back).
 - **Conversation text goes as the dialog has it** (`TalkLine.RawText`, its `\r\n` kept): the game's narration layout
   needs the `\r` (with `\n` alone a line repeated).

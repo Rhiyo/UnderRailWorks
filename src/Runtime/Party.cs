@@ -307,7 +307,7 @@ namespace UnderRailWorks.Internal
         }
 
         // cb2 / enj ("wearing CAU / Tchortist armor") and e7c ("not wearing the Gray Army uniform"): each member's sheet in
-        // turn as the player's (the swap TalkAs uses), the answers combined.
+        // turn as the player's (the game state's player sheet, swapped and back), the answers combined.
         [ThreadStatic] static bool inArmor;
         static bool ArmorCheck(object __instance, object __0, ref bool __result)
         {
