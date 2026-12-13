@@ -12,6 +12,7 @@
 //   Teleported / PartyTeleport                        Party.Teleported
 //   ObjectDialogsAreThePlayers                        PartyRule.ObjectDialogsAreThePlayers
 //   NoPickpocketing                                   part of PartyRule.Safeguards (moved Dec 14)
+// Co-op's patches on Works' own methods (popups, keys, buttons for joiners) are in CoopWorks.cs, with their order.
 // Order against Works' own patches on the same game methods (Works' are in place first):
 // - tf.lj (a player order), crp.ahn (a fight starts): Co-op's prefix only notes an argument for its handler of Works'
 //   event, which Works raises later in the same call (its prefix runs after Co-op's, Priority.First; its postfix after

@@ -33,6 +33,30 @@ fixes to its existing members (CHANGELOG "Unreleased"). Co-op's test commands fo
 (`CoopTests.cs`). The one Works internal Co-op reaches (by reflection): the list of `Character.WalkTo` walks, to call
 one off when it moves a character into another area. Below, older sections name these by their Works names of then.
 
+## More plumbing out of Works; Co-op overrides Works' members (Dec 14 2026)
+
+An audit found Works still too Co-op-specific; the owner approved moving the rest of the multiplayer plumbing into
+Co-op (all unreleased or experimental, so no forwarders; CHANGELOG "Unreleased"). Works keeps general pieces: the
+party (`Party.Add`, `Members`, `Acting`/`As`, `Missing`, the rules), `Simulation.IsMirror`/`Apply`/`Frozen`, player
+orders, the combat view, `Online`. Moved, as Co-op's own code:
+- `CoopWorks.cs`: Co-op's Harmony patches on Works' own methods (the first such overrides). A joiner's mod key or
+  button whose handler was refused on the copy is done again on the host (was `Simulation.KeyNeedsTheRealGame` /
+  `ButtonNeedsTheRealGame`, `Keybinds.Replay`, `Ui.PressButton`); mods' popups, messages and windows for a joiner go
+  to their screen (was `PlayerScreens`: prefixes on `Ui.Ask` / `AskNumber` / `Choose` / `Window`, `Notify.Log`); a
+  joiner's level-up raised for other mods (was `Party.RaiseLevelUp`). It reaches a few Works internals by reflection
+  (named in its header; each missing one is logged at load).
+- The travel-together rule (was `Party.NeedTogether(PartyNeed.EnterZone)`): a `Zones.Leaving` handler, first, with
+  `Party.Missing` and Co-op's own note of who stepped onto an exit (Dec 10's rule kept: a script's transfer isn't
+  refused). The Talk / Use needs had no user and went.
+- Pickpocketing refused for joiners (was part of `PartyRule.Safeguards`): `CoopGame.Pickpocketing`.
+- Feed lines as network text (was `FeedLine.Encode` / `Decode`): `FeedCodec` in Net.cs.
+Changed in Works: a fight staying on while an enemy has noticed any member is the opt-in `PartyRule.FightsCountMembers`
+(Co-op turns it on); `TalkAs`'s window members are `Dialogs.AnswerText` / `RefreshAnswers` / `CloseShown` / `IsShown`
+and `Text.Colored`; `TalkAs.Talk` and the rest (no caller since every conversation became the host's) went.
+Differences to test: keys pressed on a joiner are noted around mods' `GameEvents.Update` handlers only (Works' ticks
+before them, e.g. widgets', no longer count a refusal), and other mods' `Zones.Leaving` handlers now see a refused
+leave as cancelled (before, they weren't called).
+
 ## Conversations out of the host's sight (Dec 10 2026)
 
 The owner chose to let a joiner start a conversation with an NPC far from the host, so its place must show. Measured

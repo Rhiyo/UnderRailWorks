@@ -13,8 +13,10 @@ add a rule when the player gives one, fix a line when it stops being true.
   other mods keep to Works' API) uses the game's scrambled names, Harmony patches and direct game calls where it needs
   them (`CoopGame.cs`, `CoopCopies.cs`: internal, not an API for other mods; its own Harmony id "mod.Coop"; it builds
   against the game, `GAME_MODS` in tools/modbuild.sh). It may also override Works' APIs so other mods using them work
-  in co-op (not built yet). New multiplayer plumbing goes here; a piece moves to Works only by a deliberate promotion
-  (the works-api-change skill), once it has proved itself. docs/internal/multiplayer-design.md, "Co-op's own game code".
+  in co-op (`CoopWorks.cs`, since Dec 14: Harmony on Works' own methods for joiners' popups, keys, buttons and
+  level-ups; the few Works internals it reaches by reflection are named in its header). New multiplayer plumbing
+  goes here; a piece moves to Works only by a deliberate promotion (the works-api-change skill), once it has proved
+  itself. docs/internal/multiplayer-design.md, "Co-op's own game code" and "More plumbing out of Works".
 - **The host is the protagonist.** One world, the host's. Conversations, skill checks, the shared bag and the story go
   through the host's character; joiners suggest (vote), the host decides. Leniency only where it can never block
   content.
@@ -223,8 +225,9 @@ add a rule when the player gives one, fix a line when it stops being true.
      through 1; cdo to another zone), the map's transfer job (be6: lifts, hatches, objects used), a ladder with a
      zone (c2r), `World.Travel`. Everyone arrives with the host as after any travel; Works asked for the group to be
      together for all of these (by its code a lift's conversation was refused with a player far away; not run
-     before the change), now only for exits walked onto. Run: Station Alpha's elevator, its answer "Level 1", with
-     Mira 20 tiles from the host's character: both arrive side by side in the other zone.
+     before the change), now only for exits walked onto (Co-op's own rule since Dec 14, CoopTogether.cs). Run:
+     Station Alpha's elevator, its answer "Level 1", with Mira 20 tiles from the host's character: both arrive side
+     by side in the other zone.
   3. Scripts that write a character's position directly (273 places, mostly NPCs and props). No common call:
      `CoopGame.Teleported` compares each member's place with the update before (more than 3 tiles, or another
      area), which catches 1 and 3 alike. Not seen in a test (no such script in the test zone).
