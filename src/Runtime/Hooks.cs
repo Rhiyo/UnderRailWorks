@@ -99,17 +99,20 @@ public abstract class HookBase<T> : IModOwned, HookOwner where T : class
         var h = keep.Select(i => handlers[i]).ToArray(); var o = keep.Select(i => owners[i]).ToArray(); var r = keep.Select(i => orders[i]).ToArray();
         Set(h, o, r);
     }
-    // One mod's handlers only (a reloaded mod catching up: GameStarted, ZoneLoaded...).
-    internal void RunFor(string mod, Action<T> call)
+    // One mod's handlers only (a reloaded mod catching up: GameStarted, ZoneLoaded...; Keybind.Press). Returns how
+    // many it has (each was called).
+    internal int RunFor(string mod, Action<T> call)
     {
-        var list = handlers; var o = owners;
+        var list = handlers; var o = owners; int n = 0;
         for (int i = 0; i < list.Length && i < o.Length; i++)
         {
             if (o[i] != mod) continue;
+            n++;
             var was = ModScope.Current; ModScope.Current = mod;     // what it adds is its own (removed at its next reload)
             try { call(list[i]); Succeeded(list, i); } catch (Exception ex) { Failed(list, i, ex); }
             finally { ModScope.Current = was; }
         }
+        return n;
     }
     // While a handler runs: its mod (what it adds to the interface is its own, removed if the mod is reloaded).
     internal string OwnerAt(T[] list, int i) { string[] o; return list != null && ownersOf.TryGetValue(list, out o) && i < o.Length ? o[i] : null; }

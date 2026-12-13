@@ -54,6 +54,7 @@ public sealed class WindowClose
 
 public static partial class Ui
 {
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]     // small: kept a real call, so a mod's Harmony patch on it (made at any time) sees every call
     // A window on the HUD, or on the main menu when it is showing (null otherwise; there the menu's buttons are hidden
     // while it's open, as for the game's own screens). id: unique within the mod, for remembering its place. Opening a
     // window with an id already open returns that one. For a panel that stays open (a ledger, a list). To ask the player

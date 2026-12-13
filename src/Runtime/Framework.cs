@@ -307,6 +307,13 @@ namespace UnderRailWorks
         // Is that mod loaded (the same as ModLoader.IsLoaded).
         internal static bool IsLoaded(string id) { return ModLoader.IsLoaded(id); }
 
+        // The id of the mod whose code is running now on this thread: its Load, one of its hook handlers, its console
+        // command, the click of a button it made (Ui.Button, Ui.Click), a popup's answer; null while none is (the
+        // game's own code, Works' own). For code several mods reach (an API mod's method, a handler of
+        // Simulation.Refused) to know for which one it runs. Works' own id ("UnderRailWorks") while Works runs one of
+        // its own buttons.
+        public static string Current { get { return ModScope.Current; } }
+
         // Publishes this mod's API object (call in Load). Others get it by the mod's id.
         public static void Provide(WorksMod mod, object api) { apis[mod.Id] = api; }
         // A mod's code was loaded again (hot reload, HotReload=1 / works.reload) or switched on (the main menu's Mods

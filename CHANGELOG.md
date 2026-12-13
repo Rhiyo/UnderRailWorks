@@ -12,7 +12,23 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 
 ## Unreleased
 
+### Added
+
+- `Mods.Current`: the id of the mod whose code is running (its handler, command, button click).
+- `World.LocalPlayer`: this machine's player character, also while a party member acts (`Party.As`), when
+  `World.Player` is that member.
+- `Keybinds.All` (every running mod's keys) and `Keybind.Press()`: does what the key going down does, from code (an
+  on-screen button, a controller mapping): the mod's `GameEvents.Update` handlers run once with `Pressed` true.
+- `Ui.Click(button)`: runs a `Ui.Button`'s click as the player's click does.
+- `Character.StopWalk()`: calls off a `Character.WalkTo` under way.
+- `Simulation.Refused` (`MirrorRefusal`: what, and for which mod): a copy of another game refused a world change.
+  `Simulation.IsApplying`: inside `Simulation.Apply`.
+
 ### Changed
+
+- `Progression.LeveledUp` also runs when `Character.GainLevel` takes a level or `Character.ReplaceSheet` brings a
+  higher one, for any character with a player sheet (a party member as `World.Player` meanwhile, as `XpGained`); for
+  the player, the level-up screen's Accept doesn't tell of a level `GainLevel` already told.
 
 - The conversation window's members moved from `TalkAs` to `Dialogs`: `TalkAs.AnswerText` -> `Dialogs.AnswerText`,
   `RefreshAnswers` -> `Dialogs.RefreshAnswers`, `CloseShown` -> `Dialogs.CloseShown`, `IsShown` -> `Dialogs.IsShown`;
@@ -45,8 +61,8 @@ other mods keep working in co-op as before:
   joiners), and `Ui.Window` is no longer null for a player on another machine.
 - `Party.NeedTogether`, `Party.DontNeedTogether`, `PartyNeed`: a mod that wants the group together builds the rule on
   `Zones.Leaving` / `Dialogs.Starting` and `Party.Missing` (Co-op's travel rule does).
-- `FeedLine.Encode` / `FeedLine.Decode` (a feed line as network text) and `Party.RaiseLevelUp` (Co-op does both its
-  own way).
+- `FeedLine.Encode` / `FeedLine.Decode` (a feed line as network text; Co-op has its own) and `Party.RaiseLevelUp`
+  (Works raises `Progression.LeveledUp` itself now: above).
 - `TalkAs` (`Talk`, `Choose`, `Close`, `IsOpen`: a conversation held by another character, followed from elsewhere;
   nothing used it).
 

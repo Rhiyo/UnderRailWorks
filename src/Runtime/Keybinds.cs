@@ -40,12 +40,45 @@ public sealed class Keybind
     // True on the update the key went down. Not while typing in a text box (the
     // game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there
     // mustn't run a mod's action).
-    public bool Pressed { get { return Active && Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key); } }
+    // Also true, whatever the keyboard says, for this keybind inside its own Press().
+    public bool Pressed
+    {
+        get
+        {
+            if (!Active) return false;
+            if (ReferenceEquals(pressing, this)) { pressRead = true; return true; }
+            return Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key);
+        }
+    }
+    [ThreadStatic] static Keybind pressing;     // the keybind whose Press() is running on this thread
+    [ThreadStatic] static bool pressRead;       // ... and whether its Pressed was read meanwhile
     static bool OptionsOpen { get { var o = UiHooks.CurrentOptions; return o != null && o.Parent != null; } }
     // True while the key is held. Not while typing in a text box; unlike Pressed, also while the Options window is
     // open.
     public bool Down { get { return Active && Key != Keys.None && !Input.Typing && Input.Down(Key); } }
     internal string SettingKey { get { return "key." + Id; } }
+
+    // Does what the key going down does, without the key (bound or not, also while typing or with Options open): runs
+    // its mod's GameEvents.Update handlers once, now (GameUpdate.Seconds 0), with Pressed true for this keybind alone;
+    // Down and every other keybind stay as the keyboard has them. For another way to set off a mod's key action: an
+    // on-screen button, a controller mapping, a key that was pressed on another machine (inside Party.As for a party
+    // member as World.Player). It reaches only code that reads Pressed in a GameEvents.Update handler (the usual
+    // place); the mod's other Update handlers run too, as in any update. Returns true when a handler read this
+    // keybind's Pressed (the action had its chance to run); false when none did, the keybind's mod is switched off, or
+    // a Press is already running on this thread. A handler that throws is reported as its mod's error, as in any
+    // update.
+    public bool Press()
+    {
+        if (!Active || pressing != null) return false;
+        pressing = this; pressRead = false;
+        try
+        {
+            var e = new GameUpdate();
+            GameEvents.Update.RunFor(Mod, h => h(e));
+            return pressRead;
+        }
+        finally { pressing = null; pressRead = false; }
+    }
 
     // Binds the action to key (Keys.None: unbound) and saves it in the mod's settings file (key.<id>), as rebinding it
     // in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another
@@ -187,6 +220,10 @@ public static class Keybinds
     // A mod's keys, in the order added (for its settings page); empty when it has none.
     public static IList<Keybind> Of(WorksMod mod) { return OfId(mod == null ? null : mod.Id); }
     internal static IList<Keybind> OfId(string modId) { return all.Where(k => k.Active && string.Equals(k.Mod, modId, StringComparison.OrdinalIgnoreCase)).ToList(); }
+    // Every running mod's keys, in the order added (Keybind.Mod says whose each is; Of(mod) for one mod's): a new list
+    // each call, so keep it rather than ask every frame. A mod switched off or reloaded takes its keys out until it
+    // adds them again.
+    public static IList<Keybind> All { get { return all.Where(k => k.Active).ToList(); } }
 
     // The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory").
     // Keys.None: no such action, or unbound.

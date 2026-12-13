@@ -63,5 +63,5 @@ LayerTint, InterfacePlace, LayerStart, LayerDraw, WorldStep
 Assets, Icons, Music, SongChoice, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, CommandRun, ConsoleCommand, ConsoleLine, GameCode, Scripts, ScriptCall
 
 [Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders, another game's fight shown.
-Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind
+Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, MirrorRefusal
 CombatView, CombatFighter, OnlineLobby, OnlineFailure, OnlineMessage, OnlineMember

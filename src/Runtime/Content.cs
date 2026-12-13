@@ -333,6 +333,7 @@ public static partial class Notify
     static readonly ConstructorInfo FloatingCtor = typeof(d53).GetConstructors().First(c => c.GetParameters().Length == 4);
     static readonly Color Default = new Color(230, 200, 120);
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]     // small: kept a real call, so a mod's Harmony patch on it (made at any time) sees every call
     // A line in the game's chat/log (where "New journal entry: ..." appears): one run of text in colour, starting a new
     // block in the Chat feed, as the game's own messages do. Intent-level: built on Notify.AddFeedLine (so, like every
     // line added that way, it doesn't raise Notify.FeedLineAdded).

@@ -144,9 +144,11 @@ namespace UnderRailWorks
         // Swaps in the sheet from a .char file (its items, XP, skills, level...) in place: the same body, where it
         // stands, its health kept. For a character from SpawnFromCharacterFile (not the player: for the player the
         // HUD's portrait and some views stayed on the old sheet; build a new body and MakePlayer instead). Cheaper than
-        // a new body. False: not such a character, or the file has no sheet.
+        // a new body. When the new sheet's level is higher than the old one's, Progression.LeveledUp runs for it (once,
+        // with the new level). False: not such a character, or the file has no sheet.
         public bool ReplaceSheet(string path)
         {
+            int levelBefore = Level;
             var body = Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
             var old = aspect == null ? null : aspect.aa() as au2;
             if (old == null || IsPlayer || !System.IO.File.Exists(path) || World.SheetProvider == null || Simulation.Refuses("ReplaceSheet")) return false;
@@ -162,6 +164,7 @@ namespace UnderRailWorks
             sheet.bl();
             Health = Math.Min(health, MaxHealth);
             FightKeepsUp(old, sheet);
+            if (Level > levelBefore) ProgressHooks.LevelRose(this);
             return true;
         }
 

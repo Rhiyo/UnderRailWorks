@@ -233,13 +233,15 @@ public sealed partial class Character
     // Has the XP for its next level (the game's own check, as the level-up button lights up). Player sheets only.
     public bool CanLevelUp { get { var p = Data as e3q; return p != null && c2h.a(p); } }
     // Takes the next level as the game's level-up screen does when it opens (the level, its ability/skill/feat
-    // points, the XP it costs); the points are then spent with RaiseAbility, RaiseSkill, TakeFeat. False: not enough XP,
-    // not a player sheet, or refused on a mirror (Simulation).
+    // points, the XP it costs); the points are then spent with RaiseAbility, RaiseSkill, TakeFeat. Progression.LeveledUp
+    // runs for it at once (for the player too: the level-up screen's Accept then doesn't tell of that level again).
+    // False: not enough XP, not a player sheet, or refused on a mirror (Simulation).
     public bool GainLevel()
     {
         var p = Data as e3q;
         if (p == null || !c2h.a(p) || Simulation.Refuses("GainLevel")) return false;
         p.k();
+        ProgressHooks.LevelRose(this);
         return true;
     }
     // Spends one ability point on a base ability, as the character screen's + button would (an ability point left; at
@@ -437,18 +439,21 @@ public sealed class Area
 public static partial class World
 {
     // The player's character, as the game finds it (the current game's player data, its entity); null on the main
-    // menu. While a party member acts (Party.As), that character instead.
+    // menu. While a party member acts (Party.As), that character instead (World.LocalPlayer is this machine's own
+    // then too).
     public static Character Player
     {
         get
         {
             var acting = Party.Acting;
             if (acting != null) return acting;     // a party member's action: mods see that character as the player
-            return RealPlayer;
+            return LocalPlayer;
         }
     }
-    // This machine's player character, also while a party member acts (Party.As).
-    internal static Character RealPlayer
+    // This machine's player character, whoever is acting: the same as Player, except while a party member acts
+    // (Party.As, Party.Acting), when Player is that member and this is still the character the game itself has as its
+    // player (the one the HUD and the camera belong to). Null on the main menu.
+    public static Character LocalPlayer
     {
         get
         {

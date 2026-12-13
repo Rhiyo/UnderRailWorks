@@ -137,7 +137,8 @@ src/Runtime/Music.cs                   | hooks.sh smoke.sh | music without SFML
 src/Runtime/GameNames.cs               | smoke.sh unpatchable.sh | the name check
 src/Runtime/GameCode.cs                | smoke.sh unpatchable.sh | works.gamecode check
 src/Runtime/Online.cs                  | coop-online.sh | Works' store lobbies (only Co-op uses them)
-src/Runtime/Remote.cs                  | coop.sh | pieces for co-op (only Co-op uses them)
+src/Runtime/Remote.cs                  | coop.sh | a game run as a copy of another, the player's orders, a frozen world (only Co-op uses them so far)
+src/Runtime/ModSwitches.cs             | coop.sh loader.sh | the switches mods hold (Party.SetRule, Simulation.SetMirror / SetFrozen): on while a mod holds one, gone with the mod
 src/Runtime/Control.cs                 | coop-sync.sh | controlled characters (CharacterControl, only Co-op takes them): settling between tiles after a walk, not after an attack's approach
 src/Runtime/WorldDrawHooks.cs          | drawing.sh extras.sh | the world drawing points
 src/Runtime/LayerRoute.cs              | drawing.sh extras.sh | layer routing

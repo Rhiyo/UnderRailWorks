@@ -75,7 +75,24 @@ public static partial class Ui
         var owner = ModScope.Current;
         Action run = () => { var was = ModScope.Current; ModScope.Current = owner; try { onClick(); } catch (Exception ex) { Log.Warn("mods: a button failed: " + ex); } finally { ModScope.Current = was; } };     // the mod's own code while it runs
         button.c(new EventHandler<b25>((sender, e) => run()));
+        lock (buttonClicks) buttonClicks.Add(button, run);
         return UiElement.Of(button);
+    }
+    // Each Ui.Button's click as the game's click runs it (as its mod, errors logged), for Ui.Click.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<euz, Action> buttonClicks = new System.Runtime.CompilerServices.ConditionalWeakTable<euz, Action>();
+
+    // Runs the click of a button made with Ui.Button, as the player's click on it does: its onClick, as the mod that
+    // made the button (Mods.Current), an error in it logged and not thrown. Without the click sound, and without
+    // asking whether the button is on screen, enabled or visible (Ui.IsShown says whether it's on screen). For
+    // another way to press a mod's button: a key, a controller, a click that happened on another machine. False: null,
+    // or not a button from Ui.Button (a widget's own buttons, the game's).
+    public static bool Click(UiElement button)
+    {
+        Action run;
+        if (button == null || button.Control == null) return false;
+        lock (buttonClicks) if (!buttonClicks.TryGetValue(button.Control, out run)) return false;
+        run();
+        return true;
     }
 
     // The game's tick box (as in its options).

@@ -33,6 +33,11 @@ namespace UnderRailWorks
             lock (Walks) Walks[this] = new Walk { X = x, Y = y };
             return true;
         }
+        // Calls off a WalkTo under way: Works stops ordering the walk again, so the character stops where the game's
+        // current walk ends (its goal, or short of it where something is in the way) instead of going on. The walk the
+        // game is making now isn't cut. For code that moves the character another way meanwhile (a placement of its
+        // own): TeleportTo(x, y) does this itself. True: it had a WalkTo under way.
+        public bool StopWalk() { lock (Walks) return Walks.Remove(this); }
         internal sealed class Walk { public int X, Y, Tries; public double Idle; }
         internal static readonly System.Collections.Generic.Dictionary<Character, Walk> Walks = new System.Collections.Generic.Dictionary<Character, Walk>();
         internal static void WalkTick(double seconds)

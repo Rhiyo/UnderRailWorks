@@ -2,7 +2,7 @@
 // the game's own id for a character (kept in saves), exact placement and facing, the player's orders before they
 // happen (to send them elsewhere), a camera that follows any character, and a frozen world (nothing moves by itself,
 // so it can be set from outside).
-//   SaveGames.SaveNow("coop-host");  SaveGames.Load("coop-host");
+//   SaveGames.SaveNow("checkpoint");  SaveGames.Load("checkpoint");
 //   var c = World.ByEntityId(id);  c.PlaceAt(new Vector3(12.5f, 30, 0), facing);
 //   Simulation.PlayerOrdering.Add(this, o => { if (o.Kind == PlayerOrderKind.Walk) { Send(o.X, o.Y); o.Cancel(); } });
 //   Camera.Follow(myCharacter);  Simulation.SetFrozen(this, true);
@@ -273,6 +273,19 @@ namespace UnderRailWorks
         public bool TargetsSelf { get; internal set; }
     }
 
+    // Arguments of Simulation.Refused: what a copy of another game (Simulation.IsMirror) just refused, and whose code
+    // asked for it.
+    public sealed class MirrorRefusal
+    {
+        internal MirrorRefusal() { }
+        // What was refused: the Works member's name as Works logs it ("World.Travel", "Inventory.Put", "TeleportTo",
+        // "UseAbility"...), or "a map trigger" for one of the map's triggers.
+        public string What { get; internal set; }
+        // The id of the mod whose code was running (Mods.Current: the mod that made the call); null when none was
+        // (the game's own code: a map trigger).
+        public string Mod { get; internal set; }
+    }
+
     // Saves: listing, saving, loading and deleting them from code, and whether the game would let the player save now.
     public static class SaveGames
     {
@@ -427,11 +440,28 @@ namespace UnderRailWorks
         }
         [ThreadStatic] static int scope;
         internal static bool Applying { get { return scope > 0; } }
+        // This thread is inside Simulation.Apply: what happens now is a copy's keeper setting the copy, not the player
+        // or another mod acting (e.g. a Harmony patch of the keeper's own that refuses something in a copy lets it
+        // through meanwhile, as Works' refusals do).
+        public static bool IsApplying { get { return scope > 0; } }
+        // A copy (IsMirror) refused a world change outside Apply: every time one of the calls IsMirror lists returns
+        // false / null / 0 for that reason, and for each map trigger that didn't fire. MirrorRefusal.What names it and
+        // Mod the mod whose code asked (null: the game's own). After the refusal; nothing can be changed here. For the
+        // copy's keeper to do the thing where the real game is instead (a mod's key or button that tried to change the
+        // world: send it there). A refusal caused from inside a handler isn't reported to the handlers again.
+        public static readonly Hook<Action<MirrorRefusal>> Refused = new Hook<Action<MirrorRefusal>>("Simulation.Refused");
+        [ThreadStatic] static bool reporting;
         // A world-changing call now: refused (once logged per caller) when this is a mirror outside Apply.
         internal static bool Refuses(string what)
         {
             if (!IsMirror || scope > 0) return false;
             lock (logged) if (logged.Add(what)) Log.Write("mirror: " + what + " refused (this game is a copy of another; logged once)");
+            if (Refused.Any && !reporting)
+            {
+                reporting = true;
+                try { var e = new MirrorRefusal { What = what, Mod = ModScope.Current }; Refused.Run(h => h(e)); }
+                finally { reporting = false; }
+            }
             return true;
         }
         static readonly HashSet<string> logged = new HashSet<string>();

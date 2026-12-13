@@ -85,6 +85,7 @@ wt.text
 wt.rebind NumPad7
 wt.rebind I
 wt.rebind U
+wt.general
 works.reload GameText
 wait 2
 wt.text
@@ -160,6 +161,12 @@ check "markers"                           "markers here: Near@"
 check "Keybind.Rebind binds and saves"     "lowlevel: rebind NumPad7: alone True, now NumPad7, saved NumPad7"
 check "Keybinds.Changed after a Rebind"    "lowlevel: key changed WorksTest/gift U -> NumPad7 \\(in options False\\), now NumPad7"
 check "a key the game uses: bound, told"   "lowlevel: rebind I: alone False, now I"
+check "Mods.Current, World.LocalPlayer, Simulation.IsApplying, Keybinds.All" "lowlevel: current mod WorksTest, local player True, applying True/False, all keys have the gift key True"
+check "Keybind.Press runs the key's handler" "unaware key: .* pressed the gift key: coins True, window True"
+check "... and says a handler read it; not pressed after" "lowlevel: press True, pressed after False"
+check "Ui.Click clicks a Ui.Button"        "unaware button: .* clicked Test gift: coins True"
+check "... and only one"                   "lowlevel: click True, a label False, null False"
+check "Character.StopWalk calls a WalkTo off" "lowlevel: stop walk True, again False"
 check "stats rebuild"                     "stats after: "
 check "character export"                  "exported [0-9]+ bytes"
 check "clone from a .char"                "clone at .* sheet True"

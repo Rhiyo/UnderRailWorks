@@ -32,6 +32,26 @@ public sealed partial class WorksTest
             Log.Info("lowlevel: " + r);
             return r;
         });
+        // The general members of Dec 14 2026 (smoke.sh), in a game: the mod running (Mods.Current), this machine's
+        // player (World.LocalPlayer, also inside Party.As), Simulation.IsApplying inside and outside Apply, Keybinds.All,
+        // a key pressed from code (Keybind.Press: the gift key's handler runs, "unaware key: ..."; its window closed
+        // again), a button clicked from code (Ui.Click: "unaware button: ..."; false for something that is no
+        // Ui.Button), a WalkTo called off (Character.StopWalk).
+        Commands.Add(this, "wt.general", "wt.general: Mods.Current, World.LocalPlayer, Simulation.IsApplying, Keybinds.All, Keybind.Press, Ui.Click, Character.StopWalk, each logged", a =>
+        {
+            var p = World.Player; var gift = Gift();
+            if (p == null || gift == null) return "no player";
+            bool inside = false; Simulation.Apply(() => inside = Simulation.IsApplying);
+            Log.Info("lowlevel: current mod " + Mods.Current + ", local player " + (World.LocalPlayer == p) + ", applying " + inside + "/" + Simulation.IsApplying + ", all keys have the gift key " + Keybinds.All.Contains(gift));
+            bool pressed = gift.Press();
+            var w = Ui.Window(this, "gift", "Gift", Ui.S(300), Ui.S(120)); if (w != null) w.Close();     // the one the key's handler opened
+            Log.Info("lowlevel: press " + pressed + ", pressed after " + gift.Pressed);
+            Log.Info("lowlevel: click " + Ui.Click(giftButton) + ", a label " + Ui.Click(Ui.Label("x")) + ", null " + Ui.Click(null));
+            var free = World.FreeTilesNear((int)p.Position.X, (int)p.Position.Y, 3).FirstOrDefault();
+            bool ordered = p.WalkTo(free.X, free.Y);
+            Log.Info("lowlevel: stop walk " + (ordered == p.StopWalk()) + ", again " + p.StopWalk());
+            return "ok";
+        });
         SettingsPage.Add(this, p => { p.Heading("Keys (test)"); p.KeyField(Gift(), "Gift key"); }, accepted: () => Log.Info("lowlevel: key page accepted, gift " + Gift().Key));
         // Preloader patchers (tools/smoketest/patchers.sh): the types PatcherTest added (and BadPatcher's, which must be
         // gone with its failure), read from the running game; the mods' states.

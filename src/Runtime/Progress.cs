@@ -235,6 +235,18 @@ static class ProgressHooks
         catch (Exception ex) { Log.Warn("levels: " + ex.Message); }
     }
     internal static void Known(int level) { lastLevel = level; }
+    // c's level just rose by one of Works' own calls (Character.GainLevel, ReplaceSheet): Progression.LeveledUp for
+    // it, a party member as World.Player meanwhile (as Progression.XpGained). The player's is noted, so the level-up
+    // screen's Accept doesn't tell of the same level again.
+    internal static void LevelRose(Character c)
+    {
+        if (c == null) return;
+        int level = c.Level;
+        if (c.IsPlayer) lastLevel = level;
+        if (!Progression.LeveledUp.Any) return;
+        var e = new LevelUp { Character = c, Level = level };
+        Party.As(c, () => Progression.LeveledUp.Run(h => h(e)));
+    }
 }
 
 // The game's content, listed for modders: item paths with their codes and names, entity blueprints, character

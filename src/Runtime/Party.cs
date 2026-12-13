@@ -45,7 +45,7 @@ namespace UnderRailWorks
             get
             {
                 var list = new List<Character>();
-                var p = World.RealPlayer;     // not World.Player: while a member acts, that is the member
+                var p = World.LocalPlayer;     // not World.Player: while a member acts, that is the member
                 if (p != null) list.Add(p);
                 lock (others) foreach (var c in others.Keys.ToList()) { if (c.Area == null || c.IsDead) continue; if (!list.Contains(c)) list.Add(c); }
                 return list;
@@ -119,8 +119,9 @@ namespace UnderRailWorks
         // save loading or a new game, or the mod is switched off (not saved), that switches on:
         // - Members lists it while it is alive and in the zone; Contains is true for it.
         // - Party.As can run code with it as World.Player (Party.Acting), and Works does so in the handlers of what it
-        //   does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained, Containers.Opening
-        //   / ItemTaking, Equipment.Equipping, Crafting.CraftAs.
+        //   does: Inventory.ItemAdded / ItemRemoved / StackChanged for its bag, Progression.XpGained and LeveledUp,
+        //   its use of an object (a placement's OnUse and everything the use sets off: Containers.Opening /
+        //   ItemTaking...), Equipment.Equipping, Crafting.CraftAs.
         // - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player).
         // - Each party rule a mod switches on (SetRule) counts it.
         // Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.

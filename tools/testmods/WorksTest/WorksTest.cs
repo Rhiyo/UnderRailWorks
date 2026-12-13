@@ -10,6 +10,8 @@ using UnderRailWorks;
 
 public sealed partial class WorksTest : WorksMod
 {
+    UiElement giftButton;     // the HUD's Test gift button (Hud.WhenReady, below)
+    readonly System.Collections.Generic.HashSet<string> refusalsLogged = new System.Collections.Generic.HashSet<string>();
     Character clone;
     double menuPoll;
     UiWindow dragWindow;
@@ -85,6 +87,19 @@ public sealed partial class WorksTest : WorksMod
             Log.Info("unaware key: " + World.Player.Name + " pressed the gift key: coins " + ok + ", window " + (w != null));
         });
         Progression.LeveledUp.Add(this, e => Log.Info("unaware: " + World.Player.Name + " reached level " + e.Level));
+        // A copy's refusals (Simulation.Refused), each kind once per mod: "refused: World.Travel for WorksTest".
+        Simulation.Refused.Add(this, e => { if (refusalsLogged.Add(e.What + "|" + e.Mod)) Log.Info("refused: " + e.What + " for " + (e.Mod ?? "the game")); });
+        // A popup for one player (co-op: shown on that player's machine, the answer's callback run on the host as them).
+        Commands.Add(this, "wt.askas", "wt.askas <name>: Ui.Confirm inside Party.As for that character; the answer is logged with World.Player's name", a =>
+        {
+            var c = World.Characters.FirstOrDefault(x => x.Name == a[0]) ?? (World.Player != null && World.Player.Name == a[0] ? World.Player : null);
+            if (c == null) return "none";
+            bool shown = false;
+            Party.As(c, () => shown = Ui.Confirm(this, "A test", "Share the rations, " + World.Player.Name + "?", () => Log.Info("unaware: " + World.Player.Name + " said yes"), "Yes", "No", () => Log.Info("unaware: " + World.Player.Name + " said no")));
+            Log.Info("askas " + c.Name + ": " + shown);
+            return "askas: " + shown;
+        });
+        Commands.Add(this, "wt.clickgift", "wt.clickgift: Ui.Click on the HUD's Test gift button (as a click on it)", a => { var r = "click gift: " + Ui.Click(giftButton) + ", shown " + Ui.IsShown(giftButton); Log.Info(r); return r; });
         Commands.Add(this, "wt.load", "wt.load <save>: load that save", a => "load: " + SaveGames.Load(a[0]));
         Commands.Add(this, "wt.save", "wt.save <name>: save the game into that folder now", a => { Log.Info("save " + a[0] + ": can save " + SaveGames.CanSave + ", in combat " + Combat.InCombat); return "saved: " + SaveGames.SaveNow(a[0]); });
         Commands.Add(this, "wt.throw", "wt.throw <name> <x> <y>: that character throws its first throwable at a tile", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); var g = c.Inventory.Items.FirstOrDefault(i => i.Code.Contains("frag")); if (g != null) Log.Info("to belt: " + c.Equipment.ToQuickSlot(g)); g = c.Equipment.QuickSlots.FirstOrDefault(i => i != null && i.Code.Contains("frag")) ?? g; var ok = g != null && c.UseAbility(g.AbilityId, g.Id, new Microsoft.Xna.Framework.Point(int.Parse(a[1]), int.Parse(a[2]))); Log.Info("throw " + (g == null ? "none" : g.ToString()) + ": " + ok); return "throw " + ok; });
@@ -92,7 +107,7 @@ public sealed partial class WorksTest : WorksMod
         Commands.Add(this, "wt.hostiles", "wt.hostiles: log who is hostile here", a => { Log.Info("hostiles: " + string.Join(", ", World.Characters.Where(x => x.IsHostile).Select(x => x.Name).ToArray())); return "ok"; });
         Commands.Add(this, "wt.xpto", "wt.xpto <name> <xp>: that character gains XP; logs XP and level", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Count > 1) c.GiveXp(int.Parse(a[1]), "test"); Log.Info("xp " + c.Name + ": " + c.Xp + ", level " + c.Level); return "ok"; });
         Commands.Add(this, "wt.fx", "wt.fx <name> [code]: apply a status (none: list them)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; if (a.Count > 1) StatusEffects.Apply(c, a[1], 3); Log.Info("fx " + c.Name + ": " + string.Join(",", c.StatusEffects.Select(e => e.Code).ToArray())); return "ok"; });
-        Hud.WhenReady(this, root => { var b = Ui.Button("Test gift", () => { var ok = World.Player.Inventory.Add("currency\\StygianCoin", 7); Log.Info("unaware button: " + World.Player.Name + " clicked Test gift: coins " + ok); }); Hud.AddPart(this, "test_gift", "Test gift", b, HudAnchor.TopRight, 70, 62); });
+        Hud.WhenReady(this, root => { var b = giftButton = Ui.Button("Test gift", () => { var ok = World.Player.Inventory.Add("currency\\StygianCoin", 7); Log.Info("unaware button: " + World.Player.Name + " clicked Test gift: coins " + ok); }); Hud.AddPart(this, "test_gift", "Test gift", b, HudAnchor.TopRight, 70, 62); });
         Commands.Add(this, "wt.belt", "wt.belt: the player's first bag item onto the belt", a => { var p = World.Player; var i = p.Inventory.Items.FirstOrDefault(); var ok = i != null && p.Equipment.ToQuickSlot(i); Log.Info("belt " + (i == null ? "nothing" : i.ToString()) + ": " + ok); return "belt " + ok; });
         Commands.Add(this, "wt.release", "wt.release <name>: release a controlled character (its AI back)", a => { var c = World.Characters.FirstOrDefault(x => x.Name == a[0]); if (c == null) return "none"; CharacterControl.Release(c); Log.Info("released " + c.Name); return "ok"; });
         Commands.Add(this, "wt.att", "wt.att <a> <b>: a's attitude to b", a => { var x = World.Characters.FirstOrDefault(c => c.Name == a[0]); var y = World.Characters.FirstOrDefault(c => c.Name == a[1]); Log.Info("att " + a[0] + " -> " + a[1] + ": " + (x == null || y == null ? "?" : x.AttitudeTo(y) + " (factions " + x.Faction + " / " + y.Faction + ", passive " + x.Passive + "/" + y.Passive + ")")); return "ok"; });
@@ -1060,7 +1075,7 @@ public sealed partial class WorksTest : WorksMod
         Combat.WeaponSwitching.Add(this, e => { Log.Info("weapon switch: " + e.Character.Name + " to " + (e.ToSecondary ? "secondary" : "primary") + " (now " + (e.Character.UsingSecondaryWeapon ? "secondary" : "primary") + ")"); if (block && e.Character.IsPlayer) e.Cancel(); });
         Crafting.Attempting.Add(this, e => { if (block) { e.Cancel(); Log.Info("blocked crafting " + (e.Recipe == null ? "?" : e.Recipe.Name)); } });
         Equipment.Equipping.Add(this, e => { if (block) { e.Cancel(); Log.Info("blocked equipping " + e.Item.Name); } });
-        Zones.Leaving.Add(this, e => { if (!e.IsPlayer) return; Log.Info("leaving " + e.From + " for " + e.To + "/" + e.Entry); if (block) { e.Cancel(); Log.Info("blocked leaving"); } });
+        Zones.Leaving.Add(this, e => { if (!e.IsPlayer) return; Log.Info((e.Cancelled ? "leaving refused (by an earlier handler): " : "leaving ") + e.From + " for " + e.To + "/" + e.Entry); if (block) { e.Cancel(); Log.Info("blocked leaving"); } });
         Commands.Add(this, "wt.travel", "wt.travel: World.Travel to lu-c1b", args => "travel: " + World.Travel("lu-c1b", "entry"));
         Dialogs.Starting.Add(this, e => { if (block) { e.Cancel(); Log.Info("blocked dialog " + e.Name); } });
         Commands.Add(this, "wt.block", "wt.block: refuse trades, containers, dialogs", args => { block = true; return "blocking"; });
