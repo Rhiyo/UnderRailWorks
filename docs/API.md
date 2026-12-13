@@ -1328,14 +1328,6 @@ A character's bag: its items and money, adding, counting and taking items.
 - `int Take(string item, int stacks = 1, bool notify = true)` — Takes stacks of an item, by its code or its path (as Count), bag first, then gear, as the game's RemoveItemFromPlayerAction does. Returns how many were taken: fewer than asked if the character has fewer (those are still taken).
 - `bool TakeMoney(int amount, bool notify = true)` — False (nothing taken) for an amount not above 0, or more than the character has.
 
-## IPlayerScreens  _(interface, PlayerScreens.cs)_
-
-What a co-op mod provides so popups and messages meant for another player reach that player's screen.
-
-- `abstract bool IsRemote(Character who)` — who is played on another machine: Works then doesn't open a mod's window for them here.
-- `abstract bool Message(Character who, string text, Color color)` — A line in who's message log (Notify.Log; colour white when the mod gave none). False: show it here.
-- `abstract bool Popup(Character who, RemotePopup popup, Action<string> answer)` — A popup on who's screen: true if it's shown there (the answer comes later: Ask text, AskNumber the number as text, Choose the button's index as text; cancelled: never). False: not a remote player, show it here.
-
 ## Item  _(class, Characters.cs)_
 
 An item in a bag, gear or container: its code, kind, condition, stacks and definition.
@@ -2252,7 +2244,7 @@ Messages for the player: lines in the game's log and feeds, and floating text ov
 
 - `static readonly Hook<Action<FeedLineAdd>> FeedLineAdded` — A line went into the game's feeds (Combat, Chat): FeedLineAdd.Line. Not raised for lines added with Notify.AddFeedLine.
 - `static bool AddFeedLine(FeedLine line)` — A line into this game's feeds, shown as the game shows its own (its font, wrapping, the feed tabs). False: no line, or no feeds to add it to.
-- `static void Log(string text, Color? color = null)` — A line in the game's chat/log (where "New journal entry: ..." appears): one run of text in colour, starting a new block in the Chat feed, as the game's own messages do. Intent-level: built on Notify.AddFeedLine (so, like every line added that way, it doesn't raise Notify.FeedLineAdded). While a player on another machine acts (PlayerScreens.Provider), it goes to their screen instead.
+- `static void Log(string text, Color? color = null)` — A line in the game's chat/log (where "New journal entry: ..." appears): one run of text in colour, starting a new block in the Chat feed, as the game's own messages do. Intent-level: built on Notify.AddFeedLine (so, like every line added that way, it doesn't raise Notify.FeedLineAdded).
 - `static void Over(Character who, string text, Color? color = null, bool big = false)` — Floating text over any character. Nothing without a game screen (the main menu, a zone change), or for a character not in the world.
 - `static void OverPlayer(string text, Color? color = null, bool big = false)` — Floating text over the player (always shown, like the game's own notices); big = enlarged.
 
@@ -2602,19 +2594,6 @@ What a player order (Simulation.PlayerOrdering) is: walk, attack, talk, use, an 
 
 Values: `Walk, Attack, Talk, Use, Ability, Travel, Other, EndTurn`
 
-## PlayerScreens  _(class, PlayerScreens.cs)_
-
-Where popups and messages for other players go: a co-op mod sets the provider (SetProvider).
-
-- `static IPlayerScreens Provider { get; }` — The co-op mod's screens, or null (the default: everything is shown here). Works asks it for the acting player (Party.Acting); a provider that throws counts as false (shown here; a throwing Popup or Message is logged).
-- `static void SetProvider(WorksMod mod, IPlayerScreens screens)` — Sets Provider for mod (null: mod's goes, if it is the one set). It goes when mod is switched off or reloaded. A later call by another mod replaces it (logged). Throws ArgumentNullException without a mod.
-
-## PopupKind  _(enum, PlayerScreens.cs)_
-
-Which popup a RemotePopup is: Ask (text), AskNumber or Choose.
-
-Values: `Ask, AskNumber, Choose`
-
 ## Prices  _(class, Hud.cs)_
 
 Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySelling).
@@ -2735,20 +2714,6 @@ Arguments of Mods.Reloaded: the mod whose code was loaded again or switched on.
 
 - `string Id { get; }` — The mod's id.
 - `bool SwitchedOn { get; }` — True: switched on from the Mods screen (it wasn't loaded); false: its code was loaded again (hot reload, works.reload).
-
-## RemotePopup  _(class, PlayerScreens.cs)_
-
-A popup meant for another player's screen: its kind, text, buttons and limits.
-
-- `RemotePopup()`
-- `string AlsoAllow { get; }` — Ask
-- `string[] Buttons { get; }` — Choose; Ask / AskNumber: [0] the OK button's text
-- `string Initial { get; }` — Ask: the text; AskNumber: the number
-- `PopupKind Kind { get; }` — Which popup it is: Ask, AskNumber or Choose (Ui.Confirm comes as a Choose with its two buttons).
-- `int Max { get; }` — AskNumber: the highest number allowed, as the mod passed it; 0 otherwise.
-- `int Min { get; }` — AskNumber: the lowest number allowed, as the mod passed it (not put in order with Max); 0 otherwise.
-- `string Text { get; }` — the question
-- `string Title { get; }` — Choose
 
 ## ReplaceHook<T>  _(class, Hooks.cs)_
 
@@ -3520,7 +3485,7 @@ The UI toolkit for mods: the game's own controls (labels, buttons, panels, windo
 - `static UiTickBox TickBox(bool value)` — The game's tick box (as in its options).
 - `static void ToFront(UiElement element)` — Drawn over its siblings and first to get clicks (the game's own: "always on top" popups and tooltips stay above).
 - `static void Tooltip(UiElement element, string text)` — Text shown next to the mouse once it has rested on element for half a second; set again to change it, null for none.
-- `static UiWindow Window(WorksMod mod, string id, string title, int width, int height)` — A window on the HUD, or on the main menu when it is showing (null otherwise; there the menu's buttons are hidden while it's open, as for the game's own screens). id: unique within the mod, for remembering its place. Opening a window with an id already open returns that one. For a panel that stays open (a ledger, a list). To ask the player something, use the game's own popups instead: Ui.Ask (text), Ui.AskNumber, Ui.Confirm (yes/no), Ui.Choose (buttons). height counts a 22-high title bar; the real one follows the interface size (place content from Top). It is made at least as wide as its title and as tall as the frame's picture, and opens where the player last dragged it (kept in the mod's settings file as Works' own line "@window.<id>", never among ModSettings' keys). Also null when the acting player is on another machine (PlayerScreens.Provider). Throws ArgumentNullException without a mod.
+- `static UiWindow Window(WorksMod mod, string id, string title, int width, int height)` — A window on the HUD, or on the main menu when it is showing (null otherwise; there the menu's buttons are hidden while it's open, as for the game's own screens). id: unique within the mod, for remembering its place. Opening a window with an id already open returns that one. For a panel that stays open (a ledger, a list). To ask the player something, use the game's own popups instead: Ui.Ask (text), Ui.AskNumber, Ui.Confirm (yes/no), Ui.Choose (buttons). height counts a 22-high title bar; the real one follows the interface size (place content from Top). It is made at least as wide as its title and as tall as the frame's picture, and opens where the player last dragged it (kept in the mod's settings file as Works' own line "@window.<id>", never among ModSettings' keys). Throws ArgumentNullException without a mod.
 - `static UiWorldView WorldView(int width, int height, Vector2? center = null)` — A view of the player's area, width x height (interface units), centred on centre (map tiles; null: the player). Add it to a panel or window with Ui.Add. Null without a game or a player in an area.
 - `static IList<string> Wrap(string text, int width)` — Splits text into lines that fit a width (interface units) in the game's interface font (Ui.Label's), at spaces.
 

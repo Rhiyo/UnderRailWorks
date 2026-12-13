@@ -335,11 +335,9 @@ public static partial class Notify
 
     // A line in the game's chat/log (where "New journal entry: ..." appears): one run of text in colour, starting a new
     // block in the Chat feed, as the game's own messages do. Intent-level: built on Notify.AddFeedLine (so, like every
-    // line added that way, it doesn't raise Notify.FeedLineAdded). While a player on another machine acts
-    // (PlayerScreens.Provider), it goes to their screen instead.
+    // line added that way, it doesn't raise Notify.FeedLineAdded).
     public static void Log(string text, Color? color = null)
     {
-        if (PlayerScreens.RouteMessage(text, color ?? Default)) return;     // for another player's screen (same colour)
         var line = new FeedLine { Feeds = new[] { "Chat" }, NewBlock = true };     // as the game's dx message: Chat, a new block
         line.Rows.Add(new List<FeedRun> { new FeedRun(text, color ?? Default) });
         AddFeedLine(line);

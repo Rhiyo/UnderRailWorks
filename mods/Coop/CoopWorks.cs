@@ -6,6 +6,8 @@
 //   RefusedBy, the Ui.Button wrap, ButtonNeedsTheRealGame   Simulation.ButtonNeedsTheRealGame, Ui.Button's tracking
 //   KeybindsOf (with Coop.LoadKeys)                          Simulation.KeyNeedsTheRealGame, Keybinds.Tick / After
 //   ReplayKey, PressButton                                   Keybinds.Replay, Ui.PressButton
+//   Popup, PopupOn / MessageOn / IsRemote, the prefixes on    PlayerScreens, IPlayerScreens, RemotePopup, PopupKind,
+//   Ui.Ask / AskNumber / Choose / Window and Notify.Log       and their routing in those members
 // Works internals reached by reflection (none is an API; Install logs each one missing, and its piece is then off):
 //   ModScope.Current (the mod whose code is running), Simulation.Refuses (a world change refused on a copy),
 //   Keybinds.OfId (a mod's active keybinds), HookBase.RunFor (one mod's handlers of a hook), GameUpdate's constructor,
@@ -13,7 +15,9 @@
 // Order against Works' own code on the same members: Works has no patch on them; each patch here wraps or follows
 // Works' own body (Ui.Button: Co-op's prefix wraps the click handler before Works' body stores it; Keybind.Pressed:
 // Co-op's postfix only turns the answer true for the key being replayed; Simulation.Refuses: Co-op's postfix notes
-// the mod after Works decided).
+// the mod after Works decided; the popups, Ui.Window and Notify.Log: Co-op's prefix runs before Works' body and skips
+// it only when the popup, window or line is for a joiner, as Works' own routing did at the top of each).
+// Ui.Confirm is Ui.Choose with two buttons: Choose's prefix covers it.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,6 +50,12 @@ static class CoopWorks
         var button = typeof(Ui).GetMethod("Button", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(string), typeof(Action) }, null);
         if (button != null) harmony.Patch(button, prefix: m("ButtonMaking"), postfix: m("ButtonMade"));
         else Log.Warn("works: Ui.Button(string, Action) wasn't found: mod buttons on a joiner's machine stay there");
+        Action<MethodInfo, string, string> patch = (method, what, prefix) => { if (method != null) harmony.Patch(method, prefix: m(prefix)); else Log.Warn("works: " + what + " wasn't found: it opens on the host's screen for a joiner too"); };
+        patch(typeof(Ui).GetMethod("Ask", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(WorksMod), typeof(string), typeof(string), typeof(Action<string>), typeof(string), typeof(string) }, null), "Ui.Ask", "Asking");
+        patch(typeof(Ui).GetMethod("AskNumber", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(WorksMod), typeof(string), typeof(int), typeof(int), typeof(int), typeof(Action<int>), typeof(string) }, null), "Ui.AskNumber", "AskingNumber");
+        patch(typeof(Ui).GetMethod("Choose", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(WorksMod), typeof(string), typeof(string), typeof(Action<int>), typeof(string[]) }, null), "Ui.Choose", "Choosing");
+        patch(typeof(Ui).GetMethod("Window", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(WorksMod), typeof(string), typeof(string), typeof(int), typeof(int) }, null), "Ui.Window", "WindowOpening");
+        patch(typeof(Notify).GetMethod("Log", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(string), typeof(Microsoft.Xna.Framework.Color?) }, null), "Notify.Log", "Logging");
     }
 
     // The mod whose code is running now (Works' ModScope.Current), or null.
@@ -127,5 +137,68 @@ static class CoopWorks
         if (b == null) return false;
         Party.As(who, () => RunAs(b.Mod, () => { try { b.Click(); } catch (Exception ex) { Log.Warn("works: " + b.Mod + "'s button (" + text + ") failed: " + ex); } }));
         return true;
+    }
+
+    // --- Popups, windows and messages for a joiner ----------------------------------------------------------------------
+    // What a mod shows one player (Ui.Ask, AskNumber, Confirm, Choose; Notify.Log) while a joined player acts
+    // (Party.Acting: the one whose action is running, or one named with Party.As(player, () => Ui.Confirm(...))) goes to
+    // that player's screen; the answer comes back here and the mod's callback runs with that player as World.Player. A
+    // mod's window (Ui.Window) for them isn't opened here (null). With Co-op not hosting, or for the host's own
+    // character, Works' own code runs as it is. Set by Coop.LoadScreens (null: off).
+    internal sealed class Popup
+    {
+        public string Kind;        // "Ask" (text), "AskNumber" or "Choose" (Ui.Confirm comes as a Choose with two buttons)
+        public string Title;       // Choose
+        public string Text;        // the question
+        public string Initial;     // Ask: the text; AskNumber: the number
+        public int Min, Max;       // AskNumber, as the mod passed them (Max >= Min)
+        public string[] Buttons;   // Choose; Ask / AskNumber: [0] the OK button's text
+        public string AlsoAllow;   // Ask
+    }
+    // A popup on who's screen: true if it's shown there (the answer comes later: Ask the text, AskNumber the number as
+    // text, Choose the button's index as text; cancelled: never). False: not a joiner's, show it here.
+    internal static Func<Character, Popup, Action<string>, bool> PopupOn;
+    // A line in who's message log: true if sent there.
+    internal static Func<Character, string, bool> MessageOn;
+    // who is played on another machine.
+    internal static Func<Character, bool> IsRemote;
+
+    static bool Route(Popup p, Action<string> answer)
+    {
+        var who = Party.Acting; var on = PopupOn;
+        if (who == null || on == null) return false;
+        try { return on(who, p, text => Party.As(who, () => answer(text))); }
+        catch (Exception ex) { Log.Warn("works: a popup for " + who.Name + ": " + ex.Message); return false; }
+    }
+    static bool Asking(string question, string initial, Action<string> onAnswer, string okText, string alsoAllow, ref bool __result)
+    {
+        if (!Route(new Popup { Kind = "Ask", Text = question, Initial = initial, Buttons = new[] { okText }, AlsoAllow = alsoAllow }, t => { if (onAnswer != null && !string.IsNullOrEmpty(t)) onAnswer(t); })) return true;
+        __result = true; return false;
+    }
+    static bool AskingNumber(string question, ref int min, ref int max, int initial, Action<int> onAnswer, string okText, ref bool __result)
+    {
+        if (max < min) { var t = min; min = max; max = t; }     // as Works' own body does: here and on the joiner's screen alike
+        if (!Route(new Popup { Kind = "AskNumber", Text = question, Min = min, Max = max, Initial = initial.ToString(), Buttons = new[] { okText } }, t => { int n; if (onAnswer != null && int.TryParse(t, out n)) onAnswer(n); })) return true;
+        __result = true; return false;
+    }
+    static bool Choosing(string title, string text, Action<int> onChoice, string[] buttons, ref bool __result)
+    {
+        if (!Route(new Popup { Kind = "Choose", Title = title, Text = text, Buttons = buttons }, t => { int n; if (onChoice != null && int.TryParse(t, out n)) onChoice(n); })) return true;
+        __result = true; return false;
+    }
+    static bool WindowOpening(WorksMod mod, string title, ref UiWindow __result)
+    {
+        var who = Party.Acting; var remote = IsRemote;
+        bool away; try { away = mod != null && who != null && remote != null && remote(who); } catch { away = false; }
+        if (!away) return true;
+        Log.Info("works: " + mod.Id + ": a window (" + title + ") for " + who.Name + ", a player on another machine: not opened here");
+        __result = null; return false;
+    }
+    static bool Logging(string text)
+    {
+        var who = Party.Acting; var on = MessageOn;
+        if (who == null || on == null) return true;
+        try { return !on(who, text); }
+        catch (Exception ex) { Log.Warn("works: a message for " + who.Name + ": " + ex.Message); return true; }
     }
 }

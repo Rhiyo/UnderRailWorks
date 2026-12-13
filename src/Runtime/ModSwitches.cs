@@ -1,6 +1,6 @@
 // UnderRailWorks: game-wide switches that mods turn on, each held by the mods that turned it on (Party.SetRule,
-// Simulation.SetMirror / SetFrozen, Session.SetCreationImport), and values one mod sets for all (SaveGames.UseLocation,
-// PlayerScreens.SetProvider). A mod's holds and values go when it is switched off or reloaded (ModReloader.Forget),
+// Simulation.SetMirror / SetFrozen, Session.SetCreationImport), and values one mod sets for all (SaveGames.UseLocation).
+// A mod's holds and values go when it is switched off or reloaded (ModReloader.Forget),
 // so a mod that stops never leaves the game stuck in its mode; the copy-of-a-game switches also go on the main menu.
 using System;
 using System.Collections.Generic;
@@ -37,7 +37,6 @@ namespace UnderRailWorks.Internal
         {
             ModHold.Forget(mod);
             SaveGames.ForgetLocation(mod);
-            PlayerScreens.Forget(mod);
             Party.ForgetColors(mod);
             Expansions.Forget(mod);
         }

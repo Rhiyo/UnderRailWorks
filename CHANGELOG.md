@@ -40,6 +40,9 @@ other mods keep working in co-op as before:
 
 - `Simulation.KeyNeedsTheRealGame`, `Simulation.ButtonNeedsTheRealGame` (and `KeyPress`, `ButtonPress`),
   `Keybinds.Replay`, `Ui.PressButton`.
+- `PlayerScreens`, `IPlayerScreens`, `RemotePopup`, `PopupKind`: `Ui.Ask`, `AskNumber`, `Confirm`, `Choose`,
+  `Notify.Log` and `Ui.Window` no longer route to another player's screen themselves (Co-op still does it for its
+  joiners), and `Ui.Window` is no longer null for a player on another machine.
 
 ### Fixed
 

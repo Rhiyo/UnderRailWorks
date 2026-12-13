@@ -1,30 +1,31 @@
-// Co-op as Works' player screens: a mod's popup or message meant for a joined player (the acting player, or named with
-// Party.As) is shown on that player's machine, and their answer comes back to run the mod's callback on the host.
+// Other mods' popups, messages, keys and buttons for joiners (Co-op's overrides of Works' members: CoopWorks.cs): a
+// mod's popup or message meant for a joined player (the acting player, or named with Party.As) is shown on that
+// player's machine, and their answer comes back to run the mod's callback on the host; a joiner's mod key or button
+// that needs the real game is done again on the host.
 // Messages, host to joiner: POPUP <id> <kind> <title> <text> <initial> <min> <max> <alsoAllow> <buttons...>,
 // SAID <text>. Joiner to host: POPUPANS <id> <answer>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Xna.Framework;
 using UnderRailWorks;
 
-public sealed partial class Coop : IPlayerScreens
+public sealed partial class Coop
 {
     readonly Dictionary<int, Action<string>> popupAnswers = new Dictionary<int, Action<string>>();
     int nextPopup;
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    public bool Popup(Character who, RemotePopup p, Action<string> answer)
+    bool Popup(Character who, CoopWorks.Popup p, Action<string> answer)
     {
         var seat = listener == null ? null : seats.Values.FirstOrDefault(s => s.Character == who && s.Peer != null && !s.Peer.Closed);
         if (seat == null) return false;
         int id = ++nextPopup;
         popupAnswers[id] = answer;
-        seat.Peer.Send(new object[] { "POPUP", id, p.Kind.ToString(), p.Title ?? "", p.Text ?? "", p.Initial ?? "", p.Min, p.Max, p.AlsoAllow ?? "" }.Concat((p.Buttons ?? new string[0]).Cast<object>()).ToArray());
+        seat.Peer.Send(new object[] { "POPUP", id, p.Kind, p.Title ?? "", p.Text ?? "", p.Initial ?? "", p.Min, p.Max, p.AlsoAllow ?? "" }.Concat((p.Buttons ?? new string[0]).Cast<object>()).ToArray());
         return true;
     }
 
-    public bool Message(Character who, string text, Color colour)
+    bool Message(Character who, string text)
     {
         var seat = listener == null ? null : seats.Values.FirstOrDefault(s => s.Character == who && s.Peer != null && !s.Peer.Closed);
         if (seat == null) return false;
@@ -32,7 +33,7 @@ public sealed partial class Coop : IPlayerScreens
         return true;
     }
 
-    public bool IsRemote(Character who) { return listener != null && seats.Values.Any(s => s.Character == who); }
+    bool IsRemote(Character who) { return listener != null && seats.Values.Any(s => s.Character == who); }
 
     // A joiner's mod keys: the key works on their machine (a window it opens shows there, from the mirrored world); one
     // whose handler tried to change the world (refused there: a copy) is sent to the host, where the mod's handler runs
@@ -102,5 +103,9 @@ public sealed partial class Coop : IPlayerScreens
         }
     }
 
-    void LoadScreens() { PlayerScreens.SetProvider(this, this); LoadKeys(); LoadButtons(); }
+    void LoadScreens()
+    {
+        CoopWorks.PopupOn = Popup; CoopWorks.MessageOn = Message; CoopWorks.IsRemote = IsRemote;
+        LoadKeys(); LoadButtons();
+    }
 }

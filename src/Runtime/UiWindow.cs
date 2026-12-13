@@ -61,8 +61,7 @@ public static partial class Ui
     // (buttons). height counts a 22-high title bar; the real one follows the interface size (place content from Top).
     // It is made at least as wide as its title and as tall as the frame's picture, and opens where the player last
     // dragged it (kept in the mod's settings file as Works' own line "@window.<id>", never among ModSettings' keys).
-    // Also null when the acting player is on another machine (PlayerScreens.Provider). Throws ArgumentNullException
-    // without a mod.
+    // Throws ArgumentNullException without a mod.
     public static UiWindow Window(WorksMod mod, string id, string title, int width, int height)
     {
         if (mod == null) throw new ArgumentNullException("mod");
@@ -122,7 +121,6 @@ public static partial class Ui
     // its Options there.
     internal static UiWindow OpenWindow(WorksMod mod, string id, string title, int width, int height, bool overScreen = false)
     {
-        if (PlayerScreens.ActingIsRemote) { Log.Write("mods: " + (mod == null ? "UnderRailWorks" : mod.Id) + ": a window (" + title + ") for a player on another machine: not opened here"); return null; }
         var hud = overScreen && UiPopups.Screen() != null ? UiElement.Of(UiPopups.Screen()) : Hud.Root;
         if (hud == null) { var screen = UiPopups.Screen(); if (screen is a8k) hud = UiElement.Of(screen); }     // on the main menu: over it (closed when a game starts)
         if (hud == null) return null;

@@ -950,8 +950,7 @@ public sealed partial class Coop : WorksMod
 
     public override void Unload()
     {
-        PlayerScreens.SetProvider(this, null);
-        CoopWorks.ButtonNeedsTheRealGame = null;
+        CoopWorks.ButtonNeedsTheRealGame = null; CoopWorks.PopupOn = null; CoopWorks.MessageOn = null; CoopWorks.IsRemote = null;
         StopHosting();
         if (host != null) { host.Close(); host = null; }
     }
