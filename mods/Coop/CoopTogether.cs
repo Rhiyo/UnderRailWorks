@@ -40,22 +40,33 @@ public sealed partial class Coop
         Zones.Leaving.Add(this, TravelTogetherCheck, HookOrder.First);
     }
 
-    // Zones.Leaving: refused while the group isn't together (0 above).
+    // Zones.Leaving: refused while the group isn't together (0 above). An error in the check is caught here and the
+    // leave goes on: travel takes everyone along anyway (they arrive with the host), while a check that kept failing
+    // and refused would shut every exit. Caught inside, so Works' hook never counts a failure and never switches the
+    // rule's handler off (10 failures in a row would, for the rest of the session).
+    int travelCheckErrors;
     void TravelTogetherCheck(ZoneLeave e)
     {
-        var who = e.Character;
-        if (!travelRule || e.Cancelled || who == null || !Party.Contains(who) || Party.Members.Count < 2) return;
-        if (e.IsPlayer && !CoopGame.SteppedOntoExit(who)) return;     // the host's character sent by a script
-        var missing = Party.Missing(who, TogetherTiles);
-        if (missing.Count == 0) return;
-        var names = string.Join(", ", missing.Select(c => c.Name).ToArray());
-        Log.Info("party: " + who.Name + " can't EnterZone " + (e.To ?? "?") + ": " + names + " not within " + TogetherTiles + " tiles");
-        Notify.Over(who, "Everyone needs to be here (" + names + " isn't)", Color.Orange);
-        e.Cancel();
+        try
+        {
+            var who = e.Character;
+            if (!travelRule || e.Cancelled || who == null || !Party.Contains(who) || Party.Members.Count < 2) return;
+            if (e.IsPlayer && !CoopGame.SteppedOntoExit(who)) return;     // the host's character sent by a script
+            var missing = Party.Missing(who, TogetherTiles);
+            if (missing.Count == 0) return;
+            var names = string.Join(", ", missing.Select(c => c.Name).ToArray());
+            Log.Info("party: " + who.Name + " can't EnterZone " + (e.To ?? "?") + ": " + names + " not within " + TogetherTiles + " tiles");
+            e.Cancel();
+            Notify.Over(who, "Everyone needs to be here (" + names + " isn't)", Color.Orange);
+        }
+        catch (Exception ex)
+        {
+            if (travelCheckErrors++ < 3) Log.Warn("party: the travel-together check failed" + (e.Cancelled ? "" : " (the leave goes on)") + ": " + ex);
+        }
     }
 
     // The host's own character (World.Player is a joined character while its action runs).
-    static Character HostCharacter() { return Party.Members.FirstOrDefault(c => c.IsPlayer); }
+    static Character HostCharacter() { return World.LocalPlayer; }
 
     // A party member was put somewhere else at once (CoopGame.Teleported).
     void Teleported(PartyTeleport e)

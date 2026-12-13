@@ -681,14 +681,9 @@ static class CoopGame
         return true;
     }
 
-    // The player's character of this machine, also while a party member acts (World.Player is that member then): its
-    // entity, from the current game's player data.
-    static c5x RealPlayerBody()
-    {
-        var game = bpo.GetService<cnk>();
-        var data = game == null ? null : game.aqu();
-        return data == null || data.v() == null ? null : data.v().b() as c5x;
-    }
+    // The player's character of this machine, also while a party member acts (World.Player is that member then;
+    // Works' World.LocalPlayer): its entity.
+    static c5x RealPlayerBody() { var p = World.LocalPlayer; return p == null ? null : p.GameObject as c5x; }
     static Character MemberOf(b0b body) { return body == null ? null : Party.Members.FirstOrDefault(m => ReferenceEquals(m.GameObject, body)); }
     // A party member other than the player (as Works' PartyHooks.IsMember).
     static bool IsMember(c5x body) { return body != null && !body.IsPlayer && MemberOf(body) != null; }
@@ -737,19 +732,6 @@ static class CoopGame
     }
 
     // --- Moving a character into another area of the zone ---------------------------------------------------------
-    // Works' Character.WalkTo keeps ordering a walk again until the character is there (Character.Walks, internal): a
-    // character put into another area must leave that list as Character.TeleportTo(x, y) does, or the walk is ordered
-    // again from its new place. Read by reflection: the one Works internal Co-op touches (a public way to call a walk off
-    // would replace it).
-    static readonly FieldInfo WorksWalks = typeof(Character).GetField("Walks", BindingFlags.Static | BindingFlags.NonPublic);
-    static bool loggedWalks;
-    static void CallOffWalk(Character c)
-    {
-        var walks = WorksWalks == null ? null : WorksWalks.GetValue(null) as System.Collections.IDictionary;
-        if (walks == null) { if (!loggedWalks) { loggedWalks = true; Log.Warn("game: Works' list of walks wasn't found: a walk under way isn't called off by a move into another area"); } return; }
-        lock (walks) walks.Remove(c);
-    }
-
     // The game's area of the current zone with that Works Area's name (null: none).
     static aud AreaOf(Area area)
     {
@@ -773,7 +755,7 @@ static class CoopGame
         var c = who == null ? null : who.GameObject as c5x;
         var game = AreaOf(area);
         if (c == null || who.Area == null || game == null || x < 0 || y < 0 || x >= area.Width || y >= area.Height) return false;
-        CallOffWalk(who);     // a WalkTo under way would walk it back
+        who.StopWalk();     // a WalkTo under way would walk it back (as Character.TeleportTo(x, y) calls it off)
         a0l.a(c, game, new Vector3(x, y, 0), null, true);
         return true;
     }

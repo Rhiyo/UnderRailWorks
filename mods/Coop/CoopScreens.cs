@@ -36,27 +36,34 @@ public sealed partial class Coop
     bool IsRemote(Character who) { return listener != null && seats.Values.Any(s => s.Character == who); }
 
     // A joiner's mod keys: the key works on their machine (a window it opens shows there, from the mirrored world); one
-    // whose handler tried to change the world (refused there: a copy) is sent to the host, where the mod's handler runs
-    // again as that player and its changes happen in the real game (CoopWorks.ReplayKey). The keys pressed are noted
-    // before every mod's GameEvents.Update handlers (HookOrder.First) and the refusals read after them (Last).
-    readonly List<Keybind> keysPressed = new List<Keybind>();
+    // whose mod tried to change the world in the update the key went down (refused there: a copy; Works'
+    // Simulation.Refused names the mod) is sent to the host, where the mod's handlers run again with the key pressed,
+    // as that player, and its changes happen in the real game (Keybind.Press in KeyFrom). The refusal itself is the
+    // moment: it doesn't matter where Co-op's handlers stand among the mods' (HookOrder), and nothing is looked at per
+    // frame while nothing is refused. A key goes once per press (keysSent, emptied of keys no longer pressed).
+    readonly Dictionary<string, Keybind[]> keysOf = new Dictionary<string, Keybind[]>(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<Keybind> keysSent = new HashSet<Keybind>();
+    // A mod's keys (Works' Keybinds.All, kept per mod; asked again after any mod is reloaded or switched on and in
+    // every new zone, for keys a mod adds late).
+    Keybind[] KeysOf(string mod)
+    {
+        Keybind[] keys;
+        if (!keysOf.TryGetValue(mod, out keys)) keysOf[mod] = keys = Keybinds.All.Where(k => string.Equals(k.Mod, mod, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return keys;
+    }
     void LoadKeys()
     {
-        GameEvents.Update.Add(this, e =>
+        Simulation.Refused.Add(this, e =>
         {
-            keysPressed.Clear();
-            if (!Simulation.IsMirror || Input.Typing) return;
-            foreach (var mod in Mods.Running()) foreach (var k in CoopWorks.KeybindsOf(mod.Substring(0, Math.Max(0, mod.LastIndexOf('@')))))
-                if (k.Key != Microsoft.Xna.Framework.Input.Keys.None && Input.Pressed(k.Key)) keysPressed.Add(k);
-            if (keysPressed.Count > 0) CoopWorks.RefusedBy.Clear();
-        }, HookOrder.First);
-        GameEvents.Update.Add(this, e =>
-        {
-            if (keysPressed.Count == 0) return;
-            foreach (var k in keysPressed.ToList())
-                if (CoopWorks.RefusedBy.Contains(k.Mod) && host != null && !host.Closed && inWorld && k.Mod != Id) host.Send("KEY", k.Mod, k.Id);
-            keysPressed.Clear();
-        }, HookOrder.Last);
+            var mod = e.Mod;
+            if (mod == null || mod == Id) return;
+            if (CoopWorks.ClickRefused(mod)) return;     // inside that mod's button: the click goes to the host instead
+            if (host == null || host.Closed || !inWorld) return;
+            foreach (var k in KeysOf(mod)) if (k.Pressed && keysSent.Add(k)) host.Send("KEY", k.Mod, k.Id);
+        });
+        GameEvents.Update.Add(this, e => { if (keysSent.Count > 0) keysSent.RemoveWhere(k => !k.Pressed); });
+        Mods.Reloaded.Add(this, e => keysOf.Clear());
+        GameEvents.ZoneLoaded.Add(this, e => keysOf.Clear());
     }
 
     // A joiner's click on a mod's button whose handler was refused a world change (CoopWorks' wrap of Ui.Button): the
@@ -70,13 +77,20 @@ public sealed partial class Coop
     {
         if (w.Length < 3 || seat.Character == null) return;
         if (CoopWorks.PressButton(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " clicked " + w[1] + "/" + w[2]);
-        else seat.Peer.Send("SAID", "that button (" + w[2] + ") can't be pressed from your machine");
+        else { Log.Info(seat.Peer.Name + "'s click on " + w[1] + "/" + w[2] + ": no such button on screen here, nothing ran"); seat.Peer.Send("SAID", "that button (" + w[2] + ") can't be pressed from your machine"); }
     }
 
+    // KEY <mod> <key id>: the joiner's mod key, done here as their character (Works' Keybind.Press: the mod's
+    // GameEvents.Update handlers run once with that keybind pressed). Logged as pressed only when a handler read the
+    // key; otherwise what was missing.
     void KeyFrom(Seat seat, string[] w)
     {
         if (w.Length < 3 || seat.Character == null) return;
-        if (CoopWorks.ReplayKey(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " pressed " + w[1] + "/" + w[2]);
+        var k = Keybinds.All.FirstOrDefault(x => string.Equals(x.Mod, w[1], StringComparison.OrdinalIgnoreCase) && string.Equals(x.Id, w[2], StringComparison.OrdinalIgnoreCase));
+        if (k == null) { Log.Info(seat.Peer.Name + "'s key " + w[1] + "/" + w[2] + ": no such key here, nothing ran"); return; }
+        bool ran = false;
+        Party.As(seat.Character, () => ran = k.Press());
+        Log.Info(ran ? seat.Peer.Name + " pressed " + w[1] + "/" + w[2] : seat.Peer.Name + "'s key " + w[1] + "/" + w[2] + ": no handler of the mod read it, nothing ran");
     }
 
     void PopupAnswered(string[] w)

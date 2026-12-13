@@ -53,7 +53,7 @@ public sealed partial class Coop
         var old = seat.Character;
         if (old == null || old.Area == null || seat.Record == null) return;
         // In place (Works' ReplaceSheet: the same body), else a new body from it.
-        int before = old.Level;
+        // A level their sheet brings is told to the mods here by Works (Progression.LeveledUp from ReplaceSheet).
         bool swapped = false;
         // In a fight, what the game charges the player: an item from the bag into a weapon or quick slot costs AP
         // (Combat.GearSwapCost each), only on their turn with the AP for it. Their copy isn't in the fight and charged
@@ -82,7 +82,6 @@ public sealed partial class Coop
         {
             seat.LastSign = SignOf(old);
             Log.Info(seat.Record.Name + ": sheet from " + seat.Peer.Name + " (in place)");
-            if (old.Level > before) CoopWorks.RaiseLevelUp(old, old.Level);
             SendSheet(seat, sheet, seat);
             return;
         }
@@ -90,7 +89,7 @@ public sealed partial class Coop
         try { c = World.SpawnFromCharacterFile(WriteSheet(seat.Record.Name, sheet), (int)Math.Round(old.Position.X), (int)Math.Round(old.Position.Y)); }
         catch (Exception ex) { Log.Error("can't build " + seat.Record.Name + ": " + ex.Message); }
         if (c == null) return;
-        float health = old.Health; int levelBefore = old.Level;
+        float health = old.Health;
         c.Name = seat.Record.Name;
         c.PlaceAt(old.Position, old.Facing);
         c.Health = Math.Min(health, c.MaxHealth);
@@ -101,7 +100,6 @@ public sealed partial class Coop
         seat.LastSign = SignOf(c);
         World.Despawn(old);
         Log.Info(seat.Record.Name + ": sheet from " + seat.Peer.Name);
-        if (c.Level > levelBefore) CoopWorks.RaiseLevelUp(c, c.Level);     // levelled up on their machine: mods here hear it
         SendSheet(seat, sheet, seat);
     }
 
@@ -127,9 +125,8 @@ public sealed partial class Coop
         // The level itself: the joiner's game took it when their level-up screen opened (e3q.k); here, where their
         // character isn't the player, nothing did. Taken now, once (the XP is spent with it).
         // Up to the level their screen was for (their sheet may have brought it already; more XP may allow more).
-        int levelBefore = c.Level;
+        // Mods here hear each level (Works raises Progression.LeveledUp from GainLevel, as that character).
         while (c.Level < level && c.CanLevelUp) { c.GainLevel(); Log.Info(c.Name + ": level " + c.Level + " taken for " + seat.Peer.Name + "'s level-up"); }
-        if (c.Level > levelBefore) CoopWorks.RaiseLevelUp(c, c.Level);     // mods here hear it, as for a level their sheet brought
         string why = null;
         Func<string, Func<string, int>, Func<string, bool>, string> reach = (list, now, raise) =>
         {
