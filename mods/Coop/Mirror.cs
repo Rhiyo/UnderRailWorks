@@ -952,7 +952,7 @@ public sealed partial class Coop
             var t = line.Text ?? "";
             if (t.StartsWith("Item acquired") || t.StartsWith("Item lost")) return;
             string text = null;
-            foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("FEED", text = text ?? line.Encode());
+            foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("FEED", text = text ?? FeedCodec.Encode(line));
         });
         // The joiner's own weapon swap (X): done on the host (the game's swap needs no order: it's direct).
         Combat.WeaponSwitching.Add(this, e =>

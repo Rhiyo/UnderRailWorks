@@ -42,6 +42,8 @@ other mods keep working in co-op as before:
   joiners), and `Ui.Window` is no longer null for a player on another machine.
 - `Party.NeedTogether`, `Party.DontNeedTogether`, `PartyNeed`: a mod that wants the group together builds the rule on
   `Zones.Leaving` / `Dialogs.Starting` and `Party.Missing` (Co-op's travel rule does).
+- `FeedLine.Encode` / `FeedLine.Decode` (a feed line as network text) and `Party.RaiseLevelUp` (Co-op does both its
+  own way).
 
 ### Fixed
 

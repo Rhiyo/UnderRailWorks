@@ -986,15 +986,13 @@ One line of a feed: its rows (as the game wrapped them before its own wrapping),
 - `bool NewBlock` — It starts a new block in the feed (the game's own flag on the line).
 - `List<List<FeedRun>> Rows` — Its rows, each a list of coloured runs.
 - `string Text { get; }` — Its plain text: each row's runs joined, rows joined with a space.
-- `static FeedLine Decode(string text)` — The line Encode made; null for null or empty text. Runs it can't read are left out.
-- `string Encode()` — One line of text without tabs or line breaks (for a network message); Decode turns it back. Tabs, line breaks and the separator characters (U+001C-U+001E) in run texts become spaces.
 - `bool In(string feed)` — It goes to that feed (name ignoring case, e.g. "Combat").
 
 ## FeedLineAdd  _(class, Feeds.cs)_
 
 Arguments of Notify.FeedLineAdded: the line that went into the game's feeds.
 
-- `FeedLine Line { get; }` — The line as the game added it: its feeds, rows of coloured text (send it on with FeedLine.Encode).
+- `FeedLine Line { get; }` — The line as the game added it: its feeds, rows of coloured text.
 
 ## FeedRun  _(struct, Feeds.cs)_
 
@@ -1665,7 +1663,7 @@ Arguments of Progression.ModifyLevelPoints: the level just reached and the abili
 
 Arguments of Progression.LeveledUp: who reached which level.
 
-- `Character Character { get; }` — Who levelled up: the player, or a party member through Party.RaiseLevelUp (World.Player is them meanwhile).
+- `Character Character { get; }` — Who levelled up: the player (or, raised by a mod, a party member, with World.Player them meanwhile).
 - `int Level { get; }` — The new level.
 
 ## LevelUpAccept  _(class, Progression.cs)_
@@ -2505,7 +2503,6 @@ The party: the player and the characters that count as players (Party.Add: someo
 - `static Color? ColorOf(Character c)` — c's colour from SetColor (also found through another wrapper of the same body), or null: none set.
 - `static bool Contains(Character c)` — c is the player or a character added with Add (also when dead or in another zone, unlike Members).
 - `static IList<Character> Missing(Character who, float distance)` — The members farther than distance tiles from who (straight-line map distance, X and Y; empty: everyone's there), e.g. for a rule that the group must be together to leave the zone (Zones.Leaving) or to start a conversation (Dialogs.Starting).
-- `static void RaiseLevelUp(Character who, int level)` — Raises Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile), for a multiplayer mod whose player levelled up on another machine. It changes nothing itself: the level is already in who's sheet.
 - `static void Remove(Character c)` — Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
 - `static void SetColor(WorksMod mod, Character c, Color? color)` — Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without a mod.
 - `static void SetRule(WorksMod mod, PartyRule rule, bool on)` — Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's go when it is switched off or reloaded. The rules' properties above say what each does. Throws ArgumentNullException without a mod, ArgumentOutOfRangeException for a rule that isn't one.
@@ -2597,7 +2594,7 @@ Merchants' prices: what they charge (ModifyBuying) and what they pay (ModifySell
 
 Levelling: XP gains, XP needed and points per level (changeable by mods), the level cap and studied oddities.
 
-- `static readonly Hook<Action<LevelUp>> LeveledUp` — The player levelled up (the level-up screen closed with Accept and the level changed; also a party member's level-up through Party.RaiseLevelUp, with them as World.Player meanwhile): LevelUp.Character and Level.
+- `static readonly Hook<Action<LevelUp>> LeveledUp` — The player levelled up (the level-up screen closed with Accept and the level changed): LevelUp.Character and Level.
 - `static readonly Hook<Action<LevelUpAccept>> LevelUpAccepted` — The player accepted the character screen after a level-up (the points they spent are in their character): LevelUpAccept.Character.
 - `static readonly Hook<Action<LevelPoints>> ModifyLevelPoints` — Changes the ability, skill and feat points a level gives (not level 1, character creation).
 - `static readonly Hook<Action<XpGain>> ModifyXp` — Changes XP about to be gained by any character with a player sheet, before the game adds it.

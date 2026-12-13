@@ -82,7 +82,7 @@ public sealed partial class Coop
         {
             seat.LastSign = SignOf(old);
             Log.Info(seat.Record.Name + ": sheet from " + seat.Peer.Name + " (in place)");
-            if (old.Level > before) Party.RaiseLevelUp(old, old.Level);
+            if (old.Level > before) CoopWorks.RaiseLevelUp(old, old.Level);
             SendSheet(seat, sheet, seat);
             return;
         }
@@ -101,7 +101,7 @@ public sealed partial class Coop
         seat.LastSign = SignOf(c);
         World.Despawn(old);
         Log.Info(seat.Record.Name + ": sheet from " + seat.Peer.Name);
-        if (c.Level > levelBefore) Party.RaiseLevelUp(c, c.Level);     // levelled up on their machine: mods here hear it
+        if (c.Level > levelBefore) CoopWorks.RaiseLevelUp(c, c.Level);     // levelled up on their machine: mods here hear it
         SendSheet(seat, sheet, seat);
     }
 
@@ -129,7 +129,7 @@ public sealed partial class Coop
         // Up to the level their screen was for (their sheet may have brought it already; more XP may allow more).
         int levelBefore = c.Level;
         while (c.Level < level && c.CanLevelUp) { c.GainLevel(); Log.Info(c.Name + ": level " + c.Level + " taken for " + seat.Peer.Name + "'s level-up"); }
-        if (c.Level > levelBefore) Party.RaiseLevelUp(c, c.Level);     // mods here hear it, as for a level their sheet brought
+        if (c.Level > levelBefore) CoopWorks.RaiseLevelUp(c, c.Level);     // mods here hear it, as for a level their sheet brought
         string why = null;
         Func<string, Func<string, int>, Func<string, bool>, string> reach = (list, now, raise) =>
         {

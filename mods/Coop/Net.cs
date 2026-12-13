@@ -121,3 +121,50 @@ sealed class Listener
 
     public void Stop() { Stopped = true; try { listener.Stop(); } catch { } }
 }
+
+// A feed line (Works' FeedLine: the host's combat feed, line by line) as one word of a message and back. Was Works'
+// FeedLine.Encode / Decode until Dec 14 2026.
+static class FeedCodec
+{
+    // One line of text without tabs or line breaks; Decode turns it back. Tabs, line breaks and the separator
+    // characters (U+001C-U+001E) in run texts become spaces.
+    public static string Encode(UnderRailWorks.FeedLine line)
+    {
+        var sb = new StringBuilder();
+        sb.Append(string.Join(",", line.Feeds)).Append('\u001c').Append(line.NewBlock ? '1' : '0');
+        foreach (var row in line.Rows)
+        {
+            sb.Append('\u001d');
+            bool first = true;
+            foreach (var run in row)
+            {
+                if (!first) sb.Append('\u001e');
+                first = false;
+                sb.Append(run.Color.PackedValue.ToString("x8")).Append(Clean(run.Text));
+            }
+        }
+        return sb.ToString();
+    }
+    static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Replace('\u001c', ' ').Replace('\u001d', ' ').Replace('\u001e', ' '); }
+    // The line Encode made; null for null or empty text. Runs it can't read are left out.
+    public static UnderRailWorks.FeedLine Decode(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        var parts = text.Split('\u001d');
+        var head = parts[0].Split('\u001c');
+        var line = new UnderRailWorks.FeedLine { Feeds = head[0].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries), NewBlock = head.Length > 1 && head[1] == "1" };
+        for (int i = 1; i < parts.Length; i++)
+        {
+            var row = new List<UnderRailWorks.FeedRun>();
+            foreach (var r in parts[i].Split('\u001e'))
+            {
+                if (r.Length < 8) continue;
+                uint packed; if (!uint.TryParse(r.Substring(0, 8), System.Globalization.NumberStyles.HexNumber, null, out packed)) continue;
+                var c = new Microsoft.Xna.Framework.Color(); c.PackedValue = packed;
+                row.Add(new UnderRailWorks.FeedRun(r.Substring(8), c));
+            }
+            line.Rows.Add(row);
+        }
+        return line;
+    }
+}

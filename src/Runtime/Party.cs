@@ -67,11 +67,6 @@ namespace UnderRailWorks
         internal static Character Begin(Character who) { var before = acting; acting = who != null && !who.IsPlayer && Contains(who) ? who : before; return before; }
         internal static void End(Character before) { acting = before; }
 
-        // Raises Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile), for a
-        // multiplayer mod whose player levelled up on another machine. It changes nothing itself: the level is already
-        // in who's sheet.
-        public static void RaiseLevelUp(Character who, int level) { if (Progression.LeveledUp.Any) { var e = new LevelUp { Character = who, Level = level }; As(who, () => Progression.LeveledUp.Run(h => h(e))); } }
-
         // The map's player-only triggers also fire for the party's other members: story and quest triggers, trigger barks,
         // dialog and music areas, the scripted triggers marked player-only (the game's triggers on stepping in, out and
         // around). For that moment the member counts as the player (its IsPlayer flag and player aspect set, then put

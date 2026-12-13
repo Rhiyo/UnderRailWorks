@@ -8,10 +8,12 @@
 //   ReplayKey, PressButton                                   Keybinds.Replay, Ui.PressButton
 //   Popup, PopupOn / MessageOn / IsRemote, the prefixes on    PlayerScreens, IPlayerScreens, RemotePopup, PopupKind,
 //   Ui.Ask / AskNumber / Choose / Window and Notify.Log       and their routing in those members
+//   RaiseLevelUp                                             Party.RaiseLevelUp
 // Works internals reached by reflection (none is an API; Install logs each one missing, and its piece is then off):
 //   ModScope.Current (the mod whose code is running), Simulation.Refuses (a world change refused on a copy),
 //   Keybinds.OfId (a mod's active keybinds), HookBase.RunFor (one mod's handlers of a hook), GameUpdate's constructor,
-//   UiElement.Control (the game's control behind an element).
+//   UiElement.Control (the game's control behind an element), Hook.Run(call) (Works running its own hook) and
+//   LevelUp's constructor and setters.
 // Order against Works' own code on the same members: Works has no patch on them; each patch here wraps or follows
 // Works' own body (Ui.Button: Co-op's prefix wraps the click handler before Works' body stores it; Keybind.Pressed:
 // Co-op's postfix only turns the answer true for the key being replayed; Simulation.Refuses: Co-op's postfix notes
@@ -38,12 +40,15 @@ static class CoopWorks
     static readonly MethodInfo RunFor = GameEvents.Update.GetType().GetMethod("RunFor", InstAny, null, new[] { typeof(string), typeof(Action<Action<GameUpdate>>) }, null);
     static readonly ConstructorInfo NewUpdate = typeof(GameUpdate).GetConstructor(InstAny, null, Type.EmptyTypes, null);
     static readonly FieldInfo ElementControl = typeof(UiElement).GetField("Control", InstAny);
+    static readonly MethodInfo LeveledUpRun = Progression.LeveledUp.GetType().GetMethod("Run", InstAny, null, new[] { typeof(Action<Action<LevelUp>>) }, null);
+    static readonly ConstructorInfo NewLevelUp = typeof(LevelUp).GetConstructor(InstAny, null, Type.EmptyTypes, null);
 
     internal static void Install(HarmonyLib.Harmony harmony)
     {
         Func<string, HarmonyLib.HarmonyMethod> m = n => new HarmonyLib.HarmonyMethod(typeof(CoopWorks).GetMethod(n, BindingFlags.Static | BindingFlags.NonPublic));
         foreach (var missing in new object[] { ScopeCurrent, Refuses, OfId, RunFor, NewUpdate, ElementControl }.Select((x, i) => x == null ? new[] { "ModScope.Current", "Simulation.Refuses", "Keybinds.OfId", "HookBase.RunFor", "GameUpdate()", "UiElement.Control" }[i] : null).Where(x => x != null))
             Log.Warn("works: " + missing + " wasn't found: mod keys and buttons on a joiner's machine stay there");
+        if (LeveledUpRun == null || NewLevelUp == null) Log.Warn("works: Progression.LeveledUp's Run or LevelUp() wasn't found: other mods don't hear a joiner's level-up");
         if (Refuses != null) harmony.Patch(Refuses, postfix: m("Refused"));
         var pressed = typeof(Keybind).GetProperty("Pressed").GetGetMethod();
         harmony.Patch(pressed, postfix: m("PressedAnswer"));
@@ -137,6 +142,20 @@ static class CoopWorks
         if (b == null) return false;
         Party.As(who, () => RunAs(b.Mod, () => { try { b.Click(); } catch (Exception ex) { Log.Warn("works: " + b.Mod + "'s button (" + text + ") failed: " + ex); } }));
         return true;
+    }
+
+    // --- A joiner's level-up -------------------------------------------------------------------------------------------
+    // Raises Works' Progression.LeveledUp here for who reaching level (with who as World.Player meanwhile): a joined
+    // player levelled up on their machine, so other mods here hear it as for the player. It changes nothing itself: the
+    // level is already in who's sheet.
+    internal static void RaiseLevelUp(Character who, int level)
+    {
+        if (!Progression.LeveledUp.Any || LeveledUpRun == null || NewLevelUp == null) return;
+        var e = (LevelUp)NewLevelUp.Invoke(null);
+        typeof(LevelUp).GetProperty("Character").GetSetMethod(true).Invoke(e, new object[] { who });
+        typeof(LevelUp).GetProperty("Level").GetSetMethod(true).Invoke(e, new object[] { level });
+        Action<Action<LevelUp>> call = h => h(e);
+        Party.As(who, () => LeveledUpRun.Invoke(Progression.LeveledUp, new object[] { call }));
     }
 
     // --- Popups, windows and messages for a joiner ----------------------------------------------------------------------

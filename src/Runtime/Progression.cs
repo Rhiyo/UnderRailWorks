@@ -78,7 +78,7 @@ public sealed class LevelUpAccept
 public sealed class LevelUp
 {
     internal LevelUp() { }
-    // Who levelled up: the player, or a party member through Party.RaiseLevelUp (World.Player is them meanwhile).
+    // Who levelled up: the player (or, raised by a mod, a party member, with World.Player them meanwhile).
     public Character Character { get; internal set; }
     // The new level.
     public int Level { get; internal set; }
@@ -89,8 +89,8 @@ public static partial class Progression
     // The player accepted the character screen after a level-up (the points they spent are in their character):
     // LevelUpAccept.Character.
     public static readonly Hook<Action<LevelUpAccept>> LevelUpAccepted = new Hook<Action<LevelUpAccept>>("Progression.LevelUpAccepted");
-    // The player levelled up (the level-up screen closed with Accept and the level changed; also a party member's
-    // level-up through Party.RaiseLevelUp, with them as World.Player meanwhile): LevelUp.Character and Level.
+    // The player levelled up (the level-up screen closed with Accept and the level changed): LevelUp.Character and
+    // Level.
     public static readonly Hook<Action<LevelUp>> LeveledUp = new Hook<Action<LevelUp>>("Progression.LeveledUp");
     // Any character with a player sheet in the world gained XP (the player, and characters like co-op
     // partners): XpGained.Character, Amount and Reason. For a party member other than the player, World.Player is

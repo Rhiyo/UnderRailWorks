@@ -1,6 +1,6 @@
 // UnderRailWorks: the game's text feeds (the log at the bottom left: Combat and Chat), line by line.
-//   Notify.FeedLineAdded.Add(this, e => { if (e.Line.In("Combat")) send(e.Line.Encode()); });
-//   Notify.AddFeedLine(FeedLine.Decode(text));     // the same line in this game's feeds, as the game shows its own
+//   Notify.FeedLineAdded.Add(this, e => { if (e.Line.In("Combat")) Keep(e.Line.Text); });
+//   Notify.AddFeedLine(line);     // a line (its rows of coloured runs) in this game's feeds, as the game shows its own
 // The game's side: every line reaches the feeds through a96.a(b2h) (the feed service, aha): the feeds it goes to
 // (b2h.b(), "Combat" / "Chat"), its rich text (se(): rows of coloured runs) and whether it starts a new block (a()).
 // Lines about things the player can't see were already left out (a96.cr).
@@ -8,7 +8,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using Microsoft.Xna.Framework;
 using UnderRailWorks.Internal;
 
@@ -38,55 +37,13 @@ namespace UnderRailWorks
         public bool In(string feed) { return Feeds.Any(f => string.Equals(f, feed, StringComparison.OrdinalIgnoreCase)); }
         // Its plain text: each row's runs joined, rows joined with a space.
         public string Text { get { return string.Join(" ", Rows.Select(r => string.Concat(r.Select(x => x.Text).ToArray())).ToArray()); } }
-
-        // One line of text without tabs or line breaks (for a network message); Decode turns it back. Tabs, line breaks
-        // and the separator characters (U+001C-U+001E) in run texts become spaces.
-        public string Encode()
-        {
-            var sb = new StringBuilder();
-            sb.Append(string.Join(",", Feeds)).Append('\u001c').Append(NewBlock ? '1' : '0');
-            foreach (var row in Rows)
-            {
-                sb.Append('\u001d');
-                bool first = true;
-                foreach (var run in row)
-                {
-                    if (!first) sb.Append('\u001e');
-                    first = false;
-                    sb.Append(run.Color.PackedValue.ToString("x8")).Append(Clean(run.Text));
-                }
-            }
-            return sb.ToString();
-        }
-        static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Replace('\u001c', ' ').Replace('\u001d', ' ').Replace('\u001e', ' '); }
-        // The line Encode made; null for null or empty text. Runs it can't read are left out.
-        public static FeedLine Decode(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return null;
-            var parts = text.Split('\u001d');
-            var head = parts[0].Split('\u001c');
-            var line = new FeedLine { Feeds = head[0].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries), NewBlock = head.Length > 1 && head[1] == "1" };
-            for (int i = 1; i < parts.Length; i++)
-            {
-                var row = new List<FeedRun>();
-                foreach (var r in parts[i].Split('\u001e'))
-                {
-                    if (r.Length < 8) continue;
-                    uint packed; if (!uint.TryParse(r.Substring(0, 8), System.Globalization.NumberStyles.HexNumber, null, out packed)) continue;
-                    var c = new Color(); c.PackedValue = packed;
-                    row.Add(new FeedRun(r.Substring(8), c));
-                }
-                line.Rows.Add(row);
-            }
-            return line;
-        }
     }
 
     // Arguments of Notify.FeedLineAdded: the line that went into the game's feeds.
     public sealed class FeedLineAdd
     {
         internal FeedLineAdd() { }
-        // The line as the game added it: its feeds, rows of coloured text (send it on with FeedLine.Encode).
+        // The line as the game added it: its feeds, rows of coloured text.
         public FeedLine Line { get; internal set; }
     }
 
