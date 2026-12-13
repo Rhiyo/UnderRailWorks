@@ -164,6 +164,7 @@ mods/Coop/CoopExpansions.cs            | coop-expansions.sh | expansions
 mods/Coop/CoopTalk.cs                  | coop-intro.sh coop.sh coop-talkshop.sh coop-locks.sh | conversations (coop-locks.sh: a terminal's)
 mods/Coop/CoopXp.cs                    | coop.sh coop-levelup.sh | XP
 mods/Coop/CoopScreens.cs               | coop-levelup.sh | player screens on the joiner
+mods/Coop/CoopWorks.cs                 | coop.sh coop-levelup.sh | Co-op's overrides of Works' members: mod keys, buttons and popups for joiners (no script presses a mod key or button from a joiner yet: try by hand)
 mods/Coop/CoopMatch.cs                 | coop.sh | mod mismatches
 mods/Coop/CoopJoinUi.cs                | coop.sh coop-create.sh coop-online.sh | the joiner's window
 mods/Coop/CoopLobby.cs                 | coop.sh coop-create.sh coop-intro.sh coop-expansions.sh | the lobby

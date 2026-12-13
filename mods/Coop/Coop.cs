@@ -704,12 +704,13 @@ public sealed partial class Coop : WorksMod
 
     public override void Load()
     {
-        // Co-op's own hooks on the game's code (CoopGame.cs, CoopCopies.cs): its own Harmony id, which Works removes with
-        // the mod.
-        CoopGame.Log = Log; CoopCopies.Log = Log;
+        // Co-op's own hooks on the game's code (CoopGame.cs, CoopCopies.cs) and on Works' (CoopWorks.cs): its own Harmony
+        // id, which Works removes with the mod.
+        CoopGame.Log = Log; CoopCopies.Log = Log; CoopWorks.Log = Log;
         var harmony = new HarmonyLib.Harmony("mod." + Id);
         CoopGame.Install(harmony);
         CoopCopies.Install(harmony);
+        CoopWorks.Install(harmony);     // Co-op's overrides of Works' own members (CoopWorks.cs)
         GameEvents.GameStarted.Add(this, e => CoopCopies.ForgetAll());
         Commands.Add(this, "coop.host", "coop.host: (hosting starts on the main menu: coop.hostnew / coop.hostsave)", a => "players join before the game starts: on the main menu, Host New Game or Host Saved Game (coop.hostnew <players> / coop.hostsave <save>)");
         LoadLobby();
@@ -950,6 +951,7 @@ public sealed partial class Coop : WorksMod
     public override void Unload()
     {
         PlayerScreens.SetProvider(this, null);
+        CoopWorks.ButtonNeedsTheRealGame = null;
         StopHosting();
         if (host != null) { host.Close(); host = null; }
     }

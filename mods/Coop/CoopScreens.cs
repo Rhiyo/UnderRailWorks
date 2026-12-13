@@ -36,33 +36,46 @@ public sealed partial class Coop : IPlayerScreens
 
     // A joiner's mod keys: the key works on their machine (a window it opens shows there, from the mirrored world); one
     // whose handler tried to change the world (refused there: a copy) is sent to the host, where the mod's handler runs
-    // again as that player and its changes happen in the real game.
+    // again as that player and its changes happen in the real game (CoopWorks.ReplayKey). The keys pressed are noted
+    // before every mod's GameEvents.Update handlers (HookOrder.First) and the refusals read after them (Last).
+    readonly List<Keybind> keysPressed = new List<Keybind>();
     void LoadKeys()
     {
-        Simulation.KeyNeedsTheRealGame.Add(this, e =>
+        GameEvents.Update.Add(this, e =>
         {
-            var k = e.Keybind;
-            if (host == null || host.Closed || !inWorld || k.Mod == Id) return;
-            host.Send("KEY", k.Mod, k.Id);
-        });
+            keysPressed.Clear();
+            if (!Simulation.IsMirror || Input.Typing) return;
+            foreach (var mod in Mods.Running()) foreach (var k in CoopWorks.KeybindsOf(mod.Substring(0, Math.Max(0, mod.LastIndexOf('@')))))
+                if (k.Key != Microsoft.Xna.Framework.Input.Keys.None && Input.Pressed(k.Key)) keysPressed.Add(k);
+            if (keysPressed.Count > 0) CoopWorks.RefusedBy.Clear();
+        }, HookOrder.First);
+        GameEvents.Update.Add(this, e =>
+        {
+            if (keysPressed.Count == 0) return;
+            foreach (var k in keysPressed.ToList())
+                if (CoopWorks.RefusedBy.Contains(k.Mod) && host != null && !host.Closed && inWorld && k.Mod != Id) host.Send("KEY", k.Mod, k.Id);
+            keysPressed.Clear();
+        }, HookOrder.Last);
     }
 
+    // A joiner's click on a mod's button whose handler was refused a world change (CoopWorks' wrap of Ui.Button): the
+    // host clicks it as that player.
     void LoadButtons()
     {
-        Simulation.ButtonNeedsTheRealGame.Add(this, b => { if (host != null && !host.Closed && inWorld && b.Mod != Id) host.Send("BUTTON", b.Mod, b.Text); });
+        CoopWorks.ButtonNeedsTheRealGame = (mod, text) => { if (host != null && !host.Closed && inWorld && mod != Id) host.Send("BUTTON", mod, text); };
     }
 
     void ButtonFrom(Seat seat, string[] w)
     {
         if (w.Length < 3 || seat.Character == null) return;
-        if (Ui.PressButton(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " clicked " + w[1] + "/" + w[2]);
+        if (CoopWorks.PressButton(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " clicked " + w[1] + "/" + w[2]);
         else seat.Peer.Send("SAID", "that button (" + w[2] + ") can't be pressed from your machine");
     }
 
     void KeyFrom(Seat seat, string[] w)
     {
         if (w.Length < 3 || seat.Character == null) return;
-        if (Keybinds.Replay(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " pressed " + w[1] + "/" + w[2]);
+        if (CoopWorks.ReplayKey(w[1], w[2], seat.Character)) Log.Info(seat.Peer.Name + " pressed " + w[1] + "/" + w[2]);
     }
 
     void PopupAnswered(string[] w)

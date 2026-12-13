@@ -381,36 +381,10 @@ namespace UnderRailWorks
         }
     }
 
-    // A mod key pressed on a copy of another game (Simulation.KeyNeedsTheRealGame): which keybind.
-    public sealed class KeyPress
-    {
-        internal KeyPress() { }
-        // The mod's keybind pressed (Keybind.Mod, Keybind.Id; Keybinds.Replay in the real game).
-        public Keybind Keybind { get; internal set; }
-    }
-
-    // A click on a mod's button (Simulation.ButtonNeedsTheRealGame): the mod that made it, and its text.
-    public sealed class ButtonPress
-    {
-        internal ButtonPress() { }
-        // The id of the mod whose button it is.
-        public string Mod { get; internal set; }
-        // The button's text (Ui.PressButton finds it by mod and text).
-        public string Text { get; internal set; }
-    }
-
     // Running a game as a copy of another (IsMirror, Apply), the player's orders before they happen (PlayerOrdering),
     // and a frozen world (Frozen).
     public static partial class Simulation
     {
-        // On a copy of another game (IsMirror): a mod key the player pressed whose handler then tried to change the
-        // world (Works refused it here). For a multiplayer mod to do it in the real game (Keybinds.Replay there). Keys
-        // that only change this screen (a window, a minimap) aren't reported. KeyPress.Keybind: the key.
-        public static readonly Hook<Action<KeyPress>> KeyNeedsTheRealGame = new Hook<Action<KeyPress>>("Simulation.KeyNeedsTheRealGame");
-        // On a copy of another game (IsMirror): a mod button the player clicked whose handler was refused a world
-        // change: for a multiplayer mod to click it in the real game (Ui.PressButton there).
-        public static readonly Hook<Action<ButtonPress>> ButtonNeedsTheRealGame = new Hook<Action<ButtonPress>>("Simulation.ButtonNeedsTheRealGame");
-
         // The player ordered their character to do something (a click on the world, the attack key), before it
         // runs, in any game; Cancel() stops it (e.g. to send it to the real game instead). In a copy also EndTurn.
         public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("Simulation.PlayerOrdering");
@@ -454,12 +428,9 @@ namespace UnderRailWorks
         [ThreadStatic] static int scope;
         internal static bool Applying { get { return scope > 0; } }
         // A world-changing call now: refused (once logged per caller) when this is a mirror outside Apply.
-        // Mods whose code was refused a world change (Keybinds: their key needs the real game).
-        internal static readonly HashSet<string> RefusedBy = new HashSet<string>();
         internal static bool Refuses(string what)
         {
             if (!IsMirror || scope > 0) return false;
-            if (ModScope.Current != null) RefusedBy.Add(ModScope.Current);
             lock (logged) if (logged.Add(what)) Log.Write("mirror: " + what + " refused (this game is a copy of another; logged once)");
             return true;
         }

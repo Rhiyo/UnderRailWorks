@@ -140,13 +140,6 @@ How a character stands towards the player or another character (the game's own l
 
 Values: `None, Hostile, Unfriendly, Neutral, Friendly, Ally`
 
-## ButtonPress  _(class, Remote.cs)_
-
-A click on a mod's button (Simulation.ButtonNeedsTheRealGame): the mod that made it, and its text.
-
-- `string Mod { get; }` — The id of the mod whose button it is.
-- `string Text { get; }` — The button's text (Ui.PressButton finds it by mod and text).
-
 ## BuyPrice  _(class, Hud.cs)_
 
 What a merchant charges: Markup is the multiplier so far (the game's: about 1.15-3.5, lower with Mercantile).
@@ -1086,7 +1079,7 @@ Arguments of GameEvents.GameTimeAdvanced: the game time that passed this frame.
 
 Arguments of GameEvents.Update: one game update.
 
-- `double Seconds { get; }` — The time since the last update, in seconds (the game's elapsed time; 0 for Keybinds.Replay's run).
+- `double Seconds { get; }` — The time since the last update, in seconds (the game's elapsed time).
 
 ## HeaderAttribute  _(class, ModConfig.cs)_
 
@@ -1539,7 +1532,7 @@ A mod's key binding (Keybinds.Add): its key, label, and whether it is pressed or
 - `Keys Key { get; }` — The key bound now: the player's choice, else the default (Keys.None: unbound, also when the default was taken by another mod's key or one of the game's).
 - `string Label { get; }` — What the Controls tab shows after the mod's name (Keybinds.Add's label).
 - `string Mod { get; }` — The id of the mod that added it.
-- `bool Pressed { get; }` — True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there mustn't run a mod's action).
+- `bool Pressed { get; }` — True on the update the key went down. Not while typing in a text box (the game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there mustn't run a mod's action).
 - `bool Rebind(Keys key)` — Binds the action to key (Keys.None: unbound) and saves it in the mod's settings file (key.<id>), as rebinding it in Options -> Controls does; Keybinds.Changed runs when the key differs from the one bound. A key that another action already uses (any other mod action, the same mod's other actions included, or one of the game's own) is bound anyway (both act, as with a key the player chose: Keybinds.Add) and the clash is logged. Returns false then; true when no other action uses the key, or for Keys.None. The game's own keys can only be checked once its settings are loaded: before that (early in a mod's Load) only mods' actions count.
 
 ## KeybindChange  _(class, Keybinds.cs)_
@@ -1561,13 +1554,6 @@ Key bindings for mods, in the game's Controls tab, and the keys of the game's ow
 - `static Keys GameKey(string action)` — The key the game's own setting binds to one of its actions (its Hotkey names, e.g. "EndTurn", "Inventory"). Keys.None: no such action, or unbound.
 - `static string Name(Keys key)` — A key's name for showing: "(none)" for Keys.None, else the Keys name ("F7", "OemTilde").
 - `static IList<Keybind> Of(WorksMod mod)` — A mod's keys, in the order added (for its settings page); empty when it has none.
-- `static bool Replay(string modId, string keyId, Character who)` — Runs the mod's Update handlers once (0 s passed) with that keybind pressed and who as the player (World.Player): a key another player pressed on their machine, done here (the real game). False when the mod has no such key.
-
-## KeyPress  _(class, Remote.cs)_
-
-A mod key pressed on a copy of another game (Simulation.KeyNeedsTheRealGame): which keybind.
-
-- `Keybind Keybind { get; }` — The mod's keybind pressed (Keybind.Mod, Keybind.Id; Keybinds.Replay in the real game).
 
 ## LabelAttribute  _(class, ModConfig.cs)_
 
@@ -2966,8 +2952,6 @@ Values: `Neutral, Hostile, PlayerOnly, Ally`
 
 Running a game as a copy of another (IsMirror, Apply), the player's orders before they happen (PlayerOrdering), and a frozen world (Frozen).
 
-- `static readonly Hook<Action<ButtonPress>> ButtonNeedsTheRealGame` — On a copy of another game (IsMirror): a mod button the player clicked whose handler was refused a world change: for a multiplayer mod to click it in the real game (Ui.PressButton there).
-- `static readonly Hook<Action<KeyPress>> KeyNeedsTheRealGame` — On a copy of another game (IsMirror): a mod key the player pressed whose handler then tried to change the world (Works refused it here). For a multiplayer mod to do it in the real game (Keybinds.Replay there). Keys that only change this screen (a window, a minimap) aren't reported. KeyPress.Keybind: the key.
 - `static readonly Hook<Action<PlayerOrder>> PlayerOrdering` — The player ordered their character to do something (a click on the world, the attack key), before it runs, in any game; Cancel() stops it (e.g. to send it to the real game instead). In a copy also EndTurn.
 - `static bool Frozen { get; }` — Nothing in the zone acts by itself (no AI, attacks, triggers, aspects, combat turns), while it is still drawn and the UI works: for a world set from elsewhere (PlaceAt, Health). Walk orders still walk (MoveTo) and deaths still play out to the game's corpse. On while any mod holds it (SetFrozen; Works itself for the game-over screen); off on the main menu.
 - `static bool IsMirror { get; }` — This game is a copy of another one, set from there (e.g. a co-op joiner's), so that other mods running on this machine don't make things only it would see. The mod that keeps the copy makes its changes inside Apply. On while any mod holds it (SetMirror); off on the main menu. Everything a copy refuses outside Apply (each refusal logged once, as "mirror: ... refused"): - Works' calls that change the world return false / null / 0 and do nothing: World.Spawn, SpawnObject, SpawnFromCharacterFile, Place, Despawn, Travel, Use; a character's TeleportTo, SwitchWeapons, Reload, TalkTo, UseAbility, ReplaceSheet, GainLevel, RaiseAbility, RaiseSkill, TakeFeat, GiveXp; items in and out of bags, containers and mod slots (Inventory.Put / Remove / Add / Take, Container.Add / Remove / TakeAs / Put / SetItems, Containers.DropOnGround / LootBagAt, ModSlot.Put / Take); ItemMoves.MoveAs / SplitAs / SetPlaces; Crafting.CraftAs; ObjectLock.SetLocked (inside Apply it sets the lock's state only, without the map's actions for it); WorldObject.Name's setter, SetSwitch, Remove; Monitors.Show / Close. - The game itself: the map's triggers don't fire (their tiles' bookkeeping still runs), no conversation starts (barks do), World.Place's placements aren't placed when their zone loads, a fight doesn't start or end (ending a turn becomes a PlayerOrder, EndTurn), and the game can't save (Save Game greyed, quicksave does nothing).
@@ -3522,7 +3506,6 @@ The UI toolkit for mods: the game's own controls (labels, buttons, panels, windo
 - `static string Place(int x, int y, int width, int height, int parentWidth, int parentHeight)` — The same for a rectangle in a parent of the given size (e.g. to convert positions saved as pixels).
 - `static string Place(UiElement element)` — --- Places that survive resolution and interface-scale changes ------------------------------------------------ A position saved as pixels is wrong (or off-screen) once the HUD changes size. Place(element) writes where it is relative to the nearest edge or the centre of its parent, on each axis ("R24,B110": 24 from the right edge, 110 from the bottom); Restore puts it back at the same distance from the same edge on any size, kept on screen.
 - `static string Place(UiElement element, HudAnchor anchor)` — The place relative to a chosen anchor (instead of the nearest edge).
-- `static bool PressButton(string mod, string text, Character who)` — Clicks that mod's button with that text (one on screen now) with who as the player (World.Player). False: none.
 - `static void Remove(UiElement element)` — Takes element off its parent (nothing if it has none or is null). The game's removal leaves the child's Parent set: cleared here, or a removed element still counted as shown (IsShown, IsHot: a closed window's button kept its tooltip up).
 - `static void Resize(UiElement element, int width, int height)` — Sets element's size (interface units).
 - `static bool Restore(UiElement element, string place)` — Moves element to a place from Place (or an old "x,y"), kept inside its parent. False if the text isn't one, or element has no parent.

@@ -64,4 +64,4 @@ Assets, Icons, Music, SongChoice, Sound, SoundHandle, SoundKind, DataOverlay, Ov
 
 [Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders, another game's fight shown.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, PlayerScreens, IPlayerScreens, PopupKind
-ButtonPress, RemotePopup, CombatView, CombatFighter, TalkAs, AnswerLabel, TalkLine, TalkOption, FeedLine, FeedRun, OnlineLobby, OnlineFailure, OnlineMessage, FeedLineAdd, OnlineMember, KeyPress
+RemotePopup, CombatView, CombatFighter, TalkAs, AnswerLabel, TalkLine, TalkOption, FeedLine, FeedRun, OnlineLobby, OnlineFailure, OnlineMessage, FeedLineAdd, OnlineMember

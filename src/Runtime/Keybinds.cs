@@ -37,10 +37,10 @@ public sealed class Keybind
     // The key bound now: the player's choice, else the default (Keys.None: unbound, also when the default was taken by
     // another mod's key or one of the game's).
     public Keys Key { get; internal set; }
-    // True on the update the key went down, and while Keybinds.Replay runs it. Not while typing in a text box (the
+    // True on the update the key went down. Not while typing in a text box (the
     // game's own hotkeys don't fire then either), nor while the Options window is open (binding a game key there
     // mustn't run a mod's action).
-    public bool Pressed { get { return Keybinds.Replaying == this || (Active && Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key)); } }
+    public bool Pressed { get { return Active && Key != Keys.None && !Input.Typing && !OptionsOpen && Input.Pressed(Key); } }
     static bool OptionsOpen { get { var o = UiHooks.CurrentOptions; return o != null && o.Parent != null; } }
     // True while the key is held. Not while typing in a text box; unlike Pressed, also while the Options window is
     // open.
@@ -79,35 +79,6 @@ public static class Keybinds
 {
     const int First = 100000;
     static readonly List<Keybind> all = new List<Keybind>();
-
-    internal static Keybind Replaying;
-    static readonly List<Keybind> pressed = new List<Keybind>();
-    internal static void Tick()
-    {
-        pressed.Clear();
-        if (!Simulation.KeyNeedsTheRealGame.Any || !Simulation.IsMirror || Input.Typing) return;
-        foreach (var k in all) if (k.Active && k.Key != Keys.None && Input.Pressed(k.Key)) pressed.Add(k);
-        if (pressed.Count > 0) Simulation.RefusedBy.Clear();
-    }
-    // After the mods' Update handlers.
-    internal static void After()
-    {
-        if (pressed.Count == 0) return;
-        foreach (var k in pressed.ToList()) if (Simulation.RefusedBy.Contains(k.Mod)) { var e = new KeyPress { Keybind = k }; Simulation.KeyNeedsTheRealGame.Run(h => h(e)); }
-        pressed.Clear();
-    }
-
-    // Runs the mod's Update handlers once (0 s passed) with that keybind pressed and who as the player (World.Player):
-    // a key another player pressed on their machine, done here (the real game). False when the mod has no such key.
-    public static bool Replay(string modId, string keyId, Character who)
-    {
-        var k = all.FirstOrDefault(x => x.Active && string.Equals(x.Mod, modId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Id, keyId, StringComparison.OrdinalIgnoreCase));
-        if (k == null) return false;
-        Replaying = k;
-        try { Party.As(who, () => GameEvents.Update.RunFor(modId, h => h(new GameUpdate { Seconds = 0 }))); }
-        finally { Replaying = null; }
-        return true;
-    }
 
     // Registers an action (call from Load). id: unique within the mod (any case), letters, digits, '_', '-' and '.'
     // between them (ArgumentException otherwise; ArgumentNullException without a mod); label: what the Controls tab

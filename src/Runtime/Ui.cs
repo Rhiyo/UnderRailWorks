@@ -62,18 +62,6 @@ public static partial class Ui
         return UiElement.Of(label);
     }
 
-    sealed class ModButton { public string Mod, Text; public Action Run; public WeakReference Control; }
-    static readonly List<ModButton> Buttons = new List<ModButton>();
-    // Clicks that mod's button with that text (one on screen now) with who as the player (World.Player). False: none.
-    public static bool PressButton(string mod, string text, Character who)
-    {
-        ModButton b;
-        lock (Buttons) b = Buttons.LastOrDefault(x => x.Mod == mod && x.Text == text && x.Control.IsAlive && ((euz)x.Control.Target).Parent != null);
-        if (b == null) return false;
-        Party.As(who, b.Run);
-        return true;
-    }
-
     // A button styled like the options window's (Accept, Cancel), as wide as its text needs.
     public static UiElement Button(string text, Action onClick)
     {
@@ -86,15 +74,7 @@ public static partial class Ui
         e4z.j(button);     // its click sound
         var owner = ModScope.Current;
         Action run = () => { var was = ModScope.Current; ModScope.Current = owner; try { onClick(); } catch (Exception ex) { Log.Warn("mods: a button failed: " + ex); } finally { ModScope.Current = was; } };     // the mod's own code while it runs
-        button.c(new EventHandler<b25>((sender, e) =>
-        {
-            // On a copy of another game: a click whose handler was refused a world change goes to the real game.
-            if (Simulation.IsMirror && owner != null) Simulation.RefusedBy.Remove(owner);
-            run();
-            if (Simulation.IsMirror && owner != null && Simulation.RefusedBy.Contains(owner))
-                { var press = new ButtonPress { Mod = owner, Text = text }; Simulation.ButtonNeedsTheRealGame.Run(h => h(press)); }
-        }));
-        lock (Buttons) { Buttons.RemoveAll(b => !b.Control.IsAlive); Buttons.Add(new ModButton { Mod = owner, Text = text, Run = run, Control = new WeakReference(button) }); }
+        button.c(new EventHandler<b25>((sender, e) => run()));
         return UiElement.Of(button);
     }
 
@@ -709,7 +689,7 @@ public sealed class HudGone
 public sealed class GameUpdate
 {
     internal GameUpdate() { }
-    // The time since the last update, in seconds (the game's elapsed time; 0 for Keybinds.Replay's run).
+    // The time since the last update, in seconds (the game's elapsed time).
     public double Seconds { get; internal set; }
 }
 
@@ -934,7 +914,6 @@ static class UiHooks
         try { ModProblems.Tick(); } catch (Exception ex) { Guard.Failed("mods", ex); }
         try { Observers.Deliver(); } catch (Exception ex) { Guard.Failed("log", ex); }
         try { Input.Tick(); } catch (Exception ex) { Guard.Failed("input", ex); }
-        try { Keybinds.Tick(); } catch (Exception ex) { Guard.Failed("keybinds", ex); }
         try { UiWindows.Tick(); } catch (Exception ex) { Guard.Failed("windows", ex); }
         try { Windows.Tick(); } catch (Exception ex) { Guard.Failed("windows", ex); }
         try { FeatsWaiting.Tick(); } catch (Exception ex) { Guard.Failed("feats", ex); }
@@ -959,7 +938,6 @@ static class UiHooks
         try { ModReloader.Tick(__0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds); } catch (Exception ex) { Guard.Failed("reload", ex); }
         double dt = __0 == null ? 0 : __0.ElapsedGameTime.TotalSeconds;
         try { if (GameEvents.Update.Any) { var u = new GameUpdate { Seconds = dt }; GameEvents.Update.Run(h => h(u)); } } catch (Exception ex) { Guard.Failed("update", ex); }
-        try { Keybinds.After(); } catch (Exception ex) { Guard.Failed("keybinds", ex); }
     }
 }
 }

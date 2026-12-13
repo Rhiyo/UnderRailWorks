@@ -33,6 +33,14 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - `Dialogs.Start` with an object as the other side (a computer, a machine: `World.ByEntityId`): its lines show under
   the object's name without a portrait, as the game's terminals do. They showed as the player's.
 
+### Removed
+
+Multiplayer plumbing that only Co-op used moved into Co-op (it overrides Works' members itself where it needs to);
+other mods keep working in co-op as before:
+
+- `Simulation.KeyNeedsTheRealGame`, `Simulation.ButtonNeedsTheRealGame` (and `KeyPress`, `ButtonPress`),
+  `Keybinds.Replay`, `Ui.PressButton`.
+
 ### Fixed
 
 - `Character.ExportTo` of the player during a zone change (its body out of any area for a moment) failed with "Failed
