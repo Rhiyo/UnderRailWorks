@@ -13,8 +13,8 @@ add a rule when the player gives one, fix a line when it stops being true.
   other mods keep to Works' API) uses the game's scrambled names, Harmony patches and direct game calls where it needs
   them (`CoopGame.cs`, `CoopCopies.cs`: internal, not an API for other mods; its own Harmony id "mod.Coop"; it builds
   against the game, `GAME_MODS` in tools/modbuild.sh). It may also override Works' APIs so other mods using them work
-  in co-op (`CoopWorks.cs`, since Dec 14: Harmony on Works' own methods for joiners' popups, keys, buttons and
-  level-ups; the few Works internals it reaches by reflection are named in its header). New multiplayer plumbing
+  in co-op (`CoopWorks.cs`, since Dec 14: Harmony prefixes on a few of Works' public methods for joiners' popups and
+  buttons; everything else through Works' public members, no reflection into Works). New multiplayer plumbing
   goes here; a piece moves to Works only by a deliberate promotion (the works-api-change skill), once it has proved
   itself. docs/internal/multiplayer-design.md, "Co-op's own game code" and "More plumbing out of Works".
 - **The host is the protagonist.** One world, the host's. Conversations, skill checks, the shared bag and the story go
@@ -29,7 +29,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   the joiner gets the game's real window fed from the host's state, not a recreation, so it's "like the real game".
 - **Each player has a colour, used everywhere they show** (`CoopColors.cs`): the host the game's own player colour
   (gold, Tab), then pink, turquoise, violet (clear of the game's attitude colours and its orange UI). Tab outline,
-  minimap dot (Works' `Party.SetColor`), name in the lobby, in votes (`Text.Colored`).
+  minimap dot (Works' `Character.SetOutlineColor`), name in the lobby, in votes (`Text.Colored`).
 - **Joiners see what the host sees.** A conversation looks the same for everyone (the game's own window on every
   screen, built from the host's line: `CoopTalk.cs`), the camera in a conversation is the host's, and it opens on
   whoever started the conversation (a joiner's click, or a member who set off its trigger).
@@ -72,7 +72,7 @@ add a rule when the player gives one, fix a line when it stops being true.
   protection mode), for the player too.
 - **Any hit wakes an incapacitated character** (the game clears incapacitation on damage): a downed player gets the
   status again after each hit (`CoopDeath.cs`).
-- **Scripts that clear a place of characters** (Party.Safeguards). The lift rides (Deep Caverns exit lift
+- **Scripts that clear a place of characters** (`CoopGame.SpareFromScripts`, CoopParty.cs). The lift rides (Deep Caverns exit lift
   "Dc_ElevatorAscends", "Cv_ElevatorDescends", "Tch_ElevatorDescends") kill every non-player character on their platform
   with the game's script death (no attacker) and remove the objects there, then travel. Other map scripts kill every
   character in a region (or of a faction) the same way: zones tch-lib, tch-ww1, tch-ww4, tch-util1, rkl1-a, a vault's

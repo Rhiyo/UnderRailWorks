@@ -43,8 +43,7 @@ orders, the combat view, `Online`. Moved, as Co-op's own code:
   button whose handler was refused on the copy is done again on the host (was `Simulation.KeyNeedsTheRealGame` /
   `ButtonNeedsTheRealGame`, `Keybinds.Replay`, `Ui.PressButton`); mods' popups, messages and windows for a joiner go
   to their screen (was `PlayerScreens`: prefixes on `Ui.Ask` / `AskNumber` / `Choose` / `Window`, `Notify.Log`); a
-  joiner's level-up raised for other mods (was `Party.RaiseLevelUp`). It reaches a few Works internals by reflection
-  (named in its header; each missing one is logged at load).
+  joiner's level-up raised for other mods (was `Party.RaiseLevelUp`; Works' own since the second pass, below).
 - The travel-together rule (was `Party.NeedTogether(PartyNeed.EnterZone)`): a `Zones.Leaving` handler, first, with
   `Party.Missing` and Co-op's own note of who stepped onto an exit (Dec 10's rule kept: a script's transfer isn't
   refused). The Talk / Use needs had no user and went.
@@ -53,6 +52,17 @@ orders, the combat view, `Online`. Moved, as Co-op's own code:
 Changed in Works: a fight staying on while an enemy has noticed any member is the opt-in `PartyRule.FightsCountMembers`
 (Co-op turns it on); `TalkAs`'s window members are `Dialogs.AnswerText` / `RefreshAnswers` / `CloseShown` / `IsShown`
 and `Text.Colored`; `TalkAs.Talk` and the rest (no caller since every conversation became the host's) went.
+Later the same day (second pass): Co-op no longer reflects into Works. New general members instead: `Mods.Current`,
+`World.LocalPlayer`, `Keybinds.All`, `Keybind.Press`, `Ui.Click`, `Character.StopWalk`, `Simulation.Refused` /
+`IsApplying`; Works raises `Progression.LeveledUp` itself from `GainLevel` / `ReplaceSheet`. A joiner's mod key is
+sent when Works reports the refusal (`Simulation.Refused`) while one of that mod's keys is down, whatever the handler
+order. Also moved to Co-op: the fight shown in a copy and its refusals (`CoopCombat.cs`, was `Simulation.ShowCombat` /
+`CombatViewHooks`; the player's End Turn is a general `PlayerOrder` now), the rules only Co-op used
+(`CoopParty.cs`: `ReactionsCountMembers`, `FactionArmorCountsAnyMember`, `SpareFromScripts`, was
+`PartyRule.Safeguards`; `coop.reactions` / `coop.armorcheck`), and `Party.SetColor` became
+`Character.SetOutlineColor`. What still depends on patching Works: prefixes on `Ui.Button`, `Ui.Ask`, `AskNumber`,
+`Choose`, `Window` and `Notify.Log` (public; the two small ones are marked NoInlining; a missing one is logged as
+"works: ... wasn't found", which coop.sh fails on).
 Differences to test: keys pressed on a joiner are noted around mods' `GameEvents.Update` handlers only (Works' ticks
 before them, e.g. widgets', no longer count a refusal), and other mods' `Zones.Leaving` handlers now see a refused
 leave as cancelled (before, they weren't called).

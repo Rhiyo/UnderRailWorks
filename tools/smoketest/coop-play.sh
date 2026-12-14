@@ -18,6 +18,11 @@
 #    The host's sheet exported during that zone change while its body is out of an area (the game's player flag off):
 #    it exports (Character.ExportTo; a tester's host failed there on the HUD's handlers). The characters of the zone's
 #    other areas aren't sent to the joiner (they were, as copies the joiner's area can't place: "not put at").
+# 7. Another mod's key, button and popup for a joiner (run before 6; WorksTest knows nothing of co-op): the joiner
+#    presses its gift key (U) and clicks its HUD button (wt.clickgift: Ui.Click): each is refused on the copy
+#    (Simulation.Refused), sent to the host and done there with Mira as World.Player (the coins are given: "coins
+#    True"). A popup the mod shows for Mira on the host (wt.askas Mira: Ui.Confirm inside Party.As) appears on the
+#    joiner's screen; Enter there answers yes on the host. No "works: ... wasn't found" (a Works method Co-op patches).
 #   tools/smoketest/coop-play.sh            (after ./build.sh; SHOTS=<folder>: screenshots of both games)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -111,6 +116,15 @@ for t in '28 23' '31 24' '33 24' '30 24' '32 24'; do hrun "coop.step Mira $t"; d
 w5=$(from "$HL" "$h5" | grep -E "watch: Mira ")
 jump5=$(echo "$w5" | awk '{ split($8, p, ","); if (n++ && ((p[1]-x)^2 + (p[2]-y)^2) > 1.2) { print "jump " x "," y " -> " p[1] "," p[2]; exit } x = p[1]; y = p[2] }')
 
+# --- 7. Another mod's key, button and popup for a joiner (before the zone change) ---
+h7=$(wc -l < "$HL"); j7=$(wc -l < "$JL")
+ji focus key 0x55; waitfor "$HL" "tester pressed WorksTest/gift" 10; sleep 2
+ji focus key 0x1B; sleep 1     # the gift window the key's handler opened on the joiner's own screen
+jrun 'wt.clickgift'; sleep 3
+hrun 'wt.askas Mira'; sleep 3; shot 7-popup
+ji focus key 0x0D; sleep 3
+s7h=$(from "$HL" "$h7"); s7j=$(from "$JL" "$j7")
+
 # --- 6. A blue exit ---
 hrun 'wt.goto 25 2'; sleep 1; hrun 'wt.put Mira 26 3'; sleep 2
 nl=$(grep -c "WorksTest: line" "$HL"); w=$(grep -c "tester is in the world" "$HL")
@@ -170,6 +184,18 @@ same  "both games show both in the same place after it" "$(echo "$n6h" | grep -o
 check "the host's sheet exports while travelling (body out of an area)" "$HL" "export while travelling: asd's gear: .*; export ok"
 check "... with the HUD's handlers on it then (what failed)" "$HL" "export while travelling: asd's gear: i:dvx"
 never "... never failing"                           "$HL" "can't export asd|export while travelling: .*export failed"
+# 7
+c7() { if echo "$2" | grep -qE "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
+check "a mod's world change is refused on the copy (Simulation.Refused)" "$JL" "WorksTest: refused: .* for WorksTest"
+c7 "... sent to the host and pressed there"        "$s7h" "tester pressed WorksTest/gift"
+c7 "... its handler ran with Mira as the player, with effect" "$s7h" "unaware key: Mira pressed the gift key: coins True"
+c7 "the joiner's click on a mod's button (Ui.Click)" "$s7j" "click gift: True, shown True"
+c7 "... clicked on the host"                       "$s7h" "tester clicked WorksTest/Test gift"
+c7 "... with Mira as the player, with effect"      "$s7h" "unaware button: Mira clicked Test gift: coins True"
+c7 "a mod's popup for Mira is shown (host: sent)"  "$s7h" "askas Mira: True"
+c7 "... answered on the joiner's screen: yes on the host" "$s7h" "unaware: Mira said yes"
+never "every Works method Co-op patches was found (host)" "$HL" "works: .* wasn't found"
+never "... (joiner)"                                "$JL" "works: .* wasn't found"
 never "other areas' characters aren't sent to the joiner" "$JL" "mirror: .* not put at"
 never "no message failed on the joiner"             "$JL" "Coop: message (CAMSND|XP|DOOR|LIGHTS)"
 never "no errors on the joiner"                     "$JL" "\[Error\]"

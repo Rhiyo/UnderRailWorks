@@ -43,7 +43,7 @@ removing them, with the commit that did it.
   25,0 in the test zone (the panel starts its conversation by name: Works' other path for the rule), a vending
   machine (it then sells to the host's character, for the host's charons: is that wanted?).
 - **A map script that removes every entity on some tiles** (the Tchortist library's, zone tch-lib: x 2, y 22..24 of
-  its area, no player check) would take a joiner standing there off the host's map; Party.Safeguards covers only the
+  its area, no player check) would take a joiner standing there off the host's map; Co-op's SpareFromScripts covers only the
   script death. Not reached in a test; a fix would spare members in that removal without touching the game's own
   moves between areas (the same call).
 - **Forced movement and gathering, what's left** (both rules work in the test zone: NOTES.md, `coop-together.sh`).
@@ -52,7 +52,7 @@ removing them, with the commit that did it.
     make (`Character.TeleportTo`), not with a script (a lift's conversation to another zone is run for real): a
     ladder inside a zone, a dialog's "move the player to a waypoint", a cutscene's placement, a lift between two
     places of one zone, the Deep Caverns ride (its exit lift is run in `coop-lift.sh`: `coop.scene` in the real
-    zone, the joiner spared by `Party.Safeguards` and arriving with the host).
+    zone, the joiner spared by `CoopGame.SpareFromScripts` and arriving with the host).
   - **A script that writes the player's position directly** (seen by Works only as a jump of more than 3 tiles
     between two updates; a shorter one brings nobody).
   - **A joiner moved alone by a script** (their own ladder, a trap door) within an area: their move reaches every
