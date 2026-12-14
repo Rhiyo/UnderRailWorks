@@ -10,6 +10,10 @@
 //   coop.trapobjs [names]: the zone's traps: id, name, place, discovered, known to each character named.
 //   coop.scene <name>: CoopGame.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends).
 //   coop.teleport <name> <x> <y> <area>: CoopGame.TeleportTo, into that area of the zone.
+//   coop.map: the player's area as text rows (tiles, what is discovered, who stands where); coop.seen <id start>: how
+//     the world view has an object (discovered, seen now, hidden, opacity, its sprites and tiles); coop.drawwatch
+//     [id start]: follows an object through the world view's drawing (visited, layers built, how its last layer was
+//     drawn and where on screen: "fade True" is the game's second, see-through draw of something usable).
 // Log lines: "teleported: ..." (CoopGame.Teleported) and "combat started by ...; order: ...; first: ..."
 // (CoopGame.CombatInitiator, with the turn order the game has rolled by then); on the host, "export while travelling:
 // ..." (the host's sheet exported once per zone change while its body is out of an area; CoopGame.GearHandlersText).
@@ -178,6 +182,9 @@ public sealed partial class Coop
         Commands.Add(this, "coop.lights", "coop.lights: (tests) the zone's lights that are on (its lantern definitions), by name", a => { var on = CoopGame.Lights().Where(kv => kv.Value).Select(kv => kv.Key).OrderBy(n => n, StringComparer.Ordinal).ToArray(); var line = "lights on: " + on.Length + ": " + string.Join(" ", on); Log.Info(line); return line; });
         Commands.Add(this, "coop.step", "coop.step <name> <x> <y>: (tests) that character's path step on a tile: passable or not, its cost", a => { var c = a.Count < 3 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]); var line = "step: " + (c == null ? "none" : CoopGame.StepText(c, int.Parse(a[1]), int.Parse(a[2]))); Log.Info(line); return line; });
         Commands.Add(this, "coop.input", "coop.input: (tests) whether the game takes input, and the in-game screen's counters that switch parts of it off", a => { var line = "input: " + CoopGame.InputText(); Log.Info(line); return line; });
+        Commands.Add(this, "coop.map", "coop.map: (tests) the player's area into the log, a row of text per map row: . floor # wall + door o prop, undiscovered floor , and other ?, @ the player, other characters by their first letter", a => { var rows = CoopGame.MapRows(); for (int y = 0; y < rows.Count; y++) Log.Info("map: " + y.ToString("00") + " " + rows[y]); return "map: " + rows.Count + " rows, " + rows.Sum(r => r.Count(ch => ch == ',' || ch == '?')) + " tiles undiscovered"; });
+        Commands.Add(this, "coop.seen", "coop.seen <id start>: (tests) how the world view has that object: discovered, seen now, hidden flag, opacity", a => { var id = a.Count == 0 ? null : World.ObjectIds.FirstOrDefault(x => x.StartsWith(a[0])); var line = "seen: " + (id == null ? "none" : CoopGame.SeenText(id)); Log.Info(line); return line; });
+        Commands.Add(this, "coop.drawwatch", "coop.drawwatch [id start]: (tests) follow that object through the world view's drawing; without an id, what was counted since", a => { string line; if (a.Count == 0) line = "drawwatch: " + CoopGame.DrawWatchText(); else { var id = World.ObjectIds.FirstOrDefault(x => x.StartsWith(a[0])); line = "drawwatch: " + (id == null ? "none" : CoopGame.DrawWatch(id)); } Log.Info(line); return line; });
         Commands.Add(this, "coop.devices", "coop.devices: (tests) powered devices here (lights...): powered or not", a => { var line = "devices: " + CoopGame.DevicesText(); Log.Info(line); return line; });
         Commands.Add(this, "coop.chance", "coop.chance <attacker> <target>: (tests) the attacker's chance to hit the target with the weapon in hand, as the game previews it (Combat.ShotBreakdown)", a =>
         {

@@ -139,6 +139,123 @@ static class CoopGame
     }
     static c1a CurrentZone() { var p = World.Player; var b = p == null ? null : p.GameObject as b0b; return b == null ? null : b.Zone; }
     internal static string QueueText()
+    // (tests) The player's area, a row of text per map row: '.' floor, '#' wall, '+' door, 'o' prop, ' ' nothing; floor
+    // the player hasn't discovered ',' and anything else undiscovered '?'; '@' the player, 'A'-'Z' other characters by
+    // their name's first letter.
+    internal static List<string> MapRows()
+    {
+        var rows = new List<string>(); var p = World.Player; var area = p == null ? null : p.Area;
+        if (area == null) return rows;
+        var who = new Dictionary<Point, char>();
+        foreach (var c in World.Characters.Where(c => !c.IsDead && c.Area == area)) who[new Point((int)Math.Round(c.Position.X), (int)Math.Round(c.Position.Y))] = c == p ? '@' : char.ToUpperInvariant((c.Name ?? "?").FirstOrDefault());
+        for (int y = 0; y < area.Height; y++)
+        {
+            var row = new System.Text.StringBuilder(area.Width);
+            for (int x = 0; x < area.Width; x++)
+            {
+                char ch;
+                if (who.TryGetValue(new Point(x, y), out ch)) { row.Append(ch); continue; }
+                var k = area.KindAt(x, y, false); bool known = area.KindAt(x, y, true) != TileKind.Nothing;
+                row.Append(k == TileKind.Nothing ? ' ' : !known ? (k == TileKind.Floor ? ',' : '?') : k == TileKind.Floor ? '.' : k == TileKind.Wall ? '#' : k == TileKind.Door ? '+' : 'o');
+            }
+            rows.Add(row.ToString());
+        }
+        return rows;
+    }
+    // (tests) How the world view has an object: discovered and seen now by the view's observer (what it draws by under
+    // the fog of war), its hidden flag (c5x.e) and opacity (c5x.ae).
+    internal static string SeenText(string id)
+    {
+        var e = EntityById(id) as c5x;
+        if (e == null) return "none";
+        long observer = 1;
+        try { observer = (long)typeof(World).GetProperty("Observer", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null); } catch { }
+        var opacity = typeof(c5x).GetField("ae", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(e);
+        return e.y8() + " @" + e.aj().X + "," + e.aj().Y + ": discovered " + ((b0b)e).b(observer) + ", seen now " + ((b0b)e).c(observer) + ", hidden flag " + e.e + ", opacity " + (opacity == null ? "own" : Convert.ToString(opacity, System.Globalization.CultureInfo.InvariantCulture)) + ", observer " + observer + ", drawn alpha " + Convert.ToString(e.ajl(), System.Globalization.CultureInfo.InvariantCulture) + ", sprite " + SpriteText(e);
+    }
+    // (tests) Follows one object through the world view's drawing for a moment: whether the view reaches it (a7m.vp),
+    // with what, and whether its layers are built (c86.aiy), a line a second.
+    static Guid drawWatch; static double drawWatchLog; static int drawCalls, drawBuilt, drawNull; static bool drawPatched; static string drawLast = "";
+    internal static string DrawWatch(string id)
+    {
+        var h = harmony;
+        var e = EntityById(id); if (e == null) return "none";
+        drawWatch = e.qe(); drawCalls = drawBuilt = drawNull = 0;
+        if (!drawPatched)
+        {
+            drawPatched = true;
+            h.Patch(typeof(a7m).GetMethod("vp", BindingFlags.Instance | BindingFlags.Public), prefix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("DrawVisit", BindingFlags.Static | BindingFlags.NonPublic)));
+            h.Patch(typeof(a7m).GetMethod("a", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(cp9), typeof(a2f), typeof(bool), typeof(bkx) }, null), prefix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("DrawLayerSeen", BindingFlags.Static | BindingFlags.NonPublic)));
+            h.Patch(typeof(eg0).GetMethod("aiy", BindingFlags.Instance | BindingFlags.Public), postfix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("DrawBuilt", BindingFlags.Static | BindingFlags.NonPublic)));
+        }
+        return "watching " + e.y8();
+    }
+    internal static string DrawWatchText() { return "visits " + drawCalls + ", layers built " + drawBuilt + ", none " + drawNull + "; " + drawLast + " || " + drawLayer; }
+    static void DrawVisit(a7m __instance, b0b __0, bool __3)
+    {
+        if (__0 == null || __0.qe() != drawWatch) return;
+        drawCalls++;
+        try
+        {
+            const BindingFlags f = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var drawn = (HashSet<Guid>)typeof(a7m).GetField("p", f).GetValue(__instance);
+            var observer = typeof(dnn).GetField("c", f).GetValue(__instance) as bag;
+            long o = observer == null ? -1 : observer.d;
+            drawLast = "visit: already drawn " + drawn.Contains(__0.qe()) + ", observer " + o + ", discovered " + __0.b(o) + ", seen now " + __0.c(o) + ", A_3 " + __3 + ", an " + typeof(a7m).GetField("an", f).GetValue(__instance) + ", view " + __instance.GetType().Name;
+        }
+        catch (Exception ex) { drawLast = "visit: " + ex.Message; }
+    }
+    static int drawLayers; static string drawLayer = "";
+    static void DrawLayerSeen(a2f __1, bool __2)
+    {
+        try
+        {
+            const BindingFlags f = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var owner = __1 == null ? null : __1.n; var e = owner == null ? null : typeof(bym).GetField("b", f).GetValue(owner) as b0b;
+            if (e == null || e.qe() != drawWatch) return;
+            drawLayers++;
+            Func<string, string> v = n => Convert.ToString(typeof(a2f).GetField(n, f).GetValue(__1), System.Globalization.CultureInfo.InvariantCulture);
+            drawLayer = "layer drawn x" + drawLayers + ": tint " + v("e") + " f " + v("f") + " g " + v("g") + " alpha " + v("h") + " at " + v("m") + " source " + v("c") + " texture " + v("d") + " fade " + v("q") + " shader " + v("u") + " shaderPass " + __2 + " o " + v("o") + " b " + v("b") + "; entity colour " + e.ap() + " tile light " + string.Join("/", ((List<ak1>)typeof(b0b).GetField("l", f).GetValue(e)).Select(t => t.Lightning.ToString()).ToArray());
+        }
+        catch (Exception ex) { drawLayer = "layer: " + ex.Message; }
+    }
+    static void DrawBuilt(b0b __0, bym __result, a44 __3)
+    {
+        if (__0 == null || __0.qe() != drawWatch) return;
+        if (__result == null) drawNull++; else drawBuilt++;
+        drawLast += " | built " + (__result != null) + " with seen " + (__3 == null ? "?" : __3.b.ToString());
+    }
+    static string SpriteText(c5x e)
+    {
+        const BindingFlags f = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        Func<object, string, object> get = (o, n) => o == null ? null : o.GetType().GetField(n, f).GetValue(o);
+        Func<object, string> text = o => Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture);
+        var parts = new List<string>();
+        var one = get(get(e, "o"), "b"); var many = get(get(e, "p"), "b");
+        var sprites = new List<object>();
+        if (one != null) sprites.Add(one);
+        if (many != null) foreach (var x in (System.Collections.IEnumerable)get(many, "a")) sprites.Add(x);
+        foreach (var x in sprites) parts.Add(text(get(x, "a")) + " frame " + text(get(x, "b")) + " alpha " + text(get(x, "d")) + " i " + text(get(x, "i")));
+        string more = "";
+        try
+        {
+            var tiles = (System.Collections.IList)typeof(b0b).GetField("l", f).GetValue(e);
+            Func<ak1, IList<b0b>> held = t => ((SortedList<b0b, b0b>)typeof(ak1).GetField("c", f).GetValue(t)).Values;
+            int on = 0; foreach (ak1 t in tiles) if (held(t).Contains(e)) on++;
+            more += ", tiles " + tiles.Count + " (listed on " + on + ")";
+            var at = e.Area == null ? null : e.Area.b((int)e.Location.X, (int)e.Location.Y);
+            if (at != null) more += ", its tile holds " + string.Join("/", held(at).Select(x => (x == e ? "*" : "") + (x.y8() ?? "") + (x.IsFloor ? "(floor)" : "")).ToArray());
+            more += ", x " + text(typeof(b0b).GetField("x", f).GetValue(e)) + ", j " + text(typeof(b0b).GetField("j", f).GetValue(e)) + ", aa " + text(typeof(b0b).GetField("aa", f).GetValue(e));
+            var view = typeof(World).GetProperty("View", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null, null);
+            var maker = typeof(dnn).GetField("k", f).GetValue(view) as c86;
+            var made = maker == null ? null : maker.aiy(e, (dnn)view, null, new a44(true, null, null));
+            more += ", layers " + (made == null ? "none" : text(((System.Collections.ICollection)typeof(bym).GetField("a", f).GetValue(made)).Count) + " c " + text(typeof(bym).GetField("c", f).GetValue(made)) + " d " + text(typeof(bym).GetField("d", f).GetValue(made)) + " e " + text(typeof(bym).GetField("e", f).GetValue(made)));
+            var i = typeof(dnn).GetField("i", f).GetValue(view); var h = typeof(dnn).GetField("h", f).GetValue(view);
+            more += ", view i.a " + text(get(i, "a")) + " i.f " + text(get(i, "f")) + " h.a " + text(get(h, "a")) + " an " + text(typeof(a7m).GetField("an", f).GetValue(view));
+        }
+        catch (Exception ex) { more += ", probe: " + ex.GetType().Name + " " + ex.Message; }
+        return (parts.Count == 0 ? "none" : string.Join(" | ", parts)) + more + ", layer " + e.Layer + ", d " + text(get(e, "d")) + ", ad " + text(get(e, "ad")) + ", ag " + text(get(e, "ag")) + ", size " + e.Size + ", area " + (e.Area == null ? "none" : "set");
+    }
     {
         var zone = CurrentZone(); var am = zone == null ? null : zone.ActionManager as ix;
         if (am == null) return "no zone";
