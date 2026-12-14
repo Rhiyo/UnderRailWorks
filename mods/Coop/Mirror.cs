@@ -8,7 +8,8 @@
 // aren't in the save: they go by "c:<name>" and the joiner's game spawns its own copy.
 // Messages, host to joiner: WORLD, FILE <path> <base64>..., WORLDEND, YOU <key>,
 // POS <key> <x> <y> <z> <facing> <health> <dead>, WALK <key> <x> <y> (walking there: the joiner's copy walks too),
-// DOOR <id> <0|1>, DEAD <key>, GONE <key> <zone> (a map character gone here too), OBJNEW <id> <zone> <snapshot> (an object
+// DOOR <id> <0|1> (kept: a door the copy has otherwise for a second is set back), PATHS <host's character> <0|1> (it
+// opens doors on its way: the host's option), DEAD <key>, GONE <key> <zone> (a map character gone here too), OBJNEW <id> <zone> <snapshot> (an object
 // made during play: a passive copy), OBJSTATE <id> <zone> <scenery> (scenery a script changed), OBJTRAP <id> <zone> (a
 // trap shown), SHEET <key> <.char base64> (a co-op character's sheet: its body is built from
 // it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
@@ -291,6 +292,10 @@ public sealed partial class Coop
         var bagList = World.Containers.Where(b => b.IsLootBag).ToList();
         var bags = bagList.ToDictionary(b => b.EntityId, b => (int)b.Position.X + " " + (int)b.Position.Y + " " + string.Join(",", b.Items.Select(LootKey).ToArray()));
         var statuses = new Dictionary<string, string>();
+        // Whether the host's own character opens closed doors on its way (the host's option "Automatically open doors"):
+        // its copy on a joiner's screen isn't the player there and would take any closed door (PATHS; #5).
+        var paths = p.EntityId + " " + (CoopGame.PlayerOpensDoors ? "1" : "0");
+        foreach (var s in watching) if (s.Paths != paths) { s.Paths = paths; s.Peer.Send("PATHS", p.EntityId, CoopGame.PlayerOpensDoors ? "1" : "0"); }
         // Everyone's, the players' too (a joiner sees their own poison or stun, and the host's): a status alone doesn't
         // make a new sheet.
         foreach (var c in everyone) { var key = KeyOf(c); if (key == null) continue; statuses[key] = string.Join(",", c.StatusEffects.Select(e => e.Code).Distinct().OrderBy(x => x).ToArray()); }
@@ -383,7 +388,7 @@ public sealed partial class Coop
     {
         if (w[0] == "LOADED")
         {
-            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Poses.Clear(); seat.Xps.Clear(); seat.Lights.Clear(); seat.Speed = -1; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
+            seat.InWorld = true; seat.Sent.Clear(); seat.Walks.Clear(); seat.Doors.Clear(); seat.Bags.Clear(); seat.Objects.Clear(); seat.ObjectIds = null; seat.ObjectsZone = null; seat.Statuses.Clear(); seat.Poses.Clear(); seat.Xps.Clear(); seat.Lights.Clear(); seat.Speed = -1; seat.Paths = null; seat.Peer.Send("YOU", "c:" + (seat.Character == null ? "" : seat.Character.Name)); Log.Info(seat.Peer.Name + " is in the world");
             // A conversation already going (a new game's intro starts before anyone is in): its current line.
             if (hostTalking && lastLine.Count > 0) { foreach (var l in lastLine) seat.Peer.Send(l); lastCam = null; }     // and the camera with the next tick
         }
@@ -423,7 +428,7 @@ public sealed partial class Coop
             }
             case "WORLDEND":
                 receiving = false;
-                spawned.Clear(); early.Clear(); hostPlaces.Clear(); CoopGame.ForgetPoses();
+                spawned.Clear(); early.Clear(); hostPlaces.Clear(); hostDoors.Clear(); doorsOff.Clear(); CoopGame.ForgetPoses();
                 CoopGame.SpeedLocked = true;
                 Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
                 if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
@@ -453,6 +458,14 @@ public sealed partial class Coop
                 Character c; int x, y;
                 if (!spawned.TryGetValue(w[1], out c)) c = w[1].StartsWith("c:") ? null : World.ByEntityId(w[1]);
                 if (c != null && int.TryParse(w[2], out x) && int.TryParse(w[3], out y)) c.WalkTo(x, y);
+            case "PATHS":
+            {
+                // The host's own character and whether it opens closed doors on its way (CoopGame.HostOpensDoors).
+                if (w.Length < 3) return;
+                if (hostKey != w[1] || hostOpensDoors != (w[2] == "1")) Log.Info("mirror: the host's character " + (w[2] == "1" ? "opens closed doors on its way" : "doesn't walk through closed doors") + " (the host's option)");
+                hostKey = w[1]; hostOpensDoors = w[2] == "1";
+                return;
+            }
                 return;
             }
             case "FX":
@@ -494,6 +507,7 @@ public sealed partial class Coop
                 Log.Info("mirror: camera " + w[1].Substring(0, Math.Min(8, w[1].Length)) + " " + w[2] + (ok ? " (as on the host)" : ": not shown"));
                 return;
             }
+                hostDoors[w[1]] = open; doorsOff.Remove(w[1]);
             case "DEAD":
             case "GONE":
             {
@@ -733,6 +747,34 @@ public sealed partial class Coop
     Character SpawnSheet(string key, int x, int y)
     {
         string sheet;
+    // The host's doors, open or closed, as DOOR last said. A copy's walks open closed doors by themselves (the game's
+    // walk step, which a frozen copy runs): a walk the host's character didn't make, or made another way, left a door
+    // open on the copy and closed on the host for good, since the host sends a door only when it changes (measured: the
+    // host's character's copy walked through the closed door at 21,22 and it stayed open there, #5). A door that is
+    // otherwise here for a second (a walk's own opening comes a moment before the host's DOOR) is set as the host has it.
+    readonly Dictionary<string, bool> hostDoors = new Dictionary<string, bool>();
+    readonly Dictionary<string, double> doorsOff = new Dictionary<string, double>();
+    double doorTimer;
+    string hostKey; bool hostOpensDoors;
+    void SettleDoors(double dt)
+    {
+        if (!inWorld || hostDoors.Count == 0 || (doorTimer -= dt) > 0) return;
+        doorTimer = 0.25;
+        foreach (var d in World.Doors)
+        {
+            bool open; var id = d.EntityId;
+            if (!hostDoors.TryGetValue(id, out open)) continue;
+            if (d.IsOpen == open) { if (doorsOff.Count > 0) doorsOff.Remove(id); continue; }
+            double off; doorsOff.TryGetValue(id, out off);
+            if ((off += 0.25) < 1) { doorsOff[id] = off; continue; }
+            doorsOff.Remove(id);
+            d.IsOpen = open; CoopGame.DoorSound(id, open);
+            Log.Info("mirror: the door at " + F(d.Position.X) + "," + F(d.Position.Y) + " was " + (open ? "closed" : "open") + " here: " + (open ? "open" : "closed") + ", as the host has it");
+        }
+    }
+    // The host's character in this copy opens closed doors on its way as the host's option says (CoopGame.HostOpensDoors).
+    bool? HostOpens(string id) { return inWorld && id == hostKey ? hostOpensDoors : (bool?)null; }
+
         if (!sheets.TryGetValue(key, out sheet)) return null;
         Character c = null;
         try { c = World.SpawnFromCharacterFile(WriteSheet("mirror-" + key.Substring(2), sheet), x, y); }
@@ -832,7 +874,7 @@ public sealed partial class Coop
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         if (inWorld) SaveMyBar();
         receiving = loading = inWorld = false;
-        hostPlaces.Clear(); CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
+        hostPlaces.Clear(); hostDoors.Clear(); doorsOff.Clear(); hostKey = null; CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
@@ -882,6 +924,7 @@ public sealed partial class Coop
             var line = e.Line;
             // Not the game's per-player item lines (acquired / lost: in Combat too): each player gets their own (GOT);
             // relayed, the joiners saw the host's items as theirs.
+        CoopGame.HostOpensDoors = HostOpens;
             if (listener == null || !line.In("Combat")) return;
             var t = line.Text ?? "";
             if (t.StartsWith("Item acquired") || t.StartsWith("Item lost")) return;
@@ -895,7 +938,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { if (listener != null) { HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the

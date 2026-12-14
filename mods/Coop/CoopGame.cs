@@ -99,6 +99,8 @@ static class CoopGame
         var speed = typeof(cnk).Assembly.GetType("d6f") == null ? null : typeof(cnk).Assembly.GetType("d6f").GetMethod("aq6", Any, null, new[] { typeof(int) }, null);
         patch(speed, "the game speed's setter", () => harmony.Patch(speed, prefix: m("SpeedChanging")));
         patch(TileRegister, "a tile's entities", () => harmony.Patch(TileRegister, prefix: m("TileRegistering")));
+        var path = typeof(em1).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(czp), typeof(ale) }, null);
+        patch(path, "a walk's path request", () => harmony.Patch(path, postfix: m("PathSetUp")));
         Log.Info("game: Co-op's own hooks in place");
     }
 
@@ -137,8 +139,6 @@ static class CoopGame
         var counters = screen == null ? "" : string.Join(" ", typeof(dka).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Where(f => (f.FieldType == typeof(int) || f.FieldType == typeof(bool)) && f.Name.Length <= 2 && string.CompareOrdinal(f.Name, "aa") >= 0 && string.CompareOrdinal(f.Name, "aj") <= 0).Select(f => f.Name + "=" + f.GetValue(screen)).ToArray());
         return "input " + (input == null ? "?" : input.aaq().ToString()) + "; " + counters;
     }
-    static c1a CurrentZone() { var p = World.Player; var b = p == null ? null : p.GameObject as b0b; return b == null ? null : b.Zone; }
-    internal static string QueueText()
     // (tests) The player's area, a row of text per map row: '.' floor, '#' wall, '+' door, 'o' prop, ' ' nothing; floor
     // the player hasn't discovered ',' and anything else undiscovered '?'; '@' the player, 'A'-'Z' other characters by
     // their name's first letter.
@@ -256,6 +256,8 @@ static class CoopGame
         catch (Exception ex) { more += ", probe: " + ex.GetType().Name + " " + ex.Message; }
         return (parts.Count == 0 ? "none" : string.Join(" | ", parts)) + more + ", layer " + e.Layer + ", d " + text(get(e, "d")) + ", ad " + text(get(e, "ad")) + ", ag " + text(get(e, "ag")) + ", size " + e.Size + ", area " + (e.Area == null ? "none" : "set");
     }
+    static c1a CurrentZone() { var p = World.Player; var b = p == null ? null : p.GameObject as b0b; return b == null ? null : b.Zone; }
+    internal static string QueueText()
     {
         var zone = CurrentZone(); var am = zone == null ? null : zone.ActionManager as ix;
         if (am == null) return "no zone";
@@ -480,6 +482,36 @@ static class CoopGame
         var cells = new System.Text.StringBuilder();     // each quarter-tile cell of it, row by row
         for (int j = 0; j < 4; j++) { if (j > 0) cells.Append('/'); for (int i = 0; i < 4; i++) cells.Append(a.p3(new ee4(e.Area.c(), new Microsoft.Xna.Framework.Point(x * 4 + i, y * 4 + j)), null).b.ToString()); }
         return c.Name + " at " + x + "," + y + ": " + r.b + " cost " + r.a + " cells " + cells + " (lying there: " + passable.Count + "; tile " + KindText(c, x, y) + ")";
+    }
+
+    // --- Who opens doors on its way -------------------------------------------------------------------------------------
+    // em1.a(czp, ale) sets a walk's path request up. Its p and q (the path options' b and c, d25) say whether the way may
+    // lead through closed doors (tiles marked 512, 4194304), which the walk then opens as it gets there (dnf). For the
+    // player both are the game's option "Automatically open doors" (a94.d); for anyone else p is the character's own
+    // flag (d8o.d) and q is true. On a joiner's copy the players are the other way round: the host's character isn't the
+    // player there, so its copy took any closed door on a shorter way while the host's own walked around, and opened it
+    // on the copy only (#5: "doors randomly opening", "walked through a closed door"); the joiner's own character is
+    // the player there and its original on the host isn't. HostOpensDoors (a joiner's game sets it) answers for the
+    // host's character by its id (null: someone else); this machine's player is then set up as on the host.
+    internal static Func<string, bool?> HostOpensDoors;
+    // The game's option "Automatically open doors" on this machine (the host's own character's walks follow it).
+    internal static bool PlayerOpensDoors { get { var g = bpo.GetService<cnk>(); var o = g == null ? null : g.aq1(); return o != null && o.c() != null && o.c().d(); } }
+    static void PathSetUp(czp __0, ale __1)
+    {
+        try
+        {
+            var ask = HostOpensDoors; var who = __1 == null ? null : __1.a8();
+            if (ask == null || __0 == null || who == null) return;
+            var host = ask(who.qe().ToString());
+            bool some, all;
+            if (host != null) some = all = host.Value;
+            else if (who.IsPlayer) { var data = who.GetAspect<amc>(); some = data != null && data.aa().c(d8o.d); all = true; }
+            else return;
+            __0.p = some; __0.q = all;
+            var options = __0.l as d25;
+            if (options != null) { options.b = some; options.c = all; }
+        }
+        catch (Exception ex) { Log.Warn("game: path request: " + ex.Message); }
     }
 
     // --- Game speed --------------------------------------------------------------------------------------------------
