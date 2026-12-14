@@ -246,8 +246,9 @@ namespace UnderRailWorks
     // other.
     public enum PlayerOrderKind { Walk = 0, Attack = 1, Talk = 2, Use = 3, Ability = 4, Travel = 5, Other = 6, EndTurn = 7 }
     // The player ordered their character to do something (a click on the world, the attack key). Cancel: it doesn't.
-    // EndTurn: only in a copy (Simulation.IsMirror): the player's End Turn (button, key, the automatic end at 0 AP);
-    // the turn never ends there anyway, so Cancel changes nothing for it.
+    // EndTurn: the player's own combat turn is about to end by the End Turn button, its key or the game's automatic end
+    // once AP and MP are spent (not by Character.EndTurn, a mod's call); Cancel: the turn goes on. No other field is set
+    // for it.
     // Walk / Travel: X, Y the tile (Travel: the exit's tile). Attack / Talk: Target. Use: TargetEntityId (a door, lever,
     // container...; also set for Attack and Talk) and X, Y its tile.
     public sealed class PlayerOrder : Cancellable
@@ -398,8 +399,9 @@ namespace UnderRailWorks
     // and a frozen world (Frozen).
     public static partial class Simulation
     {
-        // The player ordered their character to do something (a click on the world, the attack key), before it
-        // runs, in any game; Cancel() stops it (e.g. to send it to the real game instead). In a copy also EndTurn.
+        // The player ordered their character to do something (a click on the world, the attack key, ending their
+        // combat turn: PlayerOrder.Kind), before it runs, in any game; Cancel() stops it (to ask the player first, to
+        // refuse it, or to send it to the real game instead).
         public static readonly Hook<Action<PlayerOrder>> PlayerOrdering = new Hook<Action<PlayerOrder>>("Simulation.PlayerOrdering");
 
         // Nothing in the zone acts by itself (no AI, attacks, triggers, aspects, combat turns), while it is still drawn
@@ -424,9 +426,9 @@ namespace UnderRailWorks
         //   SetPlaces; Crafting.CraftAs; ObjectLock.SetLocked (inside Apply it sets the lock's state only, without the
         //   map's actions for it); WorldObject.Name's setter, SetSwitch, Remove; Monitors.Show / Close.
         // - The game itself: the map's triggers don't fire (their tiles' bookkeeping still runs), no conversation starts
-        //   (barks do), World.Place's placements aren't placed when their zone loads, a fight doesn't start or end
-        //   (ending a turn becomes a PlayerOrder, EndTurn), and the game can't save (Save Game greyed, quicksave does
-        //   nothing).
+        //   (barks do), World.Place's placements aren't placed when their zone loads, and the game can't save (Save
+        //   Game greyed, quicksave does nothing). Fights aren't refused: with the world frozen (SetFrozen) nothing
+        //   starts one, and what the player does there is the keeper's to cancel (PlayerOrdering).
         public static bool IsMirror { get { return MirrorHold.On; } }
         // mod holds IsMirror (on: true) or lets it go (false), as SetFrozen. Throws ArgumentNullException without a mod.
         public static void SetMirror(WorksMod mod, bool on) { if (mod == null) throw new ArgumentNullException("mod"); MirrorHold.Set(mod.Id, on); }
@@ -513,6 +515,28 @@ namespace UnderRailWorks.Internal
 
         static bool Combat() { return !Simulation.Frozen; }
 
+        // crp.ahq(entry, pass, ..., onlyCurrent): a fighter's turn ends. This machine's player's own turn, ended by the
+        // game itself (the End Turn button, its key, the automatic end with AP and MP spent) and not by Works'
+        // Character.EndTurn (EndingByCode): a PlayerOrder (EndTurn) first; cancelled: the turn goes on. Only when the
+        // game would end the turn (as CombatHooks.TurnEnd: ahq returns at once for a fighter who isn't current, or
+        // while a turn is ending).
+        [ThreadStatic] internal static bool EndingByCode;
+        static readonly FieldInfo TurnEnding = typeof(crp).GetField("i", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(crp).GetField("m_i", BindingFlags.Instance | BindingFlags.NonPublic);
+        static bool EndTurnOrder(crp __instance, d4n __0, bool __1, bool __5)
+        {
+            if (EndingByCode || __0 == null || !__1 || !__5 || !Simulation.PlayerOrdering.Any) return true;
+            try
+            {
+                if (__0 != __instance.ahe() || (TurnEnding != null && (bool)TurnEnding.GetValue(__instance))) return true;
+                var me = World.LocalPlayer; var f = global::UnderRailWorks.Combat.Fighter(__0);
+                if (me == null || f == null || Character.Of(f.a8()) != me) return true;
+                var o = new PlayerOrder { Kind = PlayerOrderKind.EndTurn };
+                Simulation.PlayerOrdering.Run(h => h(o));
+                return !o.Cancelled;
+            }
+            catch (Exception ex) { Log.Warn("player order: end turn: " + ex.Message); return true; }
+        }
+
         // A copy doesn't save (the game's "can save now", d6f.arh: the Escape menu's Save Game greyed, quicksave does
         // nothing): its world is another game's, which that game saves; a save of it would be a single-player copy of it.
         static void CanSave(ref bool __result) { if (__result && Simulation.IsMirror) __result = false; }
@@ -572,6 +596,10 @@ namespace UnderRailWorks.Internal
             harmony.Patch(typeof(ix).GetMethod("a", Any, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null), prefix: m("Tick"));
             harmony.Patch(typeof(bqt).GetMethod("c", Any, null, new[] { typeof(ak1), typeof(b0b) }, null), prefix: m("ProxyExit"));
             harmony.Patch(typeof(crp).GetMethod("aho", Any, null, new[] { typeof(e6d) }, null), prefix: m("Combat"));
+            // First among ahq's prefixes: an order a handler cancels is no turn ending (Combat.TurnEnding's prefix
+            // reads __runOriginal).
+            var endTurn = m("EndTurnOrder"); endTurn.priority = HarmonyLib.Priority.First;
+            harmony.Patch(typeof(crp).GetMethod("ahq", Any), prefix: endTurn);
             harmony.Patch(typeof(cnk).Assembly.GetType("d6f").GetMethod("arh", Any, null, Type.EmptyTypes, null), postfix: m("CanSave"));     // d6f: internal
             Log.Write("remote: hooks in place");
         }

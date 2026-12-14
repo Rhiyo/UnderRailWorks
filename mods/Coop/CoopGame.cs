@@ -12,6 +12,9 @@
 //   Teleported / PartyTeleport                        Party.Teleported
 //   ObjectDialogsAreThePlayers                        PartyRule.ObjectDialogsAreThePlayers
 //   NoPickpocketing                                   part of PartyRule.Safeguards (moved Dec 14)
+//   ShowCombat, the Mirror... prefixes (CoopCombat.cs) Simulation.ShowCombat, CombatViewHooks (moved Dec 14)
+//   ReactionsCountMembers, FactionArmorCountsAnyMember, PartyRule's members of those names and Safeguards, with their
+//   SpareFromScripts (CoopParty.cs)                   test commands works.reactions / works.armorcheck (moved Dec 14)
 // Co-op's patches on Works' own methods (popups, keys, buttons for joiners) are in CoopWorks.cs, with their order.
 // Order against Works' own patches on the same game methods (Works' are in place first):
 // - tf.lj (a player order), crp.ahn (a fight starts): Co-op's prefix only notes an argument for its handler of Works'
@@ -69,7 +72,7 @@ sealed class PartyTeleport
     public bool ByExit;
 }
 
-static class CoopGame
+static partial class CoopGame
 {
     internal static ModLog Log;
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -107,6 +110,15 @@ static class CoopGame
         patch(path, "a walk's path request", () => harmony.Patch(path, postfix: m("PathSetUp")));
         var pick = typeof(dka).GetMethod("am8", Any, null, new[] { typeof(b0b), typeof(object), typeof(csy) }, null);
         patch(pick, "the pickpocket window", () => harmony.Patch(pick, prefix: m("Pickpocketing")));
+        // A joiner's copy: fights and turns are the host's (CoopCombat.cs).
+        Func<string, HarmonyLib.HarmonyMethod> last = n => { var h = m(n); h.priority = HarmonyLib.Priority.Last; return h; };
+        patch(fight, "the fight's start in a copy", () => harmony.Patch(fight, prefix: m("MirrorFightStarting")));
+        var turnEnd = typeof(crp).GetMethod("ahq", Any);
+        patch(turnEnd, "a turn's end in a copy", () => harmony.Patch(turnEnd, prefix: last("MirrorTurnEnding")));
+        var fightEnd = typeof(crp).GetMethod("ahs", Any);
+        patch(fightEnd, "the fight's end in a copy", () => harmony.Patch(fightEnd, prefix: m("MirrorFightEnding")));
+        // Co-op's own party rules (CoopParty.cs).
+        InstallPartyRules(harmony, m, first, patch);
         Log.Info("game: Co-op's own hooks in place");
     }
 

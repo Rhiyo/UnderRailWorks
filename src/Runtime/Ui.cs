@@ -847,7 +847,6 @@ static class UiHooks
         Group("items removed", () => InventoryEventHooks.Install(harmony));
         Group("objects used", () => ObjectEventHooks.Install(harmony));
         Group("text feeds", () => FeedHooks.Install(harmony));
-        Group("combat view", () => CombatViewHooks.Install(harmony));
         Group("Escape menu", () => EscapeMenuHooks.Install(harmony));
         Group("assets", () => AssetStore.Install(harmony));
         Group("clock, items, crafting, stealing", () => ActivityHooks.Install(harmony));

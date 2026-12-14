@@ -33,15 +33,13 @@ Used by Works' own tests, or to look into a problem. The ones marked *test runs 
 | Command | What it does |
 |---|---|
 | `works.accept <name>` | in character creation, name the character and accept it as it is *(test runs only)* |
-| `works.armorcheck` | the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the player alone *(test runs only)* |
 | `works.body <name>` | a character's footprint and size (debugging) |
 | `works.crp` | the combat manager's state *(test runs only)* |
 | `works.findtext <text>` | controls showing that text, with their parents' types and their middle on screen (pixels) *(test runs only)* |
 | `works.memory <name>` | whom an NPC's AI has noticed (debugging) |
 | `works.newgame` | on the main menu, character creation for a new game (default rules); works.accept <name> starts it *(test runs only)* |
 | `works.online [info\|host <n>\|members\|friends\|self <text>\|leave]` | Steam / GOG play-together (testing) |
-| `works.partyrule <name> <on\|off>` | hold one of the party rules on for Works, or let Works' hold go (Party.SetRule: TriggersCountMembers, Safeguards...) *(test runs only)* |
-| `works.reactions` | NPC AI steps that look at the player, and how often they reacted to another party member *(test runs only)* |
+| `works.partyrule <name> <on\|off>` | hold one of the party rules on for Works, or let Works' hold go (Party.SetRule: TriggersCountMembers, TrapsCountMembers...) *(test runs only)* |
 | `works.saveconfig <hotkey> <key>` | binds one of the game's actions to a key and saves the game's settings (config.dat) with the game's own writer, as Accept in its options does *(test runs only)* |
 | `works.screenof <name>` | the character's place on screen in pixels (its middle) *(test runs only)* |
 | `works.screenofid <id start>` | a door's, container's or character's place on screen in pixels *(test runs only)* |

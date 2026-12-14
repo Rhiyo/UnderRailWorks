@@ -4,7 +4,7 @@
 # platform (tiles 7..10 x 4..7, the ones its scene clears) with a neutral worker, and the host plays the game's exit
 # scene "Dc_ElevatorAscends" (coop.scene: CoopGame.PlayScene, as the lift's map job starts it). The scene kills every character on the
 # platform that isn't the player (the game's script death) and removes the objects, then sends the player to cv-dc.
-# Expected: the worker dies; Mira is spared (Party.Safeguards: "a script would have killed Mira ... spared"); both
+# Expected: the worker dies; Mira is spared (Co-op's CoopGame.SpareFromScripts: "a script would have killed Mira ... spared"); both
 # arrive in cv-dc, Mira next to the host and alive, and the joiner's game follows.
 #   tools/smoketest/coop-lift.sh            (after ./build.sh)
 set -uo pipefail
@@ -53,7 +53,7 @@ check "the travel to the Deep Caverns lift: both there"   <(echo "$before") "asd
 check "... the worker on the platform"                    <(echo "$before") "alive at 10,6 in .* of dc-cve$"
 check "the scene starts (CoopGame.PlayScene)"              "$HL" "console: coop.scene Dc_ElevatorAscends -> scene Dc_ElevatorAscends: True"
 check "the scene kills the worker on the platform"        "$HL" "WorksTest: died: ${npc:-none}"
-check "... and spares Mira (Party.Safeguards)"            "$HL" "party: a script would have killed Mira \\(a party member\\): spared"
+check "... and spares Mira (Co-op: SpareFromScripts)"       "$HL" "party: a script would have killed Mira \\(a party member\\): spared"
 never "no player dies"                                    "$HL" "WorksTest: died: (asd|Mira)"
 never "... nor goes down (spared before Combat.Dying)"    "$HL" "Coop: Mira is down|WorksTest: dying: Mira"
 check "both arrive in cv-dc, alive"                       <(echo "$after") "asd alive at .* of cv-dc; Mira alive at .* of cv-dc"

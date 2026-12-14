@@ -37,7 +37,7 @@ namespace UnderRailWorks.Internal
         {
             ModHold.Forget(mod);
             SaveGames.ForgetLocation(mod);
-            Party.ForgetColors(mod);
+            Character.ForgetOutlineColors(mod);
             Expansions.Forget(mod);
         }
         // The main menu is shown: no game is a copy or frozen any more.

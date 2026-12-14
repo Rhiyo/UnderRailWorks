@@ -239,8 +239,9 @@ public static partial class Combat
     // Whose turn it is (null outside combat).
     public static Character Current { get { var m = Manager; var e = m == null || !m.ahg() ? null : m.ahe(); var f = Fighter(e); return f == null ? null : Character.Of(f.a8()); } }
     // The fight's round, from 1 when a fight starts; counted by Works (kept after the fight ends, until the next; 1
-    // again when a game is loaded).
-    public static int Round { get; internal set; }
+    // again when a game is loaded). Settable for a game whose fight is run elsewhere and only shown here (a copy of
+    // another game, Simulation.IsMirror: its rounds never end by themselves): Works counts on from the value set.
+    public static int Round { get; set; }
 
     // What putting an item from the bag into a weapon or quick slot costs c in a fight (the game's FreeItemSlotControl,
     // less with a feat); moving between those slots is free. 0 outside a fight.
@@ -361,11 +362,12 @@ static class CombatHooks
     {
         var e = EndAfterStart; EndAfterStart = null;
         if (e == null) return;
-        try { if (__instance.ahg() && __instance.ahe() == e) e.f(); } catch (Exception ex) { Log.Warn("combat: ending a turn after its start: " + ex.Message); }
+        try { if (__instance.ahg() && __instance.ahe() == e) { RemoteHooks.EndingByCode = true; try { e.f(); } finally { RemoteHooks.EndingByCode = false; } } } catch (Exception ex) { Log.Warn("combat: ending a turn after its start: " + ex.Message); }
     }
     static readonly FieldInfo Ending = typeof(crp).GetField("i", BindingFlags.Instance | BindingFlags.NonPublic) ?? typeof(crp).GetField("m_i", BindingFlags.Instance | BindingFlags.NonPublic);
-    // Only when the game will end the turn (ahq returns at once for a fighter who isn't current, or while a turn is ending).
-    static void TurnEnd(crp __instance, d4n __0, bool __1, bool __5) { try { if (__0 == null || (__5 && __0 != __instance.ahe()) || (Ending != null && (bool)Ending.GetValue(__instance))) return;
+    // Only when the game will end the turn (ahq returns at once for a fighter who isn't current, or while a turn is
+    // ending; not when an earlier prefix refused it: the player's EndTurn order cancelled, Simulation.PlayerOrdering).
+    static void TurnEnd(crp __instance, d4n __0, bool __1, bool __5, bool __runOriginal) { try { if (!__runOriginal || __0 == null || (__5 && __0 != __instance.ahe()) || (Ending != null && (bool)Ending.GetValue(__instance))) return;
         if (__1 && Combat.Fighter(__0) != null && Combat.TurnEnding.Any) Run("turn end", () => { var e = new CombatTurn { Character = Character.Of(Combat.Fighter(__0).a8()) }; Combat.TurnEnding.Run(h => h(e)); }); } catch (Exception ex_) { PatchGuard.Failed("Combat.TurnEnd", ex_); }
     }
     static void RoundEnd() { Run("round end", () => { var r = Combat.Round++; if (Combat.RoundEnded.Any) { var e = new RoundEnd { Round = r }; Combat.RoundEnded.Run(h => h(e)); } }); }

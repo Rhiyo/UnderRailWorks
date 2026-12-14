@@ -117,7 +117,7 @@ public sealed partial class Coop
         // A downed player's turn passes, the host's too (down means out of the fight: the host could still attack at 1
         // health before), and the host's clicks do nothing while down.
         Combat.TurnStarted.Add(this, e => { var c = e.Character; if (listener != null && c != null && downed.Contains(c)) c.EndTurn(); });
-        Simulation.PlayerOrdering.Add(this, o => { var me = World.Player; if (listener != null && me != null && downed.Contains(me)) o.Cancel(); }, HookOrder.First);
+        Simulation.PlayerOrdering.Add(this, o => { var me = World.Player; if (o.Kind != PlayerOrderKind.EndTurn && listener != null && me != null && downed.Contains(me)) o.Cancel(); }, HookOrder.First);     // (their turn still ends: the game's End Turn was no order until Dec 14)
         // A downed player's footprint is off (CoopGame.SetPassable): every save has it back.
         GameEvents.Saving.Add(this, w => CoopGame.FootprintsBack(true));
         GameEvents.Saved.Add(this, w => CoopGame.FootprintsBack(false));

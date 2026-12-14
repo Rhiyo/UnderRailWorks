@@ -8,14 +8,13 @@
 ## What Works offers and what it means to your mod
 
 - **The party** (`Party`). `Party.Members` is the player and the characters a mod added with `Party.Add`: characters
-  that count as players because someone else plays them (living, in this zone); `Party.Contains` asks about one.
+  that count as players (a companion a mod drives, another person's character; living, in this zone); `Party.Contains` asks about one.
   While a member does something Works raises an event for (takes an item, gains XP, opens a container, equips,
   crafts), `World.Player` is that member for your handlers (`Party.Acting` says who), so a mod written for one player
   does for them what it would do for the player. Outside such an action `World.Player` is this machine's own player:
   right for a HUD, a minimap or a window. `Party.Add`'s comment lists everything adding a member switches on.
 - **Party rules** (`Party.SetRule`): which of the game's player-only rules also count the other members (map
-  triggers, faction armour, NPCs' reactions, traps, fights going on while any member is noticed, scripts sparing
-  them). Each is off until a mod turns it on.
+  triggers, traps, fights going on while any member is noticed). Each is off until a mod turns it on.
 - **A copy of another game** (`Simulation.IsMirror`). A multiplayer mod may run a game as a copy of another one, kept
   in step from there. On a copy, Works' calls that change the world (`World.Spawn`, `World.Place`, items in and out
   of bags and containers, experience, travel...) do nothing, the map's triggers don't fire and no conversation
@@ -37,5 +36,5 @@
 
 A multiplayer mod may do more for other mods in its games (Co-op, for one, shows a mod's popups on the screen of the
 player they're for); its own documentation says what. The members a multiplayer mod is built on (sessions and
-players online, sending the player's orders elsewhere, showing another game's fight) are in the
+players online, the player's orders, a fight's snapshot) are in the
 [API reference](api/index.md) under `Simulation`, `Online` and `Party`.

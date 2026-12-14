@@ -1,6 +1,6 @@
-// UnderRailWorks: the party (the player and characters that count as players: another person plays them, e.g. in a
-// co-op mod, which adds them), the party rules that count its members where the game counts only the player, and
-// zone exits switched off. Mods that mean "the players" use Party.Members instead of World.Player, and so also work
+// UnderRailWorks: the party (the player and the characters a mod adds that count as players: companions a mod drives,
+// other people's characters in a co-op mod), the party rules that count its members where the game counts only the
+// player, and zone exits switched off. Mods that mean "the players" use Party.Members instead of World.Player, and so also work
 // when a mod fills the party.
 //   Party.Add(this, buddy);                                  // this character counts as a player
 //   foreach (var c in Party.Members) c.Health = c.MaxHealth;  // any mod: everyone, not just this machine's player
@@ -27,10 +27,12 @@ namespace UnderRailWorks
     }
 
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
-    public enum PartyRule { TriggersCountMembers = 0, FactionArmorCountsAnyMember = 1, ReactionsCountMembers = 2, TrapsCountMembers = 3, Safeguards = 4, FightsCountMembers = 5 }
+    // The numbers 1, 2 and 4 are retired (FactionArmorCountsAnyMember, ReactionsCountMembers, Safeguards: rules only
+    // Co-op used, its own since Dec 2026) and never used again.
+    public enum PartyRule { TriggersCountMembers = 0, TrapsCountMembers = 3, FightsCountMembers = 5 }
 
-    // The party: the player and the characters that count as players (Party.Add: someone else plays them), and the
-    // rules that count them (SetRule).
+    // The party: the player and the characters that count as players (Party.Add), and the rules that count them
+    // (SetRule).
     public static class Party
     {
         // A travelling follower arrived in the new zone with the player: FollowerArrival.Follower (the new character)
@@ -72,36 +74,19 @@ namespace UnderRailWorks
         // around). For that moment the member counts as the player (its IsPlayer flag and player aspect set, then put
         // back); what the trigger then does to "the player" itself (a dialog job, a cutscene) is the player's. NPCs' own
         // reactions to the player (walking up to talk, guards, attacking on sight) still see only the player.
-        public static bool TriggersCountMembers { get { return RuleHolds[(int)PartyRule.TriggersCountMembers].On; } }
+        public static bool TriggersCountMembers { get { return RuleHolds[PartyRule.TriggersCountMembers].On; } }
         // While a map trigger runs for a party member (TriggersCountMembers): that member (e.g. a conversation the
         // trigger starts was set off by them). Null otherwise.
         public static Character TriggeringCharacter { get; internal set; }
 
-        // The game's faction-armour conditions (map data: "wearing CAU armor", "wearing Tchortist armor", "not wearing the
-        // Gray Army uniform"; they read the player's gear) count the whole party: "wearing" if any member wears it, "not
-        // wearing" only if none does. One disguised member is enough for the group (and members can split factions).
-        public static bool FactionArmorCountsAnyMember { get { return !armorAlone && RuleHolds[(int)PartyRule.FactionArmorCountsAnyMember].On; } }
-        [ThreadStatic] internal static bool armorAlone;     // asking the game about the player alone (Party.cs: Alone)
-
-        // NPCs' own reactions to the player (walking up to talk, guards warning trespassers, attacking on sight,
-        // noticing a sneaking player, idle comments: the AI steps whose code asks for the player's sheet) also react to
-        // the party's other members: such a step is asked again with the player's body taken to be the member's (the
-        // sheet, so stats and gear, stays the player's), and its action then runs for the member it passed for. Random
-        // steps that also look at the player are asked once per member, so they come up a little more often.
-        public static bool ReactionsCountMembers { get { return RuleHolds[(int)PartyRule.ReactionsCountMembers].On; } }
-
         // Spotting and disarming traps work for the party's other members as for the player: a trap a member spots is
         // revealed (the game's reveal and "Trap detected!" are the player's), and disarming one gives them its XP. For
         // the scan or the disarm the member counts as the player (as for triggers).
-        public static bool TrapsCountMembers { get { return RuleHolds[(int)PartyRule.TrapsCountMembers].On; } }
-        // A safeguard for members the game doesn't expect: scripts that remove every non-player character in a place
-        // (the lift cutscenes kill whoever rides along) spare them, before Combat.Dying is asked (no handler sees such a
-        // death of a member: it isn't one).
-        public static bool Safeguards { get { return RuleHolds[(int)PartyRule.Safeguards].On; } }
+        public static bool TrapsCountMembers { get { return RuleHolds[PartyRule.TrapsCountMembers].On; } }
         // A fight doesn't end while a hostile combatant (not passive) has noticed any living member in the zone, as the
         // game keeps it going for the player (it asks only about the player): the end is refused, with the game's
         // "Cannot end combat at this time." over that member when the end was asked for out loud.
-        public static bool FightsCountMembers { get { return RuleHolds[(int)PartyRule.FightsCountMembers].On; } }
+        public static bool FightsCountMembers { get { return RuleHolds[PartyRule.FightsCountMembers].On; } }
 
         // Turns a party rule on for mod (on: true) or lets it go (false). A rule is on while any mod has it on; a mod's
         // go when it is switched off or reloaded. The rules' properties above say what each does. Throws
@@ -109,13 +94,14 @@ namespace UnderRailWorks
         public static void SetRule(WorksMod mod, PartyRule rule, bool on)
         {
             if (mod == null) throw new ArgumentNullException("mod");
-            if ((int)rule < 0 || (int)rule >= RuleHolds.Length) throw new ArgumentOutOfRangeException("rule");
+            if (!RuleHolds.ContainsKey(rule)) throw new ArgumentOutOfRangeException("rule");
             HoldRule(mod.Id, rule, on);
         }
-        internal static void HoldRule(string mod, PartyRule rule, bool on) { RuleHolds[(int)rule].Set(mod, on); }
-        static readonly ModHold[] RuleHolds = Enum.GetNames(typeof(PartyRule)).Select(n => new ModHold("Party." + n)).ToArray();
+        internal static void HoldRule(string mod, PartyRule rule, bool on) { RuleHolds[rule].Set(mod, on); }
+        static readonly Dictionary<PartyRule, ModHold> RuleHolds = ((PartyRule[])Enum.GetValues(typeof(PartyRule))).ToDictionary(r => r, r => new ModHold("Party." + r));
 
-        // Makes c a party member for mod: a character that counts as a player (someone else plays it). Until Remove, a
+        // Makes c a party member for mod: a character that counts as a player (a companion the mod drives, another
+        // person's character). Until Remove, a
         // save loading or a new game, or the mod is switched off (not saved), that switches on:
         // - Members lists it while it is alive and in the zone; Contains is true for it.
         // - Party.As can run code with it as World.Player (Party.Acting), and Works does so in the handlers of what it
@@ -124,42 +110,9 @@ namespace UnderRailWorks
         //   ItemTaking...), Equipment.Equipping, Crafting.CraftAs.
         // - Stealth.MakeNoise doesn't send it to look (as it doesn't send the player).
         // - Each party rule a mod switches on (SetRule) counts it.
-        // Its colour (Party.SetColor, so Character.OutlineColor) is separate: any character can have one.
+        // An outline colour of its own (Character.SetOutlineColor) is separate: any character can have one.
         public static void Add(WorksMod mod, Character c) { if (c != null) lock (others) others[c] = mod.Id; }
 
-        // A player's colour (e.g. each player's in a co-op mod), used wherever that player shows: their Tab outline and
-        // minimap dot (Character.OutlineColor, the world drawing). Null: none (the game's own colours).
-        static readonly Dictionary<Character, Color> colours = PerGame.Track(new Dictionary<Character, Color>(), "player colours");
-        // Sets c's player colour (Character.OutlineColor and the world drawing use it before the game's colours); null
-        // takes it away. Not saved. It belongs to mod: another mod's colour for c is replaced (logged), and the colours
-        // a mod set go when it is switched off or reloaded. Nothing happens for a null c; ArgumentNullException without
-        // a mod.
-        public static void SetColor(WorksMod mod, Character c, Color? color)
-        {
-            if (mod == null) throw new ArgumentNullException("mod");
-            if (c == null) return;
-            lock (colours)
-            {
-                string had;
-                if (color.HasValue && colourBy.TryGetValue(c, out had) && !string.Equals(had, mod.Id, StringComparison.OrdinalIgnoreCase))
-                    Log.Write("party: " + mod.Id + " replaces " + had + "'s colour for " + c.Name);
-                if (color.HasValue) { colours[c] = color.Value; colourBy[c] = mod.Id; } else { colours.Remove(c); colourBy.Remove(c); }
-            }
-        }
-        // Who set each colour (SetColor's mod).
-        static readonly Dictionary<Character, string> colourBy = PerGame.Track(new Dictionary<Character, string>(), "player colours' mods");
-        // A mod switched off or reloaded: the colours it set go.
-        internal static void ForgetColors(string mod)
-        {
-            lock (colours)
-            {
-                var mine = colourBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
-                foreach (var c in mine) { colours.Remove(c); colourBy.Remove(c); }
-                if (mine.Count > 0) Log.Write("party: " + mod + " is gone: its " + mine.Count + " player colour(s) too");
-            }
-        }
-        // c's colour from SetColor (also found through another wrapper of the same body), or null: none set.
-        public static Color? ColorOf(Character c) { if (c == null) return null; lock (colours) { Color k; if (colours.TryGetValue(c, out k)) return k; if (colours.Count == 0) return null; var hit = colours.FirstOrDefault(kv => kv.Key.Entity == c.Entity); return hit.Key == null ? (Color?)null : hit.Value; } }
         // Takes c out of the party (it stays in the world). Nothing for the player or a character not added.
         public static void Remove(Character c) { if (c != null) lock (others) others.Remove(c); }
         // c is the player or a character added with Add (also when dead or in another zone, unlike Members).
@@ -307,145 +260,7 @@ namespace UnderRailWorks.Internal
             return __exception;
         }
 
-        // cb2 / enj ("wearing CAU / Tchortist armor") and e7c ("not wearing the Gray Army uniform"): each member's sheet in
-        // turn as the player's (the game state's player sheet, swapped and back), the answers combined.
-        [ThreadStatic] static bool inArmor;
-        static bool ArmorCheck(object __instance, object __0, ref bool __result)
-        {
-            if (inArmor || !Party.FactionArmorCountsAnyMember) return true;
-            try
-            {
-                var state = bpo.GetService<cnk>() == null ? null : bpo.GetService<cnk>().aqu();
-                var saved = state == null ? null : state.v();
-                if (saved == null) return true;
-                var sheets = new List<au2>();
-                foreach (var m in Party.Members)
-                {
-                    var body = m.Entity as c5x; var aspect = body == null ? null : body.GetAspect<amc>();
-                    var sheet = aspect == null ? null : aspect.aa() as au2;
-                    if (sheet != null && !sheets.Contains(sheet)) sheets.Add(sheet);
-                }
-                if (!sheets.Contains(saved)) sheets.Insert(0, saved);
-                if (sheets.Count < 2) return true;
-                bool wearing = !(__instance is e7c);     // e7c is the "not wearing" one: all must pass
-                bool result = !wearing;
-                inArmor = true;
-                try
-                {
-                    foreach (var sheet in sheets)
-                    {
-                        state.a(sheet);
-                        bool r = ((dth)__instance).jh(__0);
-                        result = wearing ? result || r : result && r;
-                    }
-                }
-                finally { state.a(saved); inArmor = false; }
-                __result = result;
-                return false;
-            }
-            catch (Exception ex) { Log.Warn("party: armor check: " + ex.Message); inArmor = false; return true; }
-        }
-
-        // works.armorcheck: each condition as the game asks it (party rule included), then for the player alone.
-        internal static string ArmorReport()
-        {
-            Func<dth, string> both = d =>
-            {
-                bool party = d.jh(null);
-                bool was = Party.armorAlone; Party.armorAlone = true;
-                bool alone; try { alone = d.jh(null); } finally { Party.armorAlone = was; }
-                return party + " (player alone " + alone + ")";
-            };
-            var r = "armor: CAU " + both(new cb2()) + ", Tchortist " + both(new enj()) + ", not Gray Army " + both(new e7c()) + "; party rule " + (Party.FactionArmorCountsAnyMember ? "on" : "off");
-            Log.Write(r);
-            return r;
-        }
-
-        // --- NPC reactions (Party.ReactionsCountMembers) -------------------------------------------------------------
-        // b64.acj: an AI step's condition (its delegate a); b64/byh.aci: its action. A step "reads the player" if its
-        // condition's code calls cyt.v() (the player's sheet): read once per method from its IL.
-        const System.Reflection.BindingFlags AnyInst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
-        static readonly System.Reflection.FieldInfo Condition = typeof(b64).GetField("a", AnyInst);
-        static readonly System.Reflection.FieldInfo SheetBody = typeof(au2).GetFields(AnyInst).FirstOrDefault(f => f.FieldType == typeof(b0b));
-        static readonly System.Reflection.MethodInfo PlayerSheetCall = typeof(cyt).GetMethod("v", AnyInst, null, Type.EmptyTypes, null);
-        static readonly Dictionary<System.Reflection.MethodBase, bool> readsPlayer = new Dictionary<System.Reflection.MethodBase, bool>();
-        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<b64, b0b> passedFor = new System.Runtime.CompilerServices.ConditionalWeakTable<b64, b0b>();
-        [ThreadStatic] static bool inReaction;
-        // works.reactions: steps found that read the player, how often they were asked again, passes for a member.
-        static long asked, passedMembers;
-        static readonly HashSet<string> loggedPass = new HashSet<string>();
-        internal static string ReactionReport()
-        {
-            int found; lock (readsPlayer) found = readsPlayer.Count(kv => kv.Value);
-            var r = "reactions: " + (Party.ReactionsCountMembers ? "on" : "off") + ", AI steps reading the player " + found + ", asked for members " + asked + ", passed for a member " + passedMembers;
-            Log.Write(r); return r;
-        }
-        static bool ReadsPlayer(System.Reflection.MethodBase m)
-        {
-            bool r;
-            if (m == null || PlayerSheetCall == null) return false;
-            lock (readsPlayer) if (readsPlayer.TryGetValue(m, out r)) return r;
-            try { r = HarmonyLib.PatchProcessor.ReadMethodBody(m).Any(kv => (kv.Key == System.Reflection.Emit.OpCodes.Call || kv.Key == System.Reflection.Emit.OpCodes.Callvirt) && Equals(kv.Value, PlayerSheetCall)); }
-            catch { r = false; }
-            lock (readsPlayer) readsPlayer[m] = r;
-            return r;
-        }
-        static au2 PlayerSheet() { var g = bpo.GetService<cnk>(); var s = g == null ? null : g.aqu(); return s == null ? null : s.v(); }
-
-        static bool ReactionCondition(b64 __instance, TimeSpan __0, double __1, ref bool __result)
-        {
-            if (inReaction || !Party.ReactionsCountMembers || Condition == null || SheetBody == null) return true;
-            try
-            {
-                var cond = Condition.GetValue(__instance) as Func<TimeSpan, double, bool>;
-                if (cond == null || !ReadsPlayer(cond.Method)) return true;
-                passedFor.Remove(__instance);
-                var sheet = PlayerSheet();
-                var own = sheet == null ? null : SheetBody.GetValue(sheet) as b0b;
-                if (own == null) return true;
-                inReaction = true;
-                try
-                {
-                    if (cond(__0, __1)) { __result = true; return false; }
-                    foreach (var m in Party.Members)
-                    {
-                        var body = m.Entity as b0b;
-                        if (body == null || body == own || m.IsDead) continue;
-                        SheetBody.SetValue(sheet, body);
-                        bool ok;
-                        asked++;
-                        try { ok = cond(__0, __1); } finally { SheetBody.SetValue(sheet, own); }
-                        if (!ok) continue;
-                        passedFor.Add(__instance, body); __result = true; passedMembers++;
-                        var key = cond.Method.DeclaringType + "." + cond.Method.Name + "/" + m.Name;
-                        lock (loggedPass) if (loggedPass.Add(key)) Log.Write("party: an NPC's AI step (" + (cond.Method.DeclaringType == null ? "?" : cond.Method.DeclaringType.Name) + ") reacts to " + m.Name);
-                        return false;
-                    }
-                }
-                finally { inReaction = false; }
-                __result = false;
-                return false;
-            }
-            catch (Exception ex) { Log.Warn("party: reaction: " + ex.Message); inReaction = false; return true; }
-        }
-        sealed class ReactionState { public au2 Sheet; public b0b Own; }
-        static void ReactionActing(b64 __instance, out ReactionState __state)
-        {
-            __state = null;
-            b0b body;
-            if (!Party.ReactionsCountMembers || SheetBody == null || !passedFor.TryGetValue(__instance, out body)) return;
-            var sheet = PlayerSheet(); var own = sheet == null ? null : SheetBody.GetValue(sheet) as b0b;
-            if (own == null || body == null) return;
-            SheetBody.SetValue(sheet, body);
-            __state = new ReactionState { Sheet = sheet, Own = own };
-        }
-        static Exception ReactionActed(Exception __exception, ReactionState __state)
-        {
-            if (__state != null) try { SheetBody.SetValue(__state.Sheet, __state.Own); } catch { }
-            return __exception;
-        }
-
-        // --- Traps and safeguards -----------------------------------------------------------------------------------
+        // --- Traps ----------------------------------------------------------------------------------------------------
         static bool IsMember(c5x body) { if (body == null || body.IsPlayer) return false; var c = Character.Of(body); return c != null && Party.Contains(c); }
         static AsPlayerState AsPlayer(c5x body)
         {
@@ -466,20 +281,6 @@ namespace UnderRailWorks.Internal
             __state = null;
             try { var b = __instance.vg() == null ? null : __instance.vg().q() as c5x; if (Party.TrapsCountMembers && IsMember(b)) __state = AsPlayer(b); } catch (Exception ex) { Log.Warn("party: disarm: " + ex.Message); }
         }
-        // amc.a(cwt, bool) with no cause: a script's removal (the lifts). Members are spared.
-        static bool ScriptDeath(amc __instance, cwt __0)
-        {
-            try
-            {
-                if (__0 != null || !Party.Safeguards) return true;
-                var b = __instance.a8() as c5x;
-                if (!IsMember(b)) return true;
-                Log.Write("party: a script would have killed " + Character.Of(b).Name + " (a party member): spared");
-                return false;
-            }
-            catch (Exception ex) { Log.Warn("party: script death: " + ex.Message); return true; }
-        }
-
         internal static void Install(HarmonyLib.Harmony harmony)
         {
             const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
@@ -488,29 +289,6 @@ namespace UnderRailWorks.Internal
             if (scan != null) harmony.Patch(scan, prefix: hm("ScanStarting"), finalizer: hm("TriggerDone")); else Log.Write("party: the trap scan wasn't found");
             var disarm = typeof(ds).GetMethod("fr", all, null, new[] { typeof(TimeSpan), typeof(TimeSpan) }, null);
             if (disarm != null) harmony.Patch(disarm, prefix: hm("DisarmStarting"), finalizer: hm("TriggerDone")); else Log.Write("party: the disarm action wasn't found");
-            var death = typeof(amc).GetMethod("a", all, null, new[] { typeof(cwt), typeof(bool) }, null);
-            // First among this method's prefixes: a member spared is never asked about through Combat.Dying (Saves.Dying
-            // runs after it; measured: with the default order the lift's kill went to Combat.Dying, and a mod's Dying
-            // handler downed the member instead of sparing them).
-            if (death != null) { var sd = hm("ScriptDeath"); sd.priority = HarmonyLib.Priority.First; harmony.Patch(death, prefix: sd); }
-            if (Condition != null && SheetBody != null && PlayerSheetCall != null)
-            {
-                var cond = typeof(b64).GetMethod("acj", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, new[] { typeof(TimeSpan), typeof(double) }, null);
-                if (cond != null) harmony.Patch(cond, prefix: new HarmonyLib.HarmonyMethod(typeof(PartyHooks).GetMethod("ReactionCondition", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
-                foreach (var t in new[] { typeof(b64), typeof(byh) })
-                {
-                    var act = t.GetMethod("aci", AnyInst, null, new[] { typeof(TimeSpan), typeof(double) }, null);
-                    if (act != null) harmony.Patch(act, prefix: new HarmonyLib.HarmonyMethod(typeof(PartyHooks).GetMethod("ReactionActing", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)),
-                        finalizer: new HarmonyLib.HarmonyMethod(typeof(PartyHooks).GetMethod("ReactionActed", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
-                }
-            }
-            else Log.Write("party: the AI step pieces weren't found: NPCs react to the player only");
-            foreach (var t in new[] { typeof(cb2), typeof(enj), typeof(e7c) })
-            {
-                var check = t.GetMethod("jh", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, new[] { typeof(object) }, null);
-                if (check != null) harmony.Patch(check, prefix: new HarmonyLib.HarmonyMethod(typeof(PartyHooks).GetMethod("ArmorCheck", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
-                else Log.Write("party: " + t.Name + ".jh not found: its armor check counts only the player");
-            }
             foreach (var name in new[] { "e", "f", "g", "h" })
             {
                 var t = typeof(ya).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, new[] { typeof(b0b) }, null);

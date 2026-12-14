@@ -1,4 +1,4 @@
-// Every player's colour, used wherever that player shows: their Tab outline and minimap dot (Works' Party.SetColor),
+// Every player's colour, used wherever that player shows: their Tab outline and minimap dot (Works' Character.SetOutlineColor),
 // their name in the lobby, in conversation votes (Text.Colored) and elsewhere. The host keeps the game's own colour
 // for the player (gold, as holding Tab shows it); the others get pink, turquoise and violet by their place, kept for
 // the session: none clashes with the game's attitude colours (red, orange, grey, green, blue, sandy brown, white for
@@ -75,7 +75,7 @@ public sealed partial class Coop
     void ApplyColors()
     {
         if (World.Player == null || colorByCharacter.Count == 0) return;
-        foreach (var c in World.Characters) { Color k; if (c != null && c.Name != null && colorByCharacter.TryGetValue(c.Name, out k)) Party.SetColor(this, c, k); }
+        foreach (var c in World.Characters) { Color k; if (c != null && c.Name != null && colorByCharacter.TryGetValue(c.Name, out k)) c.SetOutlineColor(this, k); }
     }
 
     // A player's name in their colour, for the game's rich text (conversations).

@@ -890,7 +890,7 @@ public sealed partial class Coop
             int ap, mp; int.TryParse(w[i + 1], out ap); int.TryParse(w[i + 2], out mp);
             v.Fighters.Add(new CombatFighter { Character = c, ActionPoints = ap, MovementPoints = mp });
         }
-        Simulation.ShowCombat(v);
+        CoopGame.ShowCombat(v);
     }
     void LeftWorld()
     {
@@ -1012,6 +1012,9 @@ public sealed partial class Coop
         Simulation.PlayerOrdering.Add(this, o =>
         {
             if (!inWorld || host == null || host.Closed) return;
+            // An end of turn while the host's fight is being set here (CoopGame.ShowCombat, Simulation.Apply) isn't the
+            // player's: left alone.
+            if (o.Kind == PlayerOrderKind.EndTurn && (Simulation.IsApplying || CoopGame.ShowingCombat)) return;
             o.Cancel();
             // Doing anything else ends looting, as the game's own looting ends when the player moves on (its loot window
             // closes with the opening's activity, which a joiner's game never runs).

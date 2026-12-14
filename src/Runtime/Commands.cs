@@ -176,7 +176,7 @@ namespace UnderRailWorks
             // Tests: finish a new game's character creation without the point checks (a character made for co-op, etc.).
             // Tests: a new game from the main menu without the Rules screen (default rules): creation opens; works.accept starts it.
             // Tests: Party's switches by name (to find which one a behaviour comes from).
-            Add("UnderRailWorks", "works.partyrule", "works.partyrule <name> <on|off>: (tests) hold one of the party rules on for Works, or let Works' hold go (Party.SetRule: TriggersCountMembers, Safeguards...)", a =>
+            Add("UnderRailWorks", "works.partyrule", "works.partyrule <name> <on|off>: (tests) hold one of the party rules on for Works, or let Works' hold go (Party.SetRule: TriggersCountMembers, TrapsCountMembers...)", a =>
             {
                 PartyRule rule;
                 if (a.Count < 2 || !Enum.TryParse(a[0], true, out rule) || !Enum.IsDefined(typeof(PartyRule), rule)) return "works.partyrule <" + string.Join("|", Enum.GetNames(typeof(PartyRule))) + "> <on|off>";
@@ -361,8 +361,6 @@ namespace UnderRailWorks
                 var r = "charcheck " + System.IO.Path.GetFileName(a[0]) + ": " + (p.Count == 0 ? "fits" : string.Join("; ", p.ToArray()));
                 Log.Write(r); return r;
             });
-            Add("UnderRailWorks", "works.reactions", "works.reactions: (tests) NPC AI steps that look at the player, and how often they reacted to another party member", a => PartyHooks.ReactionReport());
-            Add("UnderRailWorks", "works.armorcheck", "works.armorcheck: (tests) the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the player alone", a => PartyHooks.ArmorReport());
             Add("UnderRailWorks", "works.online", "works.online [info|host <n>|members|friends|self <text>|leave]: Steam / GOG play-together (testing)", a =>
             {
                 if (!onlineTest)     // its log handlers only once used: until a mod uses Online, it asks the store nothing

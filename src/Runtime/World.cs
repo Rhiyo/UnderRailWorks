@@ -6,7 +6,7 @@
 //   World.Visible             the characters the game drew last frame (in sight, not stealthed), not the player
 //   World.FogOfWar            the game's fog of war is on (undiscovered parts hidden under the shroud)
 //   character.Area            its area: Width, Height, KindAt(x, y), Exits
-//   character.Position, Attitude, OutlineColor (its Tab outline colour), Name, IsPlayer
+//   character.Position, Attitude, OutlineColor (its Tab outline colour; SetOutlineColor gives it one), Name, IsPlayer
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,9 +86,52 @@ public sealed partial class Character
     // How it stands towards the player: its own override for the player's faction, else the faction table (as the Tab
     // outline's colour is chosen). None for non-characters, Neutral when no game is loaded.
     public Attitude Attitude { get { return Entities.AttitudeOf(Entity); } }
-    // The colour holding Tab outlines it in: a player's colour first (Party.SetColor), else gold for the player
-    // (or any player sheet), sandy brown if passive, else by attitude.
-    public Color OutlineColor { get { var p = Party.ColorOf(this); return p ?? Entities.OutlineColor(Entity); } }     // a player's colour first (Party.SetColor)
+    // The colour holding Tab outlines it in: one a mod gave it first (SetOutlineColor), else the game's: gold for the
+    // player (or any player sheet), sandy brown if passive, else by attitude.
+    public Color OutlineColor { get { var p = OwnOutlineColor; return p ?? Entities.OutlineColor(Entity); } }
+    // The outline colour a mod gave it with SetOutlineColor, or null: none (OutlineColor is then the game's).
+    public Color? OwnOutlineColor
+    {
+        get
+        {
+            lock (outlineColors)
+            {
+                Color k;
+                if (outlineColors.TryGetValue(this, out k)) return k;
+                return null;
+            }
+        }
+    }
+    // Gives it an outline colour of its own, used wherever its colour shows instead of the game's: its Tab outline in
+    // the world (white, the game's for a hovered or targeted character, stays) and OutlineColor, which mods read for
+    // their own drawing (a minimap's dot, a name). E.g. one colour per companion or per player. null takes it away.
+    // Not saved, and gone with the game (a load, the main menu). It belongs to mod: another mod's colour for the same
+    // character is replaced (logged), and the colours a mod set go when it is switched off or reloaded. Throws
+    // ArgumentNullException without a mod.
+    public void SetOutlineColor(WorksMod mod, Color? color)
+    {
+        if (mod == null) throw new ArgumentNullException("mod");
+        lock (outlineColors)
+        {
+            string had;
+            if (color.HasValue && outlineColorBy.TryGetValue(this, out had) && !string.Equals(had, mod.Id, StringComparison.OrdinalIgnoreCase))
+                Log.Write("outlines: " + mod.Id + " replaces " + had + "'s colour for " + Name);
+            if (color.HasValue) { outlineColors[this] = color.Value; outlineColorBy[this] = mod.Id; } else { outlineColors.Remove(this); outlineColorBy.Remove(this); }
+        }
+    }
+    static readonly Dictionary<Character, Color> outlineColors = PerGame.Track(new Dictionary<Character, Color>(), "outline colours");
+    // Who set each colour (SetOutlineColor's mod).
+    static readonly Dictionary<Character, string> outlineColorBy = PerGame.Track(new Dictionary<Character, string>(), "outline colours' mods");
+    // A mod switched off or reloaded: the colours it set go.
+    internal static void ForgetOutlineColors(string mod)
+    {
+        lock (outlineColors)
+        {
+            var mine = outlineColorBy.Where(kv => string.Equals(kv.Value, mod, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
+            foreach (var c in mine) { outlineColors.Remove(c); outlineColorBy.Remove(c); }
+            if (mine.Count > 0) Log.Write("outlines: " + mod + " is gone: its " + mine.Count + " outline colour(s) too");
+        }
+    }
     // --- Character data (efk), as the game's own console commands read and change it ---------------------------
     internal efk GameData { get { return Data; } }
     efk Data { get { var c = Entities.Character(Entity); return c == null ? null : c.GetAspect<amc>().aa(); } }

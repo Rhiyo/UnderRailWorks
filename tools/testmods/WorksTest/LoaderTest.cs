@@ -2,7 +2,7 @@
 //   wt.modsscreen [mod id]: (main menu) opens the Mods screen (as its button does) with that mod selected, for the
 //     script's screenshot. Works' internals by reflection: a test, not a mod.
 //   wt.wpatches: logs how many of Works' own Harmony patches are on the game ("wpatches: <n>").
-//   wt.pergame set|check: (in a game) gives the player a party colour (Party.SetColor) and keeps the character; check
+//   wt.pergame set|check: (in a game) gives the player an outline colour (Character.SetOutlineColor) and keeps the character; check
 //     (after going back to the main menu, or a load) says whether Works still holds a colour for it ("pergame: colour
 //     False" once per-game state was reset).
 using System;
@@ -37,9 +37,9 @@ public sealed partial class WorksTest
             {
                 if (World.Player == null) return "no game";
                 perGameChar = World.Player;
-                Party.SetColor(this, perGameChar, new Microsoft.Xna.Framework.Color(255, 0, 0));
+                perGameChar.SetOutlineColor(this, new Microsoft.Xna.Framework.Color(255, 0, 0));
             }
-            var r = "pergame: colour " + (perGameChar != null && Party.ColorOf(perGameChar).HasValue);
+            var r = "pergame: colour " + (perGameChar != null && perGameChar.OwnOutlineColor.HasValue);
             Log.Info(r);
             return r;
         });

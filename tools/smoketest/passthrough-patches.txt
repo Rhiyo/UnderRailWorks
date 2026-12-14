@@ -110,14 +110,12 @@ finalizer ajk.b(String) <- CharacterFiles.Written | pass-through: no mod charact
 finalizer amc.a(Int32,String) <- ProgressionHooks.Given | pass-through: clears it; exceptions rethrown
 finalizer amc.a(List<ak1>) <- PartyHooks.TriggerDone | pass-through: __state null
 finalizer awq.a(Int32,String) <- ProgressionHooks.Given | pass-through: clears it; exceptions rethrown
-finalizer b64.aci(TimeSpan,Double) <- PartyHooks.ReactionActed | pass-through: __state null
 finalizer bim.a(c5x,String,Boolean,Boolean) <- UseHooks.Acted | pass-through: Party.End restores it; exceptions rethrown
 finalizer bl1.yp(c2w,c1a,Boolean) <- Saves.ZoneStored | pass-through: nothing was stripped to put back; returns the exception unchanged
 finalizer bpr.fr(TimeSpan,TimeSpan) <- ControlHooks.StepDone | pass-through: clears that field; exceptions rethrown
 finalizer bq1.f7() <- AiHooks.Unhide | pass-through: __state null; returns the exception unchanged
 finalizer br5.a(Double,Boolean) <- ProgressHooks.LoopEnd | pass-through: Deferred is empty without mod removals; returns the exception unchanged
 finalizer br5.b() <- ProgressHooks.LoopEnd | pass-through: Deferred is empty without mod removals; returns the exception unchanged
-finalizer byh.aci(TimeSpan,Double) <- PartyHooks.ReactionActed | pass-through: __state null
 finalizer d6f.ari(String,Boolean) <- Saves.LoadFinished | pass-through: no mod quests to rebuild, no save location; returns the exception unchanged
 finalizer d6f.b(String,Boolean) <- Saves.GlobalWritten | pass-through: nothing to put back; returns the exception unchanged
 finalizer dka.a(c5x,c7j) <- WindowSideHooks.ClosedAll | pass-through: counts back; returns the exception unchanged
@@ -300,7 +298,6 @@ prefix a96.a(b2h) <- FeedHooks.Adding_ | pass-through: returns while Notify.Feed
 prefix ahu.i() <- CancelHooks.Craft | pass-through: returns true while Crafting.Attempting has no handler
 prefix ajk.b(String) <- CharacterFiles.Writing | pass-through: strips only mod statuses and slots (none) from exported characters
 prefix ale.a(ak1,ya) <- PartyHooks.ToExit | pass-through: no exits disabled by mods
-prefix amc.a(cwt,Boolean) <- PartyHooks.ScriptDeath | pass-through: Party.Safeguards off: returns true
 prefix amc.a(cwt,Boolean) <- Saves.Dying | pass-through: returns true at once while Combat.Dying and GameEvents.GameEnding have no handler
 prefix amc.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
 prefix amc.a(List<ak1>) <- PartyHooks.ScanStarting | pass-through: Party.TrapsCountMembers is off unless a mod sets it
@@ -310,8 +307,6 @@ prefix ar4.a(esj) <- Keybinds.AddRows | pass-through: adds rows for mod key slot
 prefix arv.c(Object,b25) <- LoadWarning.Pressed | INTENDED: asks first only when a mod that isn't running left data in the save; else returns true
 prefix awq.a(Int32,String) <- ProgressionHooks.Giving | pass-through: notes the XP reason in a Works thread-static
 prefix b3g.yb(coh,Boolean) <- CancelHooks.Drop | pass-through: returns true while Items.Dropping has no handler
-prefix b64.aci(TimeSpan,Double) <- PartyHooks.ReactionActing | pass-through: Party.ReactionsCountMembers off
-prefix b64.acj(TimeSpan,Double) <- PartyHooks.ReactionCondition | pass-through: Party.ReactionsCountMembers off: returns true
 prefix b6d.ad3(String,Single,Nullable<b1g>,Nullable<bbs>) <- AudioHooks.SongById | pass-through: no mod added a song: returns at once, the song id untouched
 prefix b6d.aeb(String,Single,Boolean,c9z,Boolean) <- AudioHooks.Remap | pass-through: no remaps and no mod sounds: the sound name is untouched
 prefix b6o.h(Object,b25) <- HudHooks.DealStarting | pass-through: returns true while Trade.Dealing has no handler
@@ -328,25 +323,21 @@ prefix br5.a(Double,Boolean) <- ProgressHooks.LoopStart | pass-through: counts W
 prefix br5.a(els,Boolean,Boolean,Boolean) <- ProgressHooks.Applying | pass-through: returns true while StatusEffects.Applying has no handler
 prefix br5.b() <- ProgressHooks.LoopStart | pass-through: counts Works' loop depth (removals asked for by mods wait until the loop ends)
 prefix bx4.cr(epm) <- MonitorHooks.Event | pass-through: returns while Monitors.ViewChanged has no handler
-prefix byh.aci(TimeSpan,Double) <- PartyHooks.ReactionActing | pass-through: Party.ReactionsCountMembers off
 prefix c1a.a(String) <- ZoneHooks.ZoneFile | pass-through: no mod zones: the path is unchanged
 prefix c4m.ai6() <- AudioHooks.Choose | pass-through: no mod music choosers or "works:" songs: returns true (notes the song playing)
 prefix c69.a(ebk,ebk,coh,Boolean) <- CancelHooks.Move | pass-through: returns true while ItemMoves.Moving and Equipment.Equipping have no handler
 prefix c7j.kj(dbi,coh,Object) <- CancelHooks.Take | pass-through: returns true while Containers.ItemTaking has no handler
 prefix c7j.mz(c5x,String) <- CancelHooks.Open | pass-through: returns true while Containers.Opening has no handler
 prefix c7j.mz(c5x,String) <- ContainerHooks.OpenBefore | pass-through: reads Inspected into __state
-prefix cb2.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
 prefix cbx.a(ls) <- Keybinds.Save | pass-through: only mod key slots are kept out of config.dat; the game's rows are written by the game
 prefix cp.a(eu7,c5x,Object) <- ActivityHooks.Using | pass-through: returns true while Items.Using has no handler
 prefix cp.b(eu7,c5x,Object) <- AiHooks.Act | pass-through: returns true while Ai.Acting has no handler
 prefix crp.ahn(amc,Boolean) <- CombatHooks.CombatStarting | pass-through: void, reads whether combat was on into __state
-prefix crp.ahn(amc,Boolean) <- CombatViewHooks.Starting | pass-through: returns true unless Simulation.IsMirror
 prefix crp.ahn(amc,Boolean) <- Saves.CombatBefore | pass-through: reads whether combat was on
 prefix crp.aho(e6d) <- RemoteHooks.Combat | pass-through: returns true unless Simulation.Frozen
 prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatHooks.TurnEnd | pass-through: void; reads the fighter; handlers only while Combat.TurnEnding has one
-prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- CombatViewHooks.EndingTurn | pass-through: returns true unless Simulation.IsMirror (set only by a multiplayer mod)
+prefix crp.ahq(d4n,Boolean,Boolean,Boolean,Nullable<Int32>,Boolean) <- RemoteHooks.EndTurnOrder | pass-through: returns true while Simulation.PlayerOrdering has no handler (with one: the local player's own End Turn is a PlayerOrder first, which a handler may cancel)
 prefix crp.ahr() <- Saves.CombatEnding | pass-through: void, reads whether a fight was going into __state
-prefix crp.ahs(Boolean,Boolean) <- CombatViewHooks.Ending | pass-through: returns true unless Simulation.IsMirror
 prefix crp.ahs(Boolean,Boolean) <- PartyHooks.MayEnd | pass-through: Party.FightsCountMembers off: returns true
 prefix czo.a(esj) <- AssetStore.BeforeBackground | pass-through: AssetStore.Apply does nothing until a mod replaced an asset (fixed: it used to swap the game's resource cache for a case-insensitive copy)
 prefix d1o.a(Hotkey) <- Keybinds.KeyOf | pass-through: as LabelOf
@@ -377,7 +368,6 @@ prefix ds.fr(TimeSpan,TimeSpan) <- TrapHooks.Disarming | pass-through: returns t
 prefix e1k.avi() <- AiHooks.Turn | pass-through: returns true while Ai.TakingTurn has no handler
 prefix e3q.a() <- ProgressionHooks.PointsBefore | pass-through: __state null while Progression.ModifyLevelPoints has no handler
 prefix e3q.c(Int32) <- ProgressionHooks.Gain | pass-through: the amount untouched while Progression.ModifyXp has no handler
-prefix e7c.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
 prefix efk.a(cwt,cru,Boolean) <- DeathHooks.Dies | pass-through: returns true while Combat.Dying and GameEvents.GameEnding have no handler
 prefix efk.bl() <- StatHooks.Rebuilding | pass-through: returns while Stats.Modify has no handler
 prefix ejh.a(coh,cne) <- AssetStore.ItemIconOf | pass-through: returns true while no mod item icons are registered
@@ -389,7 +379,6 @@ prefix ek2.atd(String,Boolean) <- ContentHooks.QuestName | pass-through: no mod 
 prefix ek2.atb(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
 prefix ek2.atc(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
 prefix ek2.atd(String,Boolean) <- Saves.QuestBefore | pass-through: reads only while Quests.Changed has a handler
-prefix enj.jh(Object) <- PartyHooks.ArmorCheck | pass-through: Party.FactionArmorCountsAnyMember off: returns true
 prefix ery.mx() <- ContainerHooks.RollBefore | pass-through: __state null while Loot.Generated has no handler
 prefix ery.mx() <- LootHooks.Before | pass-through: notes the roll only while Loot.Rolling has a handler (Works' own is added with the first Loot.Add)
 prefix ez2.b(String,Boolean) <- ItemHooks.Load | pass-through: no mod items (Items.Add): returns true, __result untouched
@@ -405,10 +394,10 @@ prefix nw.a(cwt) <- CombatHooks.Incoming | pass-through: Works' depth counter; t
 prefix qv.b(String) <- ContentHooks.TextFirst | pass-through: no mod texts: returns true
 prefix rc.a() <- ActivityHooks.Caught | pass-through: returns while Stealing.Caught has no handler
 prefix tf.lj(bad) <- RemoteHooks.Order | pass-through: returns true while Remote.PlayerOrdering has no handler
-prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
-prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
-prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
-prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true (an exit trigger's stepper is noted in a field of Works' own, read by the zone-change check, idle with the player alone)
+prefix ya.e(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.f(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.g(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
+prefix ya.h(b0b) <- PartyHooks.TriggerStarting | pass-through: not a mirror and TriggersCountMembers off: returns true
 
 # The engine fixes' Harmony hooks (EngineFixHooks.cs), made at the start before the mods; each makes the change the
 # launcher's Cecil hook made in the launcher earlier (the transpiled IL was compared instruction by instruction with the Cecil

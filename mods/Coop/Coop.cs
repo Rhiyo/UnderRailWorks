@@ -90,13 +90,14 @@ public sealed partial class Coop : WorksMod
         ApplyTravelRule();
         // The map's player-only triggers (story, quests, barks, dialog areas) fire for any player stepping in.
         Party.SetRule(this, PartyRule.TriggersCountMembers, true);
-        // The faction-armour conditions: met if any player wears it.
-        Party.SetRule(this, PartyRule.FactionArmorCountsAnyMember, true);
-        // NPCs react to any player's position (stats stay the host's).
-        Party.SetRule(this, PartyRule.ReactionsCountMembers, true);
-        // Traps work for every player; the game's scripts and windows that only know one player don't hurt the others.
+        // The faction-armour conditions: met if any player wears it (Co-op's own rule, CoopParty.cs).
+        CoopGame.FactionArmorCountsAnyMember = true;
+        // NPCs react to any player's position (stats stay the host's; Co-op's own rule).
+        CoopGame.ReactionsCountMembers = true;
+        // Traps work for every player; the game's scripts and windows that only know one player don't hurt the others
+        // (sparing them from scripts is Co-op's own rule).
         Party.SetRule(this, PartyRule.TrapsCountMembers, true);
-        Party.SetRule(this, PartyRule.Safeguards, true);
+        CoopGame.SpareFromScripts = true;
         // A fight goes on while an enemy has noticed any player; only the host's character can pickpocket.
         Party.SetRule(this, PartyRule.FightsCountMembers, true);
         CoopGame.NoPickpocketing = true;
@@ -121,10 +122,10 @@ public sealed partial class Coop : WorksMod
         listener.Stop(); listener = null;
         ApplyTravelRule();     // listener is null: off
         Party.SetRule(this, PartyRule.TriggersCountMembers, false);
-        Party.SetRule(this, PartyRule.FactionArmorCountsAnyMember, false);
-        Party.SetRule(this, PartyRule.ReactionsCountMembers, false);
+        CoopGame.FactionArmorCountsAnyMember = false;
+        CoopGame.ReactionsCountMembers = false;
         Party.SetRule(this, PartyRule.TrapsCountMembers, false);
-        Party.SetRule(this, PartyRule.Safeguards, false);
+        CoopGame.SpareFromScripts = false;
         Party.SetRule(this, PartyRule.FightsCountMembers, false);
         CoopGame.NoPickpocketing = false;
         CoopGame.ObjectDialogsAreThePlayers = false;

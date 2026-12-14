@@ -66,7 +66,9 @@ namespace UnderRailWorks
             return a.b(b) != null;
         }
 
-        // Ends its combat turn (as the player's End Turn: leftover AP carries over up to 10). False: not its turn.
+        // Ends its combat turn (as the player's End Turn: leftover AP carries over up to 10). False: not its turn. For
+        // the player's character too, without a PlayerOrder (Simulation.PlayerOrdering's EndTurn is the player's own
+        // doing).
         public bool EndTurn()
         {
             var m = Combat.Manager;
@@ -74,7 +76,8 @@ namespace UnderRailWorks
             var e = m.ahe();
             if (e == null) return false;
             if (CombatHooks.StartingTurn) { CombatHooks.EndAfterStart = e; return true; }     // the game would undo it now
-            e.f();
+            RemoteHooks.EndingByCode = true;     // a mod's call, not the player's order (no PlayerOrder for it)
+            try { e.f(); } finally { RemoteHooks.EndingByCode = false; }
             return true;
         }
     }

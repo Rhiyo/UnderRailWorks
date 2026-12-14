@@ -71,7 +71,7 @@ printf 'coop.go 32 23\n' > "$JA"; sleep 10
 # XP the host's character earns: all of it to Mira as well.
 printf 'wt.xpto Mira\nwt.xpto asd 200\nwait 1\nwt.xpto Mira\n' > "$HA"; sleep 6
 # Faction armour: Mira in a Tchortist robe counts for the party ("wearing Tchortist armor"), not the host alone.
-printf 'works.armorcheck\nwt.wear Mira armor\\tchortistnoblerobe tchnob\nwait 1\nworks.armorcheck\n' > "$HA"; sleep 6
+printf 'coop.armorcheck\nwt.wear Mira armor\\tchortistnoblerobe tchnob\nwait 1\ncoop.armorcheck\n' > "$HA"; sleep 6
 # Quest items go to the host: a Faceless Medallion put into Mira's bag moves to the host's by itself. Giving: the host
 # gives Mira 20 charons, Mira gives the host her 2 bandages.
 printf 'wt.giveto Mira plot\\facelessmedallion 1\nwt.giveto Mira consumables\\medicine\\bandage 2\nwt.giveto asd currency\\StygianCoin 50\nwait 3\ncoop.give Mira charons 20\nwait 2\nwt.bagof asd\nwt.bagof Mira\n' > "$HA"; sleep 10
@@ -88,7 +88,7 @@ sleep 20     # a bleeding wound from the fight can down Mira once more after it 
 printf 'wt.choices Waylon\n' > "$HA"; sleep 3     # a conversation with answers to suggest
 printf 'coop.talk Waylon\nwait 6\ncoop.suggest 1\n' > "$JA"; sleep 14
 h "$SKILL/shot.sh" "$WORK/host-conversation.png" >/dev/null 2>&1
-printf 'works.reactions\n' > "$HA"; sleep 3
+printf 'coop.reactions\n' > "$HA"; sleep 3
 h timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 
 pass=0; fail=0
@@ -140,6 +140,8 @@ never "... and re-asking them never fails"       "$HL" "party: reaction: "
 check "nothing failed to start (host)"      "$HL" "parts that didn't start: none"
 never "no patch failed (host)"              "$HL" "UnderRailWorks: patch .* failed"
 never "no patch failed (joiner)"            "$JL" "UnderRailWorks: patch .* failed"
+never "every Works method Co-op patches was found (host)" "$HL" "works: .* wasn't found"
+never "... (joiner)"                        "$JL" "works: .* wasn't found"
 # Test runs never connect to Steam (run-underrail's common.sh; WITH_STEAM=1 only to test Steam itself).
 [ "${WITH_STEAM:-0}" = 1 ] || for l in "$HL" "$JL"; do if grep -q "helper: InitSteam -> 1" "$l"; then fail=$((fail+1)); echo "FAIL: connected to Steam ($l)"; else pass=$((pass+1)); fi; done
 echo "co-op smoke test: $pass passed, $fail failed (logs: $HL, $JL)"

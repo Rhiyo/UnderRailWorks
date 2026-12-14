@@ -23,6 +23,8 @@ are on the way to the next release, so read "Unreleased" for what they contain.
 - `Character.StopWalk()`: calls off a `Character.WalkTo` under way.
 - `Simulation.Refused` (`MirrorRefusal`: what, and for which mod): a copy of another game refused a world change.
   `Simulation.IsApplying`: inside `Simulation.Apply`.
+- `Character.SetOutlineColor(mod, color)` and `Character.OwnOutlineColor`: an outline colour of its own for any
+  character (was `Party.SetColor` / `Party.ColorOf`).
 
 ### Changed
 
@@ -35,8 +37,11 @@ are on the way to the next release, so read "Unreleased" for what they contain.
   `TalkAs.Colored` -> `Text.Colored`.
 - A fight no longer stays on while an enemy has noticed a `Party.Add` member (not the player) unless a mod turns on the
   new rule `PartyRule.FightsCountMembers` (`Party.FightsCountMembers`); it was always on for every party.
-- `PartyRule.Safeguards` no longer refuses a party member's pickpocketing (Co-op refuses it itself); it only spares
-  members a script kills.
+- `Simulation.PlayerOrdering` tells of the player ending their turn (`PlayerOrderKind.EndTurn`: button, key, the
+  game's automatic end) in every game, not only in a copy of another: a handler may cancel it. `Character.EndTurn`
+  from code raises no order.
+- A copy of another game (`Simulation.IsMirror`) no longer refuses fights starting and ending and turns ending by
+  itself (Co-op does it for its joiners). `Combat.Round` can be set.
 - The Escape menu's mod rows (`EscapeMenu.AddModAction`, `EscapeMenu.AddButton`) have no tooltip, like the game's own
   rows there: the `tooltip` argument and `EscapeMenu.ModAction.Tooltip` / `MenuButton.Tooltip` stay but show nothing
   there (`MainMenu.AddButton`'s tooltip still shows).
@@ -63,6 +68,11 @@ other mods keep working in co-op as before:
   `Zones.Leaving` / `Dialogs.Starting` and `Party.Missing` (Co-op's travel rule does).
 - `FeedLine.Encode` / `FeedLine.Decode` (a feed line as network text; Co-op has its own) and `Party.RaiseLevelUp`
   (Works raises `Progression.LeveledUp` itself now: above).
+- `Simulation.ShowCombat` (another game's fight shown in a copy's HUD); `Combat.View()` stays.
+- `PartyRule.ReactionsCountMembers`, `FactionArmorCountsAnyMember` and `Safeguards` (with the `Party` properties of
+  those names; their enum numbers 1, 2, 4 are retired), and the test commands `works.reactions` /
+  `works.armorcheck` (Co-op's `coop.reactions` / `coop.armorcheck`).
+- `Party.SetColor`, `Party.ColorOf`: `Character.SetOutlineColor` / `OwnOutlineColor`.
 - `TalkAs` (`Talk`, `Choose`, `Close`, `IsOpen`: a conversation held by another character, followed from elsewhere;
   nothing used it).
 

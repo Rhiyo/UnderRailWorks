@@ -34,7 +34,7 @@
 #   (all)        the main menu's Mods button is red; the log counts the problems ("(19 problems)" on a dev build: the five refused
 #                ids, the three wrong mod.json, the two mods needing a newer Works, Unpatcher, the four things that aren't mods and the four
 #                mistakes WorksTest's content packs make on purpose; 18 on a release build) and a notice lists them once (notice.png, then menu.png with the button).
-#   (WorksTest)  wt.pergame: a party colour given in the game is gone once back on the main menu (per-game state, 9.2).
+#   (WorksTest)  wt.pergame: an outline colour given in the game is gone once back on the main menu (per-game state, 9.2).
 #   (WorksTest)  wt.questcase: Quests.Start / State / Fail by an id in another case (State matches the journal as the
 #                game does: Active exactly when Fail can act); wt.endgame: Session.EndGame back on the main menu is false.
 # One start: the main menu, then a game from a copy of a save (SAVE; only copied, never written).
@@ -128,7 +128,7 @@ check "... and not saved"                           "console: wt.save guardbad -
 check "taken out again"                             "console: gp.unstash -> unstashed: True"
 check "then the save works"                         "console: wt.save guardok -> saved: True"
 # 9.2: per-game state cleared on the main menu (and new games, loads).
-check "a party colour set in the game"              "console: wt.pergame set -> pergame: colour True"
+check "an outline colour set in the game"             "console: wt.pergame set -> pergame: colour True"
 check "... gone on the main menu"                   "console: wt.pergame check -> pergame: colour False"
 check "Session.EndGame on the main menu: false"     "console: wt.endgame -> endgame: False"
 check "a quest started by its id in another case: one entry, State by any case Active, failed by it" \

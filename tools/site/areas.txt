@@ -26,7 +26,7 @@ Abilities, ModAbility, AbilityTarget, AbilityUse, XpGained, LevelUp, CustomStatC
 
 [Combat & AI] Turns, hit chance, damage, attacks, death, and how NPCs act.
 Combat, AttackKind, AttackOutcome, DamageTypes, DamagePart, HitChance, IncomingDamage, TurnPoints, Shot, ReloadAttempt, ReloadDone, WeaponSwitch
-DeathAttempt, Death, GameOverAttempt, Ai, NpcAction, NpcFlight, NpcTurn, NpcTarget, TargetCandidate, CombatStart, CombatEnd, RoundEnd, CombatTurn
+DeathAttempt, Death, GameOverAttempt, Ai, NpcAction, NpcFlight, NpcTurn, NpcTarget, TargetCandidate, CombatStart, CombatEnd, RoundEnd, CombatTurn, CombatView, CombatFighter
 
 [Stealth, theft, locks & traps] Being seen, stealing, lockpicking, and traps.
 Stealth, Detection, InstantDetection, Notice, Stealing, Theft, TheftSuspicion, Locks, ObjectLock, LockAttempt, LockResult, LockKind, Traps, Trap
@@ -62,6 +62,6 @@ LayerTint, InterfacePlace, LayerStart, LayerDraw, WorldStep
 [Assets, audio, content & tools] Pictures, music and sounds, the game's files, content packs, console, game code.
 Assets, Icons, Music, SongChoice, Sound, SoundHandle, SoundKind, DataOverlay, OverlayFile, ContentPack, PackArgs, PackTrigger, PackSection, ContentIndex, Commands, CommandRun, ConsoleCommand, ConsoleLine, GameCode, Scripts, ScriptCall
 
-[Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders, another game's fight shown.
+[Multiplayer] General pieces a multiplayer mod builds on: sessions and players online, a game run as a copy of another, the player's orders.
 Online, OnlinePlayer, Simulation, PlayerOrder, PlayerOrderKind, MirrorRefusal
-CombatView, CombatFighter, OnlineLobby, OnlineFailure, OnlineMessage, OnlineMember
+OnlineLobby, OnlineFailure, OnlineMessage, OnlineMember
