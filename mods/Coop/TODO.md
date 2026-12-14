@@ -5,6 +5,12 @@ removing them, with the commit that did it.
 
 ## Open
 
+- **Rule questions for the owner** (found in the Dec 14 hunt; nothing decided):
+  - A joined character opens closed doors on its way whatever the options say (on the host it is no player; the game
+    option "Automatically open doors" is the host player's own). Should it follow the joiner's own option?
+  - The host's Escape menu, character sheet, options and popups pause the world for everyone (joiners are told now).
+    Should they pause co-op at all?
+
 - **Things made during play and scripted scenery, what's left** (traps laid by either side, scenery a map job changes
   and a map character taken away reach the copy: NOTES.md, `coop-objects.sh`). Not run, so play-test them:
   - A joiner clicking a copied trap the players see, to disarm it (the copy has the host's id, so the order should

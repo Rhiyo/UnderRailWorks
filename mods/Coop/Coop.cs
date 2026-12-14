@@ -217,6 +217,8 @@ public sealed partial class Coop : WorksMod
         // walking on its own while its player was still loading).
         if (!seat.InWorld && Array.IndexOf(WorldOrders, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); Log.Info(seat.Character.Name + ": " + w[0].ToLowerInvariant() + " refused: not in this world yet"); p.Send("SAID", "wait: the world is still on its way"); return; }
+        // The host's game is paused (a menu or a screen of the host's): the order is taken and runs when it goes on.
+        if (HostPaused && !loot && Array.IndexOf(WorldOrders, w[0]) >= 0) p.Send("SAID", "the host's game is paused: this waits until it goes on");
         string said = null;
         quietItems++;     // what a request does with items isn't someone getting an item (its own line, if any)
         try { said = Act(seat.Character, w); } finally { quietItems--; }

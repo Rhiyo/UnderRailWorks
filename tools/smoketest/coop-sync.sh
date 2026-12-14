@@ -6,6 +6,10 @@
 # 2. Both characters sent to one tile at once (#5): the host's game has one of them short of it; the joiner's copy
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
+#    2b. A door only the copy would open (#5): the host's character's copy doesn't walk through a closed door the
+#    host's own wouldn't (PATHS: the host's option "Automatically open doors"), and a door open on the copy only is set
+#    back as the host has it (DOOR is kept). The host's Escape menu (the game paused): the joiner is told the world
+#    waits, an order made meanwhile is answered and runs when the game goes on.
 # 3. The joiner's unarmed attack (#4, #6): on the joiner's own screen Mira is drawn in the attack's pose and walking
 #    in its approach (POSE: CoopGame.ActionPose / ShowPose; coop.watch logs the pose drawn every frame), as on the
 #    host's; the host leaves her where she struck (Works' settling of controlled characters moved her to a tile).
@@ -67,6 +71,24 @@ hrun 'wt.doors'; jrun 'wt.doors'
 d2h=$(last "$HL" "WorksTest: doors:"); d2j=$(last "$JL" "WorksTest: doors:")
 sleep 3; jrun 'wt.near'; p2j2=$(last "$JL" "WorksTest: near:")
 
+# --- 2b. A door only the copy would open; the host's pause ---
+# The closed door at 6,15 (west of the corridor): the host's character at 8,15, Mira at 8,16. The host's character's
+# copy is told to walk through it on the joiner's copy only (the host's didn't walk), then the copy's door is toggled.
+hrun 'wt.goto 8 15'; sleep 2; hrun 'wt.put Mira 8 16'; sleep 3
+hrun 'wt.doors'; D6=$(last "$HL" "WorksTest: doors:" | grep -oE "[0-9a-f]{8} at \{X:6 Y:15 Z:0\}" | cut -c1-8)
+b2=$(wc -l < "$JL")
+jrun 'coop.sounds 20'; jrun 'wt.walkto asd 4 15'; sleep 5
+w2b=$(tail -n +"$b2" "$JL" | grep -E "Coop: sound: Door $D6")
+jrun "wt.toggledoor $D6"; sleep 4
+hrun 'wt.doors'; jrun 'wt.doors'
+d2bh=$(last "$HL" "WorksTest: doors:"); d2bj=$(last "$JL" "WorksTest: doors:")
+# The host's Escape menu open: the world waits; the joiner is told, and an order made meanwhile runs when it goes on.
+hi focus key 0x1B; waitfor "$JL" "Coop: the host's game is paused \(a menu" 10
+printf 'coop.go 9 16\n' > "$JA"; sleep 4
+hrun 'wt.near'; p2bh=$(last "$HL" "WorksTest: near:")
+hi focus key 0x1B; sleep 5
+hrun 'wt.near'; p2bh2=$(last "$HL" "WorksTest: near:")
+
 # --- 3. The joiner's unarmed attack ---
 hrun 'wt.unwear Mira PrimaryWeapon'; hrun 'wt.unwear Mira SecondaryWeapon'; sleep 1
 # A: from a few tiles away (Waylon stands behind his counter: the walk stops short of him); B: next to him.
@@ -118,6 +140,18 @@ same  "the host's character stands where the host has it, on the joiner's copy" 
 same  "Mira stands where the host has her, on the joiner's copy" "$(pos "$p2h" Mira)" "$(pos "$p2j2" Mira)"
 door() { echo "$1" | grep -oE "at \{X:21 Y:22 Z:0\} (open|closed)"; }
 same  "the door at 21,22 is open/closed alike on both" "$(door "$d2h")" "$(door "$d2j")"
+# 2b. a door only the copy would open; the host's pause
+check "the joiner knows whether the host's character opens doors on its way" "$JL" "mirror: the host's character (opens closed doors on its way|doesn't walk through closed doors)"
+is    "the host's character's copy doesn't open a closed door the host's didn't (its walk on the copy only)" "${w2b:-none}" "^none$"
+check "a door opened on the copy only is closed again, as the host has it" "$JL" "mirror: the door at 6,15 was open here: closed, as the host has it"
+door6() { echo "$1" | grep -oE "at \{X:6 Y:15 Z:0\} (open|closed)"; }
+same  "the door at 6,15 is closed on both"          "$(door6 "$d2bh")" "$(door6 "$d2bj")"
+is    "... closed"                                  "$(door6 "$d2bh")" "closed"
+check "the host's menu open: the joiner is told the world waits" "$JL" "Coop: the host's game is paused \(a menu or a screen of theirs is open\): the world waits"
+check "... an order made meanwhile is answered"     "$JL" "Coop: the host's game is paused: this waits until it goes on"
+is    "... Mira stays while it is paused"           "$p2bh" "Mira at \{X:8 Y:16 "
+is    "... and walks when it goes on"               "$p2bh2" "Mira at \{X:9 Y:16 "
+check "... the joiner is told it goes on"           "$JL" "Coop: the host's game goes on"
 # 3. attack pose
 check "the host draws Mira's attack"                "$HL" "watch: Mira [0-9.,]+ (walking|still) (Attack1|Attack2|RaiseWeapon)"
 check "... the joiner's own screen too"             "$JL" "watch: Mira [0-9.,]+ (walking|still) (Attack1|Attack2|RaiseWeapon)"
