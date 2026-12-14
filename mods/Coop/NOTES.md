@@ -47,6 +47,10 @@ add a rule when the player gives one, fix a line when it stops being true.
   too annoying).
 - **Nothing moves during a conversation.** The game pauses for one in single player; in co-op joiners' orders are
   refused while it's open (a stray step could start a fight).
+- **A player's character walks by its own player's "Automatically open doors"** (Dec 14 2026). A joined character's
+  walk leads through closed doors only when its joiner's own game option is on (off: closed doors block the way, as
+  for the player in single player); the host's character follows the host's option. Every machine paths every
+  player's character the same way, so no copy opens a door the host's world doesn't.
 - **The host's menus don't pause the world** (Dec 14 2026). While a joiner is in the world, the host's Escape menu
   (with Save, Load and Options opened from it), character sheet, help screen and split popup leave the simulation
   running for everyone; enemies can attack the host's character meanwhile (accepted). Still as in single player: a
@@ -292,12 +296,14 @@ add a rule when the player gives one, fix a line when it stops being true.
   for anyone else the character's own flag and true. On the joiner's copy the host's character isn't the player, so
   its copy took a closed door on a shorter way while the host's own walked around or stood still (measured: the copy
   walked through the closed door at 21,22, was put back where the host had it, and the door stayed open on the copy
-  for good: DOOR is only sent when the host's door changes). Two things now: the host sends its option with its
-  character's id (PATHS) and a postfix on em1.a sets the host's character's requests up with it, and the joiner's own
-  character's as a non-player's (as its original on the host is); and the joiner keeps what DOOR said (`hostDoors`)
-  and sets a door back that is otherwise for a second (`SettleDoors`; a walk's own opening comes a moment before the
-  host's DOOR, hence the second). On the host a joined character opens doors on its way whatever anyone's option
-  says (it is no player there): a rule question, open in TODO.md.
+  for good: DOOR is only sent when the host's door changes). Three things now: each joiner's game tells the host its
+  own option when it arrives and when it changes (DOORS) and the host sets a joined character's path requests up with
+  it, as the game does a player's (a postfix on em1.a, `CoopGame.OpensDoorsFor`; before Dec 14 a joined character
+  opened doors on its way whatever anyone's option said: on the host it is no player); the host sends every player's
+  character with its player's option (PATHS: its own by its option, the joined ones as told) and each joiner's copy
+  sets their requests up the same way, its own character's included; and the joiner keeps what DOOR said
+  (`hostDoors`) and sets a door back that is otherwise for a second (`SettleDoors`; a walk's own opening comes a
+  moment before the host's DOOR, hence the second). A joiner who hasn't said yet counts as "on".
 - **The host's menus and the pause** (`CoopPause.cs`, `coop-sync.sh` 2b, 4, 5). How the game pauses (read in the
   game): the in-game screen dka counts pause requests (amh/ami, field aa) and after each change sets the zone running
   or stopped (dka.l: c1a.State, and the zone's sounds); a stopped zone's update skips its clock and everything in it.

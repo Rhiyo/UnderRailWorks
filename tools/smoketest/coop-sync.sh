@@ -7,7 +7,8 @@
 #    must show the same places once both stop (a copy still walking when the host's last place came is put there after
 #    it stops). The door on the way at 21,22 (wt.doors, coop.watch) is open/closed alike on both.
 #    2b. A door only the copy would open (#5): the host's character's copy doesn't walk through a closed door the
-#    host's own wouldn't (PATHS: the host's option "Automatically open doors"), and a door open on the copy only is set
+#    host's own wouldn't (PATHS: the host's option "Automatically open doors"); a joined character walks by its own
+#    player's option, on the host and on every copy (DOORS, coop.autodoors); and a door open on the copy only is set
 #    back as the host has it (DOOR is kept). The host's menus (the Escape menu, the character sheet) don't stop the
 #    world while a joiner is in it (CoopGame.MenusKeepWorldRunning, coop.pauses): the clock goes on, a joiner's order
 #    runs; a conversation closes the host's menu (4); with nobody joined the Escape menu pauses as in single player (5).
@@ -48,6 +49,9 @@ j timeout 100 "$SKILL/launch.sh" 1280 720 >/dev/null 2>&1; waitfor "$HL" "tester
 printf 'coop.start\n' > "$HOST/Mods/WorksTest/menurun.txt"; waitfor "$HL" "tester is in the world" 120; sleep 5
 hi focus move 640 300; ji focus move 640 300
 hrun 'works.var wt_god true'; hrun 'wt.linelog'; jrun 'wt.linelog'
+# The joiner's own option "Automatically open doors" on (their character walks by it on the host: DOORS): part 2's
+# walk leads through a door. 2b runs it off and on.
+jrun 'coop.autodoors 1'; waitfor "$HL" "Coop: tester's character opens closed doors on its way" 10; sleep 1
 
 # --- 1. Game speed ---
 hrun 'coop.speed'; jrun 'coop.speed'
@@ -83,6 +87,18 @@ w2b=$(tail -n +"$b2" "$JL" | grep -E "Coop: sound: Door $D6")
 jrun "wt.toggledoor $D6"; sleep 4
 hrun 'wt.doors'; jrun 'wt.doors'
 d2bh=$(last "$HL" "WorksTest: doors:"); d2bj=$(last "$JL" "WorksTest: doors:")
+# A joined character walks by its own player's option "Automatically open doors" (DOORS, PATHS): off, Mira's walk to
+# 4,15 behind the closed door at 6,15 doesn't lead through it, on the host or on any copy; on, it does and the door is
+# open on both.
+jrun 'coop.autodoors 0'; waitfor "$HL" "Coop: tester's character doesn't walk through closed doors" 10; sleep 1
+printf 'coop.go 4 15\n' > "$JA"; sleep 6
+hrun 'wt.near'; jrun 'wt.near'; pd0h=$(last "$HL" "WorksTest: near:"); pd0j=$(last "$JL" "WorksTest: near:")
+hrun 'wt.doors'; jrun 'wt.doors'; dd0h=$(last "$HL" "WorksTest: doors:"); dd0j=$(last "$JL" "WorksTest: doors:")
+jrun 'coop.autodoors 1'; waitfor "$HL" "Coop: tester's character opens closed doors on its way" 10; sleep 1
+printf 'coop.go 4 15\n' > "$JA"; sleep 7
+hrun 'wt.near'; jrun 'wt.near'; pd1h=$(last "$HL" "WorksTest: near:"); pd1j=$(last "$JL" "WorksTest: near:")
+hrun 'wt.doors'; jrun 'wt.doors'; dd1h=$(last "$HL" "WorksTest: doors:"); dd1j=$(last "$JL" "WorksTest: doors:")
+hrun 'wt.put Mira 8 16'; sleep 3
 # The host's menus leave the world running while a joiner is in it (CoopPause.cs): with the host's Escape menu open,
 # then the character sheet (the game's default key, S), Mira walks a tile on the joiner's order and the host's world
 # clock goes on (coop.pauses).
@@ -170,6 +186,17 @@ check "a door opened on the copy only is closed again, as the host has it" "$JL"
 door6() { echo "$1" | grep -oE "at \{X:6 Y:15 Z:0\} (open|closed)"; }
 same  "the door at 6,15 is closed on both"          "$(door6 "$d2bh")" "$(door6 "$d2bj")"
 is    "... closed"                                  "$(door6 "$d2bh")" "closed"
+check "the joiner's option reaches the host (off)"   "$HL" "Coop: tester's character doesn't walk through closed doors \(their option\)"
+check "... and comes back for every copy"           "$JL" "mirror: Mira doesn't walk through closed doors \(its player's option\)"
+is    "option off: Mira's walk doesn't lead through the closed door at 6,15 (the host)" "$(pos "$pd0h" Mira)" "^\{X:([789]|1[0-9])[. ]"
+same  "... she stands alike on the joiner's copy"   "$(pos "$pd0h" Mira)" "$(pos "$pd0j" Mira)"
+same  "... the door at 6,15 alike on both"          "$(door6 "$dd0h")" "$(door6 "$dd0j")"
+is    "... closed"                                  "$(door6 "$dd0h")" "closed"
+check "the joiner's option reaches the host (on)"    "$JL" "mirror: Mira opens closed doors on its way \(its player's option\)"
+is    "option on: Mira walks through the door to 4,15 (the host)" "$(pos "$pd1h" Mira)" "^\{X:4 Y:15"
+same  "... she stands alike on the joiner's copy"   "$(pos "$pd1h" Mira)" "$(pos "$pd1j" Mira)"
+same  "... the door at 6,15 alike on both"          "$(door6 "$dd1h")" "$(door6 "$dd1j")"
+is    "... open"                                    "$(door6 "$dd1h")" "open"
 clock() { echo "$1" | grep -oE "clock [0-9.]+" | cut -d' ' -f2; }
 later() { if awk -v a="$(clock "$2")" -v b="$(clock "$3")" 'BEGIN { exit !(a != "" && b != "" && b - a >= 1) }'; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (before: $(echo "$2" | cut -c1-200); after: $(echo "$3" | cut -c1-200))"; fi; }
 is    "the host's Escape menu open with a joiner in the world: the world runs" "$pe1" "the game says paused True, the world running, requests 1 \(menus 1\)"

@@ -5,10 +5,6 @@ removing them, with the commit that did it.
 
 ## Open
 
-- **Rule questions for the owner** (found in the Dec 14 hunt; nothing decided):
-  - A joined character opens closed doors on its way whatever the options say (on the host it is no player; the game
-    option "Automatically open doors" is the host player's own). Should it follow the joiner's own option?
-
 - **The host's menus over a running world, what's left** (NOTES.md, "The host's menus and the pause"). Not run: a
   zone change with the host's menu open (the menu is closed first; `Zones.Leaving`), a fight starting on the host
   while their Escape menu or level-up is open, Save / Load / Options opened from the Escape menu while joiners act

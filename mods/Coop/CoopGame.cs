@@ -510,28 +510,29 @@ static partial class CoopGame
     // em1.a(czp, ale) sets a walk's path request up. Its p and q (the path options' b and c, d25) say whether the way may
     // lead through closed doors (tiles marked 512, 4194304), which the walk then opens as it gets there (dnf). For the
     // player both are the game's option "Automatically open doors" (a94.d); for anyone else p is the character's own
-    // flag (d8o.d) and q is true. On a joiner's copy the players are the other way round: the host's character isn't the
-    // player there, so its copy took any closed door on a shorter way while the host's own walked around, and opened it
-    // on the copy only (#5: "doors randomly opening", "walked through a closed door"); the joiner's own character is
-    // the player there and its original on the host isn't. HostOpensDoors (a joiner's game sets it) answers for the
-    // host's character by its id (null: someone else); this machine's player is then set up as on the host.
-    internal static Func<string, bool?> HostOpensDoors;
-    // The game's option "Automatically open doors" on this machine (the host's own character's walks follow it).
+    // flag (d8o.d) and q is true. In co-op only one character per machine is the game's player, so a player's character
+    // took any closed door on the other machines (#5: "doors randomly opening", "walked through a closed door": the
+    // host's character's copy on a joiner's screen; and on the host a joined character opened doors whatever its
+    // player's option said). Each player's character walks by its own player's option, on every machine (the owner's
+    // decision of Dec 14 2026): OpensDoorsFor answers for a character by its id (the host: the joined characters, as
+    // their players told it; a joiner: every player's character, as the host passed it on); null: not a player's, or
+    // this machine's own player before anything is known: the game's own rule.
+    internal static Func<string, bool?> OpensDoorsFor;
+    // The game's option "Automatically open doors" on this machine.
     internal static bool PlayerOpensDoors { get { var g = bpo.GetService<cnk>(); var o = g == null ? null : g.aq1(); return o != null && o.c() != null && o.c().d(); } }
+    // (tests) Sets that option for this run (as its tick box in the options does; nothing is written).
+    internal static bool SetPlayerOpensDoors(bool on) { var g = bpo.GetService<cnk>(); var o = g == null ? null : g.aq1(); if (o == null || o.c() == null) return false; o.c().a(on); return true; }
     static void PathSetUp(czp __0, ale __1)
     {
         try
         {
-            var ask = HostOpensDoors; var who = __1 == null ? null : __1.a8();
+            var ask = OpensDoorsFor; var who = __1 == null ? null : __1.a8();
             if (ask == null || __0 == null || who == null) return;
-            var host = ask(who.qe().ToString());
-            bool some, all;
-            if (host != null) some = all = host.Value;
-            else if (who.IsPlayer) { var data = who.GetAspect<amc>(); some = data != null && data.aa().c(d8o.d); all = true; }
-            else return;
-            __0.p = some; __0.q = all;
+            var opens = ask(who.qe().ToString());
+            if (opens == null) return;
+            __0.p = __0.q = opens.Value;     // as the game sets a player's up
             var options = __0.l as d25;
-            if (options != null) { options.b = some; options.c = all; }
+            if (options != null) options.b = options.c = opens.Value;
         }
         catch (Exception ex) { Log.Warn("game: path request: " + ex.Message); }
     }
