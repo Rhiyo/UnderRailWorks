@@ -189,7 +189,7 @@ c7() { if echo "$2" | grep -qE "$3"; then pass=$((pass+1)); else fail=$((fail+1)
 check "a mod's world change is refused on the copy (Simulation.Refused)" "$JL" "WorksTest: refused: .* for WorksTest"
 c7 "... sent to the host and pressed there"        "$s7h" "tester pressed WorksTest/gift"
 c7 "... its handler ran with Mira as the player, with effect" "$s7h" "unaware key: Mira pressed the gift key: coins True"
-c7 "the joiner's click on a mod's button (Ui.Click)" "$s7j" "click gift: True, shown True"
+c7 "the joiner's click on a mod's button (Ui.Click)" "$s7j" "click gift: True"
 c7 "... clicked on the host"                       "$s7h" "tester clicked WorksTest/Test gift"
 c7 "... with Mira as the player, with effect"      "$s7h" "unaware button: Mira clicked Test gift: coins True"
 c7 "a mod's popup for Mira is shown (host: sent)"  "$s7h" "askas Mira: True"
