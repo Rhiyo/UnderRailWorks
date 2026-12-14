@@ -249,27 +249,34 @@ public sealed partial class Coop
         }
     }
 
-    // The host's game paused (the Escape menu, the character sheet, options, a popup: GameClock.Paused): the world
-    // waits for everyone, as it does in single player, and a joiner's orders are taken but nothing moves until it goes on
-    // (measured: a walk ordered with the host's Escape menu open started when it closed). Joiners are told once it has
-    // lasted a moment, and when it ends; a conversation's pause has its own word ("wait: a conversation is going").
-    double pausedFor; bool pauseTold;
-    bool HostPaused { get { return GameClock.Paused && !hostTalking && World.Player != null; } }
+    // The host's menus (the Escape menu with Save, Load and Options, the character sheet, the help screen, the split
+    // popup) don't stop the world while a joiner is in it (CoopPause.cs; the owner's decision of Dec 14 2026). What still
+    // stops it for everyone: a conversation (its own word, "wait: a conversation is going"), the host's death screen, a
+    // save being written. Joiners are told once the world has stood still for a moment, and when it goes on; an order
+    // made meanwhile is taken and runs then (measured before the decision: a walk ordered with the host's Escape menu
+    // open started when it closed).
+    double pausedFor; bool pauseTold, talkMenusClosed;
+    bool JoinersInWorld { get { return listener != null && seats.Values.Any(x => x.InWorld && x.Character != null && x.Peer != null && !x.Peer.Closed); } }
+    bool HostPaused { get { return CoopGame.WorldStopped && !hostTalking && World.Player != null; } }
     void HostPause(double dt)
     {
+        CoopGame.SettlePause();
+        // A conversation needs the host's screen: a menu the host had open over the running world is closed, once.
+        if (!hostTalking) talkMenusClosed = false;
+        else if (!talkMenusClosed) { talkMenusClosed = true; if (JoinersInWorld && CoopGame.CloseMenus()) Log.Info("a conversation started: the host's menu closed"); }
         if (!HostPaused)
         {
             pausedFor = 0;
             if (!pauseTold) return;
             pauseTold = false;
-            Log.Info("the host's game goes on: joiners told");
+            Log.Info("the host's world goes on: joiners told");
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("SAID", "the host's game goes on");
             return;
         }
         if (pauseTold || (pausedFor += dt) < 1.5) return;
         pauseTold = true;
-        Log.Info("the host's game is paused: joiners told");
-        foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("SAID", "the host's game is paused (a menu or a screen of theirs is open): the world waits");
+        Log.Info("the host's world stands still: joiners told");
+        foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("SAID", "the host's game is paused: the world waits");
     }
 
     readonly Dictionary<string, Character> known = new Dictionary<string, Character>();     // what each key was, to tell dead from gone
@@ -925,6 +932,10 @@ public sealed partial class Coop
         CoopGame.CameraSound = (id, sound) => { if (listener == null) return; foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("CAMSND", id, sound, World.ZoneId); };
         CoopGame.WatchCameras();
         CoopGame.HostOpensDoors = HostOpens;
+        // The host's menus leave the world running while a joiner is in it (CoopPause.cs).
+        CoopGame.MenusKeepWorldRunning = () => JoinersInWorld;
+        // The zone is about to change: the host's screen goes with it, so a menu open over the running world is closed.
+        Zones.Leaving.Add(this, e => { if (!e.Cancelled && JoinersInWorld && CoopGame.CloseMenus()) Log.Info("the zone is changing: the host's menu closed"); }, HookOrder.Last);
         CoopGame.SpeedRefused = () => { if (DateTime.UtcNow < speedToldAt) return; speedToldAt = DateTime.UtcNow.AddSeconds(3); Tell("the host sets the game speed"); };
         MainMenu.Created.Add(this, e => BackOnMainMenu());
         // The fight as the host's HUD shows it (turn order, AP, MP, whose turn): to the joiners whenever it changes, so

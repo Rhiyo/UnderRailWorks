@@ -9,6 +9,7 @@
 //   coop.objstate <id start> [state]: an object's SceneryState (with state: SetSceneryState first).
 //   coop.trapobjs [names]: the zone's traps: id, name, place, discovered, known to each character named.
 //   coop.reactions, coop.armorcheck: Co-op's own party rules (CoopParty.cs), as they stand and answer now.
+//   coop.pauses: the game's pause as it stands (CoopGame.PauseText, CoopPause.cs).
 //   coop.scene <name>: CoopGame.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends).
 //   coop.teleport <name> <x> <y> <area>: CoopGame.TeleportTo, into that area of the zone.
 //   coop.map: the player's area as text rows (tiles, what is discovered, who stands where); coop.seen <id start>: how
@@ -50,6 +51,7 @@ public sealed partial class Coop
         });
         Commands.Add(this, "coop.reactions", "coop.reactions: (tests) NPC AI steps that look at the player, and how often they reacted to another player's character (Co-op's rule, CoopParty.cs)", a => CoopGame.ReactionReport());
         Commands.Add(this, "coop.armorcheck", "coop.armorcheck: (tests) the game's faction-armour conditions (CAU, Tchortist, not Gray Army) as they answer now, and for the host's character alone", a => CoopGame.ArmorReport());
+        Commands.Add(this, "coop.pauses", "coop.pauses: (tests) the game's pause as it stands: what the game says, whether the world runs, the pause requests (and how many are menus'), the world clock", a => { var t = "pauses: " + CoopGame.PauseText(); Log.Info(t); return t; });
         Commands.Add(this, "coop.scene", "coop.scene <name>: (tests) one of the game's scripted scenes, e.g. Dc_ElevatorAscends", a => { Commands.CloseConsole(); return a.Count < 1 ? "usage" : "scene " + a[0] + ": " + CoopGame.PlayScene(a[0]); });
         Commands.Add(this, "coop.teleport", "coop.teleport <name> <x> <y> <area>: (tests) that character put on a tile of that area of the zone", a =>
         {

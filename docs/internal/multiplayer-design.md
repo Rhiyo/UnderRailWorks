@@ -392,7 +392,7 @@ character placed by the mod and controlled by those commands instead of by the A
 6. Quests and story: the host's (one world); a joiner's character keeps only its sheet (stats, items, XP).
 7. Zone changes: anyone taking an exit takes the group (unless Party.NeedTogether says everyone must be near).
    Separate zones: see below.
-8. Real time: a joiner's conversation doesn't pause the host; the host's own menus do pause the host's world.
+8. Real time: a joiner's conversation doesn't pause the host; the host's own menus paused the host's world until Dec 14 2026 (now they don't while a joiner is in it: mods/Coop/CoopPause.cs).
 9. Death: the host's choice (get up after the fight, others revive, dead for good); see Death (Co-op 1.6).
 10. Loot: each takes into their own bag; trading between players not built.
 11. Saving: only the host; joined characters' sheets and places are saved with the host's save data; loading puts

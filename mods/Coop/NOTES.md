@@ -47,6 +47,11 @@ add a rule when the player gives one, fix a line when it stops being true.
   too annoying).
 - **Nothing moves during a conversation.** The game pauses for one in single player; in co-op joiners' orders are
   refused while it's open (a stray step could start a fight).
+- **The host's menus don't pause the world** (Dec 14 2026). While a joiner is in the world, the host's Escape menu
+  (with Save, Load and Options opened from it), character sheet, help screen and split popup leave the simulation
+  running for everyone; enemies can attack the host's character meanwhile (accepted). Still as in single player: a
+  conversation (the rule above), the death screen, loading, zone changes, a save being written, and everything when
+  nobody is joined (`CoopPause.cs`).
 - **Windows fit any resolution and interface size** (Works' UI rules, `docs/UI.md`); every window is checked by Works
   ("ui: window ... fits" in the log). Keep a window's width; put buttons where they belong instead of widening it.
 - **Players' names:** a store name (Steam), else "Player"; the same name again gets "(2)", "(3)" (`UniqueName`).
@@ -293,12 +298,21 @@ add a rule when the player gives one, fix a line when it stops being true.
   and sets a door back that is otherwise for a second (`SettleDoors`; a walk's own opening comes a moment before the
   host's DOOR, hence the second). On the host a joined character opens doors on its way whatever anyone's option
   says (it is no player there): a rule question, open in TODO.md.
-- **The host's pause** (`coop-sync.sh` 2b): the host's Escape menu, character sheet, options or a popup pause the
-  host's game (`GameClock.Paused`), so the whole world waits, as in single player. Measured: a joiner's walk ordered
-  meanwhile is answered "walking" and starts when the menu closes; nothing is lost. Joiners are told once it has
-  lasted 1.5 s ("the host's game is paused (a menu or a screen of theirs is open): the world waits"), when it ends,
-  and with each world order made meanwhile. A conversation's pause keeps its own answer. Whether the host's menus
-  should pause co-op at all is the owner's to decide (TODO.md).
+- **The host's menus and the pause** (`CoopPause.cs`, `coop-sync.sh` 2b, 4, 5). How the game pauses (read in the
+  game): the in-game screen dka counts pause requests (amh/ami, field aa) and after each change sets the zone running
+  or stopped (dka.l: c1a.State, and the zone's sounds); a stopped zone's update skips its clock and everything in it.
+  Requests come from the Escape menu (e26; Save, Load and Options open over it), the character sheet and level-up
+  (agw), the help screen (ebm), the split popup (dkk), a conversation (zq), the death screen and the save and
+  end-of-game workflows (e55/ash). Zone changes and loading stop the game through their workflow, not the count; the
+  game's message boxes (bnr) and its other windows (inventory, map, journal...) don't pause at all; dka's own pause
+  flag (ab) is set by nothing. Before Dec 14 the host's menus stopped the world for everyone (measured: a joiner's
+  walk ordered meanwhile started when the menu closed). Now Co-op notes which requests are a menu's (made inside the
+  menu's own open/close call) and, hosting with a joiner in the world, leaves the zone running while only menus hold
+  the count; any other request stops it as always. The game's own "paused" answer (`GameClock.Paused`) stays true
+  with a menu open: it is what keeps keys out of the world then; `CoopGame.WorldStopped` is the truth about the
+  world. The host's menu is closed (the game's own close) when a conversation starts or the zone is about to change:
+  both need the host's screen. Joiners are told "the host's game is paused: the world waits" only when the world has
+  really stood still for 1.5 s outside a conversation (the death screen, a long save).
 - **A trap copied during play can be clicked** (`coop-objects.sh`): the copy had only its look and its trap aspect, so
   it was no target for the cursor: a click on it was a walk onto its tile (measured: Mira walked onto the host's bear
   trap, 36 damage), and it wasn't shown through what stands in front of it as the host's is (the game draws usable

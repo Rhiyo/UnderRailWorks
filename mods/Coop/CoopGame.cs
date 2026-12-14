@@ -28,6 +28,8 @@
 //   (__runOriginal: a placement's OnUse said nothing against it).
 // - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (SteppedOntoExit: the travel
 //   rule, CoopTogether.cs; and Teleported).
+// - dka.amh / ami / l (the pause count and its effect, CoopPause.cs), the menus' open and close calls (e26, agw, ebm
+//   n1/n2, dkk rd and a), crp.aho: Co-op's alone (Works patches none of them).
 // - dka.am8 (the pickpocket window): Co-op's prefix after Works' (default order; Works' only counts the window for
 //   its own window bookkeeping, and its finalizer counts back).
 using System;
@@ -117,6 +119,8 @@ static partial class CoopGame
         patch(turnEnd, "a turn's end in a copy", () => harmony.Patch(turnEnd, prefix: last("MirrorTurnEnding")));
         var fightEnd = typeof(crp).GetMethod("ahs", Any);
         patch(fightEnd, "the fight's end in a copy", () => harmony.Patch(fightEnd, prefix: m("MirrorFightEnding")));
+        // The host's menus don't stop the world (CoopPause.cs).
+        InstallPause(m, patch);
         // Co-op's own party rules (CoopParty.cs).
         InstallPartyRules(harmony, m, first, patch);
         Log.Info("game: Co-op's own hooks in place");
