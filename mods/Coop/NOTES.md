@@ -313,11 +313,13 @@ add a rule when the player gives one, fix a line when it stops being true.
   game's message boxes (bnr) and its other windows (inventory, map, journal...) don't pause at all; dka's own pause
   flag (ab) is set by nothing. Before Dec 14 the host's menus stopped the world for everyone (measured: a joiner's
   walk ordered meanwhile started when the menu closed). Now Co-op notes which requests are a menu's (made inside the
-  menu's own open/close call) and, hosting with a joiner in the world, leaves the zone running while only menus hold
+  menu's own open/close call, read off the count before and after: a Harmony patch on amh/ami never ran, the
+  runtime inlines them into their callers) and, hosting with a joiner in the world, leaves the zone running while only menus hold
   the count; any other request stops it as always. The game's own "paused" answer (`GameClock.Paused`) stays true
   with a menu open: it is what keeps keys out of the world then; `CoopGame.WorldStopped` is the truth about the
   world. The host's menu is closed (the game's own close) when a conversation starts or the zone is about to change:
-  both need the host's screen. Joiners are told "the host's game is paused: the world waits" only when the world has
+  both need the host's screen (the conversation's window is then given the keyboard again: the character sheet's
+  close handler hands it to the in-game screen, and the answer keys were dead). Joiners are told "the host's game is paused: the world waits" only when the world has
   really stood still for 1.5 s outside a conversation (the death screen, a long save).
 - **A trap copied during play can be clicked** (`coop-objects.sh`): the copy had only its look and its trap aspect, so
   it was no target for the cursor: a click on it was a walk onto its tile (measured: Mira walked onto the host's bear
