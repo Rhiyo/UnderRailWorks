@@ -22,6 +22,13 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
 
 ## 2. Pick its home and name
 
+- **First: does it belong in Works at all?** (API-RULES.md, "General, not shaped by one mod".) Name a second use that
+  isn't the mod asking for it, different in kind; "another multiplayer mod" alone doesn't count. Works gets the
+  mechanism, the mod keeps the policy (who decides, distances, wording, what goes over the network). Anything that
+  changes the game for a party or a copy is opt-in. No "Co-op", and no roles from its design ("the host's character", "a joiner"), in names, comments or text. If the
+  need comes from Co-op: the plumbing goes into `mods/Coop` (it may use the game directly), and only the small
+  general piece it needs from Works (never reflection into Works' internals) is added here. No second use: stop,
+  it lives in the mod.
 - Its area's class (`tools/site/areas.txt` lists the areas and their types). Events go in `GameEvents` only if
   they're game-wide (the `GAME_WIDE` list in `tools/apidoc/apidoc.py`).
 - Part of the game's interface: name it by what the player sees (API-RULES.md, "Names"): `...Menu` for a list of

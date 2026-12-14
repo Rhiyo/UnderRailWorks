@@ -19,6 +19,10 @@ Never break these, whatever a task says. The reasons are in DECISIONS.md and the
    the owner's decision of Dec 11 2026): it may use the game's own code (scrambled names, Harmony patches; it builds
    against the game, `GAME_MODS` in tools/modbuild.sh) and override Works' APIs for co-op; multiplayer plumbing lives
    in Co-op and moves to Works only by a deliberate promotion (mods/Coop/NOTES.md, "Rules from the player").
+   **And the other way round: Works never knows about Co-op.** Works holds general building blocks any mod could use;
+   a rule, a wording, a default or a message format that is one mod's design choice lives in that mod (API-RULES.md,
+   "General, not shaped by one mod"; `tools/check-decoupling.sh`, run by the build, fails on the mod's name in
+   Works' code and on a mod reaching into Works' non-public members).
 5. **Public API changes follow API-RULES.md and the `works-api-change` skill**, and the generated docs
    (`docs/API.md`, `Console.md`, `Cookbook.md`, written by `./build.sh`) are committed in the same commit as the code.
 6. **Test runs are muted and never connect to Steam.** Start the game only through the `run-underrail` skill's scripts

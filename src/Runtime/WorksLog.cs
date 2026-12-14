@@ -2,7 +2,7 @@
 // UnderRailWorks folder: the folder players are told to look in, with UnderRailLauncher.log), the run before kept as
 // UnderRailWorks.old.log. It starts with a header (Works, the game,
 // the system, .NET, the desktop) and the mods list once they're loaded; each line has its time, level and source:
-//   19:12:59.123 [Info ] mods: loaded Coop 1.2.0 (Coop.dll, Coop.CoopMod)
+//   19:12:59.123 [Info ] mods: loaded MyMod 1.2.0 (MyMod.dll, MyMod.Main)
 // The levels written are UnderRailWorks.ini's Log (error, warn, info (default), debug); errors are always written.
 // LogConsole=1 mirrors it to a console window (Windows) or, under Wine/Proton, the process's standard error (the
 // terminal the game was started from, or Steam's console log). The game's own Trace output (its logger and the exceptions it catches) comes in as
@@ -349,7 +349,7 @@ static class Observers
         if (src == null) Split(text, out src, out body);
         waiting.Add(new LogLine { Time = time, Level = lv, Source = src, Text = body });
     }
-    // "mods: Coop: text" -> "mods: Coop", "text"; "saves: text" -> "saves", "text"; no "area: " -> "", the text.
+    // "mods: MyMod: text" -> "mods: MyMod", "text"; "saves: text" -> "saves", "text"; no "area: " -> "", the text.
     static void Split(string line, out string source, out string text)
     {
         int c = line.IndexOf(": ", StringComparison.Ordinal);

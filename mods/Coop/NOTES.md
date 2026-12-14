@@ -15,7 +15,9 @@ add a rule when the player gives one, fix a line when it stops being true.
   against the game, `GAME_MODS` in tools/modbuild.sh). It may also override Works' APIs so other mods using them work
   in co-op (`CoopWorks.cs`, since Dec 14: Harmony prefixes on a few of Works' public methods for joiners' popups and
   buttons; everything else through Works' public members, no reflection into Works). New multiplayer plumbing
-  goes here; a piece moves to Works only by a deliberate promotion (the works-api-change skill), once it has proved
+  goes here (and Works never names or knows Co-op: API-RULES.md, "General, not shaped by one mod"; what Co-op needs
+  from Works becomes a small general public member there, never reflection into Works' internals:
+  `tools/check-decoupling.sh` fails the build on it); a piece moves to Works only by a deliberate promotion (the works-api-change skill), once it has proved
   itself. docs/internal/multiplayer-design.md, "Co-op's own game code" and "More plumbing out of Works".
 - **The host is the protagonist.** One world, the host's. Conversations, skill checks, the shared bag and the story go
   through the host's character; joiners suggest (vote), the host decides. Leniency only where it can never block

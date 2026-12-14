@@ -322,7 +322,7 @@ namespace UnderRailWorks
         public static string Folder(string name) { return d5x.d(name); }
         // Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder
         // inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones
-        // (e.g. "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself
+        // (e.g. "Shared Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself
         // never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves)
         // keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game,
         // Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it.

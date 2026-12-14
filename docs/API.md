@@ -2521,7 +2521,7 @@ The party: the player and the characters that count as players (Party.Add), and 
 
 ## PartyRule  _(enum, Party.cs)_
 
-The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does). The numbers 1, 2 and 4 are retired (FactionArmorCountsAnyMember, ReactionsCountMembers, Safeguards: rules only Co-op used, its own since Dec 2026) and never used again.
+The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does). The numbers 1, 2 and 4 are retired (FactionArmorCountsAnyMember, ReactionsCountMembers, Safeguards: one multiplayer mod's own rules, moved into it in Dec 2026) and never used again.
 
 Values: `TriggersCountMembers, TrapsCountMembers, FightsCountMembers`
 
@@ -2766,7 +2766,7 @@ Saves: listing, saving, loading and deleting them from code, and whether the gam
 
 - `static bool CanSave { get; }` — The game would let the player save now: a game with a player, not in combat, and the current zone doesn't have its SavingDisabled property set. Always false on a multiplayer mirror (Simulation.IsMirror).
 - `static string LoadedFrom { get; }` — The save (folder name, as Load and Names take it) the game running now (or the last one, back on the main menu) was loaded from, set before GameEvents.GameLoaded runs; null for a game started new, and before any. Saving under another name doesn't change it: it says where this session's game came from.
-- `static string Location { get; }` — Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones (e.g. "Co-op Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves) keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game, Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it. The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
+- `static string Location { get; }` — Where saves go: null = the game's own Saves folder (what single-player Load Game lists), or the name of a folder inside it (My Games\Underrail\Saves\<name>) for a mode whose saves shouldn't mix with single-player ones (e.g. "Shared Saves"). The game lists only folders with an info.dat (every save has one), so the folder itself never shows in Load Game, with or without Works, and Steam Cloud (UnderRail syncs everything under Saves) keeps it. While set, everything the game does with saves uses it: saving, quicksave, autosave, Load Game, Resume Last Saved, and Names / Load / Delete here. A change made while a save is loading applies after it. The saves themselves are the game's own (the stock game loads one moved into its Saves folder).
 - `static IList<string> Names { get; }` — The saves the Load Game window lists, newest first (folder names, as Load takes them); empty before the game's services exist.
 - `static bool Delete(string name)` — Deletes that save as the Load Game window's Delete does. False: no such save, or it couldn't be deleted.
 - `static string DifficultyOf(string name)` — The difficulty a save was made with (as the Load Game window shows it), or null (no such save, or not recorded).

@@ -18,6 +18,41 @@ it's fixed (the build says which ones are).
   one is built on the low-level one, and the comments say which is which (`EscapeMenu.AddModAction` /
   `EscapeMenu.AddButton`).
 
+## General, not shaped by one mod
+
+Works is a framework; Co-op (or any other mod of ours) is one user of it. Twice (Dec 11 and Dec 14 2026) pieces that
+were really Co-op's rules had to be moved out of Works. Before anything goes into Works, and at every review:
+
+- **The test: name a second use that isn't the mod asking for it**, concrete and different in kind (a companion or
+  squad mod, a spectator or replay tool, a controller mapper, an on-screen button, a photo mode). "Another multiplayer
+  mod might want it" alone doesn't count. No second use: it lives in the mod.
+- **Works offers the mechanism, the mod holds the policy.** Works: "act as this character", "this character counts as
+  a player for triggers", "a copy of the world refuses changes", "press this key binding", "who is missing from the
+  player". The mod: who decides, who must be near, how far, what the message says, what is refused in its games,
+  what goes over the network and in which format. A default that is one mod's rule choice is policy.
+- **No rule is on by itself.** What changes the game's behaviour for members of a party or in a copy is opt-in
+  (`PartyRule`, a setter), off until a mod asks, and released by `Mods`' unload like everything else.
+- **Works never names the mod.** No "Co-op" in names, comments, log lines or player-facing text in `src/Runtime`
+  (docs/ may mention it as one example; docs/internal and the changelog freely). No roles from its design either
+  ("the host's character", "a joiner") outside `Online`, where a lobby really has a host. Describe the thing itself
+  ("a character another mod controls", "this machine's player"); a mod is at most an example ("e.g. a multiplayer
+  mod").
+- **No Works text speaks for a mod.** Player-facing wording about a mod's rule ("... isn't available in co-op") is
+  the mod's.
+- **A mod never reaches into Works' non-public members** (reflection, a Harmony patch on an internal). What it needs
+  becomes a small general public member, by the rules here (`Mods.Current`, `Keybind.Press`, `Ui.Click`,
+  `Character.StopWalk`, `World.LocalPlayer` came that way). Co-op alone may put Harmony prefixes on Works' *public*
+  methods to make other mods work in its games (`mods/Coop/CoopWorks.cs`): each lookup warns when it isn't found, and
+  the co-op smoke scripts fail on that line.
+- **Promotion is deliberate.** Plumbing proves itself in the mod first; it moves into Works only on the owner's
+  decision, through the works-api-change skill, generalised (the points above) on the way.
+- **Test commands and diagnostics go with their rule**: a `works.*` command that exists to test one mod's rule
+  belongs to that mod (`coop.*`).
+
+`tools/check-decoupling.sh` (run by build.sh) checks the mechanical part: the mod's name in `src/Runtime`, and mods
+or examples reflecting on Works' types with `NonPublic` or by name. The rest is judgement: the works-api-change skill
+asks the questions at step 2, and the review skill has them in its brief.
+
 ## One home per concept
 
 - **Search before adding.** Look in `docs/API.md` (or `build/api-docs.txt`) for the concept, not just the name:

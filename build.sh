@@ -399,6 +399,9 @@ if [ "$rules" -eq 3 ]; then echo "build.sh: the public API breaks a rule (above;
 # Every hook's name (the one the logs show) is its public Class.Member (tools/apidoc/hooknames.py).
 python3 "$HERE/tools/apidoc/hooknames.py" --selftest && python3 "$HERE/tools/apidoc/hooknames.py" "$HERE/src/Runtime" \
     || { echo "build.sh: a hook's name differs from its API name (above; tools/apidoc/hooknames.py)" >&2; exit 1; }
+
+# Works stays general, mods stay on its public side (API-RULES.md, "General, not shaped by one mod").
+"$HERE/tools/check-decoupling.sh" || { echo "build.sh: Works and a mod are coupled (above; tools/check-decoupling.sh)" >&2; exit 1; }
 patching "$W"
 # The mod SDK in the release (docs/FirstMod.md): the build rules (UnderRailWorks\sdk\UnderRailWorks.Mod.targets, which
 # every mod's project imports from the installed Works) and the template (UnderRailWorks\sdk\template), its mod.json

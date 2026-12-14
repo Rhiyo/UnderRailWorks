@@ -33,7 +33,10 @@ Copy this, filling in the brackets:
 > - listed on Thunderstore and working with its mod managers (r2modman, Gale);
 > - supporting mods made for BepInEx and/or using Harmony directly, where possible;
 > - mods that don't know about each other (Works-API mods, raw-Harmony mods, current and future) working together;
-> - releasing now must not cause problems later (API stability, save compatibility, install method, naming).
+> - releasing now must not cause problems later (API stability, save compatibility, install method, naming);
+> - Works stays general: nothing in it is shaped by one mod (API-RULES.md, "General, not shaped by one mod").
+>   Flag members, defaults, wording, test commands or always-on behaviour that only the Co-op mod could want, and
+>   any mod reaching into Works' non-public members.
 >
 > You are an independent, critical reviewer. Find real problems, risks, gaps and questionable decisions in YOUR
 > area ([area]), and say what is solid. Do not assume the docs' claims are true: check them against the code.

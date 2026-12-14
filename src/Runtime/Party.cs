@@ -27,8 +27,8 @@ namespace UnderRailWorks
     }
 
     // The party rules a mod turns on with Party.SetRule (each property of Party with the same name says what it does).
-    // The numbers 1, 2 and 4 are retired (FactionArmorCountsAnyMember, ReactionsCountMembers, Safeguards: rules only
-    // Co-op used, its own since Dec 2026) and never used again.
+    // The numbers 1, 2 and 4 are retired (FactionArmorCountsAnyMember, ReactionsCountMembers, Safeguards: one
+    // multiplayer mod's own rules, moved into it in Dec 2026) and never used again.
     public enum PartyRule { TriggersCountMembers = 0, TrapsCountMembers = 3, FightsCountMembers = 5 }
 
     // The party: the player and the characters that count as players (Party.Add), and the rules that count them

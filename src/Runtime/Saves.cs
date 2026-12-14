@@ -529,7 +529,7 @@ static class Saves
     // arrives with Dead not set: Combat.Dying is asked here (DeathHooks.Direct). False: refused, nothing happens.
     static bool Dying(amc __instance, cwt __0, bool __runOriginal)
     {
-        if (!__runOriginal) return false;     // refused already by an earlier prefix (a mod's own, e.g. Co-op sparing a joined character a script would kill): nobody is asked
+        if (!__runOriginal) return false;     // refused already by an earlier prefix (a mod's own, e.g. one sparing a character a script would kill): nobody is asked
         if (!Combat.Dying.Any && !GameEvents.GameEnding.Any) return true;
         try { return DeathHooks.Direct(__instance, __0); }
         catch (Exception ex) { Log.Warn("dying: " + ex.Message); return true; }
