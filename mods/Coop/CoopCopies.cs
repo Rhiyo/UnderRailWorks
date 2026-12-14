@@ -280,6 +280,10 @@ static class CoopCopies
                 SetAspectAs.Invoke(e, new object[] { a, key });
                 if (a is alv) look = (alv)a;
             }
+            // A trap can be clicked (the game gives a laid trap its usable aspect with k set, c11): without it the copy
+            // was no target for the cursor, so a click on a trap the players see was a walk onto its tile, and it wasn't
+            // shown through what stands in front as the host's is. The click is an order for the host (DISARM).
+            if (e.GetAspect<b4h>() is ed2 && e.GetAspect<bim>() == null) { var usable = new bim(e); typeof(bim).GetField("k", BindingFlags.Instance | BindingFlags.Public).SetValue(usable, true); e.SetAspect(usable); }
             AddToArea.Invoke(area, new object[] { e });
             lock (copies) copies.Add(e);
             return e;

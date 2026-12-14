@@ -4,7 +4,8 @@
 # toggle: what it lights follows), an object taken off the map (as one destroyed or set off), and a monitor the joiner's
 # character uses showing its camera view on the joiner's screen. Things made during play: a bear trap laid by the host's
 # character and one by the joined character reach the joiner's copy (Co-op's CoopCopies.SpawnCopy from a Snapshot, the
-# same id; shown: coop.trapobjs) and go when disarmed. Scenery changed in place by the game's own map job "set tile
+# same id; shown: coop.trapobjs) and go when disarmed; the joiner disarms one with a real click on its copy (DISARM).
+# Scenery changed in place by the game's own map job "set tile
 # formation modifiers" (coop.stfm) and its opacity (SetSceneryState, coop.objstate): the same on the copy
 # (SceneryState). A map character a script takes away is gone there too. And what happens to a joined
 # character standing on a tile whose blocking a script switches on (measured and logged: wt.at).
@@ -62,6 +63,24 @@ printf 'coop.sendworld tester\n' > "$HA"; n=0; until [ "$(grep -c 'Coop: tester 
 printf 'coop.trapobjs\n' > "$JA"; sleep 2
 printf 'wt.disarm\n' > "$HA"; waitfor "$JL" "mirror: Bear Trap \(player\) gone" 25
 printf 'coop.trapobjs\n' > "$JA"; sleep 2
+made1=$(grep -c 'mirror: Bear Trap.* made at' "$JL")
+# The joiner disarms a trap copied during play with a real click on it (the copy can be clicked: DISARM, the host's
+# game disarms it as Mira). The host's character lays one at 15,6 again; Mira stands at 13,7; the click goes to the
+# middle of the trap's picture on the joiner's screen (coop.drawwatch: where its layer is drawn).
+printf 'wt.giveto asd traps\\beartrap 1\n' > "$HA"; sleep 1; printf 'wt.skillof Mira Traps 100\n' > "$HA"; sleep 1
+c0=$(grep -c "mirror: Bear Trap.* made at 15" "$JL")
+printf 'wt.goto 16 6\n' > "$HA"; sleep 3; printf 'wt.settrap asd 15 6\n' > "$HA"
+n=0; until [ "$(grep -c 'mirror: Bear Trap.* made at 15' "$JL")" -gt "$c0" ] || [ $n -ge 25 ]; do sleep 1; n=$((n+1)); done
+printf 'wt.put Mira 13 7\n' > "$HA"; sleep 3
+printf 'coop.trapobjs\n' > "$HA"; sleep 2
+CT=$(grep 'console: coop.trapobjs' "$HL" | tail -1 | grep -oE '[0-9a-f]{8} Bear Trap \(player\) @15,6' | cut -c1-8)
+printf 'coop.drawwatch %s\n' "$CT" > "$JA"; sleep 2; printf 'coop.drawwatch\n' > "$JA"; sleep 2
+DW=$(grep 'console: coop.drawwatch ->' "$JL" | tail -1)
+CX=$(echo "$DW" | grep -oE 'at \{X:[0-9]+ Y:[0-9]+ Width:[0-9]+ Height:[0-9]+' | head -1 | sed -E 's/at \{X:([0-9]+) Y:([0-9]+) Width:([0-9]+) Height:([0-9]+)/\1 \2 \3 \4/' | awk '{print $1 + int($3 / 2) - 2, $2 + int($4 / 2) - 2}')
+g0=$(grep -cE "mirror: Bear Trap \(player\) gone" "$JL")
+j "$SKILL/inp.sh" focus move ${CX:-640 360} sleep 600 click ${CX:-640 360} >/dev/null 2>&1
+n=0; until [ "$(grep -cE 'mirror: Bear Trap \(player\) gone' "$JL")" -gt "$g0" ] || [ $n -ge 25 ]; do sleep 1; n=$((n+1)); done
+g1=$(grep -cE "mirror: Bear Trap \(player\) gone" "$JL")
 # Scenery a map script changes in place: the footlocker at 17,6 hidden (opacity 0, as the game's "set group
 # visibility" job does): the joiner's copy follows.
 printf 'coop.objstate 90e4be1d\n' > "$HA"; sleep 1
@@ -114,9 +133,14 @@ check "... and copied too"                         "$JL" "mirror: Bear Trap made
 jt=$(grep 'console: coop.trapobjs' "$JL" | head -1)
 is    "both are shown on the joiner's copy"        "$jt" "Bear Trap \(player\) @15,6 discovered.*Bear Trap @20,3 discovered|Bear Trap @20,3 discovered.*Bear Trap \(player\) @15,6 discovered"
 is    "a joiner arriving later gets both with the world" "$(grep 'console: coop.trapobjs' "$JL" | sed -n 2p)" "Bear Trap \(player\) @15,6 discovered.*Bear Trap @20,3 discovered|Bear Trap @20,3 discovered.*Bear Trap \(player\) @15,6 discovered"
-is    "... not copied again"                       "$(grep -c 'mirror: Bear Trap.* made at' "$JL")" "^2$"
+is    "... not copied again"                       "$made1" "^2$"
 check "the host disarms its trap"                   "$HL" "disarm command: True"
 check "... and it's gone on the joiner's copy"     "$JL" "mirror: Bear Trap \(player\) gone \(as on the host\)"
+is    "a trap copied during play is drawn as something to click on the joiner's screen (shown through what stands in front)" "$DW" "layer drawn x[0-9]+: .* fade True "
+check "the joiner's click on it is a disarm for the host" "$HL" "Coop: Mira: disarm the trap at 15,6: going"
+check "... the host's game disarms it as Mira"     "$HL" "ai: Mira uses Disarm Trap on Bear Trap"
+is    "... and the copy goes"                      "$((g1 - g0))" "^1$"
+is    "... no walk onto its tile instead"          "$(grep -c 'Coop: Mira: go 15,6' "$HL")" "^0$"
 isnt  "... and only that one"                       "$(grep 'console: coop.trapobjs' "$JL" | tail -1)" "@15,6"
 hs=$(grep 'objstate 90e4be1d' "$HL" | tail -1 | sed 's/.*: //'); js=$(grep 'objstate 90e4be1d' "$JL" | tail -1 | sed 's/.*: //')
 is    "a map object hidden on the host"            "$hs" "^[^|]*\|;[0-9,]*\|0\|"

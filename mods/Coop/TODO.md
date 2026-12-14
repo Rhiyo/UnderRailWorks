@@ -13,9 +13,12 @@ removing them, with the commit that did it.
 
 - **Things made during play and scripted scenery, what's left** (traps laid by either side, scenery a map job changes
   and a map character taken away reach the copy: NOTES.md, `coop-objects.sh`). Not run, so play-test them:
-  - A joiner clicking a copied trap the players see, to disarm it (the copy has the host's id, so the order should
-    reach the host's trap). Setting traps and mines off by walking is run (`coop-traps.sh`), with a neutral NPC as
-    the walker: a hostile one in a fight (its AI walks around traps it knows) not.
+  - Setting traps and mines off by walking is run (`coop-traps.sh`), with a neutral NPC as the walker: a hostile
+    one in a fight (its AI walks around traps it knows) not. A joiner's click on a copied trap disarms it
+    (`coop-objects.sh`); not run: a failed disarm (the trap going off on them), a mine, a trap from the save.
+  - Who knows a trap: the host shows a trap any player knows to the host's character, but a joined character isn't
+    marked as knowing the host's (coop.trapobjs: "asd:knows Mira:no"), and knowing steers a walk around it (the
+    path's cost). Not measured whether a joined character's walk crosses a shown trap it would avoid in single player.
   - Real scripted scenes in the campaign (the test runs the game's own "set tile formation modifiers" job by hand and
     sets opacity through Works): the GMS vault's split gates, Tchort's gate leaves, Cornell's gate, rubble, the
     wormhole rock barriers, the forger door (from the Junction report), and NPCs scripts park (Gorsky's crew, Newton,

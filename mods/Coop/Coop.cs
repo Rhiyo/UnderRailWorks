@@ -210,7 +210,7 @@ public sealed partial class Coop : WorksMod
         if (downed.Contains(seat.Character) && w[0] != "STATUS" && w[0] != "DLGSUGGEST") { if (loot) LootRefused(seat, w); p.Send("SAID", "you're down"); return; }
         // A conversation is going: the game is paused for it (as in single player), so nobody moves or acts meanwhile
         // (a step or an attack could start a fight in the middle of it).
-        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE", "SPLIT", "CRAFT" }, w[0]) >= 0)
+        if (hostTalking && Array.IndexOf(new[] { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "DISARM", "TALK", "FOLLOW", "SWAP", "END", "GIVE", "GIVEMONEY", "TAKE", "PUT", "DROP", "MOVE", "SPLIT", "CRAFT" }, w[0]) >= 0)
         { if (loot) LootRefused(seat, w); p.Send("SAID", "wait: a conversation is going"); return; }
         // Made in a world this player doesn't have any more (the host changed zone, or their world is being sent
         // again): a click in the old zone would run in the new one (#15: a walk taken into the next zone, the character
@@ -226,7 +226,7 @@ public sealed partial class Coop : WorksMod
     }
 
     // Requests aimed at the world as a joiner's game shows it (tiles, objects, characters there).
-    static readonly string[] WorldOrders = { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "TALK", "FOLLOW", "TAKE", "PUT" };
+    static readonly string[] WorldOrders = { "GO", "ATTACK", "ATTACKID", "USE", "EXIT", "ABILITY", "DISARM", "TALK", "FOLLOW", "TAKE", "PUT" };
 
     // The host's key for a character in this (joiner's) copy: a mirror's key, else the game's id (kept in the save).
     string KeyHere(Character c) { return spawned.Where(kv => kv.Value == c).Select(kv => kv.Key).FirstOrDefault() ?? c.EntityId; }
@@ -645,6 +645,19 @@ public sealed partial class Coop : WorksMod
                 else if (w[3] != "self") { target = Resolve(w[3]); if (target == null) return "no such target"; }
                 bool ok = target is Item ? CoopGame.UseAbilityOnItem(c, w[1], w[2].Length == 0 ? null : w[2], (Item)target) : c.UseAbility(w[1], w[2].Length == 0 ? null : w[2], target);
                 Log.Info(c.Name + ": ability " + w[1] + (w[2].Length > 0 ? " (item " + w[2] + ")" : "") + " at " + w[3] + ": " + (ok ? "used" : "refused") + Points(c));
+                return ok ? "" : "can't do that now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
+            }
+            case "DISARM":
+            {
+                // Their click on a trap the players see: the game's disarm, as a click by the host's player (it walks
+                // there; the game's check, time and what a failure does). The trap by its place: the copy has the
+                // host's id, a trap from the save the same one.
+                float tx, ty;
+                if (w.Length < 4 || !float.TryParse(w[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out tx) || !float.TryParse(w[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ty)) return "";
+                var trap = Traps.InZone.FirstOrDefault(t => (int)Math.Floor(t.Position.X) == (int)Math.Floor(tx) && (int)Math.Floor(t.Position.Y) == (int)Math.Floor(ty));
+                if (trap == null) return "that trap is gone";
+                bool ok = trap.Disarm(c);
+                Log.Info(c.Name + ": disarm the trap at " + (int)Math.Floor(tx) + "," + (int)Math.Floor(ty) + ": " + (ok ? "going" : "refused") + Points(c));
                 return ok ? "" : "can't do that now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
             }
             case "SWAP": return c.SwitchWeapons() ? "" : "can't swap weapons now";

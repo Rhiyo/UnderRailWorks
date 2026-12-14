@@ -276,6 +276,32 @@ add a rule when the player gives one, fix a line when it stops being true.
   (aru.a); the zone's lights (lantern definitions, ah7 Enabled) come as LIGHTS: a light switch's power and state were
   alike already, but it lights the room through a map job (bzm, queued as a4s) that waits forever in the copy's
   frozen action queue (#10); a player's XP comes as XP at once, in a fight too, where the whole sheet waits (#14).
+- **Doors a copy's walk opened by itself** (#5, `coop-sync.sh` 2b). A walk opens a closed door on its way (dnf, a walk
+  step a frozen copy runs). Whether a way may lead through closed doors is set when the path is asked for (em1.a: the
+  request's p and q, door tiles marked 512 and 4194304): for the player the game's option "Automatically open doors",
+  for anyone else the character's own flag and true. On the joiner's copy the host's character isn't the player, so
+  its copy took a closed door on a shorter way while the host's own walked around or stood still (measured: the copy
+  walked through the closed door at 21,22, was put back where the host had it, and the door stayed open on the copy
+  for good: DOOR is only sent when the host's door changes). Two things now: the host sends its option with its
+  character's id (PATHS) and a postfix on em1.a sets the host's character's requests up with it, and the joiner's own
+  character's as a non-player's (as its original on the host is); and the joiner keeps what DOOR said (`hostDoors`)
+  and sets a door back that is otherwise for a second (`SettleDoors`; a walk's own opening comes a moment before the
+  host's DOOR, hence the second). On the host a joined character opens doors on its way whatever anyone's option
+  says (it is no player there): a rule question, open in TODO.md.
+- **The host's pause** (`coop-sync.sh` 2b): the host's Escape menu, character sheet, options or a popup pause the
+  host's game (`GameClock.Paused`), so the whole world waits, as in single player. Measured: a joiner's walk ordered
+  meanwhile is answered "walking" and starts when the menu closes; nothing is lost. Joiners are told once it has
+  lasted 1.5 s ("the host's game is paused (a menu or a screen of theirs is open): the world waits"), when it ends,
+  and with each world order made meanwhile. A conversation's pause keeps its own answer. Whether the host's menus
+  should pause co-op at all is the owner's to decide (TODO.md).
+- **A trap copied during play can be clicked** (`coop-objects.sh`): the copy had only its look and its trap aspect, so
+  it was no target for the cursor: a click on it was a walk onto its tile (measured: Mira walked onto the host's bear
+  trap, 36 damage), and it wasn't shown through what stands in front of it as the host's is (the game draws usable
+  things again at 30% over everything: a trap behind a wall's edge was a faint ring on the host's screen and nothing
+  on the joiner's). The copy now gets the usable aspect the game gives a laid trap (bim with k set, c11), and a
+  joiner's click on a trap (a copy or one from the save: the order's target is a trap) goes to the host as DISARM
+  (id and place): `Trap.Disarm` as their character, the game's walk, check and time. ABILITY couldn't carry it: its
+  target is resolved as a character.
 - **A click on the host's tile walks the joiner next to it** (#12): the game walked the joined character onto the
   occupied tile (measured: both at 31,24), its next walk didn't start from there, and Unstick jumped it a tile. GO
   onto another character's tile now goes to the free tile next to it nearest the walker, and Unstick only moves a

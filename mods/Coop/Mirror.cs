@@ -1016,6 +1016,12 @@ public sealed partial class Coop
             // Doing anything else ends looting, as the game's own looting ends when the player moves on (its loot window
             // closes with the opening's activity, which a joiner's game never runs).
             if (o.Kind != PlayerOrderKind.EndTurn && lootId != null) { if (Container.Shown != null) Container.CloseWindow(); lootId = null; }
+            // A click on a trap the players see (the game's disarm; a trap is no character, so not an ability's target).
+            if (o.TargetEntityId != null && o.Kind != PlayerOrderKind.Walk && o.Kind != PlayerOrderKind.EndTurn)
+            {
+                var obj = CoopCopies.ById(o.TargetEntityId);
+                if (obj != null && obj.Trap != null) { host.Send("DISARM", o.TargetEntityId, F(obj.Position.X), F(obj.Position.Y)); return; }
+            }
             switch (o.Kind)
             {
                 case PlayerOrderKind.Walk: host.Send("GO", o.X, o.Y); break;
