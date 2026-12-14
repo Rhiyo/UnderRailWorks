@@ -187,7 +187,7 @@ static partial class CoopGame
         var e = EntityById(id) as c5x;
         if (e == null) return "none";
         long observer = 1;
-        try { observer = (long)typeof(World).GetProperty("Observer", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null); } catch { }
+        try { var screen = bpo.GetService<ps>(); var who = screen == null || screen.akw() == null ? null : typeof(dnn).GetField("c").GetValue(screen.akw()) as bag; if (who != null) observer = who.d; } catch { }     // the view's observer, asked of the game itself
         var opacity = typeof(c5x).GetField("ae", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(e);
         return e.y8() + " @" + e.aj().X + "," + e.aj().Y + ": discovered " + ((b0b)e).b(observer) + ", seen now " + ((b0b)e).c(observer) + ", hidden flag " + e.e + ", opacity " + (opacity == null ? "own" : Convert.ToString(opacity, System.Globalization.CultureInfo.InvariantCulture)) + ", observer " + observer + ", drawn alpha " + Convert.ToString(e.ajl(), System.Globalization.CultureInfo.InvariantCulture) + ", sprite " + SpriteText(e);
     }
@@ -264,7 +264,7 @@ static partial class CoopGame
             var at = e.Area == null ? null : e.Area.b((int)e.Location.X, (int)e.Location.Y);
             if (at != null) more += ", its tile holds " + string.Join("/", held(at).Select(x => (x == e ? "*" : "") + (x.y8() ?? "") + (x.IsFloor ? "(floor)" : "")).ToArray());
             more += ", x " + text(typeof(b0b).GetField("x", f).GetValue(e)) + ", j " + text(typeof(b0b).GetField("j", f).GetValue(e)) + ", aa " + text(typeof(b0b).GetField("aa", f).GetValue(e));
-            var view = typeof(World).GetProperty("View", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null, null);
+            var screen = bpo.GetService<ps>(); object view = screen == null ? null : screen.akw();     // the game's world view, asked of the game itself
             var maker = typeof(dnn).GetField("k", f).GetValue(view) as c86;
             var made = maker == null ? null : maker.aiy(e, (dnn)view, null, new a44(true, null, null));
             more += ", layers " + (made == null ? "none" : text(((System.Collections.ICollection)typeof(bym).GetField("a", f).GetValue(made)).Count) + " c " + text(typeof(bym).GetField("c", f).GetValue(made)) + " d " + text(typeof(bym).GetField("d", f).GetValue(made)) + " e " + text(typeof(bym).GetField("e", f).GetValue(made)));
