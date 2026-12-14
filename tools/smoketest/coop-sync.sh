@@ -152,8 +152,11 @@ hrun 'works.health'
 j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1
 # --- 5. With nobody joined the host's Escape menu pauses the game, as in single player ---
 waitfor "$HL" "Coop: tester (left|disconnected|is gone)" 20; sleep 2
-hi focus key 0x1B; sleep 2
-hrun 'coop.pauses'; pa1=$(last "$HL" "Coop: pauses:")
+# (Escape closes whatever else is open first: pressed until the menu is up, at most 3 times; a screenshot each time.)
+for k in 1 2 3; do
+    hi focus key 0x1B; sleep 2; shot 5-escape-$k
+    hrun 'coop.pauses'; pa1=$(last "$HL" "Coop: pauses:"); echo "$pa1" | grep -q "requests 1" && break
+done
 sleep 3; hrun 'coop.pauses'; pa2=$(last "$HL" "Coop: pauses:")
 hi focus key 0x1B; sleep 2
 hrun 'coop.pauses'; pa3=$(last "$HL" "Coop: pauses:")
@@ -215,6 +218,7 @@ same  "the host leaves Mira where she struck (no jump to a tile after the blow)"
 check "the joiner sees her approach as a walk, not idle" "$JL" "watch: Mira [0-9.,]+ still Move "
 # 4. action bar
 check "the host's character sheet is closed when a conversation starts" "$HL" "Coop: a conversation started: the host's menu closed"
+check "... and the conversation takes the host's answer key (the zone changes)" "$HL" "saves: zone loaded: LU-SouthGateStation"
 is    "the host's bandage on its slot 6"            "$b0h" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
 is    "the joiner's bandage on their slot 6"        "$b0j" "bind med.bandage to 5: True; .*5 [a-z0-9]+ [0-9a-f]{8}"
 slot() { echo "$1" | grep -oE "(^|; |: )5 [a-zA-Z0-9]+ [0-9a-f]{8}" | head -1 | sed 's/^[;: ]*//'; }

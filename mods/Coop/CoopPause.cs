@@ -12,7 +12,8 @@
 // (dka also has a pause flag of its own, ab, with a blinking label: nothing in the game sets it.)
 // Zone changes and loading don't use the counter: they stop the game through their workflow. Untouched.
 //
-// What Co-op does: it notes which requests are a menu's (those made inside the menu's own open and close calls), and
+// What Co-op does: it notes which requests are a menu's (what the count changes by inside the menu's own open and
+// close calls), and
 // while MenusKeepWorldRunning says so (hosting, with a joiner in the world) a count that only menus hold leaves the zone
 // running. Any other request stops it as always, and with nobody joined (or in single player) nothing is different.
 // The game's "paused" answer (ps.ak4, Works' GameClock.Paused) stays the game's: with a menu open it is still true, which
@@ -29,14 +30,13 @@ static partial class CoopGame
     static readonly FieldInfo PauseFlag = typeof(dka).GetField("ab", BindingFlags.Instance | BindingFlags.NonPublic);
     static readonly MethodInfo PauseApply = typeof(dka).GetMethod("l", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
     static WeakReference pauseScreen;     // the in-game screen menuPauses belongs to (a new one per game loaded)
-    static int inMenu, menuPauses;
+    static int menuPauses;
     static bool pausePatched, keptRunning;
 
     static void InstallPause(Func<string, HarmonyLib.HarmonyMethod> m, Action<MethodBase, string, Action> patch)
     {
         const BindingFlags own = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-        var ask = typeof(dka).GetMethod("amh", own, null, Type.EmptyTypes, null); var done = typeof(dka).GetMethod("ami", own, null, Type.EmptyTypes, null);
-        if (PauseCount == null || PauseFlag == null || PauseApply == null || ask == null || done == null) { Log.Warn("game: the game's pause wasn't found: the host's menus pause the world for everyone"); return; }
+        if (PauseCount == null || PauseFlag == null || PauseApply == null) { Log.Warn("game: the game's pause wasn't found: the host's menus pause the world for everyone"); return; }
         // The menus' own open and close calls: a pause asked for or given back inside them is a menu's.
         var menus = new[]
         {
@@ -48,8 +48,6 @@ static partial class CoopGame
         };
         foreach (var x in menus) if (x == null) { Log.Warn("game: one of the menus' open or close calls wasn't found: the host's menus pause the world for everyone"); return; }
         foreach (var x in menus) harmony.Patch(x, prefix: m("MenuCall"), finalizer: m("MenuCalled"));
-        harmony.Patch(ask, prefix: m("PauseAsked"));
-        harmony.Patch(done, prefix: m("PauseGivenBack"));
         harmony.Patch(PauseApply, prefix: m("PauseApplying"));
         // The wait after a fight (crp's k, counted down only while the game says it isn't paused) runs on with the world.
         var fights = typeof(crp).GetMethod("aho", own, null, new[] { typeof(e6d) }, null);
@@ -57,15 +55,25 @@ static partial class CoopGame
         pausePatched = true;
     }
 
-    static void MenuCall() { inMenu++; }
-    static Exception MenuCalled(Exception __exception) { if (inMenu > 0) inMenu--; return __exception; }
+    // Around a menu's open or close call: what the count changed by inside it is the menu's. (Read off the count, not
+    // by patching amh/ami: they are small enough for the runtime to inline into their callers, where a patch on them
+    // never runs. Measured: the Escape menu's request came without the prefix on amh being called.)
+    static void MenuCall(out int __state) { __state = int.MinValue; try { var screen = bpo.GetService<ps>() as dka; if (screen != null) __state = (int)PauseCount.GetValue(screen); } catch (Exception ex) { Log.Warn("game: pause: " + ex.Message); } }
+    static Exception MenuCalled(int __state, Exception __exception)
+    {
+        try
+        {
+            var screen = bpo.GetService<ps>() as dka;
+            if (screen != null && __state != int.MinValue) { MenuPauses(screen); menuPauses = Math.Max(0, menuPauses + (int)PauseCount.GetValue(screen) - __state); SettlePause(); }
+        }
+        catch (Exception ex) { Log.Warn("game: pause: " + ex.Message); }
+        return __exception;
+    }
     static int MenuPauses(dka screen)
     {
         if (pauseScreen == null || !ReferenceEquals(pauseScreen.Target, screen)) { pauseScreen = new WeakReference(screen); menuPauses = 0; }
         return menuPauses = Math.Max(0, Math.Min(menuPauses, (int)PauseCount.GetValue(screen)));     // the game sets its count back to 0 by itself
     }
-    static void PauseAsked(dka __instance) { try { if (inMenu > 0) { MenuPauses(__instance); menuPauses++; } } catch (Exception ex) { Log.Warn("game: pause: " + ex.Message); } }
-    static void PauseGivenBack(dka __instance) { try { if (inMenu > 0 && MenuPauses(__instance) > 0) menuPauses--; } catch (Exception ex) { Log.Warn("game: pause: " + ex.Message); } }
 
     // Only menus hold the pause, and they don't count now.
     static bool OnlyMenusPause(dka screen)
@@ -109,7 +117,9 @@ static partial class CoopGame
         {
             var screen = bpo.GetService<ps>() as dka;
             if (screen == null) { keptRunning = false; return; }
-            if (OnlyMenusPause(screen) != keptRunning) PauseApply.Invoke(screen, null);
+            // (Also when the zone was stopped past the prefix on dka.l: a caller it was inlined into.)
+            bool keep = OnlyMenusPause(screen);
+            if (keep != keptRunning || (keep && WorldStopped)) PauseApply.Invoke(screen, null);
         }
         catch (Exception ex) { Log.Warn("game: pause: " + (ex.InnerException ?? ex).Message); }
     }
@@ -134,6 +144,14 @@ static partial class CoopGame
             var close = menu.GetType().GetMethod("ad", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
             if (open == null || close == null || !(bool)open.Invoke(menu, null)) continue;
             close.Invoke(menu, null); any = true;
+        }
+        // A menu's closing gives the keyboard back to the in-game screen (the character sheet's close handler does):
+        // an open conversation's window gets it again, as when it opened (measured: its number keys were dead after).
+        if (any)
+        {
+            var tf = typeof(dka).GetField("j", BindingFlags.Instance | BindingFlags.NonPublic); var talk = tf == null ? null : tf.GetValue(screen) as zq;
+            var window = talk != null && talk.j() ? talk.h() : null;
+            if (window != null) window.a9();
         }
         return any;
     }

@@ -28,7 +28,7 @@
 //   (__runOriginal: a placement's OnUse said nothing against it).
 // - ya.e/f/g/h (a map trigger): Co-op's prefix only notes who stepped onto an exit tile (SteppedOntoExit: the travel
 //   rule, CoopTogether.cs; and Teleported).
-// - dka.amh / ami / l (the pause count and its effect, CoopPause.cs), the menus' open and close calls (e26, agw, ebm
+// - dka.l (the pause count's effect, CoopPause.cs), the menus' open and close calls (e26, agw, ebm
 //   n1/n2, dkk rd and a), crp.aho: Co-op's alone (Works patches none of them).
 // - dka.am8 (the pickpocket window): Co-op's prefix after Works' (default order; Works' only counts the window for
 //   its own window bookkeeping, and its finalizer counts back).
