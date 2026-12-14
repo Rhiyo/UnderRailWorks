@@ -100,8 +100,8 @@ static partial class CoopGame
         catch (Exception ex) { Log.Warn("game: the wait after a fight: " + ex.Message); }
     }
 
-    // Every update on the host: a joiner came into the world or left it while a menu was open (the game only looks at
-    // its count when it changes), so the zone is set again, by the game's own call.
+    // Every update: a joiner came into the world or left it, or hosting ended, while a menu was open (the game only
+    // looks at its count when it changes), so the zone is set again, by the game's own call.
     internal static void SettlePause()
     {
         if (!pausePatched) return;

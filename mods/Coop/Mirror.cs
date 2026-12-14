@@ -261,7 +261,6 @@ public sealed partial class Coop
     bool HostPaused { get { return CoopGame.WorldStopped && !hostTalking && World.Player != null; } }
     void HostPause(double dt)
     {
-        CoopGame.SettlePause();
         // A conversation needs the host's screen: a menu the host had open over the running world is closed, once.
         if (!hostTalking) talkMenusClosed = false;
         else if (!talkMenusClosed) { talkMenusClosed = true; if (JoinersInWorld && CoopGame.CloseMenus()) Log.Info("a conversation started: the host's menu closed"); }
@@ -1006,7 +1005,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { if (listener != null) { HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { CoopGame.SettlePause(); if (listener != null) { HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the
