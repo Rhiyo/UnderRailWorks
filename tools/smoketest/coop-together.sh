@@ -102,7 +102,7 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 pass=0; fail=0
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $(grep -m1 -E "$3" "$2" | cut -c1-200))"; else pass=$((pass+1)); fi; }
-is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
+is() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
 # inorder <name> <file> <first> <then>: both lines, the first one's first before the second one's first.
 inorder() { local a b; a=$(grep -nE "$3" "$2" | head -1 | cut -d: -f1); b=$(grep -nE "$4" "$2" | head -1 | cut -d: -f1); if [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3, then: $4)"; fi; }
 # msbetween <file> <first regex> <second regex>: milliseconds from the first line matching the first to the first matching the second.

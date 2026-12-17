@@ -109,8 +109,8 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 
 pass=0; fail=0
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
-is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
-isnt() { if [ -n "$2" ] && ! echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
+is() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
+isnt() { if [ -n "$2" ] && ! grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
 j0=$(grep 'objs:' "$JL" | head -1); hN=$(grep 'objs:' "$HL" | tail -1); jN=$(grep 'objs:' "$JL" | tail -1)
 check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
 is    "the joiner's copy starts with the locker locked and the switch off" "$j0" "1293e6cc Locker locked.*|83e3abe6 Light Switch off"

@@ -289,6 +289,8 @@ postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor() <
 postfix System.Runtime.Serialization.Formatters.Binary.BinaryFormatter..ctor(ISurrogateSelector,StreamingContext) <- CoreCompat.Made | INTENDED (essential): .NET 10's BinaryFormatter reads and writes .NET Framework's names, so saves and config.dat stay stock-readable
 postfix tb.Update(GameTime) <- UiHooks.Updated | pass-through: Works' per-frame ticks; with no mods they read input and Works' own state only (Online asks the Steam helper only once a mod uses Online)
 postfix zq.n1(e89) <- Saves.DialogOpened | pass-through: remembers the dialog's name (and its character while Dialogs.Started or Ended has a handler); Dialogs.Started handlers only
+postfix zq.n1(e89) <- TalkHooks.Opened | pass-through: sets Works' own fields; runs the held first line for Dialogs.LineShown handlers only
+prefix zq.n1(e89) <- TalkHooks.Opening | pass-through: remembers the opening conversation in Works' own field
 postfix zq.n2(el5) <- Saves.DialogClosed | pass-through: Dialogs.Ended handlers only
 postfix zq.n2(el5) <- TalkHooks.Closed | pass-through: clears Works' own field only
 postfix zq.nz() <- TalkHooks.Shown | pass-through: remembers the controller in Works' field; Dialogs.LineShown has no handler
@@ -450,3 +452,4 @@ prefix czo.a(esj) <- EngineFixHooks.BackgroundStart | INTENDED (engine fix, move
 postfix czo.a(esj) <- EngineFixHooks.BackgroundEnd | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets; BackgroundFit=1 letterboxes the art
 transpiler bg1.iv(e6d,cp9) <- EngineFixHooks.BackgroundRectangle | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): UiScaleFix in UnderRailWorks.ini; unchanged at 100% scale with no insets
 transpiler tb.Draw(GameTime) <- EngineFixHooks.ScreenshotDraw | INTENDED (engine fix, moved from the launcher's Cecil hook, the same IL): ResolutionFix + SaveScreenshots: save screenshots of screens over 2048 px show the 1080p view; unchanged up to 2048 px
+

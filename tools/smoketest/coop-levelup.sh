@@ -38,7 +38,7 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 pass=0; fail=0
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $(grep -m1 -E "$3" "$2" | cut -c1-160))"; else pass=$((pass+1)); fi; }
-is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
+is() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
 check "the joiner got the world"                       "$HL" "Coop: tester is in the world"
 check "Mira levels up on the host"                     "$HL" "Mira reached level 2"
 check "the joiner spends every point and accepts"       "$JL" "wt.spendall -> spent, left 0/0/0"

@@ -105,7 +105,7 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 pass=0; fail=0
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $3)"; else pass=$((pass+1)); fi; }
-is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
+is() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-200))"; fi; }
 # inorder <name> <file> <first> <then>: both lines, the second after the first.
 inorder() { local a b; a=$(grep -nE "$3" "$2" | head -1 | cut -d: -f1); b=$(grep -nE "$4" "$2" | tail -1 | cut -d: -f1); if [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3, then: $4)"; fi; }
 j1=$(grep 'objs:' "$JL" | head -1); jN=$(grep 'objs:' "$JL" | tail -1); hN=$(grep 'objs:' "$HL" | tail -1)

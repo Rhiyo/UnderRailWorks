@@ -79,7 +79,7 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 pass=0; fail=0
 # The part of a log between two marks (=== b: ... === c:); "end" for the last.
 sec() { if [ "$3" = end ]; then sed -n "/=== $2:/,\$p" "$1"; else sed -n "/=== $2:/,/=== $3:/p" "$1"; fi; }
-has() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
+has() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 hb=$(sec "$HL" b c) jb=$(sec "$JL" b c) hcs=$(sec "$HL" c d) jcs=$(sec "$JL" c d) hd=$(sec "$HL" d a) jd=$(sec "$JL" d a)
 ha=$(sec "$HL" a e) ja=$(sec "$JL" a e) he=$(sec "$HL" e end) je=$(sec "$JL" e end)

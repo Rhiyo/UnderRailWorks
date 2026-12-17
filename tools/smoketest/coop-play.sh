@@ -164,7 +164,7 @@ j timeout 60 "$SKILL/stop.sh" >/dev/null 2>&1; h timeout 60 "$SKILL/stop.sh" >/d
 pass=0; fail=0
 check() { if grep -qE "$3" "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 never() { if grep -qE "$3" "$2"; then fail=$((fail+1)); echo "FAIL: $1 (found: $(grep -m1 -E "$3" "$2" | cut -c1-200))"; else pass=$((pass+1)); fi; }
-is() { if echo "$2" | grep -qE -- "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
+is() { if grep -qE -- "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (got: $(echo "$2" | cut -c1-300))"; fi; }
 same() { if [ -n "$2" ] && [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (host: $(echo "$2" | cut -c1-250); joiner: $(echo "$3" | cut -c1-250))"; fi; }
 check "the joiner got the world"                    "$HL" "Coop: tester is in the world"
 # 1. doors and cameras
@@ -218,7 +218,7 @@ check "the host's sheet exports while travelling (body out of an area)" "$HL" "e
 check "... with the HUD's handlers on it then (what failed)" "$HL" "export while travelling: asd's gear: i:dvx"
 never "... never failing"                           "$HL" "can't export asd|export while travelling: .*export failed"
 # 7
-c7() { if echo "$2" | grep -qE "$3"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
+c7() { if grep -qE "$3" <<< "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 (expected: $3)"; fi; }
 check "a mod's world change is refused on the copy (Simulation.Refused)" "$JL" "WorksTest: refused: .* for WorksTest"
 c7 "... sent to the host and pressed there"        "$s7h" "tester pressed WorksTest/gift"
 c7 "... its handler ran with Mira as the player, with effect" "$s7h" "unaware key: Mira pressed the gift key: coins True"
