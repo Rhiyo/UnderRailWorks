@@ -67,6 +67,10 @@ namespace UnderRailWorks
             aspect.h(false);
             SetPlayerFlag(body, false);
             sheet.a((b0b)body);
+            // Its look again from its own sheet (amc.at: the body's gender look, a vehicle's): the game's body builder
+            // runs it while the body still reads the game's player sheet (its provider, dsx, is set only above), so the
+            // body took the player's gender (measured: a male sheet's body "player_female" beside a female player).
+            aspect.at();
             LocationProp.SetValue(body, new Vector3(x, y, 0), null);
             FacingProp.SetValue(body, Ouroboros.Playfield.Space.HorizontalDirection.South, null);
             AddEntityToArea.Invoke(area.Game, new object[] { body });
