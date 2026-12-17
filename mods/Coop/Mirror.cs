@@ -79,13 +79,19 @@ public sealed partial class Coop
         // Only for sending: gone from the host's saves (Load Game) once read.
         if (!SaveGames.Delete(HostSave)) Log.Warn("couldn't delete " + HostSave + " after reading it");
         Log.Info("sending the world to " + seat.Peer.Name + ": " + files.Count + " files, " + files.Sum(f => f.Value.Length) / 1024 + " KB");
-        var peer = seat.Peer;
-        // Sent from another thread (it can be megabytes); lines from the game's thread go in between, whole.
+        var peer = seat.Peer; int send = ++seat.WorldSends;
+        // Sent from another thread (it can be megabytes); lines from the game's thread go in between, whole. One world at
+        // a time to a joiner (two zone changes a moment apart started two sends, whose lines could mix on a slow link),
+        // and one that a newer send has overtaken before it started isn't sent at all (#21).
         System.Threading.ThreadPool.QueueUserWorkItem(_ =>
         {
-            peer.Send("WORLD");
-            foreach (var f in files) peer.Send("FILE", f.Key, Convert.ToBase64String(f.Value));
-            peer.Send("WORLDEND");
+            lock (peer)
+            {
+                if (send != seat.WorldSends) { Log.Info("the world for " + peer.Name + " not sent: a newer one follows"); return; }
+                peer.Send("WORLD");
+                foreach (var f in files) peer.Send("FILE", f.Key, Convert.ToBase64String(f.Value));
+                peer.Send("WORLDEND");
+            }
         });
     }
 
@@ -439,6 +445,12 @@ public sealed partial class Coop
         {
             case "WORLD":
             {
+                // A world that comes while the last one is still loading (the host changed zone twice in a few seconds,
+                // #21): kept in memory and loaded once that load is over. Clearing the folder the game was about to read
+                // failed its load ("Failed to load bulk storage from ... coop-join", chunk0.map or global.dat not there),
+                // or the second load found the folder gone after the first one ("Save game not found", the game's
+                // screens half made, measured in coop-elevator.sh).
+                if (loading) { nextWorld = new List<KeyValuePair<string, byte[]>>(); nextWorldDone = false; receiving = false; Log.Info("mirror: a newer world comes while one loads: it loads next"); return; }
                 if (inWorld) SaveMyBar();     // the host's save brings the host's action bar: ours is put back after (#3)
                 // Still frozen: the old world doesn't come to life while the new one arrives (its AI ran for the seconds
                 // of the transfer: thousands of errors from security cameras copied there, #9).
@@ -450,21 +462,18 @@ public sealed partial class Coop
             }
             case "FILE":
             {
-                if (!receiving || w.Length < 3) return;
+                bool next = nextWorld != null && !nextWorldDone;
+                if ((!receiving && !next) || w.Length < 3) return;
                 var rel = w[1].Replace('\\', '/');
                 if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(":")) { Log.Warn("refused file " + rel); return; }
-                var path = Path.Combine(SaveGames.Folder(JoinSave), rel.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllBytes(path, Convert.FromBase64String(w[2]));
+                if (next) nextWorld.Add(new KeyValuePair<string, byte[]>(rel, Convert.FromBase64String(w[2])));
+                else WriteWorldFile(rel, Convert.FromBase64String(w[2]));
                 return;
             }
             case "WORLDEND":
+                if (nextWorld != null && !nextWorldDone) { nextWorldDone = true; if (!loading) LoadNextWorld(); return; }
                 receiving = false;
-                spawned.Clear(); early.Clear(); hostPlaces.Clear(); hostDoors.Clear(); doorsOff.Clear(); pathOptions.Clear(); CoopGame.ForgetPoses();
-                CoopGame.SpeedLocked = true;
-                Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
-                if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
-                else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
+                LoadWorld();
                 return;
             case "JUMP": JumpArrived(w); return;
             case "PATHS":
@@ -700,6 +709,33 @@ public sealed partial class Coop
         }
     }
 
+    // A world received: the copy loads it (frozen, a mirror: Arrived when it's there).
+    void LoadWorld()
+    {
+        spawned.Clear(); early.Clear(); hostPlaces.Clear(); settleTries.Clear(); hostDoors.Clear(); doorsOff.Clear(); pathOptions.Clear(); CoopGame.ForgetPoses();
+        CoopGame.SpeedLocked = true;
+        Simulation.SetMirror(this, true);     // already while it loads: other mods' load handlers don't add to the copy
+        if (SaveGames.Load(JoinSave)) { loading = true; Tell("loading the host's world"); }
+        else { Simulation.SetMirror(this, false); Tell("couldn't load the host's world (a different game version or DLC?)"); }
+    }
+    static void WriteWorldFile(string rel, byte[] bytes)
+    {
+        var path = Path.Combine(SaveGames.Folder(JoinSave), rel.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllBytes(path, bytes);
+    }
+    // The world that came while another one loaded (#21): into the folder now, and loaded.
+    List<KeyValuePair<string, byte[]>> nextWorld; bool nextWorldDone;
+    void LoadNextWorld()
+    {
+        var files = nextWorld; nextWorld = null; nextWorldDone = false;
+        var folder = SaveGames.Folder(JoinSave);
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); foreach (var f in files) WriteWorldFile(f.Key, f.Value); }
+        catch (Exception ex) { Log.Error("can't write the host's world into " + folder + ": " + ex.Message); }
+        Log.Info("mirror: the newer world loads (" + files.Count + " files)");
+        LoadWorld();
+    }
+
     // POS key x y z facing health dead
     void Place(string[] w)
     {
@@ -908,6 +944,15 @@ public sealed partial class Coop
     {
         if (!loading) return;
         loading = false;
+        // A newer world came while this one loaded: this one isn't taken (no LOADED: the host waits for the newer one's).
+        if (nextWorld != null)
+        {
+            Simulation.SetFrozen(this, true);
+            early.Clear();
+            Log.Info("mirror: the world just loaded is older than one that came meanwhile: " + (nextWorldDone ? "that one loads now" : "that one loads once it's all here"));
+            if (nextWorldDone) LoadNextWorld();
+            return;
+        }
         inWorld = true; followed = null; toldOpens = null;
         Simulation.SetFrozen(this, true);
         Simulation.SetMirror(this, true);     // other mods here don't change this copy (Works refuses; Co-op's changes go through Apply)
@@ -943,8 +988,8 @@ public sealed partial class Coop
     {
         bool hadWorld = inWorld || loading || receiving || World.Player != null && Simulation.IsMirror;
         if (inWorld) SaveMyBar();
-        receiving = loading = inWorld = false;
-        hostPlaces.Clear(); hostDoors.Clear(); doorsOff.Clear(); pathOptions.Clear(); CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
+        receiving = loading = inWorld = false; nextWorld = null; nextWorldDone = false;
+        hostPlaces.Clear(); settleTries.Clear(); hostDoors.Clear(); doorsOff.Clear(); pathOptions.Clear(); CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
         myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
