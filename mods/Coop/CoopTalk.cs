@@ -4,7 +4,9 @@
 // the conversation in their Conversation window and can suggest an answer (click it; click it again to take it back):
 // the host's window shows "[Mira]" after that answer (Works' Dialogs.AnswerText), and so does every player's window.
 // Messages, host to joiner: DLGW <talker> <speaker> <text>, DLGOPT <index> <1|0 enabled> <text>..., DLGSHOW, DLGEND,
-// DLGSUGG <index>=<name,name>... (the suggestions now), FOG <0|1> (0: the fog of war off while it's open), CAM <x y z>. Joiner to host: TALK <key>, DLGSUGGEST <index>.
+// DLGSUGG <index>=<name,name>... (the suggestions now), FOG <0|1> (0: the fog of war off while it's open), CAM <x y z>,
+// SAY <key> <text> <1|0 interrupt> (a line said over a character's head: a bark, or a conversation of one line, which
+// the game says there instead of opening its window). Joiner to host: TALK <key>, DLGSUGGEST <index>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -156,6 +158,16 @@ public sealed partial class Coop
             lastLine.Add(new object[] { "DLGSHOW" });
             foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) foreach (var l in lastLine) s.Peer.Send(l);
         });
+        // A line said over a character's head (a bark; a conversation of one line, which the game says there instead
+        // of opening its window): said on every joiner's copy too (SAY <key> <text> <interrupt>), where nothing speaks
+        // by itself.
+        CoopGame.Said = (c, text, interrupt) =>
+        {
+            if (listener == null) return;
+            var key = KeyOf(c);
+            if (key == null) return;
+            foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null)) s.Peer.Send("SAY", key, Lines(text), interrupt ? 1 : 0);
+        };
         // A conversation a member set off (a map trigger run for them): the view goes to them.
         Dialogs.Started.Add(this, e => { if (listener != null && Party.TriggeringCharacter != null) convoFocus = Party.TriggeringCharacter; });
         Dialogs.Ended.Add(this, e =>
@@ -393,6 +405,7 @@ public sealed partial class Coop
             if (openPending) OpenConversation();     // the next line, once the window is free
             if (talkActive && hostCamera != null) { var at = Camera.Position; if (at == null || Vector3.Distance(at.Value, hostCamera.Value) > 0.01f) Camera.Position = hostCamera; }
             if (talkActive && fogOff && World.FogOfWar) CoopGame.SetFogOfWar(false);     // (a HUD built again starts with the shroud)
+            if (inWorld) CoopGame.TickSpeech(e.Seconds);     // the host's lines said over heads here (SAY)
         });
     }
 }

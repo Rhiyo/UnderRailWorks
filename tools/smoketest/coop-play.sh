@@ -7,12 +7,18 @@
 # 2. Lights (#10): a light switch the host flips on and off (wt.switch) is on/off alike on the joiner's copy, and so are
 #    the devices it powers and the zone's lights themselves (coop.switches, coop.devices, coop.lights: the switch's
 #    map job that lights the room doesn't run on a copy; LIGHTS sends their state).
-# 3. The attack preview (#13): Mira's hit chance against Waylon with a pistol, at two distances, is the same on the
-#    joiner's copy as on the host (coop.chance: Combat.ShotBreakdown).
+# 3. The attack preview (#13): Mira's hit chance against Waylon with her fists once he has seen her (the copy, where no
+#    AI runs, made every melee attack a sneak attack: 95%; AWARE), and with a pistol at two distances, is the same on
+#    the joiner's copy as on the host (coop.melee, coop.chance: Combat.ShotBreakdown). Her Stealth cooldown from being
+#    placed counts down on the copy (#23: COOLDOWNS). A bark (coop.bark: a one-line conversation started as the game
+#    starts barks) is said over Waylon's head on both games, without a conversation window (#22: SAY).
+#    A door clicked right after the floor behind it (#19; the joiner's "open doors" option off): the door opens (the
+#    walk to the floor, ordered again by Character.WalkTo while stopped at the door, cut the door's use off).
 # 4. XP in a fight (#14): XP Mira gains during a fight (wt.xpto) shows on the joiner's copy at once (XP), not after it.
 # 5. Clicks on or next to the host's character (#12): a click on the host's tile walks Mira to the free tile next to it
 #    (the game walked her onto it: both on one tile, her next walk didn't start and Unstick jumped her a tile); no
-#    jump over a tile in one frame (coop.watch), no "walks from" another tile.
+#    jump over a tile in one frame (coop.watch), no "walks from" another tile; the joiner's copy isn't put where the
+#    host has a character again and again when that tile is taken there (a tester's copy: 6889 times, seen as sliding).
 # 6. A blue exit (#11): after the elevator to LU-SouthGateStation, Mira takes the exit within the zone at 15,8; the host
 #    is brought along and the joiner gets the world again: both games show both characters in the new area.
 #    The host's sheet exported during that zone change while its body is out of an area (the game's player flag off):
@@ -81,8 +87,13 @@ o2h=$(last "$HL" "Coop: lights on:"); o2j=$(last "$JL" "Coop: lights on:")
 l2h=$(last "$HL" "Coop: switches:"); l2j=$(last "$JL" "Coop: switches:"); d2h=$(last "$HL" "Coop: devices:"); d2j=$(last "$JL" "Coop: devices:")
 shot 2-off
 
-# --- 3. The attack preview with a pistol ---
+# --- 3. The attack preview: unarmed, next to Waylon once he has seen Mira; then with a pistol ---
 sleep 1
+hrun 'wt.goto 20 1'; sleep 1; hrun 'wt.put Mira 19 2'; sleep 8
+hrun 'coop.memory Waylon'; hrun 'coop.melee Mira Waylon'; jrun 'coop.melee Mira Waylon'
+m3h=$(last "$HL" "Coop: melee: Mira"); m3j=$(last "$JL" "Coop: melee: Mira")
+jrun 'coop.cooldowns Mira'; cd3j=$(last "$JL" "Coop: cooldowns: Mira")
+hrun 'coop.bark Waylon'; sleep 3
 hrun 'wt.wear Mira weapons\beretta99 wep.beretta99'; sleep 1
 hrun 'wt.goto 26 6'; sleep 1; hrun 'wt.put Mira 24 5'; sleep 6
 hrun 'coop.chance Mira Waylon'; jrun 'coop.chance Mira Waylon'
@@ -90,6 +101,16 @@ c1h=$(last "$HL" "chance: Mira"); c1j=$(last "$JL" "chance: Mira")
 hrun 'wt.put Mira 22 12'; sleep 6
 hrun 'coop.chance Mira Waylon'; jrun 'coop.chance Mira Waylon'
 c2h=$(last "$HL" "chance: Mira"); c2j=$(last "$JL" "chance: Mira")
+
+# --- 3b. A door clicked right after the floor behind it (#19) ---
+# Their "open doors" option off: the walk to the floor behind the closed door stops at it; the door's use right after
+# opens it (the walk, ordered again by Character.WalkTo, cut the use off).
+hrun 'wt.goto 25 19'; sleep 1; hrun 'wt.put Mira 29 20'; sleep 3
+jrun 'coop.autodoors 0'; sleep 1; hrun 'coop.setlock 440bb31a 0'; sleep 1; hrun 'wt.doors'
+d3a=$(last "$HL" "WorksTest: doors:" | grep -oE "440bb31a at [^;]*")
+printf 'coop.go 26 18\ncoop.door 440bb31a\n' > "$JA"; sleep 7; hrun 'wt.doors'
+d3b=$(last "$HL" "WorksTest: doors:" | grep -oE "440bb31a at [^;]*")
+jrun 'coop.autodoors 1'; sleep 1
 
 # --- 4. XP in a fight ---
 hrun 'wt.goto 31 24'; sleep 1; hrun 'wt.put Mira 31 23'; sleep 3
@@ -169,6 +190,16 @@ pct() { echo "$1" | grep -oE "[0-9.]+% at [0-9.]+ tiles"; }
 is    "Mira's pistol chance on the host"            "$c1h" "chance: Mira -> Waylon: [0-9.]+% .*ranged"
 same  "... the same on the joiner's copy"           "$(pct "$c1h")" "$(pct "$c1j")"
 same  "... and further away"                        "$(pct "$c2h")" "$(pct "$c2j")"
+mel() { echo "$1" | grep -oE "unaware [A-Za-z]+ .*chance [0-9.]+%" | sed 's/ (knows [A-Za-z]*)//'; }
+is    "Mira's fists against Waylon on the host: he has seen her, his defence counts" "$m3h" "unaware False \(knows True\).*chance [0-9.]+%"
+same  "... the same terms and chance on the joiner's copy (it showed 95%: nobody notices anyone on a copy)" "$(mel "$m3h")" "$(mel "$m3j")"
+is    "Mira's Stealth cooldown from her placement counts down on the joiner's copy (it stayed at 5 s)" "${cd3j:-none}" "cooldowns: Mira: " && is "... (no Stealth cooldown left 8 s after)" "$(echo "$cd3j" | grep -c 'SA.Stealth')" "^0$"
+check "a bark (a conversation of one line) is said over Waylon's head on the host" "$HL" "bark: Waylon True, a conversation window up: False"
+check "... and on the joiner's copy"                "$JL" "mirror: Waylon says \"If you see any Lurkers, run.\" \(as on the host\)"
+never "... not as a conversation there"             "$JL" "conversation: Waylon: If you see any Lurkers"
+never "... which then held up the joiner's clicks"  "$JL" "wait: a conversation is going"
+is    "the door is closed and unlocked before Mira's clicks" "$d3a" "440bb31a at .* closed$"
+is    "... a click on the floor behind it, then on it: the door opens" "$d3b" "440bb31a at .* open"
 # 4. XP
 is    "XP gained in a fight shows on the joiner's copy at once" "$x4" "mirror: Mira's XP [0-9]+ -> [0-9]+"
 # 5. clicks by the host
@@ -178,6 +209,8 @@ is    "... without a jump to another tile"          "${jump5:-none}" "^none$"
 never "... nor a walk from another tile"            "$HL" "couldn't walk from .*: walks from"
 check "a click on the host's tile walks Mira next to it" "$HL" "Mira: 31,24 is asd's tile: to [0-9]+,[0-9]+ next to it"
 never "... not onto it"                             "$HL" "watch: Mira 31\.00,24\.00 "
+rep=$(grep -oE "mirror: .* stopped at .*: put where the host has it, .*" "$JL" | sort | uniq -c | sort -rn | awk '$1 > 3' | head -1)
+is    "... the joiner's copy isn't put on the same tile again and again (sliding, #12)" "${rep:-none}" "^none$"
 # 6. blue exit
 check "Mira took the exit within the zone"          "$HL" "Coop: Mira went into .* through an exit"
 same  "both games show both in the same place after it" "$(echo "$n6h" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')" "$(echo "$n6j" | grep -oE "(asd|Mira) at \{X:[0-9]+ Y:[0-9]+" | sort | tr '\n' ' ')"

@@ -71,7 +71,7 @@ public sealed partial class Coop : WorksMod
     string WriteSheet(string name, string base64) { var path = SheetPath(name); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllBytes(path, Convert.FromBase64String(base64)); return path; }
 
     // --- Host ---------------------------------------------------------------------------------------------------
-    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public HashSet<string> SavedIds, Copied; public Dictionary<string, string> SavedScenery, Scenery; public HashSet<string> SavedTraps, TrapsShown; public string SavedZone; public int SheetVersion, LootFrom = -1, Speed = -1; public string Paths; public bool OpensDoors = true; public string LootBox; public string PlayerName; public int ColorIndex = -1; public int WorldSends; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(), Poses = new Dictionary<string, string>(); public readonly Dictionary<string, int> Xps = new Dictionary<string, int>(); public readonly Dictionary<string, bool> Lights = new Dictionary<string, bool>(); }
+    sealed class Seat { public Peer Peer; public Record Record; public Character Character; public string LastState; public string LastSign; public bool WorldPending, WorldWaiting, InWorld, Announced; public string[] Owns; public HashSet<string> ObjectIds; public string ObjectsZone; public HashSet<string> SavedIds, Copied; public Dictionary<string, string> SavedScenery, Scenery; public HashSet<string> SavedTraps, TrapsShown; public string SavedZone; public int SheetVersion, LootFrom = -1, Speed = -1; public string Paths; public bool OpensDoors = true; public string LootBox, Cooldowns, Aware; public string PlayerName; public int ColorIndex = -1; public int WorldSends; public readonly Dictionary<string, string> Sent = new Dictionary<string, string>(), Walks = new Dictionary<string, string>(), Doors = new Dictionary<string, string>(), Bags = new Dictionary<string, string>(), Objects = new Dictionary<string, string>(), Statuses = new Dictionary<string, string>(), Poses = new Dictionary<string, string>(); public readonly Dictionary<string, int> Xps = new Dictionary<string, int>(); public readonly Dictionary<string, bool> Lights = new Dictionary<string, bool>(); }
     Listener listener;
     static float Dist(Character a, Character b) { return Vector2.Distance(new Vector2(a.Position.X, a.Position.Y), new Vector2(b.Position.X, b.Position.Y)); }
     static bool Sees(Character who, Character other) { return who.CanSee(other) && Dist(who, other) <= who.SightRange; }
@@ -529,6 +529,11 @@ public sealed partial class Coop : WorksMod
     // --- Acting for a character (host side; also the local test partner) ----------------------------------------
     string Act(Character c, string[] w)
     {
+        // Any other order for the world calls off a walk the character was given (GO: Character.WalkTo, which orders the
+        // walk again every 0.3 s for about 2 s when it stops short): a click on the floor behind a closed door (their
+        // "open doors" option off: the walk stops at the door) and then on the door had the door's use cut off by the
+        // walk ordered again (measured: OperateShort started, then the walk; the door never opened, #19).
+        if (w[0] != "GO" && Array.IndexOf(WorldOrders, w[0]) >= 0) c.StopWalk();
         switch (w[0])
         {
             case "GO":
@@ -619,6 +624,7 @@ public sealed partial class Coop : WorksMod
                 return ok ? "heading for the exit" : "can't take that exit now";
             }
             case "TAKE": case "PUT": return w.Length > 3 ? Loot(c, w[0] == "TAKE", w[1], w[2], w[3]) : "";
+            case "LOOTCLOSED": return w.Length > 1 ? LootClosed(c, w[1]) : "";
             case "DROP": return w.Length > 1 ? Drop(c, w[1]) : "";
             case "MOVE": return w.Length > 2 ? Move(c, w[1], w[2]) : "";
             case "SPLIT": return w.Length > 2 ? Split(c, w[1], w[2]) : "";
@@ -722,7 +728,7 @@ public sealed partial class Coop : WorksMod
         CoopGame.Install(harmony);
         CoopCopies.Install(harmony);
         CoopWorks.Install(harmony);     // Co-op's overrides of Works' own members (CoopWorks.cs)
-        GameEvents.GameStarted.Add(this, e => CoopCopies.ForgetAll());
+        GameEvents.GameStarted.Add(this, e => { CoopCopies.ForgetAll(); CoopGame.ForgetSpeech(); CoopGame.ForgetAware(); });
         Commands.Add(this, "coop.host", "coop.host: (hosting starts on the main menu: coop.hostnew / coop.hostsave)", a => "players join before the game starts: on the main menu, Host New Game or Host Saved Game (coop.hostnew <players> / coop.hostsave <save>)");
         LoadLobby();
         LoadMatch();

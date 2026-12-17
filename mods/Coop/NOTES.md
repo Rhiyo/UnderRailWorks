@@ -395,6 +395,30 @@ add a rule when the player gives one, fix a line when it stops being true.
   attacks, scripts, conversations: the elevator's ElevatorPickFloor), interface clicks past it (`e4z`). The copy runs
   none of their sources, so the host passes one-shot sounds on (SFX) and the copy plays them on its entity; the
   same sound on the same entity within 1.5 s plays once (what the copy plays itself too: doors, cameras, deaths).
+- **No AI runs on a copy, so nobody there has noticed anyone** (#13): an attack on a target whose AI hasn't noticed
+  the attacker is a sneak attack (awq.a: cmn.f), which ignores the target's defence, so every melee attack on a
+  joiner's screen showed 95% (measured: Mira's fists on Waylon, host 10%, copy 95%). The host sends who has noticed
+  each joined character (AWARE) and the copy's attack terms use it (`CoopGame.AttackTerms`). The host's own rolls were
+  right all along; a target that really hasn't noticed the attacker is a 95% sneak attack there too.
+- **Cooldowns don't count down on a copy** (#23): a character's cooldowns tick in its own update, which a copy never
+  runs, and the game gives a 5 s Stealth cooldown at every placement (a0l.a, so at every POS/JUMP put): Stealth stayed
+  greyed on the joiner's hotbar. The host sends its joined character's cooldowns (COOLDOWNS) and the copy keeps them.
+- **A conversation of one line without answers opens no window** (#22): the game's barks (dka.amu in bark mode) say
+  it over the speaker's head (zq.n1 returns false: no Started, no Ended). Works reported it as a shown line and left
+  `Dialogs.IsShown` true, and Co-op sent it to joiners as a conversation that never ended (their clicks then waited
+  for it). Works now holds the first line until the window opens; Co-op sends what characters say over their heads
+  (SAY) and the copy runs those speakers' speech itself (`CoopGame.TickSpeech`).
+- **A container closed by a joined character** (#25): their loot window is the joiner's own, the host cancels the
+  game's opening, so the container's "closed" jobs (b0e.af5: a dropped-items bag's d3y takes an empty bag away) never
+  ran. The joiner tells the host when its loot window closes (LOOTCLOSED) and the host runs af5 as that character.
+- **A copy put on a taken tile** (#12): the game's placement moves a character to a free tile next to a taken one; the
+  copy's settle then put it back every frame (a tester's log: 6889 times between 2,0 and 2,1), seen as sliding. One try
+  per host place now.
+- **A walk Works orders again cuts off the next order** (#19): `Character.WalkTo` orders a walk that stopped short
+  again every 0.3 s for about 2 s. A joiner's click on the floor behind a closed door (their "open doors" option off:
+  the walk stops at the door) and then on the door: the door's use started (OperateShort) and the walk ordered again
+  replaced it, so the door never opened (measured on the host with coop.watch). Every other world order calls the
+  walk off first (`Act`).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

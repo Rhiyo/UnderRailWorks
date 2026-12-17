@@ -123,6 +123,10 @@ static partial class CoopGame
         InstallPause(m, patch);
         // Co-op's own party rules (CoopParty.cs).
         InstallPartyRules(harmony, m, first, patch);
+        var say = typeof(c0s).GetMethods().FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 4 && x.GetParameters()[0].ParameterType == typeof(string));
+        patch(say, "speech over a character's head", () => harmony.Patch(say, postfix: m("Speaking")));
+        var attack = typeof(awq).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(amc), typeof(amc), typeof(cd1), typeof(bool) }, null);
+        patch(attack, "an attack's terms", () => harmony.Patch(attack, postfix: m("AttackTerms")));
         Log.Info("game: Co-op's own hooks in place");
     }
 
@@ -1193,5 +1197,188 @@ static partial class CoopGame
             }
         }
         return parts.Count == 0 ? "clean (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ")" : string.Join("; ", parts.ToArray()) + " (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ", current " + (cur == null ? "none" : cur.GetType().Name) + ")";
+    }
+
+    // (tests) A character's melee hit chance on a target, as the game's builders make it (awq.b: the attack's parameters;
+    // euf.a: the chance): the weapon, the parameters' f (the target's defence left out: a sneak attack, set when the
+    // target's AI doesn't know the attacker, bm6.b) and j, and the chance's parts (g skill against defence, e, d, k, a).
+    internal static string MeleeText(Character attacker, Character target)
+    {
+        var e = attacker == null ? null : attacker.GameObject as c5x; var t = target == null ? null : target.GameObject as c5x;
+        var me = e == null ? null : e.GetAspect<amc>(); var them = t == null ? null : t.GetAspect<amc>();
+        if (me == null || them == null) return "none";
+        var w = me.aa().Offense.u();
+        var p = awq.b(me, them, null);
+        var r = euf.a(me.aa(), them.aa(), p, 1.0, (cd1)null);
+        var mind = t.GetAspect<bm6>();
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        return (w == null ? "no weapon" : w.Definition.a5()) + ": unaware " + p.f + " (knows " + (mind == null ? "no mind" : mind.b(me, false).ToString()) + "), j " + p.j.ToString("0.##", ci)
+            + ", g " + r.g.ToString("0.##", ci) + ", chance " + (r.a * 100).ToString("0.0", ci) + "%";
+    }
+
+    // --- Who has noticed a joined character (#13) --------------------------------------------------------------------
+    // An attack on someone whose AI hasn't noticed the attacker is a sneak attack (awq.a: cmn.f), which ignores the
+    // target's defence: a melee hit chance of 95% whatever the target's skill. On a joiner's copy no AI runs, so nobody
+    // ever notices anyone there: their own screen showed 95% for every melee attack, while the host (who rolls it) had
+    // the target's real defence (measured: host 10%, copy 95%, same attacker and target). The host sends who has noticed
+    // each joined character (AWARE, Mirror.cs); the copy's attack terms use it for its own character's attacks.
+    internal static string AwareOf(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var me = e == null ? null : e.GetAspect<amc>();
+        if (me == null) return null;
+        var ids = new List<string>();
+        foreach (var o in World.Characters)
+        {
+            var oe = o.GameObject as c5x; if (oe == null || oe == e) continue;
+            var mind = oe.GetAspect<bm6>();
+            if (mind != null && mind.b(me, false)) ids.Add(oe.qe().ToString());
+        }
+        ids.Sort(StringComparer.Ordinal);
+        return string.Join(",", ids.ToArray());
+    }
+    static string awareFor; static HashSet<string> awareOfMe;
+    // Joiner: the host's list for our own character (its entity id).
+    internal static void SetAware(string characterId, string ids)
+    {
+        awareFor = characterId;
+        awareOfMe = new HashSet<string>(string.IsNullOrEmpty(ids) || ids == "-" ? new string[0] : ids.Split(','));
+    }
+    internal static void ForgetAware() { awareFor = null; awareOfMe = null; }
+    static void AttackTerms(amc __0, amc __1, cmn __result)
+    {
+        try
+        {
+            if (__result == null || awareOfMe == null || !Simulation.IsMirror || __0 == null || __1 == null) return;
+            var a = __0.a8(); var t = __1.a8();
+            if (a == null || t == null || a.qe().ToString() != awareFor || t.GetAspect<bm6>() == null) return;
+            __result.f = !awareOfMe.Contains(t.qe().ToString());
+        }
+        catch (Exception ex) { Log.Warn("game: attack terms: " + ex.Message); }
+    }
+
+    // (tests) What a character's AI keeps of the characters it has seen (bzv: cn8's tracking): each one's awareness
+    // level (cem: a unaware ... d detected) and value, whether it is in sight now, and the attitude; with its place,
+    // sight range and facing.
+    internal static string MemoryText(Character npc)
+    {
+        var e = npc == null ? null : npc.GameObject as c5x; var mind = e == null ? null : e.GetAspect<bm6>(); var a = e == null ? null : e.GetAspect<amc>();
+        if (mind == null || a == null) return "no mind";
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var parts = new List<string>();
+        foreach (var kv in new bzv(mind.y6()).a())
+        {
+            var who = kv.Value.e(); var name = who == null || who.a8() == null ? kv.Key.ToString().Substring(0, 8) : who.a8().y8();
+            parts.Add(name + " " + kv.Value.a().f() + " " + kv.Value.a().c().ToString("0.##", ci) + (kv.Value.b() ? " insight" : " unseen") + " " + kv.Value.f());
+        }
+        return "at " + npc.Position.X.ToString("0.#", ci) + "," + npc.Position.Y.ToString("0.#", ci) + " sight " + a.aa().SightRange + " facing " + npc.Facing + ": " + (parts.Count == 0 ? "nobody" : string.Join("; ", parts.ToArray()));
+    }
+
+    // A character's cooldowns (the game's c40 on its sheet: an ability's code, the time left in ms, then its flags),
+    // as one line ("" for none), sorted.
+    static readonly FieldInfo CooldownLeft = typeof(ip).GetField("a", BindingFlags.Instance | BindingFlags.Public);     // (a method too)
+    internal static string CooldownsText(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>(); var k = a == null ? null : a.aa();
+        if (k == null || k.Cooldowns == null) return "";
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        return string.Join(";", k.Cooldowns.b().OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + Math.Round((double)CooldownLeft.GetValue(kv.Value)).ToString(ci) + "/" + Math.Round(kv.Value.b).ToString(ci) + "/" + (kv.Value.c ? 1 : 0) + (kv.Value.d ? 1 : 0)).ToArray());
+    }
+
+    // Sets a character's cooldowns to what CooldownsText gave (another game's copy of it). False: not a character, or
+    // not such a text.
+    internal static bool SetCooldowns(Character c, string text)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>(); var k = a == null ? null : a.aa();
+        if (k == null || k.Cooldowns == null || text == null) return false;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var want = new Dictionary<string, ip>();
+        foreach (var part in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            int eq = part.LastIndexOf('='); var v = eq < 0 ? null : part.Substring(eq + 1).Split('/');
+            double left, total;
+            if (v == null || v.Length != 3 || v[2].Length != 2 || !double.TryParse(v[0], System.Globalization.NumberStyles.Float, ci, out left) || !double.TryParse(v[1], System.Globalization.NumberStyles.Float, ci, out total)) return false;
+            var cd = new ip(total, v[2][0] == '1', v[2][1] == '1');
+            CooldownLeft.SetValue(cd, left);
+            want[part.Substring(0, eq)] = cd;
+        }
+        var have = k.Cooldowns.b();
+        have.Clear();
+        foreach (var kv in want) have[kv.Key] = kv.Value;
+        return true;
+    }
+
+    // --- A container closed by a joined character (#25) -----------------------------------------------------------------
+    // b0e.af5(closer): what the game does when the player's loot window on a container closes (the open-container action's
+    // end, c7j): the container's closing sound and its map actions for "closed" (b0e's f), e.g. a bag of dropped items'
+    // d3y, which takes the bag's container away and fades the bag out once it is empty. A joined character's opening is
+    // cancelled on the host (its player's own screen shows the window, CoopLoot.cs), so this runs when they close it.
+    static readonly MethodInfo CloseContainer = typeof(b0e).GetMethod("af5", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(c5x) }, null);
+    internal static bool ContainerClosed(Character who, string containerId)
+    {
+        var box = EntityById(containerId); var c = who == null ? null : who.GameObject as c5x;
+        var container = box == null ? null : box.GetAspect<bim>() as b0e;
+        if (container == null || c == null || CloseContainer == null) return false;
+        bool ok = false;
+        Party.As(who, () => { CloseContainer.Invoke(container, new object[] { c }); ok = true; });
+        return ok;
+    }
+
+    // --- Speech over a character's head (#22) ---------------------------------------------------------------------------
+    // c0s.a(text, interrupt, colour, colour) queues a line a character says over its head: the game's barks, and a
+    // conversation of one line without answers (a guard's "If you see any Lurkers, run.": zq.n1 says it there instead
+    // of opening its window). Its update (c0s.r7) shows the queued line, puts it in the chat log when the player sees
+    // the speaker and takes it away after its time; a copy of another game runs no entity's update (Simulation.Frozen),
+    // and starts no conversation and runs no AI of its own, so it says nothing. The host passes each line on (Said),
+    // and a joiner's copy says it (SayHere) and runs those speakers' speech updates itself (TickSpeech).
+    internal static Action<Character, string, bool> Said;
+    static bool sayingHere;
+    static void Speaking(c0s __instance, string __0, bool __1)
+    {
+        try
+        {
+            var said = Said; var e = __instance.a8();
+            if (said == null || sayingHere || e == null || string.IsNullOrEmpty(__0)) return;
+            var c = World.ByEntityId(e.qe().ToString());
+            if (c != null) said(c, __0, __1);
+        }
+        catch (Exception ex) { Log.Warn("game: speech: " + ex.Message); }
+    }
+    static readonly List<c0s> speaking = new List<c0s>();
+    internal static bool SayHere(Character c, string text, bool interrupt)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var speech = e == null ? null : e.GetAspect<c0s>();
+        if (speech == null) return false;
+        sayingHere = true;
+        try { speech.a(text, interrupt, null, null); }
+        finally { sayingHere = false; }
+        if (!speaking.Contains(speech)) speaking.Add(speech);
+        return true;
+    }
+    static TimeSpan speechClock;
+    internal static void TickSpeech(double seconds)
+    {
+        if (speaking.Count == 0) return;
+        if (!Simulation.Frozen) { speaking.Clear(); return; }     // the world's own update runs them
+        var dt = TimeSpan.FromSeconds(seconds); speechClock += dt;
+        var args = new eds(speechClock, dt);
+        foreach (var s in speaking.ToList())
+        {
+            try { if (s.a8() == null || s.a8().Area == null) { speaking.Remove(s); continue; } s.r7(args); if (!s.h()) speaking.Remove(s); }
+            catch (Exception ex) { speaking.Remove(s); Log.Warn("game: speech update: " + ex.Message); }
+        }
+    }
+
+    // A game is loading or starting: the speakers belong to the game state being replaced.
+    internal static void ForgetSpeech() { speaking.Clear(); }
+
+    // (tests) A conversation started as the game starts its barks (a guard's lines as the player walks by): dka.amu
+    // with bark mode on, which says a first line without answers over the speaker's head instead of opening the window.
+    internal static bool Bark(Character npc, string dialog)
+    {
+        var player = World.Player; var screen = bpo.GetService<ps>() as dka;
+        if (player == null || npc == null || screen == null) return false;
+        var actors = new List<ble>();
+        foreach (var e in new[] { player.GameObject as c5x, npc.GameObject as c5x }) { var t = e == null ? null : e.GetAspect<j7>(); if (t != null) actors.Add(t); }
+        return screen.amu(dialog, player.GameObject as b0b, npc.GameObject as b0b, actors, false, true, true, null, false, false);
     }
 }

@@ -104,9 +104,34 @@ namespace UnderRailWorks.Internal
         // zq.nz: a conversation's line shown (any conversation).
         static void Shown(zq __instance)
         {
+            if (__instance == opening)
+            {
+                // Its first line, while it opens: held until the game says whether a window opens at all (Opened).
+                try { openingLine = Dialogs.LineShown.Any ? LineOf(__instance) : null; }
+                catch (Exception ex) { Log.Warn("talk: conversation line: " + ex.Message); }
+                return;
+            }
             shownBy = __instance;
             if (!Dialogs.LineShown.Any) return;
             try { var line = LineOf(__instance); if (line != null) Dialogs.LineShown.Run(h => h(line)); }
+            catch (Exception ex) { Log.Warn("talk: conversation line: " + ex.Message); }
+        }
+
+        // zq.n1: a conversation opening. Its first line is made inside (b() -> nz) before the game decides whether it
+        // shows a window at all: a conversation of one line without answers or a next step (a guard's "If you see any
+        // Lurkers, run.") is said over the speaker's head instead (c0s, floating text), n1 answers false and no window
+        // opens or closes (no n2). That line is no line shown: LineShown runs for it only once the window opened (after
+        // Dialogs.Started), and IsShown stays as it was.
+        static zq opening; static TalkLine openingLine;
+        static void Opening(zq __instance) { opening = __instance; openingLine = null; }
+        static void Opened(zq __instance, bool __result)
+        {
+            if (opening != __instance) return;
+            var line = openingLine; opening = null; openingLine = null;
+            if (!__result) return;
+            shownBy = __instance;
+            if (line == null || !Dialogs.LineShown.Any) return;
+            try { Dialogs.LineShown.Run(h => h(line)); }
             catch (Exception ex) { Log.Warn("talk: conversation line: " + ex.Message); }
         }
 
@@ -191,6 +216,9 @@ namespace UnderRailWorks.Internal
             var close = typeof(zq).GetMethod("n2", Any, null, new[] { typeof(el5) }, null);
             harmony.Patch(close, postfix: m("Closed"));
             harmony.Patch(typeof(zq).GetMethod("nz", Any, null, Type.EmptyTypes, null), postfix: m("Shown"));
+            // After Saves' Dialogs.Started postfix on the same method (a lower priority runs later).
+            var opened = m("Opened"); opened.priority = HarmonyLib.Priority.Low;
+            harmony.Patch(typeof(zq).GetMethod("n1", Any, null, new[] { typeof(e89) }, null), prefix: m("Opening"), postfix: opened);
             var row = typeof(ejl).GetConstructor(Any, null, new[] { typeof(int), typeof(string), typeof(int), typeof(bool), typeof(object) }, null);
             if (row != null) harmony.Patch(row, prefix: m("AnswerRow")); else Log.Write("talk: the answer row's constructor wasn't found: no answer marks");
             var rich = typeof(cm3).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(x => x.Name == "a" && x.ReturnType == typeof(ecs) && x.GetParameters().Length == 6 && x.GetParameters()[1].ParameterType == typeof(string));
