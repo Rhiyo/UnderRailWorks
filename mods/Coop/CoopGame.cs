@@ -123,6 +123,8 @@ static partial class CoopGame
         InstallPause(m, patch);
         // Co-op's own party rules (CoopParty.cs).
         InstallPartyRules(harmony, m, first, patch);
+        var say = typeof(c0s).GetMethods().FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 4 && x.GetParameters()[0].ParameterType == typeof(string));
+        patch(say, "speech over a character's head", () => harmony.Patch(say, postfix: m("Speaking")));
         Log.Info("game: Co-op's own hooks in place");
     }
 
@@ -1057,5 +1059,64 @@ static partial class CoopGame
             }
         }
         return parts.Count == 0 ? "clean (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ")" : string.Join("; ", parts.ToArray()) + " (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ", current " + (cur == null ? "none" : cur.GetType().Name) + ")";
+    }
+
+    // --- Speech over a character's head (#22) ---------------------------------------------------------------------------
+    // c0s.a(text, interrupt, colour, colour) queues a line a character says over its head: the game's barks, and a
+    // conversation of one line without answers (a guard's "If you see any Lurkers, run.": zq.n1 says it there instead
+    // of opening its window). Its update (c0s.r7) shows the queued line, puts it in the chat log when the player sees
+    // the speaker and takes it away after its time; a copy of another game runs no entity's update (Simulation.Frozen),
+    // and starts no conversation and runs no AI of its own, so it says nothing. The host passes each line on (Said),
+    // and a joiner's copy says it (SayHere) and runs those speakers' speech updates itself (TickSpeech).
+    internal static Action<Character, string, bool> Said;
+    static bool sayingHere;
+    static void Speaking(c0s __instance, string __0, bool __1)
+    {
+        try
+        {
+            var said = Said; var e = __instance.a8();
+            if (said == null || sayingHere || e == null || string.IsNullOrEmpty(__0)) return;
+            var c = World.ByEntityId(e.qe().ToString());
+            if (c != null) said(c, __0, __1);
+        }
+        catch (Exception ex) { Log.Warn("game: speech: " + ex.Message); }
+    }
+    static readonly List<c0s> speaking = new List<c0s>();
+    internal static bool SayHere(Character c, string text, bool interrupt)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var speech = e == null ? null : e.GetAspect<c0s>();
+        if (speech == null) return false;
+        sayingHere = true;
+        try { speech.a(text, interrupt, null, null); }
+        finally { sayingHere = false; }
+        if (!speaking.Contains(speech)) speaking.Add(speech);
+        return true;
+    }
+    static TimeSpan speechClock;
+    internal static void TickSpeech(double seconds)
+    {
+        if (speaking.Count == 0) return;
+        if (!Simulation.Frozen) { speaking.Clear(); return; }     // the world's own update runs them
+        var dt = TimeSpan.FromSeconds(seconds); speechClock += dt;
+        var args = new eds(speechClock, dt);
+        foreach (var s in speaking.ToList())
+        {
+            try { if (s.a8() == null || s.a8().Area == null) { speaking.Remove(s); continue; } s.r7(args); if (!s.h()) speaking.Remove(s); }
+            catch (Exception ex) { speaking.Remove(s); Log.Warn("game: speech update: " + ex.Message); }
+        }
+    }
+
+    // A game is loading or starting: the speakers belong to the game state being replaced.
+    internal static void ForgetSpeech() { speaking.Clear(); }
+
+    // (tests) A conversation started as the game starts its barks (a guard's lines as the player walks by): dka.amu
+    // with bark mode on, which says a first line without answers over the speaker's head instead of opening the window.
+    internal static bool Bark(Character npc, string dialog)
+    {
+        var player = World.Player; var screen = bpo.GetService<ps>() as dka;
+        if (player == null || npc == null || screen == null) return false;
+        var actors = new List<ble>();
+        foreach (var e in new[] { player.GameObject as c5x, npc.GameObject as c5x }) { var t = e == null ? null : e.GetAspect<j7>(); if (t != null) actors.Add(t); }
+        return screen.amu(dialog, player.GameObject as b0b, npc.GameObject as b0b, actors, false, true, true, null, false, false);
     }
 }

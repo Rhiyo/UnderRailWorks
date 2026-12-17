@@ -533,6 +533,16 @@ public sealed partial class Coop
                 else Log.Info("mirror: " + set + " lights as on the host" + (missing > 0 ? " (" + missing + " not here)" : ""));
                 return;
             }
+            case "SAY":
+            {
+                // A line a character said over its head on the host (a bark, a conversation of one line): said here too
+                // (CoopGame.SayHere: the copy runs no speech of its own).
+                if (!inWorld || w.Length < 4) return;
+                var c = w[1] == myKey ? World.Player : Local(w[1]);
+                bool ok = c != null && CoopGame.SayHere(c, Unlines(w[2]), w[3] == "1");
+                Log.Info("mirror: " + (c == null ? "someone" : c.Name) + " says \"" + Unlines(w[2]) + "\"" + (ok ? " (as on the host)" : ": not shown"));
+                return;
+            }
             case "CAMSND":
             {
                 // A security camera's signal on the host (its light and sound): the same here, where cameras don't run.

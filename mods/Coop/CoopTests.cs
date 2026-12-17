@@ -202,6 +202,17 @@ public sealed partial class Coop
             var line = "chance: " + a[0] + " -> " + a[1] + ": " + (s == null ? "none" : (s.Chance * 100).ToString("0.0", ci) + "% at " + s.Distance.ToString("0.0", ci) + " tiles" + (s.Ranged ? " ranged" : " melee") + ", close " + (s.IfClose * 100).ToString("0.0", ci) + "%, lit " + (s.IfLit * 100).ToString("0.0", ci) + "%");
             Log.Info(line); return line;
         });
+        // A conversation of one line without answers: the game shows it over the speaker's head (zq.n1's floating text,
+        // as a guard's "If you see any Lurkers, run."), not in the conversation window.
+        string barkDialog = null;
+        Commands.Add(this, "coop.bark", "coop.bark <name>: (tests) that character's one-line conversation (the game shows it as floating text)", a =>
+        {
+            var npc = a.Count < 1 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]);
+            if (npc == null) return "nobody";
+            if (barkDialog == null) barkDialog = Dialogs.Add(this, "bark", d => d.Line("l", "If you see any Lurkers, run."));
+            bool ok = CoopGame.Bark(npc, barkDialog);
+            var line = "bark: " + npc.Name + " " + ok + ", a conversation window up: " + Dialogs.IsShown; Log.Info(line); return line;
+        });
         Commands.Add(this, "coop.trapobjs", "coop.trapobjs [names]: (tests) the zone's traps: id, name, place, discovered, known to each character named", a =>
         {
             var line = "traps: " + string.Join("; ", CoopCopies.AllObjects().Where(o => o.Trap != null).Select(o =>

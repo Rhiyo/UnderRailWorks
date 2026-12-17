@@ -378,6 +378,11 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **A joiner's character sent again mid-conversation** (SHEET: the host gave them an item, `wt.giveto`): making it the
   player rebuilds the HUD and the conversation's window goes with the old one while the game's conversation still
   holds the keys. The window is closed and shown again, as after a new world (`coop-locks.sh`, the terminal).
+- **A conversation of one line without answers opens no window** (#22): the game's barks (dka.amu in bark mode) say
+  it over the speaker's head (zq.n1 returns false: no Started, no Ended). Works reported it as a shown line and left
+  `Dialogs.IsShown` true, and Co-op sent it to joiners as a conversation that never ended (their clicks then waited
+  for it). Works now holds the first line until the window opens; Co-op sends what characters say over their heads
+  (SAY) and the copy runs those speakers' speech itself (`CoopGame.TickSpeech`).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

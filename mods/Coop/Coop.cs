@@ -715,7 +715,7 @@ public sealed partial class Coop : WorksMod
         CoopGame.Install(harmony);
         CoopCopies.Install(harmony);
         CoopWorks.Install(harmony);     // Co-op's overrides of Works' own members (CoopWorks.cs)
-        GameEvents.GameStarted.Add(this, e => CoopCopies.ForgetAll());
+        GameEvents.GameStarted.Add(this, e => { CoopCopies.ForgetAll(); CoopGame.ForgetSpeech(); });
         Commands.Add(this, "coop.host", "coop.host: (hosting starts on the main menu: coop.hostnew / coop.hostsave)", a => "players join before the game starts: on the main menu, Host New Game or Host Saved Game (coop.hostnew <players> / coop.hostsave <save>)");
         LoadLobby();
         LoadMatch();
