@@ -13,6 +13,8 @@
 //   coop.autodoors [0|1]: this machine's game option "Automatically open doors" (CoopGame.PlayerOpensDoors).
 //   coop.scene <name>: CoopGame.PlayScene (one of the game's scripted scenes, e.g. Dc_ElevatorAscends).
 //   coop.teleport <name> <x> <y> <area>: CoopGame.TeleportTo, into that area of the zone.
+//   coop.look <name>: a character's sheet gender and its body's look; coop.gender <name> Male|Female: its sheet's gender.
+//   coop.nonames <x> <y> <r>: objects near there whose name is null.
 //   coop.map: the player's area as text rows (tiles, what is discovered, who stands where); coop.seen <id start>: how
 //     the world view has an object (discovered, seen now, hidden, opacity, its sprites and tiles); coop.drawwatch
 //     [id start]: follows an object through the world view's drawing (visited, layers built, how its last layer was
@@ -183,6 +185,15 @@ public sealed partial class Coop
             CoopGame.ListenSounds(a.Count > 0 ? double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture) : 10, line => Log.Info("sound: " + line));
             return "listening";
         });
+        Commands.Add(this, "coop.nonames", "coop.nonames <x> <y> <r>: (tests) objects within r tiles whose name is null (the game gives some none), by id", a =>
+        {
+            float x = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), y = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), r = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture);
+            var ids = CoopCopies.AllObjects().Where(o => o.Name == null && Math.Abs(o.Position.X - x) <= r && Math.Abs(o.Position.Y - y) <= r).Select(o => o.EntityId.Substring(0, 8)).ToArray();
+            var line = "nonames: " + ids.Length + (ids.Length > 0 ? ": " + string.Join(" ", ids) : "");
+            Log.Info(line); return line;
+        });
+        Commands.Add(this, "coop.look", "coop.look <name>: (tests) that character's sheet gender and its body's look (player, player_female...)", a => { var c = a.Count < 1 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]); var line = "look: " + CoopGame.LookText(c); Log.Info(line); return line; });
+        Commands.Add(this, "coop.gender", "coop.gender <name> Male|Female: (tests) that character's sheet gender set (its body isn't made again)", a => { var c = a.Count < 2 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]); var line = "gender: " + CoopGame.SetGender(c, a[1]); Log.Info(line); return line; });
         Commands.Add(this, "coop.queue", "coop.queue: (tests) the zone's queued actions by kind (a copy runs only walks: the rest wait)", a => { var line = "queue: " + CoopGame.QueueText(); Log.Info(line); return line; });
         Commands.Add(this, "coop.switches", "coop.switches: (tests) light switches here: id, name, on, lit, the map jobs they run", a => { var line = "switches: " + CoopGame.SwitchesText(); Log.Info(line); return line; });
         Commands.Add(this, "coop.camera", "coop.camera <id start>|any warning|reset: (tests) that security camera (any: the first one) gives the signal (its light and sound)", a => { var line = a.Count < 2 ? "usage" : CoopGame.CameraTest(a[0], a[1]); Log.Info("camera: " + line); return line; });

@@ -378,6 +378,23 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **A joiner's character sent again mid-conversation** (SHEET: the host gave them an item, `wt.giveto`): making it the
   player rebuilds the HUD and the conversation's window goes with the old one while the game's conversation still
   holds the keys. The window is closed and shown again, as after a new world (`coop-locks.sh`, the terminal).
+- **Where a body can stand is the game's path step, not the tile's kind** (#20): `ale.p3(ee4(area, cell), null).b`
+  per quarter-tile cell (a blocked, b outside, c passable); a body is 3x3 cells from its place x 4. Works'
+  `Area.KindAt` says Floor for Station Alpha's elevator tiles (arrivals at y=0: 2,0, 24,0...) whose every cell is
+  blocked: a joined character put there couldn't walk off ("0 steps: False") and the joiner's copy was put back
+  every frame. Placements (`SpawnFor`, FOLLOW, `TilesBeside`) keep to tiles the host's character's walk reaches
+  (`CoopGame.ReachableTiles`, a flood over 3x3-passable places), and a copy put back 3 times at one place is left.
+- **Two worlds a moment apart** (#21: the host changed zone or area twice within a few seconds): the second WORLD
+  cleared the folder the first load was reading ("Failed to load bulk storage ... coop-join"), or its load found the
+  folder deleted by the first one's arrival ("Save game not found"). A world that comes while one loads is kept in
+  memory and loaded after; the host sends one world at a time per joiner and skips one a newer send overtook.
+- **A body's look comes from the sheet it's made with** (#24): the game builds a player body (`d6f.a(au2)`) with its
+  own player's sheet, so `amc.at()` picked the host's gender (host made Female: Mira "sheet Male, body player_female"). Works'
+  `SpawnFromCharacterFile` runs `at()` again once the character's own sheet is linked.
+- **The world's sounds** (#18): everything played at a place goes through the zone's audio `dst.apt` (entities' `aru`,
+  attacks, scripts, conversations: the elevator's ElevatorPickFloor), interface clicks past it (`e4z`). The copy runs
+  none of their sources, so the host passes one-shot sounds on (SFX) and the copy plays them on its entity; the
+  same sound on the same entity within 1.5 s plays once (what the copy plays itself too: doors, cameras, deaths).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).
