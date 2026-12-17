@@ -613,7 +613,7 @@ public sealed partial class Coop
                     var o = CoopCopies.ById(w[1]);
                     if (o == null) return;
                     var was = o.SceneryState;
-                    if (o.SetSceneryState(w[3])) Log.Info("mirror: " + (o.Name.Length > 0 ? o.Name : "scenery") + " " + w[1].Substring(0, 8) + " changed as on the host: " + was + " -> " + o.SceneryState);
+                    if (o.SetSceneryState(w[3])) Log.Info("mirror: " + (string.IsNullOrEmpty(o.Name) ? "scenery" : o.Name) + " " + w[1].Substring(0, 8) + " changed as on the host: " + was + " -> " + o.SceneryState);
                 });
                 return;
             }
