@@ -221,6 +221,14 @@ public sealed partial class Coop
             var line = "cooldowns: " + (c == null ? "?" : c.Name) + ": " + (c == null ? "none" : CoopGame.CooldownsText(c));
             Log.Info(line); return line;
         });
+        Commands.Add(this, "coop.setlock", "coop.setlock <id start> <0|1>: (tests) that object's lock unlocked (0) or locked (1) at once (ObjectLock.SetLocked)", a =>
+        {
+            var id = a.Count < 2 ? null : World.ObjectIds.FirstOrDefault(x => x.StartsWith(a[0]));
+            var o = id == null ? null : World.ObjectById(id); var l = o == null ? null : o.Lock;
+            if (l == null) return "no lock";
+            l.SetLocked(a[1] == "1");
+            var line = "setlock: " + o.Name + " " + (l.IsLocked ? "locked" : "unlocked"); Log.Info(line); return line;
+        });
         // A conversation of one line without answers: the game shows it over the speaker's head (zq.n1's floating text,
         // as a guard's "If you see any Lurkers, run."), not in the conversation window.
         string barkDialog = null;

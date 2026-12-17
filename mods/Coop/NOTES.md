@@ -391,6 +391,11 @@ add a rule when the player gives one, fix a line when it stops being true.
   `Dialogs.IsShown` true, and Co-op sent it to joiners as a conversation that never ended (their clicks then waited
   for it). Works now holds the first line until the window opens; Co-op sends what characters say over their heads
   (SAY) and the copy runs those speakers' speech itself (`CoopGame.TickSpeech`).
+- **A walk Works orders again cuts off the next order** (#19): `Character.WalkTo` orders a walk that stopped short
+  again every 0.3 s for about 2 s. A joiner's click on the floor behind a closed door (their "open doors" option off:
+  the walk stops at the door) and then on the door: the door's use started (OperateShort) and the walk ordered again
+  replaced it, so the door never opened (measured on the host with coop.watch). Every other world order calls the
+  walk off first (`Act`).
 - **Test trap:** clicking a world object needs where it is drawn, not its map position (`wt.objscreen` gives the
   map position on screen: about its foot; the picture is above it). Hover first and read the label, or the cursor
   with a tool armed (a crossed circle: not a target).

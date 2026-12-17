@@ -523,6 +523,11 @@ public sealed partial class Coop : WorksMod
     // --- Acting for a character (host side; also the local test partner) ----------------------------------------
     string Act(Character c, string[] w)
     {
+        // Any other order for the world calls off a walk the character was given (GO: Character.WalkTo, which orders the
+        // walk again every 0.3 s for about 2 s when it stops short): a click on the floor behind a closed door (their
+        // "open doors" option off: the walk stops at the door) and then on the door had the door's use cut off by the
+        // walk ordered again (measured: OperateShort started, then the walk; the door never opened, #19).
+        if (w[0] != "GO" && Array.IndexOf(WorldOrders, w[0]) >= 0) c.StopWalk();
         switch (w[0])
         {
             case "GO":
