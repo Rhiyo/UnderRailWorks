@@ -2,7 +2,8 @@
 # Co-op items: a joiner (Mira) equips gear by dragging it onto her body, uses a health hypo from the inventory (the
 # inventory stays open), drops a pistol on the ground (the host drops it where Mira stands; the bag reaches the joiner
 # with the same id and its items), opens the bag and takes the pistol back; the host drops a knife: the joiner gets
-# that bag with the knife in it. A change inside one of Mira's items on the host survives her next change of her own.
+# that bag with the knife in it. The bag the joiner emptied goes away on both once their loot window closes (#25: it
+# stayed on the ground until the host opened and closed it). A change inside one of Mira's items on the host survives her next change of her own.
 # Trigger tiles on the joiner's copy (Station Alpha's GuardedSGS region, crossed while Mira walks): the triggers' own
 # bookkeeping runs there (Simulation.IsMirror's frozen world; before, the game logged "Trigger proxy ... was notified of
 # an entity exiting ... not being tracked" each time she walked off one), the triggers themselves are refused.
@@ -50,6 +51,11 @@ j "$SKILL/inp.sh" focus key 0x49 >/dev/null 2>&1; sleep 1; printf 'coop.lootnear
 xy=$(found "Take all" | grep -o ' at [0-9]* [0-9]*' | head -1 | sed 's/ at //')
 [ -n "$xy" ] && j "$SKILL/inp.sh" focus move $xy sleep 300 click $xy >/dev/null 2>&1; waitfor "$HL" "Mira took .* from Stuff" 20; sleep 3; shot 4-back
 printf 'wt.bagof Mira\n' > "$HA"; printf 'wt.bag\n' > "$JA"; sleep 3
+# The bag is empty now: once the joiner's loot window has closed (Escape if Take all left it open) the host closes it
+# too, and the game's own closing takes the empty bag away on the host and so on the joiner's copy (#25).
+grep -q "Coop: Mira closed Stuff" "$HL" || { j "$SKILL/inp.sh" focus key 0x1B >/dev/null 2>&1; waitfor "$HL" "Coop: Mira closed Stuff" 10; }
+waitfor "$JL" "mirror: .* gone \(as on the host\)" 10; sleep 1
+printf 'wt.boxcount %s\n' "$ID" > "$HA"; printf 'wt.boxcount %s\n' "$ID" > "$JA"; sleep 3
 # The host drops a knife: the joiner's copy gets that bag, with the knife.
 printf 'wt.giveto asd weapons\\boningknife 1\n' > "$HA"; sleep 3
 h "$SKILL/inp.sh" focus move 640 300 key 0x49 >/dev/null 2>&1; sleep 3; drag h 888 255 400 470; sleep 5; shot 5-hostdrop
@@ -100,12 +106,15 @@ is    "... one hypo left there"                     "$(nth "$HL" 'bagof Mira:' 2
 is    "... and on the joiner"                       "$(nth "$JL" 'wt.bag ->' 1)" "healthHypo x1([^0-9]|$)"
 is    "the inventory is still open after using it"  "$INV" "-> [1-9]"
 check "the joiner's drop is done on the host"       "$HL" "Coop: Mira dropped Bieretta 99"
-is    "... the pistol is in the host's bag on the ground" "$(grep "wt.boxcount $ID ->" "$HL" | tail -1)" "items 1"
-is    "... and in the joiner's copy of it (same id)" "$(grep "wt.boxcount $ID ->" "$JL" | tail -1)" "items 1"
+is    "... the pistol is in the host's bag on the ground" "$(grep "wt.boxcount $ID ->" "$HL" | head -1)" "items 1"
+is    "... and in the joiner's copy of it (same id)" "$(grep "wt.boxcount $ID ->" "$JL" | head -1)" "items 1"
 isnt  "... it left Mira's bag on the joiner"        "$(grep 'wt.bag ->' "$JL" | sed -n 3p)" "beretta"
 check "the joiner takes it back from the bag"       "$HL" "Coop: Mira took Bieretta 99 from Stuff"
 is    "... Mira has it on the host"                 "$(grep 'bagof Mira:' "$HL" | tail -1)" "beretta99"
 is    "... and on the joiner"                       "$(grep 'wt.bag ->' "$JL" | tail -1)" "beretta99"
+check "the joiner's loot window closed on the host too" "$HL" "Coop: Mira closed Stuff.*\(a bag on the ground, 0 items\)"
+is    "... the emptied bag is gone on the host"     "$(grep "wt.boxcount $ID ->" "$HL" | tail -1)" "-> none"
+is    "... and on the joiner's copy"                "$(grep "wt.boxcount $ID ->" "$JL" | tail -1)" "-> none"
 is    "the host's drop reaches the joiner with the knife" "$(grep 'wt.boxcount .* ->' "$JL" | tail -1)" "items 1"
 is    "a change inside an item on the host reaches the joiner" "$(grep 'wt.itemmarkof ->' "$JL" | sed -n 1p)" "mark .* 42"
 is    "... the joiner's next change (jacket off) is taken" "$(grep 'bagof Mira:' "$HL" | tail -1)" "jkkTacticalVest"

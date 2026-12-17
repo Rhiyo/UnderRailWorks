@@ -1171,6 +1171,22 @@ static partial class CoopGame
         return true;
     }
 
+    // --- A container closed by a joined character (#25) -----------------------------------------------------------------
+    // b0e.af5(closer): what the game does when the player's loot window on a container closes (the open-container action's
+    // end, c7j): the container's closing sound and its map actions for "closed" (b0e's f), e.g. a bag of dropped items'
+    // d3y, which takes the bag's container away and fades the bag out once it is empty. A joined character's opening is
+    // cancelled on the host (its player's own screen shows the window, CoopLoot.cs), so this runs when they close it.
+    static readonly MethodInfo CloseContainer = typeof(b0e).GetMethod("af5", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(c5x) }, null);
+    internal static bool ContainerClosed(Character who, string containerId)
+    {
+        var box = EntityById(containerId); var c = who == null ? null : who.GameObject as c5x;
+        var container = box == null ? null : box.GetAspect<bim>() as b0e;
+        if (container == null || c == null || CloseContainer == null) return false;
+        bool ok = false;
+        Party.As(who, () => { CloseContainer.Invoke(container, new object[] { c }); ok = true; });
+        return ok;
+    }
+
     // --- Speech over a character's head (#22) ---------------------------------------------------------------------------
     // c0s.a(text, interrupt, colour, colour) queues a line a character says over its head: the game's barks, and a
     // conversation of one line without answers (a guard's "If you see any Lurkers, run.": zq.n1 says it there instead

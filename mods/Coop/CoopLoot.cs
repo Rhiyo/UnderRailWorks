@@ -10,7 +10,7 @@
 // character stands; bags on the host's ground reach every joiner's copy with the same id (BAG, Mirror.cs), and are then
 // looted as any container. Messages, host to joiner: LOOT <id> <items> <1: open the window>; ITEMS <bag> <slots> (after
 // their MOVE); BAG <id> <x> <y> <items>; BAGGONE <id>. Joiner to host: TAKE / PUT <id> <code|value|stacks> <sheet
-// version>; DROP <code|value|stacks>; MOVE <from> <to> (places in their inventory window, as Works' ItemMoves names
+// version>; LOOTCLOSED <id> (their loot window closed); DROP <code|value|stacks>; MOVE <from> <to> (places in their inventory window, as Works' ItemMoves names
 // them).
 using System;
 using System.Collections.Generic;
@@ -102,6 +102,15 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("DROP", LootKey(e.Item));
         });
+        // Joiner: our loot window on the host's container closed (by us, Take all, walking away): the host closes it too.
+        GameEvents.Update.Add(this, e =>
+        {
+            if (listener != null || lootId == null) return;
+            var shown = Container.Shown;
+            if (shown != null && shown.EntityId == lootId) return;
+            if (host != null && !host.Closed && inWorld) host.Send("LOOTCLOSED", lootId);
+            lootId = null;
+        });
         GameEvents.Update.Add(this, e =>
         {
             if (lootChanged.Count == 0) return;
@@ -116,6 +125,21 @@ public sealed partial class Coop
         });
     }
     readonly HashSet<string> lootChanged = new HashSet<string>();     // host: containers whose items changed this update
+
+    // A joiner closed the game's loot window on a container (LOOTCLOSED): closed here as the game closes it for the
+    // player, its sound and its map actions for "closed" run with their character (CoopGame.ContainerClosed). A bag of
+    // dropped items has one that takes the bag away once it is empty (#25: emptied by a joiner it stayed on the ground
+    // until the host opened and closed it).
+    string LootClosed(Character c, string id)
+    {
+        var seat = seats.Values.FirstOrDefault(s => s.Character == c);
+        if (seat != null && seat.LootBox == id) seat.LootBox = null;
+        var box = World.Containers.FirstOrDefault(x => x.EntityId == id);
+        if (box == null) return "";
+        bool ok = CoopGame.ContainerClosed(c, id);
+        Log.Info(c.Name + " closed " + box.Name + (ok ? "" : ": its closing not run") + (box.IsLootBag ? " (a bag on the ground, " + box.Items.Count + " items)" : ""));
+        return "";
+    }
 
     // open: the joiner's character just opened it (their loot window opens); else its items again (a window showing
     // it follows them).

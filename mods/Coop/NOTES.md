@@ -391,6 +391,9 @@ add a rule when the player gives one, fix a line when it stops being true.
   `Dialogs.IsShown` true, and Co-op sent it to joiners as a conversation that never ended (their clicks then waited
   for it). Works now holds the first line until the window opens; Co-op sends what characters say over their heads
   (SAY) and the copy runs those speakers' speech itself (`CoopGame.TickSpeech`).
+- **A container closed by a joined character** (#25): their loot window is the joiner's own, the host cancels the
+  game's opening, so the container's "closed" jobs (b0e.af5: a dropped-items bag's d3y takes an empty bag away) never
+  ran. The joiner tells the host when its loot window closes (LOOTCLOSED) and the host runs af5 as that character.
 - **A walk Works orders again cuts off the next order** (#19): `Character.WalkTo` orders a walk that stopped short
   again every 0.3 s for about 2 s. A joiner's click on the floor behind a closed door (their "open doors" option off:
   the walk stops at the door) and then on the door: the door's use started (OperateShort) and the walk ordered again

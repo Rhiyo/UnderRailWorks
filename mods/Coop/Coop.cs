@@ -617,6 +617,7 @@ public sealed partial class Coop : WorksMod
                 return ok ? "heading for the exit" : "can't take that exit now";
             }
             case "TAKE": case "PUT": return w.Length > 3 ? Loot(c, w[0] == "TAKE", w[1], w[2], w[3]) : "";
+            case "LOOTCLOSED": return w.Length > 1 ? LootClosed(c, w[1]) : "";
             case "DROP": return w.Length > 1 ? Drop(c, w[1]) : "";
             case "MOVE": return w.Length > 2 ? Move(c, w[1], w[2]) : "";
             case "SPLIT": return w.Length > 2 ? Split(c, w[1], w[2]) : "";
