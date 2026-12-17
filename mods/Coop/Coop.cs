@@ -246,11 +246,17 @@ public sealed partial class Coop : WorksMod
         if (p == null) return null;
         Point tile = Point.Zero;
         if (saved && r.Zone == World.ZoneId)
-            tile = World.FreeTilesNear(r.X, r.Y, 2).OrderBy(t => Math.Abs(t.X - r.X) + Math.Abs(t.Y - r.Y)).FirstOrDefault();
+            tile = World.FreeTilesNear(r.X, r.Y, 2).Where(t => CoopGame.CanStand(p, t.X, t.Y)).OrderBy(t => Math.Abs(t.X - r.X) + Math.Abs(t.Y - r.Y)).FirstOrDefault();
         if (tile == Point.Zero)
         {
+            // Next to the host's character, on a tile its walk reaches (the game's path step): a "floor" tile can be shut
+            // to walking (#20: Station Alpha's elevator, every level but the top one, put the joiner on its own tile).
             var at = p.Position;
-            tile = World.FreeTilesNear((int)at.X, (int)at.Y, 4).Where(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y) >= 1).OrderBy(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y)).FirstOrDefault();
+            var free = World.FreeTilesNear((int)at.X, (int)at.Y, 4).Where(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y) >= 1).OrderBy(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y)).ToList();
+            var reach = CoopGame.ReachableTiles(p, 4);
+            tile = reach == null ? free.FirstOrDefault() : free.FirstOrDefault(reach.Contains);
+            if (reach != null && free.Count > 0 && tile != free[0]) Log.Info(r.Name + " not put at " + free[0].X + "," + free[0].Y + ": " + p.Name + "'s walk doesn't reach it (" + (CoopGame.CanStand(p, free[0].X, free[0].Y) ? "no way there" : "no standing there") + ")");
+            if (tile == Point.Zero && free.Count > 0) { tile = free[0]; Log.Warn("no tile next to " + p.Name + " its walk reaches: " + r.Name + " put at " + tile.X + "," + tile.Y); }
         }
         if (tile == Point.Zero) return null;
         Character c;
@@ -566,7 +572,8 @@ public sealed partial class Coop : WorksMod
                 var p = World.Player;
                 if (p == null) return "no host character";
                 var at = p.Position;
-                var tile = World.FreeTilesNear((int)at.X, (int)at.Y, 3).OrderBy(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y)).FirstOrDefault(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y) >= 1);
+                var reach = CoopGame.ReachableTiles(p, 3);
+                var tile = World.FreeTilesNear((int)at.X, (int)at.Y, 3).OrderBy(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y)).FirstOrDefault(t => Math.Abs(t.X - at.X) + Math.Abs(t.Y - at.Y) >= 1 && (reach == null || reach.Contains(t)));
                 if (tile == Point.Zero) return "no room next to " + p.Name;
                 return c.WalkTo(tile.X, tile.Y) ? "walking to " + p.Name : "can't walk there now" + (Combat.InCombat && !c.IsTakingTurn ? " (not your turn)" : "");
             }

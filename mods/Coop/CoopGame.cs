@@ -495,6 +495,57 @@ static partial class CoopGame
     }
 
     static string KindText(Character c, int x, int y) { return c.Area == null ? "?" : c.Area.KindAt(x, y, false).ToString(); }
+
+    // --- Where a character can go -------------------------------------------------------------------------------------
+    // The tiles within radius of c that a walk from where c stands can reach, by the game's own path step (ale.p3, per
+    // quarter-tile cell, as the path finder asks it; closed doors count as shut). A body is 3 x 3 cells from its
+    // place's cell (a walk's start is Location * 4, its goal tile * 4, its size Size * 4 - 1: eiu): a place counts when
+    // all 9 are passable, a tile when its place (x * 4, y * 4) joins c's through such places. Null: no way to ask
+    // (not on a map). Works' tile kinds (World.FreeTilesNear) come from the objects on a tile; the path step from the
+    // tile's blocking codes, and they disagree: Station Alpha's elevator tiles are "floor" to the first, every cell
+    // shut to the second (#20: a joined character put there after the elevator never walked off it).
+    internal static HashSet<Point> ReachableTiles(Character c, int radius)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<ale>();
+        if (a == null || e.Area == null) return null;
+        int area = e.Area.c();
+        var at = c.Position; int sx = (int)Math.Floor(at.X * 4), sy = (int)Math.Floor(at.Y * 4);
+        int tx = sx / 4, ty = sy / 4, minX = (tx - radius) * 4, maxX = (tx + radius) * 4 + 3, minY = (ty - radius) * 4, maxY = (ty + radius) * 4 + 3;
+        var open = new Dictionary<Point, bool>();
+        Func<int, int, bool> cell = (x, y) =>
+        {
+            var p = new Point(x, y); bool ok;
+            if (open.TryGetValue(p, out ok)) return ok;
+            ok = x >= 0 && y >= 0 && a.p3(new ee4(area, p), null).b == ac7.c;
+            open[p] = ok; return ok;
+        };
+        Func<int, int, bool> body = (x, y) => { for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (!cell(x + i, y + j)) return false; return true; };
+        var reached = new HashSet<Point> { new Point(sx, sy) }; var queue = new Queue<Point>(); queue.Enqueue(new Point(sx, sy));
+        while (queue.Count > 0)
+        {
+            var p = queue.Dequeue();
+            foreach (var q in new[] { new Point(p.X + 1, p.Y), new Point(p.X - 1, p.Y), new Point(p.X, p.Y + 1), new Point(p.X, p.Y - 1) })
+            {
+                if (q.X < minX || q.X > maxX || q.Y < minY || q.Y > maxY || reached.Contains(q) || !body(q.X, q.Y)) continue;
+                reached.Add(q); queue.Enqueue(q);
+            }
+        }
+        var tiles = new HashSet<Point>();
+        for (int y = ty - radius; y <= ty + radius; y++)
+            for (int x = tx - radius; x <= tx + radius; x++)
+                if (reached.Contains(new Point(x * 4, y * 4))) tiles.Add(new Point(x, y));
+        return tiles;
+    }
+    // Whether a character like c could stand on tile x, y of its area (the path step's cells there, as ReachableTiles;
+    // not whether it can get there). True when there's no way to ask.
+    internal static bool CanStand(Character c, int x, int y)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<ale>();
+        if (a == null || e.Area == null) return true;
+        int area = e.Area.c();
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (a.p3(new ee4(area, new Point(x * 4 + i, y * 4 + j)), null).b != ac7.c) return false;
+        return true;
+    }
     // (tests) The path step on a tile for a character (ale.p3, centre of the tile): passable or not, and its cost.
     internal static string StepText(Character c, int x, int y)
     {

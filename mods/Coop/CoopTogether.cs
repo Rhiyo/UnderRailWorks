@@ -161,11 +161,14 @@ public sealed partial class Coop
     static string Tile(Character c) { var p = c.Position; return (int)Math.Round(p.X) + "," + (int)Math.Round(p.Y); }
 
     // Free floor tiles within BesideTiles of c that connect to its tile through free floor (not the far side of a
-    // wall), nearest first; with away (where the enemies are), the tiles on the other side of c first.
+    // wall) and that c's walk reaches (the game's path step: a "floor" tile can be shut to walking, #20), nearest
+    // first; with away (where the enemies are), the tiles on the other side of c first.
     List<Point> TilesBeside(Character c, Vector3? away)
     {
         var at = c.Position; int ax = (int)Math.Round(at.X), ay = (int)Math.Round(at.Y);
         var free = new HashSet<Point>(World.FreeTilesNear(c.Area, ax, ay, BesideTiles));
+        var reach = CoopGame.ReachableTiles(c, BesideTiles);
+        if (reach != null) free.IntersectWith(reach);
         var depth = new Dictionary<Point, int>(); var queue = new Queue<Point>();
         var start = new Point(ax, ay); depth[start] = 0; queue.Enqueue(start);
         while (queue.Count > 0)
@@ -208,7 +211,7 @@ public sealed partial class Coop
         float x = P(w[2]), y = P(w[3]), z = P(w[4]); int facing; int.TryParse(w[5], out facing);
         if (x < 0 || y < 0 || x > c.Area.Width - 1 || y > c.Area.Height - 1) return;     // not a tile of the area this copy shows
         Simulation.Apply(() => { c.TeleportTo((int)Math.Round(x), (int)Math.Round(y)); c.PlaceAt(new Vector3(x, y, z), facing); });
-        hostPlaces[w[1]] = new HostPlace { At = new Vector3(x, y, z), Facing = facing };
+        hostPlaces[w[1]] = new HostPlace { At = new Vector3(x, y, z), Facing = facing }; settleTries.Remove(w[1]);
         Log.Info("jump: " + c.Name + " to " + F(x) + "," + F(y) + (w[1] == myKey ? " (my character: the view goes along)" : ""));
         if (w[1] == myKey) { Camera.Follow(c); Camera.CenterOn(c); }
     }
