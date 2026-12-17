@@ -1061,6 +1061,40 @@ static partial class CoopGame
         return parts.Count == 0 ? "clean (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ")" : string.Join("; ", parts.ToArray()) + " (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ", current " + (cur == null ? "none" : cur.GetType().Name) + ")";
     }
 
+    // A character's cooldowns (the game's c40 on its sheet: an ability's code, the time left in ms, then its flags),
+    // as one line ("" for none), sorted.
+    static readonly FieldInfo CooldownLeft = typeof(ip).GetField("a", BindingFlags.Instance | BindingFlags.Public);     // (a method too)
+    internal static string CooldownsText(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>(); var k = a == null ? null : a.aa();
+        if (k == null || k.Cooldowns == null) return "";
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        return string.Join(";", k.Cooldowns.b().OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + Math.Round((double)CooldownLeft.GetValue(kv.Value)).ToString(ci) + "/" + Math.Round(kv.Value.b).ToString(ci) + "/" + (kv.Value.c ? 1 : 0) + (kv.Value.d ? 1 : 0)).ToArray());
+    }
+
+    // Sets a character's cooldowns to what CooldownsText gave (another game's copy of it). False: not a character, or
+    // not such a text.
+    internal static bool SetCooldowns(Character c, string text)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>(); var k = a == null ? null : a.aa();
+        if (k == null || k.Cooldowns == null || text == null) return false;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var want = new Dictionary<string, ip>();
+        foreach (var part in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            int eq = part.LastIndexOf('='); var v = eq < 0 ? null : part.Substring(eq + 1).Split('/');
+            double left, total;
+            if (v == null || v.Length != 3 || v[2].Length != 2 || !double.TryParse(v[0], System.Globalization.NumberStyles.Float, ci, out left) || !double.TryParse(v[1], System.Globalization.NumberStyles.Float, ci, out total)) return false;
+            var cd = new ip(total, v[2][0] == '1', v[2][1] == '1');
+            CooldownLeft.SetValue(cd, left);
+            want[part.Substring(0, eq)] = cd;
+        }
+        var have = k.Cooldowns.b();
+        have.Clear();
+        foreach (var kv in want) have[kv.Key] = kv.Value;
+        return true;
+    }
+
     // --- Speech over a character's head (#22) ---------------------------------------------------------------------------
     // c0s.a(text, interrupt, colour, colour) queues a line a character says over its head: the game's barks, and a
     // conversation of one line without answers (a guard's "If you see any Lurkers, run.": zq.n1 says it there instead

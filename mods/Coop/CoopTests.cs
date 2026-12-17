@@ -202,6 +202,12 @@ public sealed partial class Coop
             var line = "chance: " + a[0] + " -> " + a[1] + ": " + (s == null ? "none" : (s.Chance * 100).ToString("0.0", ci) + "% at " + s.Distance.ToString("0.0", ci) + " tiles" + (s.Ranged ? " ranged" : " melee") + ", close " + (s.IfClose * 100).ToString("0.0", ci) + "%, lit " + (s.IfLit * 100).ToString("0.0", ci) + "%");
             Log.Info(line); return line;
         });
+        Commands.Add(this, "coop.cooldowns", "coop.cooldowns <name>: (tests) that character's cooldowns (code=ms left/ms/flags)", a =>
+        {
+            var c = a.Count < 1 ? World.Player : World.Characters.FirstOrDefault(x => x.Name == a[0]);
+            var line = "cooldowns: " + (c == null ? "?" : c.Name) + ": " + (c == null ? "none" : CoopGame.CooldownsText(c));
+            Log.Info(line); return line;
+        });
         // A conversation of one line without answers: the game shows it over the speaker's head (zq.n1's floating text,
         // as a guard's "If you see any Lurkers, run."), not in the conversation window.
         string barkDialog = null;

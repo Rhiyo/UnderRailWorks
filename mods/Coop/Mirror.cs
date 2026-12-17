@@ -15,6 +15,7 @@
 // it, and the joiner's own becomes the player there), SPAWN <key> <blueprint> <hostile> <name> <store> (before a character's first POS).
 // SPEED <level> (the host's game speed: a joiner's copy runs at it, its own Speed Up/Slow Down refused), POSE <key>
 // [<state> <frame>] (a character's action pose the copy can't run itself: a strike, an attack's approach; none: its own).
+// COOLDOWNS <key> <code=ms left/ms/flags;...> (a joined character's cooldowns, for its own player's hotbar).
 // Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y), DOORS <0|1> (their option "Automatically
 // open doors": their character walks by it on the host).
 using System;
@@ -163,6 +164,16 @@ public sealed partial class Coop
         {
             var l = o.Lock;
             states[o.EntityId] = (o.HasSwitch ? (o.SwitchOn ? "1" : "0") : "-") + " " + (l == null ? "-" : l.IsLocked ? "1" : "0");
+        }
+        // Each joined character's cooldowns (COOLDOWNS <key> <code=ms left/ms/flags;...>), when they change: its
+        // player's hotbar shows them from their copy, which counts nothing down (a copy runs no character's update)
+        // and gets a 5 s Stealth cooldown from the game at every placement (a0l.a): #23, a Stealth that never came back.
+        foreach (var s in watching)
+        {
+            if (s.Character == null) continue;
+            var key = KeyOf(s.Character); var cd = CoopGame.CooldownsText(s.Character);
+            if (key == null || cd == s.Cooldowns) continue;
+            s.Cooldowns = cd; s.Peer.Send("COOLDOWNS", key, cd);
         }
         var ids = World.ObjectIds; var zone = World.ZoneId;
         if (zone == null || ids.Count == 0) return;
@@ -533,6 +544,13 @@ public sealed partial class Coop
                 else Log.Info("mirror: " + set + " lights as on the host" + (missing > 0 ? " (" + missing + " not here)" : ""));
                 return;
             }
+            case "COOLDOWNS":
+            {
+                // Our character's cooldowns as the host has them: kept so here (SettleCooldowns), whatever the copy does.
+                if (w.Length < 3 || w[1] != myKey) return;
+                hostCooldowns = w[2];
+                return;
+            }
             case "SAY":
             {
                 // A line a character said over its head on the host (a bark, a conversation of one line): said here too
@@ -740,6 +758,18 @@ public sealed partial class Coop
         // Hostile on the host (it turned on the players): the same here, so a click on it attacks rather than talks.
         if (w.Length > 8 && w[8].Length > 0 && !c.IsDead && !c.IsPlayer && (w[8] == "h") != c.IsHostile) c.SetAttitudeToPlayer(w[8] == "h" ? Attitude.Hostile : Attitude.Neutral);
         if (key == myKey) FollowMe();
+    }
+
+    // Our own character's cooldowns as the host last sent them (COOLDOWNS), set on it whenever it has others: its
+    // hotbar shows them (the game greys an ability that is cooling down), and the copy neither counts them down nor
+    // keeps from adding its own (a placement adds 5 s to Stealth).
+    string hostCooldowns;
+    void SettleCooldowns()
+    {
+        var me = World.Player;
+        if (!inWorld || hostCooldowns == null || me == null || followed == null || me != followed) return;
+        if (CoopGame.CooldownsText(me) == hostCooldowns) return;
+        if (!CoopGame.SetCooldowns(me, hostCooldowns)) hostCooldowns = null;
     }
 
     // The host's last place for each character (POS, JUMP). A copy still walking when it came is left to its walk (Place);
@@ -1015,7 +1045,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { CoopGame.SettlePause(); if (listener != null) { HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { CoopGame.SettlePause(); if (listener != null) { HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); SettleCooldowns(); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the

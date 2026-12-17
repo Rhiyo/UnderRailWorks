@@ -378,6 +378,9 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **A joiner's character sent again mid-conversation** (SHEET: the host gave them an item, `wt.giveto`): making it the
   player rebuilds the HUD and the conversation's window goes with the old one while the game's conversation still
   holds the keys. The window is closed and shown again, as after a new world (`coop-locks.sh`, the terminal).
+- **Cooldowns don't count down on a copy** (#23): a character's cooldowns tick in its own update, which a copy never
+  runs, and the game gives a 5 s Stealth cooldown at every placement (a0l.a, so at every POS/JUMP put): Stealth stayed
+  greyed on the joiner's hotbar. The host sends its joined character's cooldowns (COOLDOWNS) and the copy keeps them.
 - **A conversation of one line without answers opens no window** (#22): the game's barks (dka.amu in bark mode) say
   it over the speaker's head (zq.n1 returns false: no Started, no Ended). Works reported it as a shown line and left
   `Dialogs.IsShown` true, and Co-op sent it to joiners as a conversation that never ended (their clicks then waited
