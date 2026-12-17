@@ -202,6 +202,19 @@ public sealed partial class Coop
             var line = "chance: " + a[0] + " -> " + a[1] + ": " + (s == null ? "none" : (s.Chance * 100).ToString("0.0", ci) + "% at " + s.Distance.ToString("0.0", ci) + " tiles" + (s.Ranged ? " ranged" : " melee") + ", close " + (s.IfClose * 100).ToString("0.0", ci) + "%, lit " + (s.IfLit * 100).ToString("0.0", ci) + "%");
             Log.Info(line); return line;
         });
+        Commands.Add(this, "coop.melee", "coop.melee <attacker> <target>: (tests) the attacker's melee hit chance on the target as the game's builders make it: weapon, sneak flag (the target's AI doesn't know the attacker), the parts", a =>
+        {
+            if (a.Count < 2) return "usage";
+            var at = World.Characters.FirstOrDefault(x => x.Name == a[0]); var to = World.Characters.FirstOrDefault(x => x.Name == a[1] && !x.IsDead);
+            var line = "melee: " + a[0] + " -> " + a[1] + ": " + (at == null || to == null ? "none" : CoopGame.MeleeText(at, to));
+            Log.Info(line); return line;
+        });
+        Commands.Add(this, "coop.memory", "coop.memory <name>: (tests) whom that character's AI tracks: awareness, in sight, attitude", a =>
+        {
+            var c = a.Count < 1 ? null : World.Characters.FirstOrDefault(x => x.Name == a[0]);
+            var line = "memory: " + (c == null ? "nobody" : c.Name + " " + CoopGame.MemoryText(c));
+            Log.Info(line); return line;
+        });
         Commands.Add(this, "coop.cooldowns", "coop.cooldowns <name>: (tests) that character's cooldowns (code=ms left/ms/flags)", a =>
         {
             var c = a.Count < 1 ? World.Player : World.Characters.FirstOrDefault(x => x.Name == a[0]);

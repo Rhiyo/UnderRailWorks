@@ -16,6 +16,7 @@
 // SPEED <level> (the host's game speed: a joiner's copy runs at it, its own Speed Up/Slow Down refused), POSE <key>
 // [<state> <frame>] (a character's action pose the copy can't run itself: a strike, an attack's approach; none: its own).
 // COOLDOWNS <key> <code=ms left/ms/flags;...> (a joined character's cooldowns, for its own player's hotbar).
+// AWARE <key> <entity ids|-> (who has noticed a joined character: their copy's attack terms).
 // Joiner to host: LOADED, ATTACKID <key>, USE <id>, EXIT <x> <y> (and GO x y), DOORS <0|1> (their option "Automatically
 // open doors": their character walks by it on the host).
 using System;
@@ -174,6 +175,15 @@ public sealed partial class Coop
             var key = KeyOf(s.Character); var cd = CoopGame.CooldownsText(s.Character);
             if (key == null || cd == s.Cooldowns) continue;
             s.Cooldowns = cd; s.Peer.Send("COOLDOWNS", key, cd);
+        }
+        // Who has noticed each joined character (AWARE <key> <entity ids, or ->), when it changes: the attack terms on
+        // their copy (whose AI never runs) use it, else every melee attack there showed as a sneak attack (#13).
+        foreach (var s in watching)
+        {
+            if (s.Character == null) continue;
+            var key = KeyOf(s.Character); var aware = CoopGame.AwareOf(s.Character);
+            if (key == null || aware == null || aware == s.Aware) continue;
+            s.Aware = aware; s.Peer.Send("AWARE", key, aware.Length == 0 ? "-" : aware);
         }
         var ids = World.ObjectIds; var zone = World.ZoneId;
         if (zone == null || ids.Count == 0) return;
@@ -551,6 +561,13 @@ public sealed partial class Coop
                 hostCooldowns = w[2];
                 return;
             }
+            case "AWARE":
+            {
+                // Who on the host has noticed our character (entity ids): our copy's attack terms (CoopGame.AttackTerms).
+                if (w.Length < 3 || w[1] != myKey) return;
+                pendingAware = w[2]; ApplyAware();
+                return;
+            }
             case "SAY":
             {
                 // A line a character said over its head on the host (a bark, a conversation of one line): said here too
@@ -766,10 +783,20 @@ public sealed partial class Coop
     string hostCooldowns;
     void SettleCooldowns()
     {
+        ApplyAware();
         var me = World.Player;
         if (!inWorld || hostCooldowns == null || me == null || followed == null || me != followed) return;
         if (CoopGame.CooldownsText(me) == hostCooldowns) return;
         if (!CoopGame.SetCooldowns(me, hostCooldowns)) hostCooldowns = null;
+    }
+
+    // AWARE for our character, kept until our character is here (it may come before it).
+    string pendingAware;
+    void ApplyAware()
+    {
+        Character mine;
+        if (pendingAware == null || myKey == null || !spawned.TryGetValue(myKey, out mine) || mine == null) return;
+        CoopGame.SetAware(mine.EntityId, pendingAware); pendingAware = null;
     }
 
     // The host's last place for each character (POS, JUMP). A copy still walking when it came is left to its walk (Place);
@@ -978,7 +1005,7 @@ public sealed partial class Coop
         if (inWorld) SaveMyBar();
         receiving = loading = inWorld = false;
         hostPlaces.Clear(); hostDoors.Clear(); doorsOff.Clear(); pathOptions.Clear(); CoopGame.ForgetPoses(); CoopGame.SpeedLocked = false;
-        myKey = null; followed = null; spawned.Clear(); early.Clear(); sheets.Clear();
+        myKey = null; followed = null; pendingAware = null; spawned.Clear(); early.Clear(); sheets.Clear();
         ForgetHostViews();
         if (hadWorld && World.Player != null)
         {

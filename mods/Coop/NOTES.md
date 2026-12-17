@@ -378,6 +378,11 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **A joiner's character sent again mid-conversation** (SHEET: the host gave them an item, `wt.giveto`): making it the
   player rebuilds the HUD and the conversation's window goes with the old one while the game's conversation still
   holds the keys. The window is closed and shown again, as after a new world (`coop-locks.sh`, the terminal).
+- **No AI runs on a copy, so nobody there has noticed anyone** (#13): an attack on a target whose AI hasn't noticed
+  the attacker is a sneak attack (awq.a: cmn.f), which ignores the target's defence, so every melee attack on a
+  joiner's screen showed 95% (measured: Mira's fists on Waylon, host 10%, copy 95%). The host sends who has noticed
+  each joined character (AWARE) and the copy's attack terms use it (`CoopGame.AttackTerms`). The host's own rolls were
+  right all along; a target that really hasn't noticed the attacker is a 95% sneak attack there too.
 - **Cooldowns don't count down on a copy** (#23): a character's cooldowns tick in its own update, which a copy never
   runs, and the game gives a 5 s Stealth cooldown at every placement (a0l.a, so at every POS/JUMP put): Stealth stayed
   greyed on the joiner's hotbar. The host sends its joined character's cooldowns (COOLDOWNS) and the copy keeps them.

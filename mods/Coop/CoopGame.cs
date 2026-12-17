@@ -125,6 +125,8 @@ static partial class CoopGame
         InstallPartyRules(harmony, m, first, patch);
         var say = typeof(c0s).GetMethods().FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 4 && x.GetParameters()[0].ParameterType == typeof(string));
         patch(say, "speech over a character's head", () => harmony.Patch(say, postfix: m("Speaking")));
+        var attack = typeof(awq).GetMethod("a", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(amc), typeof(amc), typeof(cd1), typeof(bool) }, null);
+        patch(attack, "an attack's terms", () => harmony.Patch(attack, postfix: m("AttackTerms")));
         Log.Info("game: Co-op's own hooks in place");
     }
 
@@ -1059,6 +1061,80 @@ static partial class CoopGame
             }
         }
         return parts.Count == 0 ? "clean (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ")" : string.Join("; ", parts.ToArray()) + " (hud " + (md == null ? "none" : "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(md) % 10000) + ", current " + (cur == null ? "none" : cur.GetType().Name) + ")";
+    }
+
+    // (tests) A character's melee hit chance on a target, as the game's builders make it (awq.b: the attack's parameters;
+    // euf.a: the chance): the weapon, the parameters' f (the target's defence left out: a sneak attack, set when the
+    // target's AI doesn't know the attacker, bm6.b) and j, and the chance's parts (g skill against defence, e, d, k, a).
+    internal static string MeleeText(Character attacker, Character target)
+    {
+        var e = attacker == null ? null : attacker.GameObject as c5x; var t = target == null ? null : target.GameObject as c5x;
+        var me = e == null ? null : e.GetAspect<amc>(); var them = t == null ? null : t.GetAspect<amc>();
+        if (me == null || them == null) return "none";
+        var w = me.aa().Offense.u();
+        var p = awq.b(me, them, null);
+        var r = euf.a(me.aa(), them.aa(), p, 1.0, (cd1)null);
+        var mind = t.GetAspect<bm6>();
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        return (w == null ? "no weapon" : w.Definition.a5()) + ": unaware " + p.f + " (knows " + (mind == null ? "no mind" : mind.b(me, false).ToString()) + "), j " + p.j.ToString("0.##", ci)
+            + ", g " + r.g.ToString("0.##", ci) + ", chance " + (r.a * 100).ToString("0.0", ci) + "%";
+    }
+
+    // --- Who has noticed a joined character (#13) --------------------------------------------------------------------
+    // An attack on someone whose AI hasn't noticed the attacker is a sneak attack (awq.a: cmn.f), which ignores the
+    // target's defence: a melee hit chance of 95% whatever the target's skill. On a joiner's copy no AI runs, so nobody
+    // ever notices anyone there: their own screen showed 95% for every melee attack, while the host (who rolls it) had
+    // the target's real defence (measured: host 10%, copy 95%, same attacker and target). The host sends who has noticed
+    // each joined character (AWARE, Mirror.cs); the copy's attack terms use it for its own character's attacks.
+    internal static string AwareOf(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var me = e == null ? null : e.GetAspect<amc>();
+        if (me == null) return null;
+        var ids = new List<string>();
+        foreach (var o in World.Characters)
+        {
+            var oe = o.GameObject as c5x; if (oe == null || oe == e) continue;
+            var mind = oe.GetAspect<bm6>();
+            if (mind != null && mind.b(me, false)) ids.Add(oe.qe().ToString());
+        }
+        ids.Sort(StringComparer.Ordinal);
+        return string.Join(",", ids.ToArray());
+    }
+    static string awareFor; static HashSet<string> awareOfMe;
+    // Joiner: the host's list for our own character (its entity id).
+    internal static void SetAware(string characterId, string ids)
+    {
+        awareFor = characterId;
+        awareOfMe = new HashSet<string>(string.IsNullOrEmpty(ids) || ids == "-" ? new string[0] : ids.Split(','));
+    }
+    internal static void ForgetAware() { awareFor = null; awareOfMe = null; }
+    static void AttackTerms(amc __0, amc __1, cmn __result)
+    {
+        try
+        {
+            if (__result == null || awareOfMe == null || !Simulation.IsMirror || __0 == null || __1 == null) return;
+            var a = __0.a8(); var t = __1.a8();
+            if (a == null || t == null || a.qe().ToString() != awareFor || t.GetAspect<bm6>() == null) return;
+            __result.f = !awareOfMe.Contains(t.qe().ToString());
+        }
+        catch (Exception ex) { Log.Warn("game: attack terms: " + ex.Message); }
+    }
+
+    // (tests) What a character's AI keeps of the characters it has seen (bzv: cn8's tracking): each one's awareness
+    // level (cem: a unaware ... d detected) and value, whether it is in sight now, and the attitude; with its place,
+    // sight range and facing.
+    internal static string MemoryText(Character npc)
+    {
+        var e = npc == null ? null : npc.GameObject as c5x; var mind = e == null ? null : e.GetAspect<bm6>(); var a = e == null ? null : e.GetAspect<amc>();
+        if (mind == null || a == null) return "no mind";
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var parts = new List<string>();
+        foreach (var kv in new bzv(mind.y6()).a())
+        {
+            var who = kv.Value.e(); var name = who == null || who.a8() == null ? kv.Key.ToString().Substring(0, 8) : who.a8().y8();
+            parts.Add(name + " " + kv.Value.a().f() + " " + kv.Value.a().c().ToString("0.##", ci) + (kv.Value.b() ? " insight" : " unseen") + " " + kv.Value.f());
+        }
+        return "at " + npc.Position.X.ToString("0.#", ci) + "," + npc.Position.Y.ToString("0.#", ci) + " sight " + a.aa().SightRange + " facing " + npc.Facing + ": " + (parts.Count == 0 ? "nobody" : string.Join("; ", parts.ToArray()));
     }
 
     // A character's cooldowns (the game's c40 on its sheet: an ability's code, the time left in ms, then its flags),
