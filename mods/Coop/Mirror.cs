@@ -542,6 +542,17 @@ public sealed partial class Coop
                 else Log.Info("mirror: " + set + " lights as on the host" + (missing > 0 ? " (" + missing + " not here)" : ""));
                 return;
             }
+            case "SFX":
+            {
+                // A one-shot sound the host's world played on that entity: played here on its copy (CoopGame.PlayWorldSound).
+                if (!inWorld || w.Length < 6 || w[5] != World.ZoneId) return;
+                b0b e;
+                if (w[1].StartsWith("c:")) { var c = w[1] == myKey ? World.Player : Local(w[1]); e = c == null ? null : c.GameObject as b0b; }
+                else e = CoopGame.AnyEntityById(w[1]);
+                int kind; int.TryParse(w[4], out kind);
+                if (e != null) CoopGame.PlayWorldSound(e, w[2], P(w[3]), (c9z)kind);
+                return;
+            }
             case "CAMSND":
             {
                 // A security camera's signal on the host (its light and sound): the same here, where cameras don't run.
@@ -1016,6 +1027,19 @@ public sealed partial class Coop
         // Security cameras' signals to the joiners (CAMSND <id> <sound> <zone>): their copies don't run the cameras.
         CoopGame.CameraSound = (id, sound) => { if (listener == null) return; foreach (var s in seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed)) s.Peer.Send("CAMSND", id, sound, World.ZoneId); };
         CoopGame.WatchCameras();
+        // The world's one-shot sounds to the joiners in the host's area (SFX <entity key> <sound> <volume> <kind> <zone>):
+        // their copies run none of what plays them (#18: the elevator's, a fight's, robots').
+        CoopGame.WorldSound = (e, sound, volume, kind) =>
+        {
+            if (listener == null || e.Area == null) return;
+            var me = World.Player; var mine = me == null ? null : me.GameObject as b0b;
+            if (mine == null || mine.Area != e.Area) return;
+            var watching = seats.Values.Where(x => x.InWorld && x.Peer != null && !x.Peer.Closed).ToList();
+            if (watching.Count == 0) return;
+            var player = seats.Values.Concat(orphans).FirstOrDefault(x => x.Character != null && x.Character.GameObject == e);
+            var key = player != null ? "c:" + player.Character.Name : e.qe().ToString();
+            foreach (var s in watching) s.Peer.Send("SFX", key, sound, F(volume), (int)kind, World.ZoneId);
+        };
         CoopGame.OpensDoorsFor = OpensDoors;
         // The host's menus leave the world running while a joiner is in it (CoopPause.cs).
         CoopGame.MenusKeepWorldRunning = () => JoinersInWorld;
@@ -1057,7 +1081,7 @@ public sealed partial class Coop
             e.Cancel();
             host.Send("SWAP");
         });
-        GameEvents.Update.Add(this, e => { CoopGame.SettlePause(); if (listener != null) { HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
+        GameEvents.Update.Add(this, e => { CoopGame.SettlePause(); if (listener != null) { CoopGame.MirrorSounds = false; HostPause(e.Seconds); HostMirror(e.Seconds); HostPoses(); HostSheets(e.Seconds); HostXp(e.Seconds); HostObjects(e.Seconds); CheckGoes(e.Seconds); } else { CoopGame.MirrorSounds = inWorld; if (centreOn != null) AfterPlayerChange(); try { SettleCopies(); SettleDoors(e.Seconds); TellDoorOption(); } catch (Exception ex) { Log.Warn("mirror: settling: " + ex.Message); } } });
         // The zone has settled (its first game update after the arrival): the world can go to the joiners now.
         GameEvents.ZoneSettled.Add(this, e => { if (listener != null && worldSendAt == DateTime.MaxValue) { worldSendAt = DateTime.UtcNow; Log.Info("zone settled: sending the world"); } });
         // A character made in the game's creation for co-op: when creation is accepted it goes to the host, and the

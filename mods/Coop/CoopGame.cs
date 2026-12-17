@@ -141,6 +141,91 @@ static partial class CoopGame
         var play = typeof(aru).GetMethods(BindingFlags.Instance | BindingFlags.Public).FirstOrDefault(x => x.Name == "a" && x.GetParameters().Length == 6 && x.GetParameters()[1].ParameterType == typeof(string));
         if (play == null) { Log.Warn("game: the entity sound call wasn't found"); return; }
         harmony.Patch(play, postfix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("SoundPlayed", BindingFlags.Static | BindingFlags.NonPublic)));
+        // Every world sound (the zone's audio, dst.apt): passed on to joiners, and the test log.
+        var world = typeof(dst).GetMethod("apt", BindingFlags.Instance | BindingFlags.Public);
+        if (world == null) { Log.Warn("game: the zone's sound call wasn't found"); return; }
+        harmony.Patch(world, prefix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("WorldSoundStarting", BindingFlags.Static | BindingFlags.NonPublic)),
+            postfix: new HarmonyLib.HarmonyMethod(typeof(CoopGame).GetMethod("WorldSoundPlayed", BindingFlags.Static | BindingFlags.NonPublic)));
+    }
+
+    // --- The world's sounds on a joiner's copy (#18) -------------------------------------------------------------------
+    // Everything the world plays at a place goes through the zone's audio (dst.apt(key, entity, sound, volume, loop,
+    // kind); only the interface's clicks go past it, e4z): an entity's sounds (aru), an attack's, a script's or a
+    // conversation's (the elevator's buttons, "ElevatorPickFloor" on the Elevator object). A joiner's copy runs no
+    // actions, AI or scripts, so it played none of those (measured in coop-elevator.sh: the host played the elevator's
+    // two, the joiner none). The host passes each one-shot sound on (WorldSound: the entity, sound, volume, kind; loops
+    // are an entity's own, which the copy starts itself: fans, buzzing lights) and the copy plays it on its copy of the
+    // entity (PlayWorldSound), where its place makes it near or far as on the host. What the copy also plays itself (a
+    // door set by DOOR, a camera's signal, a death playing out, a turret waking) counts once: the same sound on the same
+    // entity within 1.5 s of the other is left out, whichever comes first.
+    internal static Action<b0b, string, float, c9z> WorldSound;     // host: a one-shot world sound played here
+    internal static bool MirrorSounds;                                // joiner: relayed sounds are coming (in the host's world)
+    static bool playingRelayed;
+    static readonly Dictionary<string, KeyValuePair<DateTime, bool>> recentSounds = new Dictionary<string, KeyValuePair<DateTime, bool>>();     // entity|sound -> when, relayed
+    static bool RecentlyPlayed(string key, bool relayed)
+    {
+        KeyValuePair<DateTime, bool> was;
+        return recentSounds.TryGetValue(key, out was) && was.Value == relayed && (DateTime.UtcNow - was.Key).TotalSeconds < 1.5;
+    }
+    static void NotePlayed(string key, bool relayed)
+    {
+        if (recentSounds.Count > 200) foreach (var k in recentSounds.Where(kv => (DateTime.UtcNow - kv.Value.Key).TotalSeconds >= 1.5).Select(kv => kv.Key).ToList()) recentSounds.Remove(k);
+        recentSounds[key] = new KeyValuePair<DateTime, bool>(DateTime.UtcNow, relayed);
+    }
+    static bool WorldSoundStarting(b0b __1, string __2, bool __4, ref ef4? __result)
+    {
+        if (!MirrorSounds || __4 || __1 == null || __2 == null || !Simulation.IsMirror) return true;
+        var key = __1.qe().ToString() + "|" + __2;
+        if (playingRelayed) { NotePlayed(key, true); return true; }
+        if (RecentlyPlayed(key, true)) { __result = null; Hear("left out (relayed a moment ago): " + __2); return false; }
+        NotePlayed(key, false);
+        return true;
+    }
+    internal static bool PlayWorldSound(b0b e, string sound, float volume, c9z kind)
+    {
+        if (e == null || e.Zone == null) return false;
+        if (RecentlyPlayed(e.qe().ToString() + "|" + sound, false)) { Hear("relayed, left out (played here a moment ago): " + sound); return false; }
+        var audio = e.Zone.GetAddon<ax1>();
+        if (audio == null) return false;
+        playingRelayed = true;
+        try { audio.apu(e, sound, volume, false, kind); }
+        finally { playingRelayed = false; }
+        return true;
+    }
+    static void Hear(string line) { if (soundListener != null && DateTime.UtcNow <= soundUntil) soundListener(line); }
+    static void WorldSoundPlayed(b0b __1, string __2, float __3, bool __4, c9z __5, ef4? __result)
+    {
+        try
+        {
+            if (WorldSound != null && !__4 && __1 != null && __2 != null && !Simulation.IsMirror) WorldSound(__1, __2, __3, __5);
+            if (soundListener == null || DateTime.UtcNow > soundUntil) return;
+            var at = __1 == null ? Vector3.Zero : __1.aj();
+            soundListener("world " + (__1 == null ? "?" : __1.y8()) + " " + (__1 == null ? "" : __1.qe().ToString().Substring(0, 8)) + " @" + (int)at.X + "," + (int)at.Y + " " + __2 + (__4 ? " loop" : "") + " " + __5 + (playingRelayed ? " (relayed)" : "") + (__result.HasValue ? "" : " (not played)"));
+        }
+        catch (Exception ex) { Log.Warn("game: world sound: " + ex.Message); }
+    }
+    // Any entity of the current zone by its id (the game's own, as WorldObject.EntityId), null if none.
+    internal static b0b AnyEntityById(string id)
+    {
+        Guid g; var zone = CurrentZone();
+        if (zone == null || !Guid.TryParse(id, out g)) return null;
+        foreach (var area in zone.Areas) if (area != null && area.Entities != null) foreach (var e in area.Entities) if (e.qe() == g) return e;
+        return null;
+    }
+    // (tests) A character's sheet gender and the body's look (amc.am: "player", "player_female"...).
+    internal static string LookText(Character c)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>();
+        if (a == null) return "none";
+        var sheet = a.aa();
+        return c.Name + ": sheet " + (sheet == null ? "none" : sheet.Gender.ToString()) + ", body " + a.am();
+    }
+    internal static string SetGender(Character c, string gender)
+    {
+        var e = c == null ? null : c.GameObject as c5x; var a = e == null ? null : e.GetAspect<amc>();
+        if (a == null || a.aa() == null) return "none";
+        a.aa().Gender = gender == "Female" ? TimelapseVertigo.Rules.Characters.Gender.Female : TimelapseVertigo.Rules.Characters.Gender.Male;
+        return LookText(c);
     }
     static void SoundPlayed(aru __instance, string __0, string __1)
     {
