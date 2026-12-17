@@ -804,7 +804,7 @@ public sealed partial class Coop
     // elsewhere than the host's stayed there (#5: two characters sent to one tile; on the host one stopped short of it,
     // on the joiner's copy both stood on it).
     readonly HashSet<string> offArea = new HashSet<string>();
-    sealed class HostPlace { public Vector3 At; public int Facing; }
+    sealed class HostPlace { public Vector3 At; public int Facing; public bool Tried; }
     readonly Dictionary<string, HostPlace> hostPlaces = new Dictionary<string, HostPlace>();
     List<string> unsettled;
     void SettleCopies()
@@ -815,11 +815,17 @@ public sealed partial class Coop
             var c = Local(kv.Key);
             if (c == null || c.Area == null || c.IsDead || c.IsWalking) continue;
             var at = c.Position; var p = kv.Value;
-            if (Math.Abs(at.X - p.At.X) + Math.Abs(at.Y - p.At.Y) <= 0.01f) continue;
+            if (p.Tried || Math.Abs(at.X - p.At.X) + Math.Abs(at.Y - p.At.Y) <= 0.01f) continue;
             // Not on a tile of this copy's area (the host's next zone or area, before its world arrives: the game's
             // placement fails there): dropped until the next POS.
             try { c.PlaceAt(p.At, p.Facing); }
             catch (Exception ex) { (unsettled = unsettled ?? new List<string>()).Add(kv.Key); Log.Info("mirror: " + c.Name + " not put at " + F(p.At.X) + "," + F(p.At.Y) + ": " + ex.GetType().Name); continue; }
+            // The game's placement puts a character on a free tile next to a taken one (another character there on this
+            // copy, a tile this copy has blocked): it stays there until the host's next place. Tried again every
+            // update, it went back and forth between the two tiles for minutes (a tester's log: 6889 times "stopped at
+            // 2,1: put where the host has it, 2,0"), drawn as sliding.
+            var now = c.Position;
+            if (Math.Abs(now.X - p.At.X) + Math.Abs(now.Y - p.At.Y) > 0.01f) { p.Tried = true; Log.Info("mirror: " + c.Name + " stopped at " + F(at.X) + "," + F(at.Y) + ": the host has it at " + F(p.At.X) + "," + F(p.At.Y) + ", taken here: put at " + F(now.X) + "," + F(now.Y) + " until the host's next place"); continue; }
             Log.Info("mirror: " + c.Name + " stopped at " + F(at.X) + "," + F(at.Y) + ": put where the host has it, " + F(p.At.X) + "," + F(p.At.Y));
         }
         if (unsettled != null) { foreach (var k in unsettled) hostPlaces.Remove(k); unsettled = null; }

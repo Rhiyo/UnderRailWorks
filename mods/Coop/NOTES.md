@@ -394,6 +394,9 @@ add a rule when the player gives one, fix a line when it stops being true.
 - **A container closed by a joined character** (#25): their loot window is the joiner's own, the host cancels the
   game's opening, so the container's "closed" jobs (b0e.af5: a dropped-items bag's d3y takes an empty bag away) never
   ran. The joiner tells the host when its loot window closes (LOOTCLOSED) and the host runs af5 as that character.
+- **A copy put on a taken tile** (#12): the game's placement moves a character to a free tile next to a taken one; the
+  copy's settle then put it back every frame (a tester's log: 6889 times between 2,0 and 2,1), seen as sliding. One try
+  per host place now.
 - **A walk Works orders again cuts off the next order** (#19): `Character.WalkTo` orders a walk that stopped short
   again every 0.3 s for about 2 s. A joiner's click on the floor behind a closed door (their "open doors" option off:
   the walk stops at the door) and then on the door: the door's use started (OperateShort) and the walk ordered again
